@@ -1,23 +1,41 @@
-import { useMemo } from 'react';
-import { createShell } from '../sim';
-import { TerminalPane } from './terminal/TerminalPane';
+import { findLesson } from '../content';
+import { Header } from './Header';
+import { InterviewView } from './interview/InterviewView';
+import { LessonView, ReviewView } from './lesson/LessonView';
+import { Profile } from './profile/Profile';
+import { Sandbox } from './sandbox/Sandbox';
+import { useRoute } from './router';
+import { SkillTree } from './tree/SkillTree';
 
-const BANNER =
-  '\x1b[1;36mDevOps Quest\x1b[0m — simulated Linux terminal (everything runs in your browser)\n' +
-  "Type \x1b[1mhelp\x1b[0m to see available commands. Try: ls -la, cat notes.txt, ps aux | grep cron\n\n";
-
-/** Step 1 shell: a full-page terminal. Lessons and the skill tree arrive in later steps. */
 export function App() {
-  const shell = useMemo(() => createShell(), []);
+  const route = useRoute();
+  let body;
+  if (route.view === 'lesson') {
+    const lesson = findLesson(route.lessonId);
+    body =
+      lesson && route.mission < lesson.missions.length ? (
+        <LessonView lesson={lesson} missionIndex={route.mission} />
+      ) : (
+        <div className="locked-screen">
+          <h2>Lesson not found</h2>
+          <a href="#/tree">Back to the skill tree</a>
+        </div>
+      );
+  } else if (route.view === 'profile') {
+    body = <Profile />;
+  } else if (route.view === 'sandbox') {
+    body = <Sandbox />;
+  } else if (route.view === 'interview') {
+    body = <InterviewView />;
+  } else if (route.view === 'review') {
+    body = <ReviewView missionId={route.missionId} />;
+  } else {
+    body = <SkillTree />;
+  }
   return (
     <div className="app">
-      <header className="app-header">
-        <span className="logo">⚙ DevOps Quest</span>
-        <span className="subtitle">Sandbox terminal</span>
-      </header>
-      <main className="app-main">
-        <TerminalPane shell={shell} banner={BANNER} />
-      </main>
+      <Header route={route} />
+      {body}
     </div>
   );
 }

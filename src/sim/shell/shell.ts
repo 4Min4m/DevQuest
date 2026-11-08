@@ -1,6 +1,7 @@
 import type { SimState } from '../state';
 import { resolvePath } from '../vfs/path';
 import { isVfsError } from '../vfs/types';
+import { spaceGuard } from '../disk';
 import { Vfs } from '../vfs/vfs';
 import { wordText } from './ast';
 import type { Pipeline, Redirect, SimpleCommand, Word } from './ast';
@@ -9,7 +10,7 @@ import { ExpandContext, expandWord } from './expand';
 import type { GlobFs } from './glob';
 import { homeOf, identityOf } from './identity';
 import { parse, ParseError } from './parser';
-import type { CommandContext, CommandDef, OutputChunk, RunResult, ShellApi, Stream } from './types';
+import type { CommandContext, CommandDef, EditRequest, OutputChunk, RunResult, ShellApi, Stream } from './types';
 
 /** Where a file descriptor's bytes end up. */
 type Sink =
@@ -20,12 +21,18 @@ type Sink =
 
 /** Real commands we deliberately don't simulate (yet): say so instead of "not found". */
 const NOT_SIMULATED = new Set([
-  'sed', 'awk', 'vi', 'vim', 'nano', 'less', 'more', 'sudo', 'su', 'apt', 'apt-get', 'yum',
-  'systemctl', 'journalctl', 'ssh', 'scp', 'wget', 'tar', 'gzip', 'ln', 'stat', 'file', 'top',
-  'htop', 'tr', 'cut', 'xargs', 'tee', 'diff', 'which', 'man', 'ping', 'ip', 'ss', 'netstat',
-  'lsof', 'free', 'uptime', 'date', 'git', 'python', 'python3', 'node', 'make', 'bash', 'sh',
-  'docker', 'kubectl',
+  'awk', 'less', 'more', 'su', 'yum', 'scp', 'wget', 'tar', 'gzip',
+  'ln', 'stat', 'file', 'htop', 'tr', 'cut', 'xargs', 'diff', 'which', 'man', 'date',
+  'python', 'python3', 'make', 'bash', 'sh', 'docker-compose', 'minikube', 'kind', 'k9s',
+  'tcpdump', 'strace', 'iostat', 'iotop', 'mpstat', 'pidstat', 'perf', 'iftop', 'nethogs', 'mtr',
+  'iptables', 'nft', 'lsblk', 'mount', 'ncdu', 'watch', 'nc', 'telnet', 'dmesg',
 ]);
+
+/** Commands that don't exist inside containers. */
+const HOST_ONLY = new Set(['docker', 'git', 'kubectl', 'helm', 'gh', 'glab', 'argocd']);
+
+/** Tools installed only on the workstation, not on the servers it manages. */
+const WORKSTATION_ONLY = ['docker', 'kubectl', 'helm', 'gh', 'glab', 'argocd', 'ansible', 'ansible-playbook', 'ansible-inventory', 'ansible-galaxy', 'terraform', 'aws'];
 
 /** Pseudo-PID of the interactive shell (`$$`). */
 const SHELL_PID = 1001;
@@ -34,6 +41,9 @@ export class Shell {
   private readonly commands = new Map<string, CommandDef>();
   private output: OutputChunk[] = [];
   private clearRequested = false;
+  private editRequest: EditRequest | undefined;
+  /** Interactive nested shell (docker exec -it) that currently owns the terminal. */
+  private nested: { shell: Shell; onExit: (code: number) => void } | null = null;
 
   constructor(public state: SimState, commands: CommandDef[] = []) {
     for (const c of commands) this.register(c);
@@ -51,8 +61,26 @@ export class Shell {
     return [...this.commands.keys()].sort();
   }
 
+  /** The shell that currently receives typed input (innermost nested shell). */
+  get active(): Shell {
+    return this.nested ? this.nested.shell.active : this;
+  }
+
+  /** Machine state of the active shell — what the prompt should describe. */
+  get activeState(): SimState {
+    return this.active.state;
+  }
+
+  /** A new shell over `state` with the same commands (minus host-only ones inside containers). */
+  spawn(state: SimState): Shell {
+    const missing = new Set(state.context ? [...HOST_ONLY, ...state.context.lacks] : state.machine ? WORKSTATION_ONLY : []);
+    const defs = [...this.commands.values()].filter((d) => !missing.has(d.name));
+    return new Shell(state, defs);
+  }
+
   /** Tab completion for the interactive terminal. */
   complete(line: string, cursor: number): Completion {
+    if (this.nested) return this.nested.shell.complete(line, cursor);
     return complete(line, cursor, {
       commands: this.commandNames(),
       vfs: this.vfs(),
@@ -61,10 +89,16 @@ export class Shell {
     });
   }
 
+  /** Standard input for the current line (e.g. what `echo x | sudo tee f` hands to the inner shell). */
+  private lineStdin = '';
+
   /** Execute one line of input exactly like an interactive bash prompt would. */
-  run(line: string): RunResult {
+  run(line: string, stdin = ''): RunResult {
+    if (this.nested) return this.runNested(line);
+    this.lineStdin = stdin;
     this.output = [];
     this.clearRequested = false;
+    this.editRequest = undefined;
     const state = this.state;
     if (line.trim()) state.history.push(line);
     state.clock += 1000;
@@ -89,15 +123,34 @@ export class Shell {
     return this.result();
   }
 
-  private result(): RunResult {
-    return { output: this.output, exitCode: this.state.lastExit, clear: this.clearRequested };
+  private runNested(line: string): RunResult {
+    const nested = this.nested!;
+    // Let deeper nesting handle its own `exit` first.
+    if (!nested.shell.nested) {
+      const m = /^\s*exit(?:\s+(\d+))?\s*$/.exec(line);
+      if (m) {
+        const code = m[1] !== undefined ? Number(m[1]) : nested.shell.state.lastExit;
+        this.nested = null;
+        nested.onExit(code);
+        this.state.history.push(line);
+        this.state.lastExit = code;
+        return { output: [{ stream: 'stdout', text: 'exit\n' }], exitCode: code, clear: false };
+      }
+    }
+    return nested.shell.run(line);
   }
 
-  private emit(stream: Stream, text: string): void {
+  private result(): RunResult {
+    const r: RunResult = { output: this.output, exitCode: this.state.lastExit, clear: this.clearRequested };
+    if (this.editRequest) r.edit = this.editRequest;
+    return r;
+  }
+
+  private emit(stream: Stream, text: string, note = false): void {
     if (!text) return;
     const last = this.output[this.output.length - 1];
-    if (last && last.stream === stream) last.text += text;
-    else this.output.push({ stream, text });
+    if (last && last.stream === stream && !!last.note === note) last.text += text;
+    else this.output.push(note ? { stream, text, note } : { stream, text });
   }
 
   private getVar = (name: string): string | undefined => {
@@ -117,7 +170,8 @@ export class Shell {
 
   private vfs(): Vfs {
     const state = this.state;
-    return new Vfs(state.fs, identityOf(state), () => state.clock);
+    // Containers have their own filesystem; disk quotas apply to the host's mounts.
+    return new Vfs(state.fs, identityOf(state), () => state.clock, state.context ? undefined : spaceGuard(state));
   }
 
   private expandCtx(vfs: Vfs): ExpandContext {
@@ -135,7 +189,7 @@ export class Shell {
   }
 
   private runPipeline(pipeline: Pipeline): number {
-    let stdin = '';
+    let stdin = this.lineStdin;
     let code = 0;
     pipeline.commands.forEach((cmd, i) => {
       const isLast = i === pipeline.commands.length - 1;
@@ -167,11 +221,12 @@ export class Shell {
     const redirectError = this.applyRedirects(cmd.redirects, sinks, vfs, ectx, (input) => (stdin = input));
     if (redirectError !== null) return { code: redirectError, piped: '' };
 
-    const write = (fd: 1 | 2, text: string) => {
+    let writeError: string | null = null;
+    const write = (fd: 1 | 2, text: string, note = false) => {
       const sink = sinks[fd];
       switch (sink.kind) {
         case 'terminal':
-          this.emit(sink.stream, text);
+          this.emit(sink.stream, text, note);
           break;
         case 'pipe':
           piped += text;
@@ -179,8 +234,9 @@ export class Shell {
         case 'file':
           try {
             vfs.writeFile(sink.path, text, { append: true });
-          } catch {
-            /* target vanished mid-command; drop output like a closed fd */
+          } catch (e) {
+            // A full disk is reported once the command finishes; a vanished target is dropped like a closed fd.
+            if (isVfsError(e) && e.code === 'ENOSPC') writeError ??= e.message;
           }
           break;
         case 'null':
@@ -207,6 +263,13 @@ export class Shell {
         requestClear: () => {
           this.clearRequested = true;
         },
+        edit: (req) => {
+          this.editRequest = req;
+        },
+        spawn: (s) => this.spawn(s),
+        attach: (s, onExit) => {
+          this.nested = { shell: this.spawn(s), onExit };
+        },
       };
       const ctx: CommandContext = {
         name,
@@ -218,6 +281,7 @@ export class Shell {
         vfs,
         out: (t) => write(1, t),
         err: (t) => write(2, t),
+        note: (t) => write(2, t, true),
         resolve: (p) => resolvePath(state.cwd, p),
         shell: shellApi,
       };
@@ -228,7 +292,12 @@ export class Shell {
         code = 1;
       }
     }
-    state.commandLog.push({ argv, exitCode: code });
+    if (writeError !== null) {
+      const builtin = name === 'echo' || name === 'printf';
+      this.emit('stderr', builtin ? `bash: ${name}: write error: ${writeError}\n` : `${name}: write error: ${writeError}\n`);
+      if (code === 0) code = 1;
+    }
+    state.commandLog.push(state.context ? { argv, exitCode: code, container: state.context.containerName } : { argv, exitCode: code });
     return { code, piped };
   }
 
@@ -256,7 +325,9 @@ export class Shell {
       err(`devquest: '${name}' is a real command, but it is not available in this simulator yet\n`);
       return 127;
     }
-    err(`bash: ${name}: command not found\n`);
+    // busybox/dash style shells word it differently from bash.
+    if (this.state.context?.promptStyle === 'sh') err(`sh: ${name}: not found\n`);
+    else err(`bash: ${name}: command not found\n`);
     return 127;
   }
 
