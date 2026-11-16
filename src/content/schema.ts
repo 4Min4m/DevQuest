@@ -1,13 +1,6 @@
 import type { Check, Lesson } from '../game/types';
+import { findRoadmap, RoadmapId } from '../game/roadmaps';
 import { CHECK_TYPES } from '../game/validators';
-
-const BRANCHES = [
-  'foundations', 'networking', 'storage-databases', 'system-design', 'sre',
-  'linux-basics', 'files-permissions', 'processes', 'text-processing', 'docker-basics',
-  'images-dockerfile', 'volumes-networks', 'compose', 'troubleshooting',
-  'systemd', 'network-tools', 'performance',
-  'version-control', 'git-branching', 'git-remotes', 'kubernetes', 'k8s-networking', 'k8s-troubleshooting', 'k8s-storage', 'k8s-scheduling', 'k8s-traffic', 'k8s-rbac-helm', 'cicd', 'cicd-gitlab', 'deploy-strategies', 'gitops', 'cloud-aws', 'cloud-iac', 'iac-patterns', 'config-mgmt', 'observability', 'security', 'incident-response',
-];
 
 /** Collects every problem in a lesson file, so authors see them all at once. */
 class Problems {
@@ -303,12 +296,12 @@ function checkMission(m: unknown, where: string, p: Problems): void {
   }
 }
 
-/** Validate an untrusted parsed lesson. Throws with every problem listed. */
-export function assertLesson(data: unknown, source: string): Lesson {
+/** Validate an untrusted parsed lesson of `roadmap`. Throws with every problem listed. */
+export function assertLesson(data: unknown, source: string, roadmap: RoadmapId = 'devops'): Lesson {
   const p = new Problems();
   if (!isObj(data)) throw new Error(`${source}: lesson must be an object`);
   for (const k of ['id', 'title', 'theory']) if (!isStr(data[k])) p.add(source, `missing '${k}'`);
-  if (!BRANCHES.includes(String(data.branch))) p.add(source, `unknown branch '${String(data.branch)}'`);
+  if (!findRoadmap(roadmap).branches.some((b) => b.id === data.branch)) p.add(source, `unknown branch '${String(data.branch)}'`);
   if (!Array.isArray(data.prerequisites)) p.add(source, "missing 'prerequisites' (use [] for none)");
   if (data.sources !== undefined && (!Array.isArray(data.sources) || !data.sources.every(isStr))) p.add(source, "'sources' must be a list of note paths");
   if (!Array.isArray(data.missions) || !data.missions.length) p.add(source, 'lesson needs missions');
@@ -322,7 +315,7 @@ export function assertLesson(data: unknown, source: string): Lesson {
     });
   }
   if (p.list.length) throw new Error('Invalid lesson content:\n  ' + p.list.join('\n  '));
-  return data as unknown as Lesson;
+  return { ...(data as unknown as Lesson), roadmap };
 }
 
 /** Cross-lesson checks: unique ids and prerequisites that exist. */

@@ -133,6 +133,11 @@ knowledge checks — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) 
   `basename` and `dirname`. Lesson solutions that wrote multi-line files with `printf` now use
   here-documents.
 
+- **Roadmaps (second roadmap, step 4):** a layer above tracks — *DevOps Engineer* and *ML Engineer*
+  (curriculum laid out, lessons to come) — with a selector in the header, content in
+  `src/content/<roadmap>/`, and XP, streak, hearts and badges kept per roadmap. Saves moved to format
+  version 3; older saves and export files load as the DevOps profile.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |
@@ -197,7 +202,7 @@ src/sim/security/           tls.ts (certificates, openssl, curl verification), t
 src/game/                   mission engine: initial-state builder, validators, MissionSession;
                             progress.ts (XP, levels, streak, hearts, unlocking, skill tree),
                             store.ts (Zustand store persisted to localStorage)
-src/content/lessons/*.yaml  lesson content (theory, missions, hints, checks, reference solutions)
+src/content/<roadmap>/*.yaml  lesson content (theory, missions, hints, checks, reference solutions)
 docs/TUTORIAL.md            how to use the app and write lessons
 src/ui/terminal/            line editor (history, Ctrl keys, Tab) + xterm.js pane
 src/ui/lesson/              lesson list + mission pane
@@ -287,7 +292,7 @@ lesson pane. Content QA checks that every correct answer grades as correct and a
 
 ## Writing missions
 
-Lessons are YAML files in `src/content/lessons/`, validated at load time (`src/content/schema.ts`).
+Lessons are YAML files in `src/content/<roadmap>/` (`devops`, `ml-engineer`), validated at load time (`src/content/schema.ts`).
 A mission declares how its machine differs from the default one, the checks that define
 success, and optional **guards** (things that must stay true — breaking one is a
 "destructive mistake" and blocks success until Reset):

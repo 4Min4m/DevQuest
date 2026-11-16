@@ -178,7 +178,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
   return (
     <div className="workspace">
       <LessonList
-        lessons={lessons}
+        lessons={lessons.filter((l) => l.roadmap === lesson.roadmap)}
         current={{ lessonId: review ? '' : lesson.id, mission: missionIndex }}
         onSelect={(lessonId, m) => navigate({ view: 'lesson', lessonId, mission: m })}
       />

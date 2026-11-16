@@ -167,7 +167,7 @@ Mode session once a week. Aim for "no hints, within par" on the second pass.
 
 ## 10. Writing your own lessons
 
-Lessons are YAML files in `src/content/lessons/` (no code changes needed for most content):
+Lessons are YAML files in `src/content/<roadmap>/` (`devops`, `ml-engineer`) (no code changes needed for most content):
 
 ```yaml
 id: my-lesson

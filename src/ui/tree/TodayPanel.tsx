@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
-import { lessons } from '../../content';
+import type { Lesson } from '../../game/types';
 import { DAILY_BONUS, dailyClaimedToday } from '../../game/daily';
 import { INTERVIEW_QUESTIONS, interviewPool } from '../../game/interview';
 import { isMissionDone } from '../../game/progress';
 import { reviewsDue } from '../../game/review';
 import { navigate } from '../router';
-import { actions, useProgress } from '../state';
+import { actions, useProgress, useRoadmap } from '../state';
 
-function findMission(id: string) {
+function findMission(lessons: Lesson[], id: string) {
   for (const lesson of lessons) {
     const index = lesson.missions.findIndex((m) => m.id === id);
     if (index >= 0) return { lesson, index, mission: lesson.missions[index] };
@@ -18,12 +18,13 @@ function findMission(id: string) {
 /** Daily mission, recall challenges due, and the way into Interview Mode. */
 export function TodayPanel() {
   const progress = useProgress();
-  useEffect(() => actions().ensureDaily(), []);
+  const { roadmap, lessons } = useRoadmap();
+  useEffect(() => actions().ensureDaily(), [roadmap.id]);
   const now = new Date();
   const pick = progress.daily.pick;
-  const daily = pick ? findMission(pick.missionId) : null;
+  const daily = pick ? findMission(lessons, pick.missionId) : null;
   const claimed = dailyClaimedToday(progress, now);
-  const due = reviewsDue(progress, now).map((d) => ({ ...d, found: findMission(d.missionId) })).filter((d) => d.found);
+  const due = reviewsDue(progress, now).map((d) => ({ ...d, found: findMission(lessons, d.missionId) })).filter((d) => d.found);
   const pool = interviewPool(progress, lessons);
 
   const openDaily = () => {

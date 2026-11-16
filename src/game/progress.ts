@@ -4,7 +4,8 @@
  * so the logic is easy to test and the state is trivially serializable.
  */
 import type { SessionStats } from './session';
-import type { BranchId, Lesson, Mission } from './types';
+import { findRoadmap, Roadmap } from './roadmaps';
+import type { Lesson, Mission } from './types';
 
 export const MAX_HEARTS = 3;
 export const PROGRESS_VERSION = 2;
@@ -269,63 +270,9 @@ export function nextMissionIndex(p: ProgressState, lesson: Lesson): number {
 
 // ------------------------------------------------------------------ skill tree
 
-export type TrackId = 'theory' | 'linux' | 'containers' | 'git' | 'kubernetes' | 'delivery' | 'cloud' | 'operations';
-
-export const TRACKS: { id: TrackId; title: string; description: string }[] = [
-  { id: 'theory', title: 'Theory & interviews', description: 'Knowledge checks from your notes. Open any time.' },
-  { id: 'linux', title: 'Linux', description: 'Hands-on in the simulated terminal' },
-  { id: 'containers', title: 'Containers', description: 'Docker, images, Compose and boss fights' },
-  { id: 'git', title: 'Version control', description: 'Git and branching workflows' },
-  { id: 'kubernetes', title: 'Kubernetes', description: 'kubectl, workloads, networking, Helm' },
-  { id: 'delivery', title: 'CI/CD & GitOps', description: 'Pipelines and deployment strategies' },
-  { id: 'cloud', title: 'Cloud & IaC', description: 'Terraform, Ansible, AWS' },
-  { id: 'operations', title: 'Observability & security', description: 'Metrics, logs, alerts, DevSecOps' },
-];
-
-export const BRANCHES: { id: BranchId; title: string; icon: string; track: TrackId }[] = [
-  { id: 'foundations', title: 'Foundations', icon: '🧭', track: 'theory' },
-  { id: 'networking', title: 'Networking', icon: '🌐', track: 'theory' },
-  { id: 'storage-databases', title: 'Storage & Databases', icon: '🗄️', track: 'theory' },
-  { id: 'system-design', title: 'System Design', icon: '🏗️', track: 'theory' },
-  { id: 'sre', title: 'SRE Practices', icon: '📈', track: 'theory' },
-  { id: 'linux-basics', title: 'Linux Basics', icon: '🐧', track: 'linux' },
-  { id: 'files-permissions', title: 'Files & Permissions', icon: '🔐', track: 'linux' },
-  { id: 'processes', title: 'Processes', icon: '⚙️', track: 'linux' },
-  { id: 'text-processing', title: 'Text Processing', icon: '🔎', track: 'linux' },
-  { id: 'systemd', title: 'Services (systemd)', icon: '🛠️', track: 'linux' },
-  { id: 'network-tools', title: 'Network Troubleshooting', icon: '📡', track: 'linux' },
-  { id: 'performance', title: 'Performance & Disks', icon: '💾', track: 'linux' },
-  { id: 'docker-basics', title: 'Docker Basics', icon: '🐳', track: 'containers' },
-  { id: 'images-dockerfile', title: 'Images & Dockerfile', icon: '📦', track: 'containers' },
-  { id: 'volumes-networks', title: 'Volumes & Networks', icon: '🔌', track: 'containers' },
-  { id: 'compose', title: 'Compose', icon: '🧩', track: 'containers' },
-  { id: 'troubleshooting', title: 'Troubleshooting', icon: '🚑', track: 'containers' },
-  { id: 'version-control', title: 'Git Fundamentals', icon: '🌿', track: 'git' },
-  { id: 'git-branching', title: 'Branching & Merging', icon: '🔀', track: 'git' },
-  { id: 'git-remotes', title: 'Remotes & Teamwork', icon: '🤝', track: 'git' },
-  { id: 'kubernetes', title: 'Pods & Deployments', icon: '☸️', track: 'kubernetes' },
-  { id: 'k8s-networking', title: 'Services & Config', icon: '🔗', track: 'kubernetes' },
-  { id: 'k8s-troubleshooting', title: 'Probes & Debugging', icon: '🩺', track: 'kubernetes' },
-  { id: 'k8s-storage', title: 'Storage & Stateful Apps', icon: '💾', track: 'kubernetes' },
-  { id: 'k8s-scheduling', title: 'Scheduling & Autoscaling', icon: '📈', track: 'kubernetes' },
-  { id: 'k8s-traffic', title: 'Ingress & Network Policies', icon: '🚦', track: 'kubernetes' },
-  { id: 'k8s-rbac-helm', title: 'RBAC & Helm', icon: '⎈', track: 'kubernetes' },
-  { id: 'cicd', title: 'CI with GitHub Actions', icon: '🚀', track: 'delivery' },
-  { id: 'cicd-gitlab', title: 'Pipeline Design & GitLab CI', icon: '🦊', track: 'delivery' },
-  { id: 'deploy-strategies', title: 'Deployment Strategies', icon: '🐤', track: 'delivery' },
-  { id: 'gitops', title: 'GitOps with Argo CD', icon: '🐙', track: 'delivery' },
-  { id: 'cloud-aws', title: 'AWS Fundamentals', icon: '☁️', track: 'cloud' },
-  { id: 'cloud-iac', title: 'Terraform Basics', icon: '🧱', track: 'cloud' },
-  { id: 'iac-patterns', title: 'Terraform Patterns & State', icon: '🗂️', track: 'cloud' },
-  { id: 'config-mgmt', title: 'Ansible', icon: '📜', track: 'cloud' },
-  { id: 'observability', title: 'Observability', icon: '📊', track: 'operations' },
-  { id: 'security', title: 'Security', icon: '🛡️', track: 'operations' },
-  { id: 'incident-response', title: 'Incident Response', icon: '🚨', track: 'operations' },
-];
-
 /** Lessons grouped the way the skill tree shows them (by branch order, then file order). */
 export function lessonsInTreeOrder(all: Lesson[]): Lesson[] {
-  const rank = (l: Lesson) => BRANCHES.findIndex((b) => b.id === l.branch);
+  const rank = (l: Lesson) => findRoadmap(l.roadmap).branches.findIndex((b) => b.id === l.branch);
   return all.map((l, i) => ({ l, i })).sort((a, b) => rank(a.l) - rank(b.l) || a.i - b.i).map((x) => x.l);
 }
 
@@ -339,16 +286,17 @@ export interface LessonNode {
 }
 
 export interface BranchNode {
-  id: BranchId;
+  id: string;
   title: string;
   icon: string;
-  track: TrackId;
+  track: string;
   status: NodeStatus;
   lessons: LessonNode[];
 }
 
-export function skillTree(p: ProgressState, all: Lesson[]): BranchNode[] {
-  return BRANCHES.map((b) => {
+/** The branches of a roadmap with their lessons and status. `all` is that roadmap's lessons. */
+export function skillTree(p: ProgressState, all: Lesson[], roadmap: Roadmap = findRoadmap(all[0]?.roadmap)): BranchNode[] {
+  return roadmap.branches.map((b) => {
     const lessons: LessonNode[] = all
       .filter((l) => l.branch === b.id)
       .map((lesson) => {

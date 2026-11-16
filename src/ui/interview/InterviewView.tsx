@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { lessons } from '../../content';
 import type { BadgeDef } from '../../game/badges';
 import {
   formatClock,
@@ -14,13 +13,14 @@ import { MissionSession } from '../../game/session';
 import type { Mission } from '../../game/types';
 import { Markdown } from '../Markdown';
 import { navigate } from '../router';
-import { actions, useProgress } from '../state';
+import { actions, useProgress, useRoadmap } from '../state';
 import { TerminalPane } from '../terminal/TerminalPane';
 
 type Phase = { kind: 'intro' } | { kind: 'running'; questions: Mission[]; index: number; solved: boolean[]; startedAt: number } | { kind: 'done'; result: InterviewResult; badges: BadgeDef[] };
 
 export function InterviewView() {
   const progress = useProgress();
+  const { lessons } = useRoadmap();
   const pool = interviewPool(progress, lessons);
   const [phase, setPhase] = useState<Phase>({ kind: 'intro' });
 

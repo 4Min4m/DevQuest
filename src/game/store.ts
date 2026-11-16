@@ -5,6 +5,8 @@ import { claimDaily, ensureDaily } from './daily';
 import { InterviewResult, recordInterview } from './interview';
 import * as P from './progress';
 import * as R from './review';
+import { DEFAULT_ROADMAP, RoadmapId } from './roadmaps';
+import { emptyProfiles, exportSave, importSave, readSave, SAVE_VERSION, SaveState } from './saves';
 import type { SessionStats } from './session';
 import type { Lesson, Mission } from './types';
 
@@ -20,7 +22,14 @@ export type MissionReward = P.Reward & Extras;
 export type ReviewReward = R.ReviewReward & Extras;
 
 export interface ProgressStore {
+  /** The roadmap being played. */
+  active: RoadmapId;
+  /** Progress of every roadmap. */
+  profiles: Record<RoadmapId, P.ProgressState>;
+  /** Progress of the active roadmap (always `profiles[active]`). */
   progress: P.ProgressState;
+  /** Switch roadmap: XP, streak, hearts and badges are kept per roadmap. */
+  setRoadmap(id: RoadmapId): void;
   completeMission(mission: Mission, stats: SessionStats, now?: Date): MissionReward;
   /** A recall challenge was solved. */
   completeReview(mission: Mission, stats: SessionStats, now?: Date): ReviewReward;
@@ -37,8 +46,9 @@ export interface ProgressStore {
   loseHeart(lessonId: string): number;
   refillHearts(lessonId: string): void;
   exportJson(): string;
-  /** Replace progress with an exported file. Throws a readable error on invalid input. */
+  /** Load an exported file (older single-roadmap files become the DevOps profile). Throws a readable error on invalid input. */
   importJson(json: string): void;
+  /** Start the active roadmap over (other roadmaps keep their progress). */
   reset(): void;
 }
 
@@ -65,13 +75,18 @@ function browserStorage(): StateStorage {
 }
 
 /**
- * Create the progress store. `lessons` is the course catalog (needed for badges and the
- * daily mission); tests pass their own catalog and storage.
+ * Create the progress store. `catalog` is every lesson of every roadmap (needed for badges and
+ * the daily mission); tests pass their own catalog and storage.
  */
-export function createProgressStore(storage: StateStorage = browserStorage(), lessons: Lesson[] = []): StoreApi<ProgressStore> {
+export function createProgressStore(storage: StateStorage = browserStorage(), catalog: Lesson[] = []): StoreApi<ProgressStore> {
   return createStore<ProgressStore>()(
     persist(
       (set, get) => {
+        /** Store the active roadmap's progress. */
+        const commit = (progress: P.ProgressState) => set((s) => ({ progress, profiles: { ...s.profiles, [s.active]: progress } }));
+        const load = (save: SaveState) => set({ active: save.active, profiles: save.profiles, progress: save.profiles[save.active] });
+        /** The active roadmap's lessons. */
+        const lessonsNow = () => catalog.filter((l) => (l.roadmap ?? DEFAULT_ROADMAP) === get().active);
         /** Daily bonus + badges, applied after any completion. */
         const extras = (p: P.ProgressState, missionId: string | null, now: Date): { progress: P.ProgressState } & Extras => {
           let progress = p;
@@ -81,25 +96,30 @@ export function createProgressStore(storage: StateStorage = browserStorage(), le
             progress = d.progress;
             dailyBonus = d.bonus;
           }
-          const b = awardBadges(progress, lessons, now);
+          const b = awardBadges(progress, lessonsNow(), now);
           return { progress: b.progress, dailyBonus, badges: b.earned };
         };
         return {
+          active: DEFAULT_ROADMAP,
+          profiles: emptyProfiles(),
           progress: P.initialProgress(),
+          setRoadmap(id) {
+            if (id !== get().active) set((s) => ({ active: id, progress: s.profiles[id] ?? P.initialProgress() }));
+          },
           completeMission(mission, stats, now = new Date()) {
             const r = P.completeMission(get().progress, mission, stats, now);
             const x = extras(r.progress, mission.id, now);
-            set({ progress: x.progress });
+            commit(x.progress);
             return { ...r.reward, dailyBonus: x.dailyBonus, badges: x.badges };
           },
           completeReview(mission, stats, now = new Date()) {
             const r = R.completeReview(get().progress, mission, stats, now);
             const x = extras(r.progress, mission.id, now);
-            set({ progress: x.progress });
+            commit(x.progress);
             return { ...r.reward, dailyBonus: x.dailyBonus, badges: x.badges };
           },
           failReview(missionId, now = new Date()) {
-            set({ progress: R.failReview(get().progress, missionId, now) });
+            commit(R.failReview(get().progress, missionId, now));
           },
           finishLesson(lesson, now = new Date()) {
             let p = get().progress;
@@ -109,49 +129,50 @@ export function createProgressStore(storage: StateStorage = browserStorage(), le
             }
             p = P.refillHearts(p, lesson.id);
             const x = extras(p, null, now);
-            set({ progress: x.progress });
+            commit(x.progress);
             return x.badges;
           },
           ensureDaily(now = new Date()) {
             const p = get().progress;
+            const lessons = lessonsNow();
             const next = awardBadges(ensureDaily(p, lessons, now), lessons, now).progress;
-            if (next !== p) set({ progress: next });
+            if (next !== p) commit(next);
           },
           recordInterview(result, now = new Date()) {
             const x = extras(recordInterview(get().progress, result), null, now);
-            set({ progress: x.progress });
+            commit(x.progress);
             return x.badges;
           },
           loseHeart(lessonId) {
             const progress = P.loseHeart(get().progress, lessonId);
-            set({ progress });
+            commit(progress);
             return P.heartsLeft(progress, lessonId);
           },
           refillHearts(lessonId) {
-            set({ progress: P.refillHearts(get().progress, lessonId) });
+            commit(P.refillHearts(get().progress, lessonId));
           },
-          exportJson: () => P.exportProgress(get().progress),
+          exportJson: () => exportSave({ active: get().active, profiles: get().profiles }),
           importJson(json) {
-            set({ progress: P.importProgress(json) });
+            load(importSave(json, { active: get().active, profiles: get().profiles }));
           },
           reset() {
-            set({ progress: P.initialProgress() });
+            commit(P.initialProgress());
           },
         };
       },
       {
         name: STORAGE_KEY,
-        version: P.PROGRESS_VERSION,
+        version: SAVE_VERSION,
         storage: createJSONStorage(() => storage),
-        partialize: (s) => ({ progress: s.progress }),
-        // Older saves are upgraded by importProgress (inside merge).
+        partialize: (s) => ({ active: s.active, roadmaps: s.profiles }),
+        // Older saves are upgraded by readSave (inside merge).
         migrate: (persisted) => persisted as ProgressStore,
         // Corrupt or foreign data must never brick the app: fall back to a fresh start.
         merge: (persisted, current) => {
           try {
-            const p = (persisted as { progress?: unknown })?.progress;
-            if (!p) return current;
-            return { ...current, progress: P.importProgress(JSON.stringify({ app: 'devops-quest', ...(p as object) })) };
+            if (!persisted) return current;
+            const save = readSave(persisted);
+            return { ...current, active: save.active, profiles: save.profiles, progress: save.profiles[save.active] };
           } catch {
             return current;
           }

@@ -1,10 +1,12 @@
 import { activeStreak, levelInfo } from '../game/progress';
 import { navigate, Route } from './router';
-import { useProgress } from './state';
+import { isRoadmapId, ROADMAPS } from '../game/roadmaps';
+import { actions, useProgress, useRoadmap } from './state';
 
 export function Header({ route }: { route: Route }) {
   const xp = useProgress((p) => p.xp);
   const streak = useProgress((p) => activeStreak(p.streak, new Date()));
+  const { roadmap } = useRoadmap();
   const lvl = levelInfo(xp);
   const pct = Math.round((lvl.intoLevel / lvl.levelSize) * 100);
   return (
@@ -12,6 +14,22 @@ export function Header({ route }: { route: Route }) {
       <button className="logo" onClick={() => navigate({ view: 'tree' })}>
         ⚙ DevOps Quest
       </button>
+      <select
+        className="roadmap-select"
+        aria-label="Roadmap"
+        value={roadmap.id}
+        onChange={(e) => {
+          if (!isRoadmapId(e.target.value)) return;
+          actions().setRoadmap(e.target.value);
+          navigate({ view: 'tree' });
+        }}
+      >
+        {ROADMAPS.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.icon} {r.title}
+          </option>
+        ))}
+      </select>
       <nav className="main-nav">
         <button className={route.view === 'tree' ? 'active' : ''} onClick={() => navigate({ view: 'tree' })}>
           Skill tree

@@ -41,9 +41,9 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
    - `src/sim/index.ts` registers every command (`createShell`).
 2. `src/game/` — mission engine: `initialState.ts` (builds a `SimState` from a compact spec),
    `validators.ts` + `*Checks.ts` (declarative checks), `session.ts` (MissionSession: auto-validates
-   after each command; explicit Check), `progress.ts` (XP, levels, hearts, streaks, unlocking, TRACKS
-   and BRANCHES of the skill tree), badges, daily mission, spaced review, Interview Mode, store.
-3. `src/content/lessons/*.yaml` — **all content** (never hardcode lessons in components). `schema.ts`
+   after each command; explicit Check), `roadmaps.ts` (roadmap → tracks → branches), `progress.ts` (XP, levels, hearts, streaks,
+   unlocking, skill tree), `saves.ts` + `store.ts` (one progress profile per roadmap), badges, daily mission, spaced review, Interview Mode, store.
+3. `src/content/<roadmap>/*.yaml` — **all content** (never hardcode lessons in components). `schema.ts`
    validates; `content.test.ts` checks the catalog and runs every reference solution.
 4. `src/ui/` — skill tree, lesson/mission pane, quiz runner, terminal pane + nano editor, sandbox,
    interview, profile. Hash router (works on any static host).
@@ -58,8 +58,11 @@ Rules enforced by tests: every mission starts unsolved; the reference solution p
 solution lines print nothing on stderr (notes are fine; end a line with `|| true` when it is meant to
 fail); solution lines containing `": "` must be quoted; hands-on lessons have exactly one prerequisite
 that appears earlier in file order; theory-only lessons have none. `initialState` fields and every
-check type are documented in `src/game/types.ts`. Adding a branch = `BRANCHES` in `progress.ts` +
-`BranchId` in `types.ts` + the list in `schema.ts` + the expected list/counts in `content.test.ts`.
+check type are documented in `src/game/types.ts`. Roadmaps, tracks and branches are data in
+`src/game/roadmaps.ts`: adding a branch = one entry there (+ the expected list/counts in
+`content.test.ts`); a lesson's roadmap is its folder under `src/content/`. Lesson and mission ids are
+unique across roadmaps. Progress is saved per roadmap (`src/game/saves.ts`, save format version 3;
+v1/v2 saves and export files are migrated into the DevOps profile).
 Fake secrets used by missions are assembled in `src/content/index.ts` (`FAKE_SECRETS`, placeholders like
 `__LEAKED_AWS_KEY_ID__`) so GitHub push protection doesn't flag the repo — never write realistic keys
 literally in the repository.
