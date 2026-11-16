@@ -20,6 +20,28 @@ export interface MissionRecord {
   onPar: boolean;
 }
 
+/** What went wrong on a mission, added up over every attempt that finished: the input of the recommendations. */
+export interface Struggle {
+  hints: number;
+  failedChecks: number;
+  /** Broken guards (each cost a heart). */
+  mistakes: number;
+  failedReviews: number;
+  /** Recall challenges solved without a wrong check: they wear a struggle down. */
+  cleanReviews: number;
+}
+
+export const noStruggle = (): Struggle => ({ hints: 0, failedChecks: 0, mistakes: 0, failedReviews: 0, cleanReviews: 0 });
+
+/** Add to a mission's struggle record (creating it when something actually went wrong or right). */
+export function addStruggle(p: ProgressState, missionId: string, delta: Partial<Struggle>): ProgressState {
+  if (!Object.values(delta).some((v) => v)) return p;
+  const prev = p.struggles[missionId] ?? noStruggle();
+  const next = { ...prev };
+  for (const k of Object.keys(delta) as (keyof Struggle)[]) next[k] = prev[k] + (delta[k] ?? 0);
+  return { ...p, struggles: { ...p.struggles, [missionId]: next } };
+}
+
 export interface StreakState {
   current: number;
   best: number;
@@ -66,6 +88,8 @@ export interface ProgressState {
   interviews: InterviewStats;
   /** Lessons finished without losing a heart. */
   perfectLessons: string[];
+  /** Per mission: hints, failed checks and mistakes so far (see `recommend.ts`). */
+  struggles: Record<string, Struggle>;
 }
 
 export function initialProgress(): ProgressState {
@@ -80,6 +104,7 @@ export function initialProgress(): ProgressState {
     daily: { pick: null, lastClaimed: null, count: 0 },
     interviews: { attempts: 0, passed: 0, bestMs: null },
     perfectLessons: [],
+    struggles: {},
   };
 }
 
@@ -222,7 +247,7 @@ export function completeMission(
     reviews: prev || p.reviews[mission.id] ? p.reviews : { ...p.reviews, [mission.id]: { reps: 0, due: addDays(dayKey(now), 1), done: 0 } },
   };
   return {
-    progress,
+    progress: addStruggle(progress, mission.id, { hints: stats.hintsUsed, failedChecks: stats.failedChecks, mistakes: stats.mistakes }),
     reward: {
       breakdown,
       awarded,
@@ -385,7 +410,16 @@ function migrateV1(p: ProgressState): ProgressState {
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function readV2Fields(data: Record<string, unknown>): Pick<ProgressState, 'badges' | 'reviews' | 'daily' | 'interviews' | 'perfectLessons'> {
+function readV2Fields(data: Record<string, unknown>): Pick<ProgressState, 'badges' | 'reviews' | 'daily' | 'interviews' | 'perfectLessons' | 'struggles'> {
+  const struggles: Record<string, Struggle> = {};
+  if (isObj(data.struggles)) {
+    for (const [k, v] of Object.entries(data.struggles)) {
+      if (!isObj(v)) continue;
+      const s = noStruggle();
+      for (const f of Object.keys(s) as (keyof Struggle)[]) if (isNum(v[f])) s[f] = v[f] as number;
+      struggles[k] = s;
+    }
+  }
   const badges: Record<string, string> = {};
   if (isObj(data.badges)) for (const [k, v] of Object.entries(data.badges)) if (typeof v === 'string') badges[k] = v;
   const reviews: Record<string, ReviewState> = {};
@@ -412,5 +446,6 @@ function readV2Fields(data: Record<string, unknown>): Pick<ProgressState, 'badge
       bestMs: isNum(iv.bestMs) ? iv.bestMs : null,
     },
     perfectLessons: Array.isArray(data.perfectLessons) ? data.perfectLessons.filter((x): x is string => typeof x === 'string') : [],
+    struggles,
   };
 }

@@ -2,7 +2,8 @@
  * Spaced review: finished missions come back as "recall challenges" on a
  * growing schedule (1, 3, 7, 14, 30, 60 days). Failing a recall starts over.
  */
-import { addDays, dayKey, daysBetween, ProgressState, touchStreak } from './progress';
+import { addDays, addStruggle, dayKey, daysBetween, ProgressState, touchStreak } from './progress';
+import { struggleScore } from './recommend';
 import type { SessionStats } from './session';
 import type { Mission } from './types';
 
@@ -22,7 +23,8 @@ export function reviewsDue(p: ProgressState, now: Date): DueReview[] {
   return Object.entries(p.reviews)
     .filter(([id, r]) => id in p.missions && r.due <= today)
     .map(([missionId, r]) => ({ missionId, due: r.due, overdue: daysBetween(r.due, today) }))
-    .sort((a, b) => b.overdue - a.overdue || (a.missionId < b.missionId ? -1 : 1));
+    // The missions the learner struggled with come first, then the most overdue.
+    .sort((a, b) => struggleScore(p.struggles[b.missionId]) - struggleScore(p.struggles[a.missionId]) || b.overdue - a.overdue || (a.missionId < b.missionId ? -1 : 1));
 }
 
 export interface ReviewReward {
@@ -35,21 +37,23 @@ export interface ReviewReward {
 export function completeReview(p: ProgressState, mission: Mission, stats: SessionStats, now: Date): { progress: ProgressState; reward: ReviewReward } {
   const today = dayKey(now);
   const prev = p.reviews[mission.id] ?? { reps: 0, due: today, done: 0 };
-  const reps = Math.min(prev.reps + 1, REVIEW_INTERVALS.length - 1);
-  const nextInDays = REVIEW_INTERVALS[reps];
-  // A clean recall (no wrong checks, no mistakes) earns the full review reward.
+  // A clean recall (no wrong checks, no mistakes) earns the full review reward and a longer interval;
+  // a shaky one comes back after the same interval again.
   const clean = stats.failedChecks === 0 && stats.mistakes === 0;
+  const reps = clean ? Math.min(prev.reps + 1, REVIEW_INTERVALS.length - 1) : prev.reps;
+  const nextInDays = REVIEW_INTERVALS[reps];
   const awarded = Math.max(1, Math.round(mission.xp * REVIEW_SHARE * (clean ? 1 : 0.5)));
   const record = p.missions[mission.id];
   const streak = touchStreak(p.streak, now);
+  const next: ProgressState = {
+    ...p,
+    xp: p.xp + awarded,
+    streak,
+    missions: record ? { ...p.missions, [mission.id]: { ...record, completions: record.completions + 1 } } : p.missions,
+    reviews: { ...p.reviews, [mission.id]: { reps, due: addDays(today, nextInDays), done: prev.done + 1 } },
+  };
   return {
-    progress: {
-      ...p,
-      xp: p.xp + awarded,
-      streak,
-      missions: record ? { ...p.missions, [mission.id]: { ...record, completions: record.completions + 1 } } : p.missions,
-      reviews: { ...p.reviews, [mission.id]: { reps, due: addDays(today, nextInDays), done: prev.done + 1 } },
-    },
+    progress: addStruggle(next, mission.id, clean ? { cleanReviews: 1 } : { failedChecks: stats.failedChecks, mistakes: stats.mistakes }),
     reward: { awarded, nextInDays, streak: streak.current },
   };
 }
@@ -57,7 +61,7 @@ export function completeReview(p: ProgressState, mission: Mission, stats: Sessio
 /** A failed recall: the mission comes back tomorrow and the interval starts over. */
 export function failReview(p: ProgressState, missionId: string, now: Date): ProgressState {
   const prev = p.reviews[missionId] ?? { reps: 0, due: dayKey(now), done: 0 };
-  return { ...p, reviews: { ...p.reviews, [missionId]: { ...prev, reps: 0, due: addDays(dayKey(now), 1) } } };
+  return addStruggle({ ...p, reviews: { ...p.reviews, [missionId]: { ...prev, reps: 0, due: addDays(dayKey(now), 1) } } }, missionId, { failedReviews: 1 });
 }
 
 export function totalReviews(p: ProgressState): number {

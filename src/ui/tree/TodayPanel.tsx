@@ -3,6 +3,7 @@ import type { LessonMeta } from '../../game/types';
 import { DAILY_BONUS, dailyClaimedToday } from '../../game/daily';
 import { INTERVIEW_QUESTIONS, interviewPool } from '../../game/interview';
 import { isMissionDone } from '../../game/progress';
+import { recommend } from '../../game/recommend';
 import { reviewsDue } from '../../game/review';
 import { navigate } from '../router';
 import { actions, useProgress, useRoadmap } from '../state';
@@ -26,6 +27,7 @@ export function TodayPanel() {
   const claimed = dailyClaimedToday(progress, now);
   const due = reviewsDue(progress, now).map((d) => ({ ...d, found: findMission(lessons, d.missionId) })).filter((d) => d.found);
   const pool = interviewPool(progress, lessons);
+  const focus = recommend(progress, lessons);
 
   const openDaily = () => {
     if (!daily || !pick) return;
@@ -87,6 +89,22 @@ export function TodayPanel() {
           {pool.length < INTERVIEW_QUESTIONS ? `Unlocks after ${INTERVIEW_QUESTIONS} missions` : 'Start an interview'}
         </button>
       </div>
+      {focus.length > 0 && (
+        <div className="today-card focus">
+          <div className="today-label">🎯 Practise again</div>
+          <div className="muted">Picked from your own hints, failed checks and lost hearts.</div>
+          <ul className="due-list">
+            {focus.map((f) => (
+              <li key={f.missionId}>
+                <button onClick={() => navigate({ view: 'review', missionId: f.missionId })}>
+                  {f.missionTitle}
+                  <span className="muted"> · {f.reason}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

@@ -2,12 +2,15 @@ import { useRef, useState } from 'react';
 import { BADGES } from '../../game/badges';
 import { formatClock } from '../../game/interview';
 import { activeStreak, dayKey, levelInfo } from '../../game/progress';
+import { weakAreas } from '../../game/recommend';
 import { totalReviews } from '../../game/review';
 import { actions, useProgress, useRoadmap } from '../state';
 
 export function Profile() {
   const progress = useProgress();
   const { roadmap, lessons } = useRoadmap();
+  const weak = weakAreas(progress, lessons).slice(0, 5);
+  const branchTitle = (id: string) => roadmap.branches.find((b) => b.id === id)?.title ?? id;
   const badges = BADGES.filter((b) => !b.roadmap || b.roadmap === roadmap.id);
   const fileInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -101,6 +104,39 @@ export function Profile() {
             );
           })}
         </ul>
+      </section>
+
+      <section>
+        <h2 className="section-title">Where to practise</h2>
+        {weak.length ? (
+          <table className="weak-table">
+            <thead>
+              <tr>
+                <th>Branch</th>
+                <th>Missions</th>
+                <th>Hints</th>
+                <th>Failed checks</th>
+                <th>Lost hearts</th>
+                <th>Failed recalls</th>
+              </tr>
+            </thead>
+            <tbody>
+              {weak.map((w) => (
+                <tr key={w.branch}>
+                  <td>{branchTitle(w.branch)}</td>
+                  <td>{w.missions}</td>
+                  <td>{w.totals.hints}</td>
+                  <td>{w.totals.failedChecks}</td>
+                  <td>{w.totals.mistakes}</td>
+                  <td>{w.totals.failedReviews}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="muted">Nothing stands out yet. Branches where you needed hints, failed checks or lost hearts will be listed here, weakest first.</p>
+        )}
+        <p className="muted">Clean recall challenges take a mission off this list. The skill tree's "Practise again" card links to the missions behind it.</p>
       </section>
 
       <section className="data-section">

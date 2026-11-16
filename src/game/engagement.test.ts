@@ -51,7 +51,9 @@ describe('spaced review', () => {
     p = r.progress;
     expect(p.reviews.a).toEqual({ reps: 1, due: '2026-11-07', done: 1 });
     r = completeReview(p, mission('a'), stats({ failedChecks: 1 }), day('2026-11-07'));
-    expect(r.reward).toMatchObject({ awarded: 3, nextInDays: 7 }); // half reward when not clean
+    // Not clean: half the reward, and the mission comes back after the same interval again.
+    expect(r.reward).toMatchObject({ awarded: 3, nextInDays: 3 });
+    expect(r.progress.reviews.a).toEqual({ reps: 1, due: '2026-11-10', done: 2 });
     p = failReview(r.progress, 'a', day('2026-11-14'));
     expect(p.reviews.a).toMatchObject({ reps: 0, due: '2026-11-15', done: 2 });
     expect(totalReviews(p)).toBe(2);

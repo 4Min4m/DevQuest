@@ -164,6 +164,12 @@ knowledge checks — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) 
   gateway → subnets → instances, plus buckets). They are recomputed from the simulated state after every
   command, in lessons, Interview Mode and the Sandbox.
 
+- **Recommendations (second roadmap, step 8):** every finished attempt records its hints, failed checks
+  and lost hearts per mission (locally, in the save). The skill tree shows a **Practise again** card with
+  the missions that gave the most trouble, the Profile lists the weakest branches, recall challenges for
+  those missions come first, and a shaky recall repeats its interval instead of lengthening it. Clean
+  recalls take a mission off the list.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

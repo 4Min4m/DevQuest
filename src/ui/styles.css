@@ -1559,3 +1559,29 @@ body {
   border-bottom: 1px solid var(--border);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- recommendations ---------- */
+
+.weak-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.weak-table th,
+.weak-table td {
+  text-align: right;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.weak-table th:first-child,
+.weak-table td:first-child {
+  text-align: left;
+}
+
+.weak-table th {
+  color: var(--muted);
+  font-weight: 500;
+}
