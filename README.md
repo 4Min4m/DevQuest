@@ -157,6 +157,13 @@ knowledge checks — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) 
   and a tabbed lesson screen below 1000 px (Lessons / Task / Terminal, one pane at a time; the reward
   brings you back to the task).
 
+- **Views (second roadmap, step 7):** a read-only panel above the terminal, shown when the machine has
+  something to draw: a **PromQL chart** (query box with suggestions, 15m/1h/6h, crosshair, legend, table)
+  and **topology diagrams** for Docker (ports → containers → networks and volumes), Kubernetes (per
+  namespace: ingresses → services → pods ← workloads, with health marks) and AWS (per VPC: internet →
+  gateway → subnets → instances, plus buckets). They are recomputed from the simulated state after every
+  command, in lessons, Interview Mode and the Sandbox.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

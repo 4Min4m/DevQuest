@@ -38,6 +38,8 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
      fixes show in metrics), PromQL engine, Prometheus rules/alerts/HTTP API, promtool, amtool, Loki +
      LogQL + logcli · `security/` X.509 + openssl + curl TLS verification, trivy (+ offline vulndb),
      gitleaks, ufw, sshd.
+   - **Views:** `views.ts` (registry + plain view models); each simulator has a `view.ts` builder
+     (docker, kube, aws topologies; obs PromQL chart) registered by its pack; `src/ui/views/` only draws.
    - **Packs:** `src/sim/core.ts` is the always-loaded core (`createShell`); `registry.ts` lists the packs
      (`git`, `docker`, `kube` = kubectl/Helm/Argo CD/CI, `cloud` = AWS/Terraform/Ansible, `ops` =
      observability/security), what they require and their command names; `packs/*.ts` register them.

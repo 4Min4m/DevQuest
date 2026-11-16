@@ -1317,3 +1317,245 @@ body {
   text-align: center;
   color: #9da7b3;
 }
+
+/* ---------- views above the terminal: PromQL chart and topology diagrams ---------- */
+
+.views {
+  flex: none;
+  margin-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.views.open {
+  flex: 0 1 auto;
+  max-height: 55%;
+}
+
+.views-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.views-bar button,
+.chart-controls button {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.views-bar button.active,
+.chart-controls button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.views-close {
+  margin-left: auto;
+}
+
+.views-body {
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  overflow: auto;
+  min-height: 0;
+}
+
+.topo-section {
+  margin: 0 0 12px;
+}
+
+.topo-section figcaption {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.topo-scroll {
+  overflow-x: auto;
+}
+
+.topo-col,
+.topo-kind,
+.topo-detail,
+.chart-tick {
+  fill: var(--muted);
+  font-size: 10px;
+}
+
+.topo-label {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.topo-node rect {
+  fill: #161b22;
+  stroke: var(--border);
+}
+
+.topo-edge {
+  fill: none;
+  stroke: #6e7681;
+  stroke-width: 1.5;
+}
+
+.topo-edge.dashed {
+  stroke-dasharray: 4 4;
+}
+
+/* Status palette (reserved: never used for chart series). */
+.topo-node.ok .topo-mark,
+.topo-key.ok span {
+  fill: #0ca30c;
+  color: #0ca30c;
+}
+
+.topo-node.warn .topo-mark,
+.topo-key.warn span {
+  fill: #fab219;
+  color: #fab219;
+}
+
+.topo-node.bad .topo-mark,
+.topo-key.bad span {
+  fill: #ec5b5b;
+  color: #ec5b5b;
+}
+
+.topo-node.bad rect {
+  stroke: #ec5b5b;
+}
+
+.topo-node.off .topo-mark,
+.topo-key.off span {
+  fill: var(--muted);
+  color: var(--muted);
+}
+
+.topo-node.off .topo-label {
+  fill: var(--muted);
+}
+
+.topo-mark {
+  font-size: 11px;
+}
+
+.topo-legend {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.chart-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.chart-controls input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #010409;
+  color: var(--text);
+  font: 13px ui-monospace, Menlo, Consolas, monospace;
+}
+
+.chart-ranges {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.chart-plot {
+  width: 100%;
+  height: auto;
+  max-height: 240px;
+  display: block;
+  touch-action: none;
+}
+
+.chart-grid {
+  stroke: #21262d;
+  stroke-width: 1;
+}
+
+.chart-cross {
+  stroke: #8b949e;
+  stroke-width: 1;
+}
+
+.chart-legend {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 2px 16px;
+  font-size: 12px;
+}
+
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.chart-legend .swatch {
+  flex: none;
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.chart-legend .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.chart-legend .value {
+  margin-left: auto;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-note {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+.chart-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.chart-table th,
+.chart-table td {
+  text-align: left;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}

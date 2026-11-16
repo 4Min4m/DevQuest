@@ -6,6 +6,7 @@ import { loadPacks, packsInText } from '../../game/packs';
 import { allCommands, isPackLoaded } from '../../sim/registry';
 import type { Shell } from '../../sim/shell/shell';
 import type { EditRequest, RunResult } from '../../sim/shell/types';
+import { ViewsPanel } from '../views/ViewsPanel';
 import { Editor } from './Editor';
 import { promptParts } from '../../sim/prompt';
 import { EXTRA_KEYS, withCtrl } from './extraKeys';
@@ -55,6 +56,8 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
   const input = useRef<(data: string) => void>(() => {});
   /** Ctrl on the extra-key bar is armed for the next key. */
   const [ctrl, setCtrl] = useState(false);
+  /** Counts executed commands and saved files: the views above the terminal follow it. */
+  const [tick, setTick] = useState(0);
   const ctrlArmed = useRef(false);
 
   useEffect(() => {
@@ -96,6 +99,7 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
       const extra = callbacks.current.onCommand?.(line, result);
       if (extra) term.write(toTerminal(extra));
       if (result.edit) setEdit(result.edit);
+      setTick((t) => t + 1);
       term.write(editor.render(true));
     };
 
@@ -153,6 +157,7 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
 
   return (
     <div className="terminal-wrap">
+      <ViewsPanel state={shell.state} tick={tick} />
       <div ref={host} className="terminal-host" />
       {!edit && (
         <div className="extra-keys" role="toolbar" aria-label="Extra keys">
@@ -182,6 +187,7 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
           request={edit}
           onSaved={() => {
             const extra = callbacks.current.onFileSaved?.();
+            setTick((t) => t + 1);
             const l = live.current;
             if (extra && l) l.term.write('\r\x1b[J' + toTerminal(extra) + l.editor.render(true));
           }}

@@ -206,6 +206,13 @@ containers, Kubernetes objects, Git, CI runs, AWS resources, Terraform state, Pr
 certificates, firewall reachability…). `npm test` verifies that each mission starts unsolved, that its
 reference solution solves it within par, and that the solution prints no errors.
 
+### Views above the terminal
+
+When there is something to look at, a **Views** bar appears above the terminal: 🐳 Docker, ☸ Kubernetes and
+☁ AWS draw what exists right now (boxes are marked ● healthy, ▲ starting, ✕ failing, ○ stopped; hover for
+details), and 📈 Chart plots a PromQL query in missions that have Prometheus. The views are read-only and
+refresh after each command.
+
 ### On a phone
 
 Below 1000 px the lesson screen shows one pane at a time: use the **Lessons / Task / Terminal** tabs. Under
