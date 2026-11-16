@@ -13,6 +13,8 @@ export type EditorEvent =
 export interface LineEditorOptions {
   prompt: () => string;
   complete?: (line: string, cursor: number) => Completion;
+  /** True when the text typed so far is unfinished (open quote, here-document): Enter then continues on a `> ` line. */
+  needsMore?: (text: string) => boolean;
   /** Terminal width; when given, long lines that wrap onto several rows are redrawn correctly. */
   cols?: () => number;
 }
@@ -45,7 +47,15 @@ export class LineEditor {
   private historyPos = 0;
   private draft = '';
 
+  /** Earlier lines of a command that continues over several lines. */
+  private pending: string[] = [];
+
   constructor(private readonly opts: LineEditorOptions) {}
+
+  /** The prompt of the line being edited: the shell's, or `> ` on a continuation line. */
+  private prompt(): string {
+    return this.pending.length ? '> ' : this.opts.prompt();
+  }
 
   /** Row of the cursor inside the (possibly wrapped) input line, as last drawn. */
   private row = 0;
@@ -57,7 +67,7 @@ export class LineEditor {
   render(fresh = false): string {
     if (fresh) this.row = 0;
     const cols = this.opts.cols?.() ?? 0;
-    const prompt = this.opts.prompt();
+    const prompt = this.prompt();
     if (!cols) {
       const back = this.buffer.length - this.cursor;
       return '\r\x1b[2K' + prompt + this.buffer + (back > 0 ? `\x1b[${back}D` : '');
@@ -81,7 +91,7 @@ export class LineEditor {
     const cols = this.opts.cols?.() ?? 0;
     let down = '';
     if (cols) {
-      const endRow = Math.floor((visibleLength(this.opts.prompt()) + this.buffer.length) / cols);
+      const endRow = Math.floor((visibleLength(this.prompt()) + this.buffer.length) / cols);
       if (endRow > this.row) down = `\x1b[${endRow - this.row}B`;
     }
     this.row = 0;
@@ -107,12 +117,20 @@ export class LineEditor {
         case '\n': {
           if (c === '\n' && data[i - 2] === '\r') break; // CRLF paste
           const line = this.buffer;
+          const full = [...this.pending, line].join('\n');
           events.push({ type: 'write', data: this.leaveLine() });
-          if (line.trim() && this.history[this.history.length - 1] !== line) this.history.push(line);
-          this.historyPos = this.history.length;
           this.buffer = '';
           this.cursor = 0;
-          events.push({ type: 'submit', line });
+          if (this.opts.needsMore?.(full)) {
+            this.pending.push(line);
+            redraw();
+            break;
+          }
+          // Only one-line commands go into the recall history: the editor edits a single line.
+          if (!this.pending.length && line.trim() && this.history[this.history.length - 1] !== line) this.history.push(line);
+          this.pending = [];
+          this.historyPos = this.history.length;
+          events.push({ type: 'submit', line: full });
           break;
         }
         case '\x7f':
@@ -125,6 +143,7 @@ export class LineEditor {
           break;
         case '\x03': // Ctrl+C
           events.push({ type: 'write', data: '^C' + this.leaveLine() });
+          this.pending = [];
           this.buffer = '';
           this.cursor = 0;
           this.historyPos = this.history.length;

@@ -4,12 +4,12 @@ import { isVfsError } from '../vfs/types';
 import { spaceGuard } from '../disk';
 import { Vfs } from '../vfs/vfs';
 import { wordText } from './ast';
-import type { Pipeline, Redirect, SimpleCommand, Word } from './ast';
+import type { Pipeline, Redirect, Script, SimpleCommand, Word } from './ast';
 import { complete, Completion } from './complete';
-import { ExpandContext, expandWord } from './expand';
+import { ExpandContext, ExpansionError, expandWord } from './expand';
 import type { GlobFs } from './glob';
 import { homeOf, identityOf } from './identity';
-import { parse, ParseError } from './parser';
+import { needsMoreInput, parse, ParseError } from './parser';
 import type { CommandContext, CommandDef, EditRequest, OutputChunk, RunResult, ShellApi, Stream } from './types';
 
 /** Where a file descriptor's bytes end up. */
@@ -27,6 +27,9 @@ const NOT_SIMULATED = new Set([
   'tcpdump', 'strace', 'iostat', 'iotop', 'mpstat', 'pidstat', 'perf', 'iftop', 'nethogs', 'mtr',
   'iptables', 'nft', 'lsblk', 'mount', 'ncdu', 'watch', 'nc', 'telnet', 'dmesg',
 ]);
+
+/** Shell keywords that are not simulated yet. */
+const KEYWORDS = new Set(['for', 'while', 'until', 'do', 'done', 'if', 'then', 'elif', 'else', 'fi', 'case', 'esac', 'function', 'select', '[[', '{', '}']);
 
 /** Commands that don't exist inside containers. */
 const HOST_ONLY = new Set(['docker', 'git', 'kubectl', 'helm', 'gh', 'glab', 'argocd']);
@@ -89,6 +92,11 @@ export class Shell {
     });
   }
 
+  /** True when `text` is unfinished (open quote, here-document...) and the terminal should read another line. */
+  needsMore(text: string): boolean {
+    return this.nested ? this.nested.shell.needsMore(text) : needsMoreInput(text);
+  }
+
   /** Standard input for the current line (e.g. what `echo x | sudo tee f` hands to the inner shell). */
   private lineStdin = '';
 
@@ -115,12 +123,38 @@ export class Shell {
       throw e;
     }
 
+    for (const w of script.warnings ?? []) this.emit('stderr', w + '\n');
+    this.runScript(script);
+    return this.result();
+  }
+
+  private runScript(script: Script): void {
+    const state = this.state;
     for (const item of script.items) {
       if (item.op === '&&' && state.lastExit !== 0) continue;
       if (item.op === '||' && state.lastExit === 0) continue;
       state.lastExit = this.runPipeline(item.pipeline);
     }
-    return this.result();
+  }
+
+  /** Output buffers of the command substitutions being evaluated (innermost last). */
+  private captures: string[] = [];
+  /** Exit status of the last command substitution of the command being expanded (`x=$(false)` fails). */
+  private subExit: number | null = null;
+
+  /** `$(...)`: run in a subshell (its variables and cwd don't leak out) and return what it printed. */
+  private substitute(script: Script): string {
+    const state = this.state;
+    const saved = { vars: { ...state.vars }, exported: [...state.exported], cwd: state.cwd, lastExit: state.lastExit };
+    this.captures.push('');
+    try {
+      this.runScript(script);
+      return this.captures[this.captures.length - 1];
+    } finally {
+      this.captures.pop();
+      this.subExit = state.lastExit;
+      Object.assign(state, saved);
+    }
   }
 
   private runNested(line: string): RunResult {
@@ -148,6 +182,10 @@ export class Shell {
 
   private emit(stream: Stream, text: string, note = false): void {
     if (!text) return;
+    if (stream === 'stdout' && this.captures.length) {
+      this.captures[this.captures.length - 1] += text;
+      return;
+    }
     const last = this.output[this.output.length - 1];
     if (last && last.stream === stream && !!last.note === note) last.text += text;
     else this.output.push(note ? { stream, text, note } : { stream, text });
@@ -185,7 +223,16 @@ export class Shell {
       },
       exists: (abs) => vfs.exists(abs),
     };
-    return { getVar: this.getVar, home: homeOf(this.state), cwd: this.state.cwd, fs };
+    return {
+      getVar: this.getVar,
+      home: homeOf(this.state),
+      cwd: this.state.cwd,
+      fs,
+      setVar: (name, value) => {
+        this.state.vars[name] = value;
+      },
+      runSub: (script) => this.substitute(script),
+    };
   }
 
   private runPipeline(pipeline: Pipeline): number {
@@ -201,10 +248,21 @@ export class Shell {
   }
 
   private runSimple(cmd: SimpleCommand, stdin: string, isLast: boolean): { code: number; piped: string } {
+    try {
+      return this.execSimple(cmd, stdin, isLast);
+    } catch (e) {
+      if (!(e instanceof ExpansionError)) throw e;
+      this.emit('stderr', e.message + '\n');
+      return { code: 1, piped: '' };
+    }
+  }
+
+  private execSimple(cmd: SimpleCommand, stdin: string, isLast: boolean): { code: number; piped: string } {
     const state = this.state;
     const vfs = this.vfs();
     const ectx = this.expandCtx(vfs);
 
+    this.subExit = null;
     const argv = cmd.words.flatMap((w) => expandWord(w, ectx));
     const assignments = cmd.assignments.map((a) => ({
       name: a.name,
@@ -246,7 +304,7 @@ export class Shell {
 
     if (argv.length === 0) {
       for (const a of assignments) state.vars[a.name] = a.value;
-      return { code: 0, piped };
+      return { code: this.subExit ?? 0, piped };
     }
 
     const name = argv[0];
@@ -275,7 +333,7 @@ export class Shell {
         name,
         args: argv.slice(1),
         stdin,
-        stdoutIsTTY: sinks[1].kind === 'terminal',
+        stdoutIsTTY: sinks[1].kind === 'terminal' && !this.captures.length,
         env,
         state,
         vfs,
@@ -321,6 +379,10 @@ export class Shell {
         return 127;
       }
     }
+    if (KEYWORDS.has(name)) {
+      err(`devquest: shell control flow ('${name}') is not supported in this simulator yet\n`);
+      return 2;
+    }
     if (NOT_SIMULATED.has(name)) {
       err(`devquest: '${name}' is a real command, but it is not available in this simulator yet\n`);
       return 127;
@@ -340,6 +402,11 @@ export class Shell {
     setStdin: (s: string) => void,
   ): number | null {
     for (const r of redirects) {
+      if (r.op === '<<' || r.op === '<<<') {
+        const text = expandWord(r.target, ectx, { split: false, glob: false }).join(' ');
+        setStdin(r.op === '<<' ? text : text + '\n');
+        continue;
+      }
       const target = this.redirectTarget(r.target, ectx);
       if (target === null) {
         this.emit('stderr', `bash: ${wordText(r.target)}: ambiguous redirect\n`);

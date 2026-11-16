@@ -66,6 +66,7 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
     const editor = new LineEditor({
       prompt: () => promptFor(shell),
       complete: (line, cursor) => shell.complete(line, cursor),
+      needsMore: (text) => shell.needsMore(text),
       cols: () => term.cols,
     });
     if (banner) term.write(toTerminal(banner));

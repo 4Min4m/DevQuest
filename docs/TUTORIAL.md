@@ -208,8 +208,10 @@ reference solution solves it within par, and that the solution prints no errors.
 
 ## 11. Known limits
 
-- The shell has no `$(...)` command substitution, here-documents or loops — use pipes, files and
-  `printf` / `echo` instead.
+- The shell supports command substitution (`$(...)` and backticks), arithmetic (`$((n + 1))`),
+  here-documents (`cat > file <<EOF`, `<<-EOF`, `<<'EOF'`), here-strings (`<<<`) and commands that
+  continue over several lines (the terminal shows a `> ` prompt until the command is complete; Ctrl+C
+  cancels). It has no loops, `if`/`case` or functions yet.
 - Tools implement the commonly used subset of their commands and flags; anything else says it isn't
   simulated rather than failing silently.
 - Remote resources are offline: Docker images come from a built-in catalog, Terraform modules must be

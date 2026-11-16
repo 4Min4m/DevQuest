@@ -115,6 +115,11 @@ knowledge checks — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) 
   checks and 4 boss fights (a latency regression, an audit of privileged pods, payments down after a
   DNS clean-up, a canary burning the error budget), plus 3 new badges and the [tutorial](docs/TUTORIAL.md).
 
+- **Shell, part 1 (second roadmap, step 1):** command substitution (`$(...)`, backticks, nested), arithmetic
+  expansion (`$(( ))` with C-like operators, variables, assignment and bash's error messages),
+  here-documents (`<<`, `<<-`, quoted delimiters), here-strings (`<<<`), multi-line input and the `> `
+  continuation prompt in the terminal.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

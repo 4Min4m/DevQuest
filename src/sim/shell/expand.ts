@@ -1,4 +1,5 @@
-import type { Word } from './ast';
+import { ArithError, evalArith } from './arith';
+import type { Script, Word, WordPart } from './ast';
 import { expandGlob, GlobFs, hasGlob, MaskedString } from './glob';
 
 export interface ExpandContext {
@@ -6,7 +7,14 @@ export interface ExpandContext {
   home: string;
   cwd: string;
   fs: GlobFs;
+  /** Assign a shell variable (arithmetic `x=1`, `x++`). */
+  setVar?(name: string, value: string): void;
+  /** Run a command substitution and return its standard output. */
+  runSub?(script: Script): string;
 }
+
+/** An expansion failed: the command is not run. `message` is the full line bash prints. */
+export class ExpansionError extends Error {}
 
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*/;
 
@@ -52,6 +60,20 @@ export function expandVars(text: string, ctx: ExpandContext): string {
   return out;
 }
 
+/** Value of a `$(...)` or `$((...))` part. */
+function expandSubstitution(part: WordPart, ctx: ExpandContext): string {
+  if (part.sub) return (ctx.runSub?.(part.sub) ?? '').replace(/\n+$/, '');
+  const expr = (part.arith ?? [])
+    .map((p) => (p.sub || p.arith ? expandSubstitution(p, ctx) : p.quote === 'literal' ? p.text : expandVars(p.text, ctx)))
+    .join('');
+  try {
+    return String(evalArith(expr, { get: ctx.getVar, set: (n, v) => ctx.setVar?.(n, v) }));
+  } catch (e) {
+    if (e instanceof ArithError) throw new ExpansionError(`bash: ${e.message}`);
+    throw e;
+  }
+}
+
 interface Field extends MaskedString {
   /** True once anything quoted contributed, so `""` yields an empty argument. */
   keep: boolean;
@@ -75,7 +97,25 @@ export function expandWord(word: Word, ctx: ExpandContext, opts: { split?: boole
     cur = { text: '', active: [], keep: false };
   };
 
+  /** An unquoted expansion: split on whitespace (default IFS). */
+  const addSplit = (value: string) => {
+    if (!split) return add(value, false);
+    value.split(/[ \t\n]+/).forEach((piece, k) => {
+      if (k > 0) breakField();
+      add(piece, true);
+    });
+  };
+
   word.parts.forEach((part, idx) => {
+    if (part.sub || part.arith) {
+      const value = expandSubstitution(part, ctx);
+      if (part.quote === 'none') addSplit(value);
+      else {
+        add(value, false);
+        cur.keep = true;
+      }
+      return;
+    }
     if (part.quote === 'literal') {
       add(part.text, false);
       cur.keep = true;
@@ -96,16 +136,7 @@ export function expandWord(word: Word, ctx: ExpandContext, opts: { split?: boole
         const r = expandDollar(text, i, ctx);
         if (r) {
           i += r.len - 1;
-          if (!split) {
-            add(r.value, false);
-            continue;
-          }
-          // Unquoted expansion: split on whitespace (default IFS).
-          const pieces = r.value.split(/[ \t\n]+/);
-          pieces.forEach((piece, k) => {
-            if (k > 0) breakField();
-            add(piece, true);
-          });
+          addSplit(r.value);
           continue;
         }
       }

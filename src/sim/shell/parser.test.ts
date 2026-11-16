@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { wordText } from './ast';
-import { parse, ParseError } from './parser';
+import { needsMoreInput, parse, ParseError } from './parser';
 
 function words(input: string): string[][] {
   return parse(input).items.flatMap((i) => i.pipeline.commands.map((c) => c.words.map(wordText)));
@@ -97,10 +97,51 @@ describe('parser', () => {
   });
 
   it('rejects unsupported features clearly', () => {
-    expect(err('echo $(whoami)')).toMatch(/command substitution is not supported/);
-    expect(err('echo `whoami`')).toMatch(/command substitution is not supported/);
     expect(err('sleep 10 &')).toMatch(/background jobs/);
-    expect(err('cat <<EOF')).toMatch(/here-documents/);
+    expect(err('ls |& cat')).toMatch(/'\|&' is not supported/);
+  });
+
+  it('parses command substitutions into nested scripts', () => {
+    const word = parse('echo "a $(ls | wc -l) b" `pwd`').items[0].pipeline.commands[0].words;
+    expect(word[1].parts.map((p) => p.text)).toEqual(['a ', '$(ls | wc -l)', ' b']);
+    expect(word[1].parts[1].sub?.items[0].pipeline.commands).toHaveLength(2);
+    expect(word[2].parts[0].sub?.items).toHaveLength(1);
+    expect(parse('echo $(echo ")")').items).toHaveLength(1);
+    expect(parse('x=$((1 + (2 * 3)))').items[0].pipeline.commands[0].assignments[0].value.parts[0].arith).toBeDefined();
+  });
+
+  it('reports syntax errors inside substitutions', () => {
+    expect(err('echo $(ls ; ; pwd)')).toBe("bash: syntax error near unexpected token `;'");
+    expect(err('echo $(ls')).toBe("bash: unexpected EOF while looking for matching `)'");
+    expect(err('echo `ls')).toBe("bash: unexpected EOF while looking for matching ``'");
+  });
+
+  it('reads here-documents and here-strings', () => {
+    const redirects = parse('cat <<EOF > out.txt\nline 1\nline 2\nEOF\necho done').items.map((i) => i.pipeline.commands[0].redirects);
+    expect(redirects[0].map((r) => r.op)).toEqual(['<<', '>']);
+    expect(wordText(redirects[0][0].target)).toBe('line 1\nline 2\n');
+    expect(redirects[1]).toEqual([]);
+    expect(parse("cat <<'EOF'\n$HOME\nEOF").items[0].pipeline.commands[0].redirects[0].target.parts).toEqual([{ text: '$HOME\n', quote: 'literal' }]);
+    expect(parse('cat <<-END\n\tx\n\tEND').items[0].pipeline.commands[0].redirects[0].target.parts).toEqual([{ text: 'x\n', quote: 'double' }]);
+    expect(parse('cat <<< hi').items[0].pipeline.commands[0].redirects[0].op).toBe('<<<');
+    expect(parse('cat <<EOF\nx').warnings).toEqual(["bash: warning: here-document at line 1 delimited by end-of-file (wanted `EOF')"]);
+    expect(err('cat <<')).toBe("bash: syntax error near unexpected token `newline'");
+  });
+
+  it('accepts several lines, blank lines and line continuations', () => {
+    expect(words('echo a\n\necho b\n')).toEqual([['echo', 'a'], ['echo', 'b']]);
+    expect(words('echo a |\n  wc -l')).toEqual([['echo', 'a'], ['wc', '-l']]);
+    expect(words('echo a &&\necho b')).toEqual([['echo', 'a'], ['echo', 'b']]);
+    expect(words('echo a \\\n  b')).toEqual([['echo', 'a', 'b']]);
+  });
+
+  it('knows when the input needs another line', () => {
+    for (const text of ['echo "abc', "echo 'abc", 'echo $(ls', 'echo `ls', 'ls |', 'ls &&', 'ls ||', 'echo a \\', 'cat <<EOF', 'cat <<EOF\nx']) {
+      expect(needsMoreInput(text), text).toBe(true);
+    }
+    for (const text of ['', 'ls', 'echo "abc"', 'cat <<EOF\nx\nEOF', 'ls ;', '; ls', 'echo $(ls)']) {
+      expect(needsMoreInput(text), text).toBe(false);
+    }
   });
 
   it('parses empty input', () => {
