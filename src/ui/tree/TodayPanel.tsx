@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { Lesson } from '../../game/types';
+import type { LessonMeta } from '../../game/types';
 import { DAILY_BONUS, dailyClaimedToday } from '../../game/daily';
 import { INTERVIEW_QUESTIONS, interviewPool } from '../../game/interview';
 import { isMissionDone } from '../../game/progress';
@@ -7,7 +7,7 @@ import { reviewsDue } from '../../game/review';
 import { navigate } from '../router';
 import { actions, useProgress, useRoadmap } from '../state';
 
-function findMission(lessons: Lesson[], id: string) {
+function findMission(lessons: LessonMeta[], id: string) {
   for (const lesson of lessons) {
     const index = lesson.missions.findIndex((m) => m.id === id);
     if (index >= 0) return { lesson, index, mission: lesson.missions[index] };

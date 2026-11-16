@@ -5,7 +5,7 @@
  */
 import type { SessionStats } from './session';
 import { findRoadmap, Roadmap } from './roadmaps';
-import type { Lesson, Mission } from './types';
+import type { LessonMeta, Mission } from './types';
 
 export const MAX_HEARTS = 3;
 export const PROGRESS_VERSION = 2;
@@ -241,15 +241,15 @@ export function isMissionDone(p: ProgressState, missionId: string): boolean {
   return missionId in p.missions;
 }
 
-export function lessonProgress(p: ProgressState, lesson: Lesson): { done: number; total: number } {
+export function lessonProgress(p: ProgressState, lesson: LessonMeta): { done: number; total: number } {
   return { done: lesson.missions.filter((m) => isMissionDone(p, m.id)).length, total: lesson.missions.length };
 }
 
-export function isLessonComplete(p: ProgressState, lesson: Lesson): boolean {
+export function isLessonComplete(p: ProgressState, lesson: LessonMeta): boolean {
   return lesson.missions.every((m) => isMissionDone(p, m.id));
 }
 
-export function isLessonUnlocked(p: ProgressState, lesson: Lesson, all: Lesson[]): boolean {
+export function isLessonUnlocked(p: ProgressState, lesson: LessonMeta, all: LessonMeta[]): boolean {
   return lesson.prerequisites.every((id) => {
     const pre = all.find((l) => l.id === id);
     return !!pre && isLessonComplete(p, pre);
@@ -257,13 +257,13 @@ export function isLessonUnlocked(p: ProgressState, lesson: Lesson, all: Lesson[]
 }
 
 /** Missions unlock in order inside an unlocked lesson. */
-export function isMissionUnlocked(p: ProgressState, lesson: Lesson, index: number, all: Lesson[]): boolean {
+export function isMissionUnlocked(p: ProgressState, lesson: LessonMeta, index: number, all: LessonMeta[]): boolean {
   if (!isLessonUnlocked(p, lesson, all)) return false;
   return lesson.missions.slice(0, index).every((m) => isMissionDone(p, m.id));
 }
 
 /** Index of the mission to open for a lesson: the first unfinished one (or 0). */
-export function nextMissionIndex(p: ProgressState, lesson: Lesson): number {
+export function nextMissionIndex(p: ProgressState, lesson: LessonMeta): number {
   const i = lesson.missions.findIndex((m) => !isMissionDone(p, m.id));
   return i < 0 ? 0 : i;
 }
@@ -271,15 +271,15 @@ export function nextMissionIndex(p: ProgressState, lesson: Lesson): number {
 // ------------------------------------------------------------------ skill tree
 
 /** Lessons grouped the way the skill tree shows them (by branch order, then file order). */
-export function lessonsInTreeOrder(all: Lesson[]): Lesson[] {
-  const rank = (l: Lesson) => findRoadmap(l.roadmap).branches.findIndex((b) => b.id === l.branch);
+export function lessonsInTreeOrder<L extends LessonMeta>(all: L[]): L[] {
+  const rank = (l: L) => findRoadmap(l.roadmap).branches.findIndex((b) => b.id === l.branch);
   return all.map((l, i) => ({ l, i })).sort((a, b) => rank(a.l) - rank(b.l) || a.i - b.i).map((x) => x.l);
 }
 
 export type NodeStatus = 'locked' | 'available' | 'in-progress' | 'complete' | 'coming-soon';
 
 export interface LessonNode {
-  lesson: Lesson;
+  lesson: LessonMeta;
   status: NodeStatus;
   done: number;
   total: number;
@@ -295,7 +295,7 @@ export interface BranchNode {
 }
 
 /** The branches of a roadmap with their lessons and status. `all` is that roadmap's lessons. */
-export function skillTree(p: ProgressState, all: Lesson[], roadmap: Roadmap = findRoadmap(all[0]?.roadmap)): BranchNode[] {
+export function skillTree(p: ProgressState, all: LessonMeta[], roadmap: Roadmap = findRoadmap(all[0]?.roadmap)): BranchNode[] {
   return roadmap.branches.map((b) => {
     const lessons: LessonNode[] = all
       .filter((l) => l.branch === b.id)

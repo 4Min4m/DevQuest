@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "sim": "vite-node scripts/sim-cli.ts"
+    "sim": "vite-node scripts/sim-cli.ts",
+    "check:bundle": "node scripts/check-bundle.mjs"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",

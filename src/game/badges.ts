@@ -2,7 +2,7 @@
 import { isLessonComplete, levelInfo, ProgressState } from './progress';
 import { totalReviews } from './review';
 import type { RoadmapId } from './roadmaps';
-import type { Lesson } from './types';
+import type { LessonMeta } from './types';
 
 export interface BadgeDef {
   id: string;
@@ -11,10 +11,10 @@ export interface BadgeDef {
   icon: string;
   /** Set for badges tied to one roadmap's lessons; the others can be earned in every roadmap. */
   roadmap?: RoadmapId;
-  earned(p: ProgressState, lessons: Lesson[]): boolean;
+  earned(p: ProgressState, lessons: LessonMeta[]): boolean;
 }
 
-const lessonDone = (id: string) => (p: ProgressState, lessons: Lesson[]) => {
+const lessonDone = (id: string) => (p: ProgressState, lessons: LessonMeta[]) => {
   const l = lessons.find((x) => x.id === id);
   return !!l && isLessonComplete(p, l);
 };
@@ -66,7 +66,7 @@ export const BADGES: BadgeDef[] = [
 ];
 
 /** Award any newly earned badges. Returns the updated progress and the new badges. */
-export function awardBadges(p: ProgressState, lessons: Lesson[], now: Date): { progress: ProgressState; earned: BadgeDef[] } {
+export function awardBadges(p: ProgressState, lessons: LessonMeta[], now: Date): { progress: ProgressState; earned: BadgeDef[] } {
   const roadmap = lessons[0]?.roadmap ?? 'devops';
   const earned = BADGES.filter((b) => !(b.id in p.badges) && (!b.roadmap || b.roadmap === roadmap) && b.earned(p, lessons));
   if (!earned.length) return { progress: p, earned };

@@ -15,7 +15,7 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
   (export/import progress as JSON), `yaml` for content and manifests.
 - Vitest: ~910 tests. The simulators **and every lesson's reference solution** are tested.
 - Static hosting: `.github/workflows/deploy.yml` publishes `main` to GitHub Pages; `ci.yml` runs tests.
-- Scripts: `npm run dev | test | typecheck | build | preview`, `npm run sim -- 'cmd' 'cmd'` (drive the
+- Scripts: `npm run dev | test | typecheck | build | preview | check:bundle` (first-load budget, also in CI), `npm run sim -- 'cmd' 'cmd'` (drive the
   simulator from a real terminal).
 
 ## Architecture (keep these layers separate)
@@ -43,7 +43,9 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
    `validators.ts` + `*Checks.ts` (declarative checks), `session.ts` (MissionSession: auto-validates
    after each command; explicit Check), `roadmaps.ts` (roadmap → tracks → branches), `progress.ts` (XP, levels, hearts, streaks,
    unlocking, skill tree), `saves.ts` + `store.ts` (one progress profile per roadmap), badges, daily mission, spaced review, Interview Mode, store.
-3. `src/content/<roadmap>/*.yaml` — **all content** (never hardcode lessons in components). `schema.ts`
+3. `src/content/<roadmap>/*.yaml` — **all content**; `catalog.ts` = light index built at compile time
+   (`virtual:lesson-index`, the only content the app shell imports), `load.ts` = one full lesson on demand,
+   `index.ts` = everything eagerly (tests and tools only — never import it from `src/ui`). **All content** (never hardcode lessons in components). `schema.ts`
    validates; `content.test.ts` checks the catalog and runs every reference solution.
 4. `src/ui/` — skill tree, lesson/mission pane, quiz runner, terminal pane + nano editor, sandbox,
    interview, profile. Hash router (works on any static host).

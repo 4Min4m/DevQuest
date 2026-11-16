@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BadgeDef } from '../../game/badges';
-import { MAX_HEARTS } from '../../game/progress';
 import type { QuizSession } from '../../game/quiz';
 import type { MissionSession } from '../../game/session';
 import type { Lesson } from '../../game/types';
 import type { CheckResult } from '../../game/validators';
+import { Hearts } from './Hearts';
 import { Markdown } from '../Markdown';
 
 interface Props {
@@ -29,18 +29,6 @@ interface Props {
 }
 
 const TYPE_LABEL = { guided: 'Guided', free: 'Free — no hints', boss: 'Boss fight', quiz: 'Knowledge check' } as const;
-
-export function Hearts({ count }: { count: number }) {
-  return (
-    <span className="hearts" aria-label={`${count} of ${MAX_HEARTS} hearts left`} title="Hearts: wrong checks and destructive mistakes cost one">
-      {Array.from({ length: MAX_HEARTS }, (_, i) => (
-        <span key={i} className={i < count ? 'heart full' : 'heart empty'} aria-hidden>
-          {i < count ? '♥' : '♡'}
-        </span>
-      ))}
-    </span>
-  );
-}
 
 /** Display model for any reward (lesson completion or recall challenge). */
 export interface RewardView {

@@ -8,7 +8,7 @@ import * as R from './review';
 import { DEFAULT_ROADMAP, RoadmapId } from './roadmaps';
 import { emptyProfiles, exportSave, importSave, readSave, SAVE_VERSION, SaveState } from './saves';
 import type { SessionStats } from './session';
-import type { Lesson, Mission } from './types';
+import type { LessonMeta, Mission } from './types';
 
 export const STORAGE_KEY = 'devops-quest-progress';
 
@@ -35,7 +35,7 @@ export interface ProgressStore {
   completeReview(mission: Mission, stats: SessionStats, now?: Date): ReviewReward;
   failReview(missionId: string, now?: Date): void;
   /** Call when a lesson's last mission is done: records a perfect run and refills hearts. */
-  finishLesson(lesson: Lesson, now?: Date): BadgeDef[];
+  finishLesson(lesson: LessonMeta, now?: Date): BadgeDef[];
   /**
    * Called when the home screen opens: picks today's daily mission and grants badges
    * that are already earned (e.g. after importing older progress).
@@ -78,7 +78,7 @@ function browserStorage(): StateStorage {
  * Create the progress store. `catalog` is every lesson of every roadmap (needed for badges and
  * the daily mission); tests pass their own catalog and storage.
  */
-export function createProgressStore(storage: StateStorage = browserStorage(), catalog: Lesson[] = []): StoreApi<ProgressStore> {
+export function createProgressStore(storage: StateStorage = browserStorage(), catalog: LessonMeta[] = []): StoreApi<ProgressStore> {
   return createStore<ProgressStore>()(
     persist(
       (set, get) => {

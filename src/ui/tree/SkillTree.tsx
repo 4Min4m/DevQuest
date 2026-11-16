@@ -1,5 +1,5 @@
 import { BranchNode, heartsLeft, nextMissionIndex, NodeStatus, ProgressState, skillTree } from '../../game/progress';
-import { Hearts } from '../lesson/MissionPane';
+import { Hearts } from '../lesson/Hearts';
 import { navigate } from '../router';
 import { TodayPanel } from './TodayPanel';
 import { useProgress, useRoadmap } from '../state';

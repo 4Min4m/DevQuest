@@ -138,6 +138,12 @@ knowledge checks — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) 
   `src/content/<roadmap>/`, and XP, streak, hearts and badges kept per roadmap. Saves moved to format
   version 3; older saves and export files load as the DevOps profile.
 
+- **Fast first load (second roadmap, step 5, part 1):** the app shell (skill tree, profile, progress) is a
+  202 kB chunk (64 kB gzipped) instead of 2.4 MB. It reads a light lesson index generated at build time
+  (`scripts/lesson-index.ts`); the terminal, the simulators and each lesson's YAML load when a lesson, the
+  Sandbox or Interview Mode is opened. CI fails if the first-load chunk passes 300 kB
+  (`npm run check:bundle`).
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

@@ -1,12 +1,12 @@
 import { useStore } from 'zustand';
 import type { ProgressState } from '../game/progress';
-import { lessons, lessonsOf } from '../content';
+import { catalog, catalogOf } from '../content/catalog';
 import { findRoadmap, Roadmap } from '../game/roadmaps';
-import type { Lesson } from '../game/types';
+import type { LessonMeta } from '../game/types';
 import { createProgressStore, ProgressStore } from '../game/store';
 
 /** The app-wide progress store, persisted to localStorage. */
-export const progressStore = createProgressStore(undefined, lessons);
+export const progressStore = createProgressStore(undefined, catalog);
 
 export function useProgress(): ProgressState;
 export function useProgress<T>(select: (p: ProgressState) => T): T;
@@ -15,9 +15,9 @@ export function useProgress<T>(select?: (p: ProgressState) => T) {
 }
 
 /** The roadmap being played and its lessons. */
-export function useRoadmap(): { roadmap: Roadmap; lessons: Lesson[] } {
+export function useRoadmap(): { roadmap: Roadmap; lessons: LessonMeta[] } {
   const id = useStore(progressStore, (s: ProgressStore) => s.active);
-  return { roadmap: findRoadmap(id), lessons: lessonsOf(id) };
+  return { roadmap: findRoadmap(id), lessons: catalogOf(id) };
 }
 
 export const actions = () => progressStore.getState();

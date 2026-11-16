@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useReducer, useRef, useState } from 'react';
-import { lessons } from '../../content';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { catalog, findLessonMeta, lessonOfMission } from '../../content/catalog';
+import { cachedLesson, loadLesson } from '../../content/load';
 import { heartsLeft, isLessonComplete, isMissionDone, isMissionUnlocked, levelInfo, MAX_HEARTS } from '../../game/progress';
 import { QuizSession } from '../../game/quiz';
 import { MissionSession, SessionEvent } from '../../game/session';
@@ -34,18 +35,52 @@ function Locked({ text }: { text: string }) {
   );
 }
 
-export function LessonView({ lesson, missionIndex }: { lesson: Lesson; missionIndex: number }) {
+/** The full lesson, fetched the first time it is opened: undefined while loading, null when it failed. */
+function useLesson(id: string | undefined): Lesson | null | undefined {
+  const [state, setState] = useState<{ id?: string; lesson: Lesson | null | undefined }>(() => ({ id, lesson: id ? cachedLesson(id) : null }));
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    loadLesson(id).then(
+      (lesson) => live && setState({ id, lesson }),
+      () => live && setState({ id, lesson: null }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  return state.id === id ? state.lesson : id ? cachedLesson(id) : null;
+}
+
+function Loading() {
+  return <div className="loading-screen">Loading the lesson…</div>;
+}
+
+export function LessonView({ lessonId, missionIndex }: { lessonId: string; missionIndex: number }) {
   const progress = useProgress();
-  if (!isMissionUnlocked(progress, lesson, missionIndex, lessons)) return <Locked text="Finish the earlier missions and lessons first." />;
+  const meta = findLessonMeta(lessonId);
+  const lesson = useLesson(meta?.id);
+  if (!meta || missionIndex >= meta.missions.length || lesson === null) {
+    return (
+      <div className="locked-screen">
+        <h2>Lesson not found</h2>
+        <a href="#/tree">Back to the skill tree</a>
+      </div>
+    );
+  }
+  if (!isMissionUnlocked(progress, meta, missionIndex, catalog)) return <Locked text="Finish the earlier missions and lessons first." />;
+  if (!lesson) return <Loading />;
   return <MissionScreen key={`${lesson.id}/${missionIndex}`} lesson={lesson} missionIndex={missionIndex} mode="lesson" />;
 }
 
 /** A recall challenge for a mission the learner already finished. */
 export function ReviewView({ missionId }: { missionId: string }) {
   const done = useProgress((p) => isMissionDone(p, missionId));
-  const lesson = lessons.find((l) => l.missions.some((m) => m.id === missionId));
-  if (!lesson) return <Locked text="This mission doesn't exist." />;
+  const meta = lessonOfMission(missionId);
+  const lesson = useLesson(meta?.id);
+  if (!meta || lesson === null) return <Locked text="This mission doesn't exist." />;
   if (!done) return <Locked text="Recall challenges are for missions you've already completed." />;
+  if (!lesson) return <Loading />;
   const index = lesson.missions.findIndex((m) => m.id === missionId);
   return <MissionScreen key={`review/${missionId}`} lesson={lesson} missionIndex={index} mode="review" />;
 }
@@ -178,7 +213,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
   return (
     <div className="workspace">
       <LessonList
-        lessons={lessons.filter((l) => l.roadmap === lesson.roadmap)}
+        lessons={catalog.filter((l) => l.roadmap === lesson.roadmap)}
         current={{ lessonId: review ? '' : lesson.id, mission: missionIndex }}
         onSelect={(lessonId, m) => navigate({ view: 'lesson', lessonId, mission: m })}
       />

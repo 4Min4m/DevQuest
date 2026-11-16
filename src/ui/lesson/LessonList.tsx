@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { isMissionDone, isMissionUnlocked, lessonsInTreeOrder } from '../../game/progress';
-import type { Lesson } from '../../game/types';
+import type { LessonMeta } from '../../game/types';
 import { useProgress } from '../state';
 
 interface Props {
-  lessons: Lesson[];
+  lessons: LessonMeta[];
   current: { lessonId: string; mission: number };
   onSelect: (lessonId: string, mission: number) => void;
 }

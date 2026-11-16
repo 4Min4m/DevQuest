@@ -3,7 +3,7 @@
  * All solved within the time limit = pass.
  */
 import { isMissionDone, ProgressState } from './progress';
-import type { Lesson, Mission } from './types';
+import type { MissionMeta } from './types';
 
 export const INTERVIEW_QUESTIONS = 3;
 export const INTERVIEW_TIME_MS = 10 * 60 * 1000;
@@ -11,12 +11,12 @@ export const INTERVIEW_XP_PER_SOLVE = 15;
 export const INTERVIEW_PASS_BONUS = 30;
 
 /** Missions eligible for interviews: hands-on missions the learner has finished (not knowledge checks). */
-export function interviewPool(p: ProgressState, lessons: Lesson[]): Mission[] {
+export function interviewPool<M extends MissionMeta>(p: ProgressState, lessons: { missions: M[] }[]): M[] {
   return lessons.flatMap((l) => l.missions).filter((m) => m.type !== 'quiz' && isMissionDone(p, m.id));
 }
 
 /** Deterministic shuffle (mulberry32) so a seed always yields the same interview. */
-export function pickInterview(pool: Mission[], count: number, seed: number): Mission[] {
+export function pickInterview<M>(pool: M[], count: number, seed: number): M[] {
   let a = seed >>> 0;
   const rand = () => {
     a = (a + 0x6d2b79f5) >>> 0;

@@ -1231,3 +1231,9 @@ body {
   padding: 0.8rem 1rem;
   color: #9da7b3;
 }
+
+.loading-screen {
+  padding: 3rem 1rem;
+  text-align: center;
+  color: #9da7b3;
+}
