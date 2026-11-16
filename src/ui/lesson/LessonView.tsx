@@ -14,6 +14,7 @@ import { actions, progressStore, useProgress } from '../state';
 import { TerminalPane } from '../terminal/TerminalPane';
 import { LessonList } from './LessonList';
 import { MissionPane, RewardView } from './MissionPane';
+import { PaneTab, WorkspaceTabs } from './WorkspaceTabs';
 import { QuizRunner } from './QuizRunner';
 
 /** Strip markdown backticks for plain terminal output. */
@@ -129,6 +130,11 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
   const [feedback, setFeedback] = useState<CheckResult[] | null>(null);
   const [mistakes, setMistakes] = useState<string[]>([]);
   const [reward, setReward] = useState<RewardView | null>(null);
+  /** The pane a small screen shows; the reward appears in the task pane. */
+  const [tab, setTab] = useState<PaneTab>('task');
+  useEffect(() => {
+    if (reward) setTab('task');
+  }, [reward]);
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   const lastEvents = useRef<SessionEvent[]>([]);
 
@@ -212,10 +218,11 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
   const next = review ? null : nextTarget(lesson, missionIndex);
   const banner =
     `\x1b[1;36m${review ? '🔄 Recall challenge' : lesson.title}\x1b[0m — mission: \x1b[1m${mission.title}\x1b[0m\n` +
-    'Read the task on the left, then use this terminal. Type \x1b[1mhelp\x1b[0m for available commands.\n\n';
+    'Read the task, then use this terminal. Type \x1b[1mhelp\x1b[0m for available commands.\n\n';
 
   return (
-    <div className="workspace">
+    <div className="workspace" data-tab={tab}>
+      <WorkspaceTabs tab={tab} onChange={setTab} workLabel={session instanceof QuizSession ? 'Questions' : 'Terminal'} />
       <LessonList
         lessons={catalog.filter((l) => l.roadmap === lesson.roadmap)}
         current={{ lessonId: review ? '' : lesson.id, mission: missionIndex }}

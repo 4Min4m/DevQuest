@@ -8,6 +8,7 @@ import type { Shell } from '../../sim/shell/shell';
 import type { EditRequest, RunResult } from '../../sim/shell/types';
 import { Editor } from './Editor';
 import { promptParts } from '../../sim/prompt';
+import { EXTRA_KEYS, withCtrl } from './extraKeys';
 import { LineEditor } from './lineEditor';
 
 const GREEN = '\x1b[1;32m';
@@ -50,6 +51,11 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
   editing.current = edit !== null;
   /** Live terminal + line editor, for printing after the editor closes. */
   const live = useRef<{ term: Terminal; editor: LineEditor } | null>(null);
+  /** Feeds input to the terminal, from the keyboard or the extra-key bar. */
+  const input = useRef<(data: string) => void>(() => {});
+  /** Ctrl on the extra-key bar is armed for the next key. */
+  const [ctrl, setCtrl] = useState(false);
+  const ctrlArmed = useRef(false);
 
   useEffect(() => {
     if (!host.current) return;
@@ -63,7 +69,11 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(host.current);
-    fit.fit();
+    // A hidden terminal (another tab is showing on a small screen) has no size to fit to yet.
+    const refit = () => {
+      if (host.current && host.current.clientWidth > 0 && host.current.clientHeight > 0) fit.fit();
+    };
+    refit();
 
     const editor = new LineEditor({
       prompt: () => promptFor(shell),
@@ -110,8 +120,14 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
       waiting = mine;
     };
 
-    const sub = term.onData((data) => {
+    input.current = (typed) => {
       if (editing.current) return;
+      let data = typed;
+      if (ctrlArmed.current) {
+        data = withCtrl(typed);
+        ctrlArmed.current = false;
+        setCtrl(false);
+      }
       for (const ev of editor.feed(data)) {
         if (ev.type === 'write') {
           // Keystrokes typed while a pack loads are still edited; their echo follows the pending output.
@@ -120,10 +136,11 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
         } else if (ev.type === 'clear') term.clear();
         else submit(ev.line);
       }
-    });
+    };
+    const sub = term.onData((data) => input.current(data));
 
     // Refit whenever the panel changes size (window resize or layout changes).
-    const ro = new ResizeObserver(() => fit.fit());
+    const ro = new ResizeObserver(refit);
     ro.observe(host.current);
     term.focus();
     return () => {
@@ -137,6 +154,29 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
   return (
     <div className="terminal-wrap">
       <div ref={host} className="terminal-host" />
+      {!edit && (
+        <div className="extra-keys" role="toolbar" aria-label="Extra keys">
+          {EXTRA_KEYS.map((k) => (
+            <button
+              key={k.label}
+              title={k.title}
+              aria-pressed={k.ctrl ? ctrl : undefined}
+              className={k.ctrl && ctrl ? 'armed' : ''}
+              // Keep the focus (and the on-screen keyboard) on the terminal.
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => {
+                if (k.ctrl) {
+                  ctrlArmed.current = !ctrlArmed.current;
+                  setCtrl(ctrlArmed.current);
+                } else if (k.send) input.current(k.send);
+                live.current?.term.focus();
+              }}
+            >
+              {k.label}
+            </button>
+          ))}
+        </div>
+      )}
       {edit && (
         <Editor
           request={edit}

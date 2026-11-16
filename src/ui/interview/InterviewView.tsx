@@ -13,6 +13,7 @@ import { loadMissions } from '../../content/load';
 import { loadPacks, packsForMissions } from '../../game/packs';
 import { MissionSession } from '../../game/session';
 import type { Mission } from '../../game/types';
+import { PaneTab, WorkspaceTabs } from '../lesson/WorkspaceTabs';
 import { Markdown } from '../Markdown';
 import { navigate } from '../router';
 import { actions, useProgress, useRoadmap } from '../state';
@@ -126,8 +127,11 @@ function Question(props: { mission: Mission; number: number; total: number; star
     if (left <= 0) onTimeout();
   }, [left, onTimeout]);
 
+  const [tab, setTab] = useState<PaneTab>('task');
+
   return (
-    <div className="workspace interview">
+    <div className="workspace interview" data-tab={tab}>
+      <WorkspaceTabs tab={tab} onChange={setTab} workLabel="Terminal" lessons={false} />
       <div className="mission-pane">
         <div className="interview-bar">
           <span>

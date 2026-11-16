@@ -152,6 +152,11 @@ knowledge checks — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) 
   that is not loaded (`kubectl` in a Linux lesson) loads it first. Every mission is tested with only its
   lesson's packs.
 
+- **Mobile (second roadmap, step 6):** a row of extra keys under the terminal on touch devices and small
+  screens (Tab, a one-shot Ctrl, Esc, arrows, `|`, `~`, `/`, `-`) that keeps the on-screen keyboard open,
+  and a tabbed lesson screen below 1000 px (Lessons / Task / Terminal, one pane at a time; the reward
+  brings you back to the task).
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

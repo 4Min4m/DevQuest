@@ -206,6 +206,12 @@ containers, Kubernetes objects, Git, CI runs, AWS resources, Terraform state, Pr
 certificates, firewall reachability…). `npm test` verifies that each mission starts unsolved, that its
 reference solution solves it within par, and that the solution prints no errors.
 
+### On a phone
+
+Below 1000 px the lesson screen shows one pane at a time: use the **Lessons / Task / Terminal** tabs. Under
+the terminal there is a row of keys that phone keyboards lack: Tab (completion), Ctrl (applies to the
+next key, so Ctrl then `c` cancels), Esc, the arrows (history and cursor), `|`, `~`, `/` and `-`.
+
 ## 11. Known limits
 
 - The shell is a subset of bash. It has command substitution, arithmetic, `${var}` forms, brace
