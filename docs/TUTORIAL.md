@@ -208,10 +208,12 @@ reference solution solves it within par, and that the solution prints no errors.
 
 ## 11. Known limits
 
-- The shell supports command substitution (`$(...)` and backticks), arithmetic (`$((n + 1))`),
-  here-documents (`cat > file <<EOF`, `<<-EOF`, `<<'EOF'`), here-strings (`<<<`) and commands that
-  continue over several lines (the terminal shows a `> ` prompt until the command is complete; Ctrl+C
-  cancels). It has no loops, `if`/`case` or functions yet.
+- The shell is a subset of bash. It has command substitution, arithmetic, `${var}` forms, brace
+  expansion, here-documents, `if`/`case`/loops, `[[ ]]`, functions and scripts (`bash deploy.sh`,
+  `./deploy.sh`, `source`, `set -euo pipefail`, `bash -x`). Commands may continue over several lines: the
+  terminal shows a `> ` prompt until the command is complete (Ctrl+C cancels). It has no arrays or
+  background jobs, `read` cannot wait for typed input (pipe or redirect it), and a loop is stopped after
+  10 000 iterations.
 - Tools implement the commonly used subset of their commands and flags; anything else says it isn't
   simulated rather than failing silently.
 - Remote resources are offline: Docker images come from a built-in catalog, Terraform modules must be

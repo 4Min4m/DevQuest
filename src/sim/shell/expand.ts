@@ -1,16 +1,20 @@
 import { ArithError, evalArith } from './arith';
 import type { Script, Word, WordPart } from './ast';
+import { expandBraces } from './braces';
 import { expandGlob, GlobFs, hasGlob, MaskedString } from './glob';
+import { expandParam, matchingBrace } from './params';
 
 export interface ExpandContext {
   getVar(name: string): string | undefined;
   home: string;
   cwd: string;
   fs: GlobFs;
-  /** Assign a shell variable (arithmetic `x=1`, `x++`). */
+  /** Assign a shell variable (arithmetic `x=1`, `x++`, `${x:=default}`). */
   setVar?(name: string, value: string): void;
   /** Run a command substitution and return its standard output. */
   runSub?(script: Script): string;
+  /** Positional parameters, for `"$@"`. */
+  args?: string[];
 }
 
 /** An expansion failed: the command is not run. `message` is the full line bash prints. */
@@ -25,18 +29,21 @@ const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*/;
  */
 function expandDollar(text: string, i: number, ctx: ExpandContext): { value: string; len: number } | null {
   const rest = text.slice(i + 1);
-  if (rest[0] === '?' || rest[0] === '$' || rest[0] === '#' || /^\d/.test(rest)) {
+  if ('?$#@*!'.includes(rest[0] ?? ' ') || /^\d/.test(rest)) {
     return { value: ctx.getVar(rest[0]) ?? '', len: 2 };
   }
   if (rest[0] === '{') {
-    const close = rest.indexOf('}');
+    const close = matchingBrace(rest, 0);
     if (close < 0) return null;
-    const inner = rest.slice(1, close);
-    const m = /^([A-Za-z_][A-Za-z0-9_]*|[?$#0-9])(?::?-(.*))?$/.exec(inner);
-    if (!m) return { value: '', len: close + 2 };
-    const val = ctx.getVar(m[1]);
-    const useDefault = m[2] !== undefined && (val === undefined || (inner.includes(':-') && val === ''));
-    return { value: useDefault ? m[2] : val ?? '', len: close + 2 };
+    const value = expandParam(rest.slice(1, close), {
+      getVar: ctx.getVar,
+      setVar: ctx.setVar,
+      expand: (t) => expandVars(t, ctx),
+      fail: (message) => {
+        throw new ExpansionError(message);
+      },
+    });
+    return { value, len: close + 2 };
   }
   const m = NAME_RE.exec(rest);
   if (!m) return null;
@@ -60,18 +67,25 @@ export function expandVars(text: string, ctx: ExpandContext): string {
   return out;
 }
 
-/** Value of a `$(...)` or `$((...))` part. */
-function expandSubstitution(part: WordPart, ctx: ExpandContext): string {
-  if (part.sub) return (ctx.runSub?.(part.sub) ?? '').replace(/\n+$/, '');
-  const expr = (part.arith ?? [])
-    .map((p) => (p.sub || p.arith ? expandSubstitution(p, ctx) : p.quote === 'literal' ? p.text : expandVars(p.text, ctx)))
-    .join('');
+/** The text of an arithmetic expression after `$var` and `$(...)` expansion. */
+export function expandArithText(parts: WordPart[], ctx: ExpandContext): string {
+  return parts.map((p) => (p.sub || p.arith ? expandSubstitution(p, ctx) : p.quote === 'literal' ? p.text : expandVars(p.text, ctx))).join('');
+}
+
+/** Evaluate an arithmetic expression; errors become expansion errors in bash's wording. */
+export function evalArithParts(parts: WordPart[], ctx: ExpandContext): number {
   try {
-    return String(evalArith(expr, { get: ctx.getVar, set: (n, v) => ctx.setVar?.(n, v) }));
+    return evalArith(expandArithText(parts, ctx), { get: ctx.getVar, set: (n, v) => ctx.setVar?.(n, v) });
   } catch (e) {
     if (e instanceof ArithError) throw new ExpansionError(`bash: ${e.message}`);
     throw e;
   }
+}
+
+/** Value of a `$(...)` or `$((...))` part. */
+function expandSubstitution(part: WordPart, ctx: ExpandContext): string {
+  if (part.sub) return (ctx.runSub?.(part.sub) ?? '').replace(/\n+$/, '');
+  return String(evalArithParts(part.arith ?? [], ctx));
 }
 
 interface Field extends MaskedString {
@@ -79,27 +93,23 @@ interface Field extends MaskedString {
   keep: boolean;
 }
 
-/**
- * Full word expansion: tilde, variables, word splitting of unquoted expansions,
- * then pathname expansion (globbing). One word may become zero or many fields.
- */
-export function expandWord(word: Word, ctx: ExpandContext, opts: { split?: boolean; glob?: boolean } = {}): string[] {
-  const split = opts.split ?? true;
-  const glob = opts.glob ?? true;
+const AT_RE = /\$@|\$\{@\}/;
+
+/** Tilde, variable, command and arithmetic expansion, and word splitting of unquoted results. */
+function expandFields(word: Word, ctx: ExpandContext, split: boolean): Field[] {
   const fields: Field[] = [];
   let cur: Field = { text: '', active: [], keep: false };
   const add = (s: string, active: boolean) => {
     cur.text += s;
     for (let k = 0; k < s.length; k++) cur.active.push(active);
   };
-  const breakField = () => {
-    if (cur.text.length || cur.keep) fields.push(cur);
+  const breakField = (force = false) => {
+    if (force || cur.text.length || cur.keep) fields.push(cur);
     cur = { text: '', active: [], keep: false };
   };
-
   /** An unquoted expansion: split on whitespace (default IFS). */
   const addSplit = (value: string) => {
-    if (!split) return add(value, false);
+    if (!split) return add(value, true);
     value.split(/[ \t\n]+/).forEach((piece, k) => {
       if (k > 0) breakField();
       add(piece, true);
@@ -122,8 +132,26 @@ export function expandWord(word: Word, ctx: ExpandContext, opts: { split?: boole
       return;
     }
     if (part.quote === 'double') {
-      add(expandVars(part.text, ctx), false);
-      cur.keep = true;
+      if (!AT_RE.test(part.text) || !split) {
+        add(expandVars(part.text, ctx), false);
+        cur.keep = true;
+        return;
+      }
+      // "$@": one field per positional parameter (none at all when there are no parameters).
+      const args = ctx.args ?? [];
+      part.text.split(AT_RE).forEach((segment, k) => {
+        if (k > 0) {
+          args.forEach((arg, n) => {
+            if (n > 0) breakField(true);
+            add(arg, false);
+          });
+          if (args.length) cur.keep = true;
+        }
+        if (segment) {
+          add(expandVars(segment, ctx), false);
+          cur.keep = true;
+        }
+      });
       return;
     }
     let text = part.text;
@@ -144,9 +172,18 @@ export function expandWord(word: Word, ctx: ExpandContext, opts: { split?: boole
     }
   });
   breakField();
+  return fields;
+}
 
+/**
+ * Full word expansion: tilde, variables, word splitting of unquoted expansions,
+ * then pathname expansion (globbing). One word may become zero or many fields.
+ */
+export function expandWord(word: Word, ctx: ExpandContext, opts: { split?: boolean; glob?: boolean } = {}): string[] {
+  const glob = opts.glob ?? true;
   const out: string[] = [];
-  for (const f of fields) {
+  const words = opts.split === false ? [word] : expandBraces(word);
+  for (const f of words.flatMap((w) => expandFields(w, ctx, opts.split ?? true))) {
     if (glob && hasGlob(f)) {
       const matches = expandGlob(f, ctx.cwd, ctx.fs);
       if (matches.length) {
@@ -155,6 +192,21 @@ export function expandWord(word: Word, ctx: ExpandContext, opts: { split?: boole
       }
     }
     out.push(f.text);
+  }
+  return out;
+}
+
+/** Expand a word to a single string: no word splitting, no globbing (assignments, `case` words, here-documents). */
+export function expandString(word: Word, ctx: ExpandContext): string {
+  return expandFields(word, ctx, false).map((f) => f.text).join(' ');
+}
+
+/** Expand a word used as a pattern: quoted characters match literally (`case` patterns, `[[ x == p* ]]`). */
+export function expandPattern(word: Word, ctx: ExpandContext): MaskedString {
+  const out: MaskedString = { text: '', active: [] };
+  for (const f of expandFields(word, ctx, false)) {
+    out.text += f.text;
+    out.active.push(...f.active);
   }
   return out;
 }

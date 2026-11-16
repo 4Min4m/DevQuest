@@ -120,6 +120,13 @@ knowledge checks — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) 
   here-documents (`<<`, `<<-`, quoted delimiters), here-strings (`<<<`), multi-line input and the `> `
   continuation prompt in the terminal.
 
+- **Shell, part 2 (second roadmap, step 2):** `if`/`elif`/`else`, `case`, `for` (lists, globs, `{1..5}`,
+  C-style), `while`/`until` with `break`/`continue`, `[[ ]]` (patterns, `=~`, file and number tests),
+  `(( ))`, functions (`local`, `return`, `"$@"`, `shift`), `read` (also `while read` over files and
+  pipes), `${var%...}`-style parameter expansion, brace expansion, groups and subshells, and scripts:
+  `bash file`, `./file` with a shebang, `bash -c`, `source`, `set -e/-u/-x/-o pipefail`, `trap ... EXIT`,
+  `eval`, `type`, `command -v`, `which`.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

@@ -69,10 +69,11 @@ describe('arithmetic expansion', () => {
   it('fails the command on an arithmetic error', () => {
     const t = makeShell();
     expect(t.run('echo $((1 / 0)) never')).toEqual({ out: '', err: 'bash: 1 / 0: division by 0 (error token is "0")\n', code: 1 });
+    // bash abandons the rest of the line after a failed expansion.
     expect(t.run('echo $((2 +)) ; echo next')).toEqual({
-      out: 'next\n',
+      out: '',
       err: 'bash: 2 +: syntax error: operand expected (error token is "+")\n',
-      code: 0,
+      code: 1,
     });
   });
 });
@@ -135,10 +136,5 @@ describe('multi-line input', () => {
     expect(t.run('echo a b |\n wc -w').out).toBe('2\n');
     expect(t.run('echo long \\\n  line').out).toBe('long line\n');
     expect(t.run('echo "two\nlines"').out).toBe('two\nlines\n');
-  });
-
-  it('says clearly that control flow is not simulated yet', () => {
-    const t = makeShell();
-    expect(t.run('for f in a b; do echo $f; done').err).toContain("devquest: shell control flow ('for') is not supported in this simulator yet");
   });
 });

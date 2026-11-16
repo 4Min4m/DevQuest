@@ -4,12 +4,15 @@ import { isVfsError } from '../vfs/types';
 import { spaceGuard } from '../disk';
 import { Vfs } from '../vfs/vfs';
 import { wordText } from './ast';
-import type { Pipeline, Redirect, Script, SimpleCommand, Word } from './ast';
+import type { Command, Pipeline, Redirect, Script, SimpleCommand, Word } from './ast';
 import { complete, Completion } from './complete';
-import { ExpandContext, ExpansionError, expandWord } from './expand';
+import { Builtin, BUILTINS, runExecutable } from './builtins';
+import { runCompound } from './control';
+import { ExpandContext, ExpansionError, expandString, expandWord } from './expand';
 import type { GlobFs } from './glob';
 import { homeOf, identityOf } from './identity';
 import { needsMoreInput, parse, ParseError } from './parser';
+import { ExitSignal, LoopLimit, LoopSignal, MAX_ITERATIONS, ReturnSignal } from './signals';
 import type { CommandContext, CommandDef, EditRequest, OutputChunk, RunResult, ShellApi, Stream } from './types';
 
 /** Where a file descriptor's bytes end up. */
@@ -22,14 +25,34 @@ type Sink =
 /** Real commands we deliberately don't simulate (yet): say so instead of "not found". */
 const NOT_SIMULATED = new Set([
   'awk', 'less', 'more', 'su', 'yum', 'scp', 'wget', 'tar', 'gzip',
-  'ln', 'stat', 'file', 'htop', 'tr', 'cut', 'xargs', 'diff', 'which', 'man', 'date',
-  'python', 'python3', 'make', 'bash', 'sh', 'docker-compose', 'minikube', 'kind', 'k9s',
+  'ln', 'stat', 'file', 'htop', 'tr', 'cut', 'xargs', 'diff', 'man', 'date',
+  'python', 'python3', 'make', 'docker-compose', 'minikube', 'kind', 'k9s',
   'tcpdump', 'strace', 'iostat', 'iotop', 'mpstat', 'pidstat', 'perf', 'iftop', 'nethogs', 'mtr',
   'iptables', 'nft', 'lsblk', 'mount', 'ncdu', 'watch', 'nc', 'telnet', 'dmesg',
 ]);
 
-/** Shell keywords that are not simulated yet. */
-const KEYWORDS = new Set(['for', 'while', 'until', 'do', 'done', 'if', 'then', 'elif', 'else', 'fi', 'case', 'esac', 'function', 'select', '[[', '{', '}']);
+/** Where a command's output goes and where its input comes from, for everything run inside it. */
+export interface Frame {
+  out?: (text: string) => void;
+  err?: (text: string, note: boolean) => void;
+  /** Unread standard input: `read` consumes it line by line. */
+  stdin?: { text: string };
+}
+
+/** Positional parameters and local variables of a function call or script. */
+export interface Scope {
+  /** `$0` */
+  name: string;
+  args: string[];
+  /** Values to restore when the function returns (`local`). */
+  locals: Map<string, string | undefined>;
+}
+
+export interface ShellOptions {
+  errexit: boolean;
+  pipefail: boolean;
+  xtrace: boolean;
+}
 
 /** Commands that don't exist inside containers. */
 const HOST_ONLY = new Set(['docker', 'git', 'kubectl', 'helm', 'gh', 'glab', 'argocd']);
@@ -98,63 +121,147 @@ export class Shell {
   }
 
   /** Standard input for the current line (e.g. what `echo x | sudo tee f` hands to the inner shell). */
-  private lineStdin = '';
+  private lineStdin = { text: '' };
+  private frames: Frame[] = [];
+  /** Function calls and scripts being run (innermost last). */
+  scopes: Scope[] = [];
+  opts: ShellOptions = { errexit: false, pipefail: false, xtrace: false };
+  /** Nesting counters: loops (for `break`), functions (`return`), scripts and subshells (`exit`), conditions (`set -e`). */
+  depth = { loop: 0, func: 0, script: 0, cond: 0 };
+  private iterations = 0;
+  /** Command of `trap ... EXIT` in the script being run. */
+  exitTrap: string | null = null;
+
+  /** True when some enclosing command supplies standard input (a pipe, a redirect, a here-document). */
+  hasStdin(): boolean {
+    return this.frames.some((f) => f.stdin) || this.lineStdin.text !== '';
+  }
 
   /** Execute one line of input exactly like an interactive bash prompt would. */
   run(line: string, stdin = ''): RunResult {
     if (this.nested) return this.runNested(line);
-    this.lineStdin = stdin;
+    this.lineStdin = { text: stdin };
     this.output = [];
+    this.frames = [];
+    this.scopes = [];
+    this.depth = { loop: 0, func: 0, script: 0, cond: 0 };
+    this.iterations = 0;
     this.clearRequested = false;
     this.editRequest = undefined;
     const state = this.state;
     if (line.trim()) state.history.push(line);
     state.clock += 1000;
 
-    let script;
+    const script = this.parseOrReport(line, 'bash: ');
+    if (!script) return this.result();
     try {
-      script = parse(line);
+      this.runScript(script);
     } catch (e) {
-      if (e instanceof ParseError) {
+      this.frames = [];
+      if (e instanceof LoopLimit) {
+        this.emit('stderr', `devquest: stopped after ${MAX_ITERATIONS} loop iterations (an infinite loop?)\n`);
+        state.lastExit = 130;
+      } else if (e instanceof ExpansionError) {
+        // Like bash, a failed expansion abandons the rest of the command line.
         this.emit('stderr', e.message + '\n');
-        state.lastExit = 2;
-        return this.result();
-      }
-      throw e;
+        state.lastExit = 1;
+      } else if (e instanceof ExitSignal || e instanceof ReturnSignal) state.lastExit = e.code;
+      else if (!(e instanceof LoopSignal)) throw e;
     }
-
-    for (const w of script.warnings ?? []) this.emit('stderr', w + '\n');
-    this.runScript(script);
     return this.result();
   }
 
-  private runScript(script: Script): void {
-    const state = this.state;
-    for (const item of script.items) {
-      if (item.op === '&&' && state.lastExit !== 0) continue;
-      if (item.op === '||' && state.lastExit === 0) continue;
-      state.lastExit = this.runPipeline(item.pipeline);
+  /** Parse `text`; on a syntax error print it (with `prefix` in place of `bash: `) and set `$?` to 2. */
+  parseOrReport(text: string, prefix: string): Script | null {
+    try {
+      const script = parse(text);
+      for (const w of script.warnings ?? []) this.emit('stderr', w.replace(/^bash: /, prefix) + '\n');
+      return script;
+    } catch (e) {
+      if (!(e instanceof ParseError)) throw e;
+      this.emit('stderr', e.message.replace(/^bash: /, prefix) + '\n');
+      this.state.lastExit = 2;
+      return null;
     }
   }
 
-  /** Output buffers of the command substitutions being evaluated (innermost last). */
-  private captures: string[] = [];
+  runScript(script: Script): void {
+    const state = this.state;
+    script.items.forEach((item, i) => {
+      if (item.op === '&&' && state.lastExit !== 0) return;
+      if (item.op === '||' && state.lastExit === 0) return;
+      state.lastExit = this.runPipeline(item.pipeline);
+      const chained = script.items[i + 1]?.op;
+      if (state.lastExit !== 0 && this.opts.errexit && this.depth.script > 0 && this.depth.cond === 0 && !item.pipeline.negate && chained !== '&&' && chained !== '||') {
+        throw new ExitSignal(state.lastExit);
+      }
+    });
+  }
+
+  /** Run a list whose status is being tested (`if`, `while`, `!`): `set -e` does not apply inside. */
+  runCondition(script: Script): number {
+    this.depth.cond++;
+    try {
+      this.runScript(script);
+    } finally {
+      this.depth.cond--;
+    }
+    return this.state.lastExit;
+  }
+
+  /** Count one loop iteration; stops runaway loops. */
+  tick(): void {
+    if (++this.iterations > MAX_ITERATIONS) throw new LoopLimit();
+  }
+
+  /** Run `fn` with output and input routed through `frame`. */
+  withFrame<T>(frame: Frame, fn: () => T): T {
+    this.frames.push(frame);
+    const level = this.frames.length;
+    try {
+      return fn();
+    } finally {
+      this.frames.length = level - 1;
+    }
+  }
+
+  /** Run `fn` as a subshell: its variables, functions, options and cwd don't leak out. Returns its exit status. */
+  subshell(fn: () => void): number {
+    const state = this.state;
+    const saved = { vars: { ...state.vars }, exported: [...state.exported], cwd: state.cwd, functions: { ...state.functions } };
+    const shell = { opts: { ...this.opts }, scopes: this.scopes, depth: { ...this.depth }, exitTrap: this.exitTrap };
+    this.depth.script++;
+    try {
+      fn();
+      return state.lastExit;
+    } catch (e) {
+      if (e instanceof ExitSignal) return e.code;
+      throw e;
+    } finally {
+      Object.assign(state, saved);
+      Object.assign(this, shell);
+    }
+  }
+
   /** Exit status of the last command substitution of the command being expanded (`x=$(false)` fails). */
   private subExit: number | null = null;
 
-  /** `$(...)`: run in a subshell (its variables and cwd don't leak out) and return what it printed. */
+  /** `$(...)`: run in a subshell and return what it printed. */
   private substitute(script: Script): string {
-    const state = this.state;
-    const saved = { vars: { ...state.vars }, exported: [...state.exported], cwd: state.cwd, lastExit: state.lastExit };
-    this.captures.push('');
-    try {
-      this.runScript(script);
-      return this.captures[this.captures.length - 1];
-    } finally {
-      this.captures.pop();
-      this.subExit = state.lastExit;
-      Object.assign(state, saved);
+    const lastExit = this.state.lastExit;
+    let text = '';
+    this.subExit = this.withFrame({ out: (t) => (text += t) }, () => this.subshell(() => this.runScript(script)));
+    this.state.lastExit = lastExit;
+    return text;
+  }
+
+  /** The unread standard input of the innermost command that has one. */
+  stdinBuffer(): { text: string } {
+    for (let i = this.frames.length - 1; i >= 0; i--) {
+      const s = this.frames[i].stdin;
+      if (s) return s;
     }
+    return this.lineStdin;
   }
 
   private runNested(line: string): RunResult {
@@ -180,39 +287,51 @@ export class Shell {
     return r;
   }
 
-  private emit(stream: Stream, text: string, note = false): void {
+  /** Write to the current stdout/stderr: the innermost frame below `level` that redirects it, else the terminal. */
+  emit(stream: Stream, text: string, note = false, level = this.frames.length): void {
     if (!text) return;
-    if (stream === 'stdout' && this.captures.length) {
-      this.captures[this.captures.length - 1] += text;
-      return;
+    for (let i = level - 1; i >= 0; i--) {
+      const f = this.frames[i];
+      if (stream === 'stdout' && f.out) return f.out(text);
+      if (stream === 'stderr' && f.err) return f.err(text, note);
     }
     const last = this.output[this.output.length - 1];
     if (last && last.stream === stream && !!last.note === note) last.text += text;
     else this.output.push(note ? { stream, text, note } : { stream, text });
   }
 
-  private getVar = (name: string): string | undefined => {
+  private scope(): Scope | undefined {
+    return this.scopes[this.scopes.length - 1];
+  }
+
+  getVar = (name: string): string | undefined => {
+    const scope = this.scope();
     switch (name) {
       case '?':
         return String(this.state.lastExit);
       case '$':
         return String(SHELL_PID);
+      case '!':
+        return '';
       case '0':
-        return 'bash';
+        return scope?.name ?? 'bash';
       case '#':
-        return '0';
+        return String(scope?.args.length ?? 0);
+      case '@':
+      case '*':
+        return (scope?.args ?? []).join(' ');
     }
-    if (/^\d$/.test(name)) return '';
+    if (/^\d+$/.test(name)) return scope?.args[Number(name) - 1];
     return this.state.vars[name];
   };
 
-  private vfs(): Vfs {
+  vfs(): Vfs {
     const state = this.state;
     // Containers have their own filesystem; disk quotas apply to the host's mounts.
     return new Vfs(state.fs, identityOf(state), () => state.clock, state.context ? undefined : spaceGuard(state));
   }
 
-  private expandCtx(vfs: Vfs): ExpandContext {
+  expandCtx(vfs: Vfs = this.vfs()): ExpandContext {
     const fs: GlobFs = {
       readdir: (abs) => {
         try {
@@ -232,85 +351,145 @@ export class Shell {
         this.state.vars[name] = value;
       },
       runSub: (script) => this.substitute(script),
+      args: this.scope()?.args ?? [],
     };
   }
 
   private runPipeline(pipeline: Pipeline): number {
-    let stdin = this.lineStdin;
+    if (pipeline.negate) this.depth.cond++;
+    let stdin: string | null = null;
     let code = 0;
-    pipeline.commands.forEach((cmd, i) => {
-      const isLast = i === pipeline.commands.length - 1;
-      const res = this.runSimple(cmd, stdin, isLast);
-      stdin = res.piped;
-      code = res.code;
-    });
-    return code;
-  }
-
-  private runSimple(cmd: SimpleCommand, stdin: string, isLast: boolean): { code: number; piped: string } {
+    let failed = 0;
     try {
-      return this.execSimple(cmd, stdin, isLast);
-    } catch (e) {
-      if (!(e instanceof ExpansionError)) throw e;
-      this.emit('stderr', e.message + '\n');
-      return { code: 1, piped: '' };
+      pipeline.commands.forEach((cmd, i) => {
+        const res = this.runCommand(cmd, stdin, i === pipeline.commands.length - 1);
+        stdin = res.piped;
+        code = res.code;
+        if (res.code !== 0) failed = res.code;
+      });
+    } finally {
+      if (pipeline.negate) this.depth.cond--;
     }
+    if (this.opts.pipefail && code === 0) code = failed;
+    return pipeline.negate ? Number(code === 0) : code;
   }
 
-  private execSimple(cmd: SimpleCommand, stdin: string, isLast: boolean): { code: number; piped: string } {
-    const state = this.state;
-    const vfs = this.vfs();
-    const ectx = this.expandCtx(vfs);
+  /** Run one command of a pipeline. `stdin` is null when it inherits the surrounding input. */
+  runCommand(cmd: Command, stdin: string | null, isLast: boolean): { code: number; piped: string } {
+    return cmd.kind === 'simple' ? this.execSimple(cmd, stdin, isLast) : this.execCompound(cmd, stdin, isLast);
+  }
 
-    this.subExit = null;
-    const argv = cmd.words.flatMap((w) => expandWord(w, ectx));
-    const assignments = cmd.assignments.map((a) => ({
-      name: a.name,
-      value: expandWord(a.value, ectx, { split: false, glob: false }).join(''),
-    }));
-
-    // --- set up file descriptors: 0 = stdin, 1 = stdout, 2 = stderr
-    let piped = '';
-    const sinks: Sink[] = [
-      { kind: 'null' },
-      isLast ? { kind: 'terminal', stream: 'stdout' } : { kind: 'pipe' },
-      { kind: 'terminal', stream: 'stderr' },
-    ];
-    const redirectError = this.applyRedirects(cmd.redirects, sinks, vfs, ectx, (input) => (stdin = input));
-    if (redirectError !== null) return { code: redirectError, piped: '' };
-
-    let writeError: string | null = null;
-    const write = (fd: 1 | 2, text: string, note = false) => {
+  /** stdout/stderr of a command: the terminal (or the surrounding frame), a pipe, or redirect targets. */
+  private openOutput(redirects: Redirect[], isLast: boolean, vfs: Vfs, ectx: ExpandContext, setStdin: (s: string) => void) {
+    const level = this.frames.length;
+    const io = { piped: '', writeError: null as string | null, failed: null as number | null, tty: false, write: (_fd: 1 | 2, _text: string, _note = false) => {} };
+    const sinks: Sink[] = [{ kind: 'null' }, isLast ? { kind: 'terminal', stream: 'stdout' } : { kind: 'pipe' }, { kind: 'terminal', stream: 'stderr' }];
+    io.failed = this.applyRedirects(redirects, sinks, vfs, ectx, setStdin);
+    io.tty = sinks[1].kind === 'terminal' && !this.frames.some((f) => f.out);
+    io.write = (fd, text, note = false) => {
       const sink = sinks[fd];
       switch (sink.kind) {
         case 'terminal':
-          this.emit(sink.stream, text, note);
+          this.emit(sink.stream, text, note, level);
           break;
         case 'pipe':
-          piped += text;
+          io.piped += text;
           break;
         case 'file':
           try {
             vfs.writeFile(sink.path, text, { append: true });
           } catch (e) {
             // A full disk is reported once the command finishes; a vanished target is dropped like a closed fd.
-            if (isVfsError(e) && e.code === 'ENOSPC') writeError ??= e.message;
+            if (isVfsError(e) && e.code === 'ENOSPC') io.writeError ??= e.message;
           }
           break;
         case 'null':
           break;
       }
     };
+    return io;
+  }
+
+  private execCompound(cmd: Exclude<Command, SimpleCommand>, stdin: string | null, isLast: boolean): { code: number; piped: string } {
+    if (cmd.kind === 'function') {
+      (this.state.functions ??= {})[cmd.name] = cmd.body;
+      return { code: 0, piped: '' };
+    }
+    if (isLast && stdin === null && !cmd.redirects.length) return { code: runCompound(this, cmd), piped: '' };
+    const vfs = this.vfs();
+    let input = stdin;
+    const io = this.openOutput(cmd.redirects, isLast, vfs, this.expandCtx(vfs), (s) => (input = s));
+    if (io.failed !== null) return { code: io.failed, piped: '' };
+    const frame: Frame = { out: (t) => io.write(1, t), err: (t, note) => io.write(2, t, note) };
+    if (input !== null) frame.stdin = { text: input };
+    const code = this.withFrame(frame, () => runCompound(this, cmd));
+    return { code, piped: io.piped };
+  }
+
+  /** Call a shell function with `args` as its positional parameters. */
+  callFunction(body: Command, args: string[]): number {
+    const scope: Scope = { name: this.scope()?.name ?? 'bash', args, locals: new Map() };
+    this.scopes.push(scope);
+    this.depth.func++;
+    try {
+      return this.runCommand(body, null, true).code;
+    } catch (e) {
+      if (e instanceof ReturnSignal) return e.code;
+      throw e;
+    } finally {
+      this.depth.func--;
+      this.scopes.pop();
+      for (const [name, value] of scope.locals) {
+        if (value === undefined) delete this.state.vars[name];
+        else this.state.vars[name] = value;
+      }
+    }
+  }
+
+  private execSimple(cmd: SimpleCommand, stdin: string | null, isLast: boolean): { code: number; piped: string } {
+    const state = this.state;
+    const vfs = this.vfs();
+    const ectx = this.expandCtx(vfs);
+
+    this.subExit = null;
+    const argv = cmd.words.flatMap((w) => expandWord(w, ectx));
+    const assignments = cmd.assignments.map((a) => ({ name: a.name, value: expandString(a.value, ectx) }));
+
+    // --- set up file descriptors: 0 = stdin, 1 = stdout, 2 = stderr
+    let input = stdin;
+    const io = this.openOutput(cmd.redirects, isLast, vfs, ectx, (s) => (input = s));
+    if (io.failed !== null) return { code: io.failed, piped: '' };
+    const write = io.write;
 
     if (argv.length === 0) {
       for (const a of assignments) state.vars[a.name] = a.value;
-      return { code: this.subExit ?? 0, piped };
+      return { code: this.subExit ?? 0, piped: io.piped };
     }
+    if (this.opts.xtrace) this.emit('stderr', `+ ${argv.join(' ')}\n`, true);
 
     const name = argv[0];
+    const fn = state.functions?.[name];
+    // `exit` at the main prompt keeps its friendly message; shells an image lacks are not builtins there.
+    const isBuiltin = !fn && (name !== 'exit' || this.depth.script > 0) && !(state.context?.lacks ?? []).includes(name);
+    const script = !fn && name.includes('/') && this.isExecutable(name, vfs);
+    const builtin: Builtin | undefined = script ? (sh, args) => runExecutable(sh, name, args) : isBuiltin ? BUILTINS[name] : undefined;
     const def = this.commands.get(name);
     let code: number;
-    if (!def) {
+    if (fn || builtin) {
+      // Functions and shell builtins run inside the shell: their commands share this command's redirections.
+      const frame: Frame = { out: (t) => write(1, t), err: (t, note) => write(2, t, note) };
+      if (input !== null) frame.stdin = { text: input };
+      const saved = assignments.map((a) => [a.name, state.vars[a.name]] as const);
+      for (const a of assignments) state.vars[a.name] = a.value;
+      try {
+        code = this.withFrame(frame, () => (fn ? this.callFunction(fn as Command, argv.slice(1)) : builtin!(this, argv.slice(1), name)));
+      } finally {
+        for (const [k, v] of saved) {
+          if (v === undefined) delete state.vars[k];
+          else state.vars[k] = v;
+        }
+      }
+    } else if (!def) {
       code = this.commandNotFound(name, vfs, (t) => write(2, t));
     } else {
       const env: Record<string, string> = {};
@@ -332,8 +511,8 @@ export class Shell {
       const ctx: CommandContext = {
         name,
         args: argv.slice(1),
-        stdin,
-        stdoutIsTTY: sinks[1].kind === 'terminal' && !this.captures.length,
+        stdin: input ?? this.stdinBuffer().text,
+        stdoutIsTTY: io.tty,
         env,
         state,
         vfs,
@@ -350,13 +529,22 @@ export class Shell {
         code = 1;
       }
     }
-    if (writeError !== null) {
-      const builtin = name === 'echo' || name === 'printf';
-      this.emit('stderr', builtin ? `bash: ${name}: write error: ${writeError}\n` : `${name}: write error: ${writeError}\n`);
+    if (io.writeError !== null) {
+      const shellBuiltin = name === 'echo' || name === 'printf';
+      this.emit('stderr', shellBuiltin ? `bash: ${name}: write error: ${io.writeError}\n` : `${name}: write error: ${io.writeError}\n`);
       if (code === 0) code = 1;
     }
     state.commandLog.push(state.context ? { argv, exitCode: code, container: state.context.containerName } : { argv, exitCode: code });
-    return { code, piped };
+    return { code, piped: io.piped };
+  }
+
+  private isExecutable(name: string, vfs: Vfs): boolean {
+    try {
+      const node = vfs.lookup(resolvePath(this.state.cwd, name));
+      return node.type === 'file' && vfs.can(node, 1);
+    } catch {
+      return false;
+    }
   }
 
   private commandNotFound(name: string, vfs: Vfs, err: (t: string) => void): number {
@@ -372,16 +560,12 @@ export class Shell {
           err(`bash: ${name}: Permission denied\n`);
           return 126;
         }
-        err(`devquest: running scripts ('${name}') is not supported in this simulator yet\n`);
-        return 126;
+        err(`bash: ${name}: cannot execute: required file not found\n`);
+        return 127;
       } catch (e) {
         err(`bash: ${name}: ${isVfsError(e) ? e.message : 'No such file or directory'}\n`);
         return 127;
       }
-    }
-    if (KEYWORDS.has(name)) {
-      err(`devquest: shell control flow ('${name}') is not supported in this simulator yet\n`);
-      return 2;
     }
     if (NOT_SIMULATED.has(name)) {
       err(`devquest: '${name}' is a real command, but it is not available in this simulator yet\n`);
@@ -403,7 +587,7 @@ export class Shell {
   ): number | null {
     for (const r of redirects) {
       if (r.op === '<<' || r.op === '<<<') {
-        const text = expandWord(r.target, ectx, { split: false, glob: false }).join(' ');
+        const text = expandString(r.target, ectx);
         setStdin(r.op === '<<' ? text : text + '\n');
         continue;
       }

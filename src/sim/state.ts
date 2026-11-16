@@ -22,6 +22,8 @@ export interface SimState {
   /** Shell variables. Only names in `exported` are visible to `env`. */
   vars: Record<string, string>;
   exported: string[];
+  /** Shell functions by name (each one is the parsed body, plain data). */
+  functions?: Record<string, unknown>;
   users: UserEntry[];
   groups: GroupEntry[];
   processes: Process[];

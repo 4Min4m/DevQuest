@@ -22,8 +22,7 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
 1. `src/sim/` — the simulated world. `SimState` (`src/sim/state.ts`) is **plain serializable data**:
    missions can start from any pre-built (even broken) state, and validators inspect it.
    - `vfs/` filesystem (modes, owners, mtimes) · `shell/` lexer/parser/executor (pipes, redirects,
-     `&& || ;`, quotes, `$VAR`, `$?`, globs, command substitution, arithmetic, here-docs; registry; tab
-     completion) · `commands/linux/` (one module
+     `&& || ;`, quotes, expansions, here-docs, control flow, functions, builtins; registry; tab completion) · `commands/linux/` (one module
      per command group) · `systemd/` (units, journal, failure modes; `hooks.ts` = start/reload hooks and
      `appHandlers` for programs with their own HTTP API) · `netsim/` (DNS, /etc/hosts, remotes, dig/ss/ip)
      · `net.ts` (HTTP for curl: providers register by priority) · `disk.ts`.
@@ -71,9 +70,11 @@ literally in the repository.
 - Unsupported commands/flags say so clearly ("devquest: ... not simulated") instead of failing silently.
 - Every command gets unit tests, including error paths. Simulated time: each command advances the clock
   1 s; `sleep` jumps.
-- The shell has `$(...)`/backticks, `$(( ))`, here-documents (`<<`, `<<-`, quoted delimiters), here-strings
-  and multi-line input (`> ` continuation prompt). Known gaps: loops, `if`/`case`, `[[ ]]`, functions,
-  `read`, running scripts, `xargs`/`awk`/`cut`/`tr` (next on the roadmap).
+- The shell is a bash subset (`src/sim/shell/`): `$(...)`, `$(( ))`, `${var%...}` forms, brace expansion,
+  here-documents, `if`/`case`/`for`/`while`/`until`, `[[ ]]`, `(( ))`, functions with `local`/`return`,
+  `read`, `set -euo pipefail`/`-x`, `trap ... EXIT`, scripts (`bash file`, `./file`, `source`, `bash -c`).
+  Known gaps: arrays, background jobs (`&`), `select`, `getopts`, process substitution. Loops stop after
+  10 000 iterations; `read` cannot prompt (the shell is synchronous).
 
 ## Gamification (done)
 Skill tree with tracks (theory, linux, containers, git, kubernetes, delivery, cloud, operations) and

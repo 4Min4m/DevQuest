@@ -38,13 +38,50 @@ export interface Assignment {
 }
 
 export interface SimpleCommand {
+  kind: 'simple';
   assignments: Assignment[];
   words: Word[];
   redirects: Redirect[];
 }
 
+/** The expression inside `[[ ... ]]`. */
+export type CondExpr =
+  | { op: 'not'; a: CondExpr }
+  | { op: 'and' | 'or'; a: CondExpr; b: CondExpr }
+  /** `-f file`, `-z string`... */
+  | { op: 'unary'; test: string; word: Word }
+  /** `a == pattern`, `a =~ regex`, `a -lt b`... */
+  | { op: 'binary'; test: string; left: Word; right: Word }
+  /** A lone word: true when it is not empty. */
+  | { op: 'word'; word: Word };
+
+export interface CaseClause {
+  patterns: Word[];
+  body: Script;
+}
+
+export type CompoundCommand = (
+  | { kind: 'if'; clauses: { cond: Script; body: Script }[]; else?: Script }
+  /** `words` is null for `for x; do` (iterate over the positional parameters). */
+  | { kind: 'for'; name: string; words: Word[] | null; body: Script }
+  /** `for ((init; cond; step))` */
+  | { kind: 'cfor'; init: WordPart[]; cond: WordPart[]; step: WordPart[]; body: Script }
+  | { kind: 'while'; until: boolean; cond: Script; body: Script }
+  | { kind: 'case'; word: Word; clauses: CaseClause[] }
+  /** `{ list; }` or, with `subshell`, `( list )`. */
+  | { kind: 'group'; subshell: boolean; body: Script }
+  | { kind: 'function'; name: string; body: Command }
+  | { kind: 'cond'; expr: CondExpr }
+  /** `(( expression ))` */
+  | { kind: 'arith'; expr: WordPart[] }
+) & { redirects: Redirect[] };
+
+export type Command = SimpleCommand | CompoundCommand;
+
 export interface Pipeline {
-  commands: SimpleCommand[];
+  commands: Command[];
+  /** `! pipeline` inverts the exit status. */
+  negate?: boolean;
 }
 
 export type ListOp = ';' | '&&' | '||';
