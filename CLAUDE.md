@@ -1,68 +1,92 @@
-# DevOps Quest — Linux & Docker
+# DevOps Quest
 
-A free, fully client-side, gamified web app that teaches Linux and Docker through
-hands-on missions in a simulated browser terminal. Think Duolingo progression +
-KodeKloud-style labs. No backend, no runtime AI calls, no recurring cost.
+A free, fully client-side, gamified web app for learning DevOps and platform engineering by doing:
+Duolingo-style progression + KodeKloud-style labs, in a **simulated** browser terminal. Linux, Docker,
+Git, Kubernetes, CI/CD, GitOps, AWS, Terraform, Ansible, observability, security and incident
+response, all simulated in TypeScript. No backend, no runtime network calls, no AI calls at runtime,
+no recurring cost. The owner's goal: *a local and free place to practise and learn DevOps/Platform
+work* (and, next, other roles such as ML Engineer).
+
+User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas and the next roadmap:
+`docs/NEXT_SESSION_PROMPT.md`.
 
 ## Stack
-- Vite + React + TypeScript
-- xterm.js for the terminal UI
-- Zustand for state, persisted to localStorage (export/import progress as JSON)
-- Vitest for unit tests (the simulator MUST be well tested)
-- Static hosting (Cloudflare Pages / GitHub Pages)
+- Vite + React + TypeScript (strict), xterm.js terminal, Zustand store persisted to localStorage
+  (export/import progress as JSON), `yaml` for content and manifests.
+- Vitest: ~910 tests. The simulators **and every lesson's reference solution** are tested.
+- Static hosting: `.github/workflows/deploy.yml` publishes `main` to GitHub Pages; `ci.yml` runs tests.
+- Scripts: `npm run dev | test | typecheck | build | preview`, `npm run sim -- 'cmd' 'cmd'` (drive the
+  simulator from a real terminal).
 
 ## Architecture (keep these layers separate)
-1. `src/sim/vfs` — in-memory virtual filesystem (dirs, files, permissions, owner, mtime)
-2. `src/sim/shell` — parser (quotes, pipes `|`, redirects `> >>`, `&&`, `;`, env vars, globbing),
-   command registry, exit codes, `$?`
-3. `src/sim/commands/linux` — ls, cd, pwd, cat, echo, touch, mkdir, rm, cp, mv, head, tail,
-   grep, find, wc, sort, uniq, chmod, chown, ps, kill, whoami, id, env, export, df, du, curl (mocked)
-4. `src/sim/docker` — simulated Docker engine: images, containers, volumes, networks, ports,
-   logs, exec, a small Dockerfile parser for `docker build`, basic `docker compose up/down/ps`
-5. `src/game` — lessons, missions, validators, XP/levels/streaks/hearts/badges, skill tree
-6. `src/content` — lessons as JSON/YAML (NOT hardcoded in components)
-7. `src/ui` — terminal pane, lesson pane, skill tree, profile, boss-fight screen
+1. `src/sim/` — the simulated world. `SimState` (`src/sim/state.ts`) is **plain serializable data**:
+   missions can start from any pre-built (even broken) state, and validators inspect it.
+   - `vfs/` filesystem (modes, owners, mtimes) · `shell/` lexer/parser/executor (pipes, redirects,
+     `&& || ;`, quotes, `$VAR`, `$?`, globs; registry; tab completion) · `commands/linux/` (one module
+     per command group) · `systemd/` (units, journal, failure modes; `hooks.ts` = start/reload hooks and
+     `appHandlers` for programs with their own HTTP API) · `netsim/` (DNS, /etc/hosts, remotes, dig/ss/ip)
+     · `net.ts` (HTTP for curl: providers register by priority) · `disk.ts`.
+   - `docker/` engine, catalog (offline images), Dockerfile builder, compose · `git/` real SHA-1 objects,
+     porcelain · `kube/` time-stepped cluster (controllers, storage, HPA, ingress, netpol, RBAC, Argo CD
+     controller) · `helm/` · `forge/` + `ci/` GitHub Actions & GitLab CI on runner machines, registry,
+     gh/glab/npm · `argocd/`.
+   - `machines/` other servers (`state.machines`), `apt` package catalog, `ssh` · `ansible/` (inventory,
+     Jinja subset, modules, playbook runner) · `aws/` mock account (`api.ts` is the single API used by
+     both the `aws` CLI and Terraform) · `terraform/` (HCL parser/evaluator, engine, plan renderer,
+     providers, state/backends, fmt).
+   - `obs/` metric **models** (computed on demand; phases can depend on live state via predicates so
+     fixes show in metrics), PromQL engine, Prometheus rules/alerts/HTTP API, promtool, amtool, Loki +
+     LogQL + logcli · `security/` X.509 + openssl + curl TLS verification, trivy (+ offline vulndb),
+     gitleaks, ufw, sshd.
+   - `src/sim/index.ts` registers every command (`createShell`).
+2. `src/game/` — mission engine: `initialState.ts` (builds a `SimState` from a compact spec),
+   `validators.ts` + `*Checks.ts` (declarative checks), `session.ts` (MissionSession: auto-validates
+   after each command; explicit Check), `progress.ts` (XP, levels, hearts, streaks, unlocking, TRACKS
+   and BRANCHES of the skill tree), badges, daily mission, spaced review, Interview Mode, store.
+3. `src/content/lessons/*.yaml` — **all content** (never hardcode lessons in components). `schema.ts`
+   validates; `content.test.ts` checks the catalog and runs every reference solution.
+4. `src/ui/` — skill tree, lesson/mission pane, quiz runner, terminal pane + nano editor, sandbox,
+   interview, profile. Hash router (works on any static host).
 
-The simulator state is plain serializable data so missions can start from any
-pre-built (even broken) state and validators can inspect it.
+## Content format (see docs/TUTORIAL.md §10)
+Lesson: `id, title, branch, prerequisites, sources (vault notes), theory (markdown), missions[]`.
+Mission: `id (globally unique), title, type (guided | free | boss | quiz), prompt, initialState,
+hints[] ({text, cost}; free/boss: []), validator {checks[], guards[]}, xp, par, solution[], explain`.
+Quiz missions: `questions[]` (kind single, options, answer index), no validator/solution.
+
+Rules enforced by tests: every mission starts unsolved; the reference solution passes within `par`;
+solution lines print nothing on stderr (notes are fine; end a line with `|| true` when it is meant to
+fail); solution lines containing `": "` must be quoted; hands-on lessons have exactly one prerequisite
+that appears earlier in file order; theory-only lessons have none. `initialState` fields and every
+check type are documented in `src/game/types.ts`. Adding a branch = `BRANCHES` in `progress.ts` +
+`BranchId` in `types.ts` + the list in `schema.ts` + the expected list/counts in `content.test.ts`.
+Fake secrets used by missions are assembled in `src/content/index.ts` (`FAKE_SECRETS`, placeholders like
+`__LEAKED_AWS_KEY_ID__`) so GitHub push protection doesn't flag the repo — never write realistic keys
+literally in the repository.
 
 ## Fidelity rules
-- Output and error messages must match the real tools (e.g. `ls: cannot access 'x': No such file or directory`,
-  `Error response from daemon: ...`). Exit codes must be correct.
-- Unsupported commands/flags must say so clearly instead of failing silently.
-- Every command gets unit tests, including error paths.
+- Output, error messages and exit codes must match the real tools (`ls: cannot access 'x': No such
+  file or directory`, `Error response from daemon: ...`, Terraform's boxed diagnostics, etc.).
+- Unsupported commands/flags say so clearly ("devquest: ... not simulated") instead of failing silently.
+- Every command gets unit tests, including error paths. Simulated time: each command advances the clock
+  1 s; `sleep` jumps.
+- Known shell gaps: no `$(...)`, here-docs, loops or functions (top of the improvement list).
 
-## Lesson format
-Each lesson: `id`, `title`, `branch`, `prerequisites`, `theory` (short markdown),
-`missions[]`. Each mission: `prompt`, `initialState` (vfs + docker state),
-`hints[]` (progressive, cost XP), `validator` (declarative checks on final state, e.g.
-file exists with content, container running with port mapping, command was used),
-`xp`, `par` (expected command count), optional `explain` (shown after success).
+## Gamification (done)
+Skill tree with tracks (theory, linux, containers, git, kubernetes, delivery, cloud, operations) and
+locked branches; XP + bonuses (no hints, within par); levels; daily streak; 3 hearts per lesson (failed
+checks and broken guards cost one); badges; daily mission; spaced-review recall challenges; timed
+Interview Mode.
 
-Mission types: guided, free (no hints), **boss fight** (pre-broken system to diagnose
-and fix: permission denied, container crash-looping, port conflict, full disk, missing volume, bad Dockerfile).
+## Current content
+38 lessons (one per branch): 100 guided/free missions, 29 boss fights, 44 knowledge checks, built
+from the owner's Obsidian vault (14 chapters: foundations → SRE).
 
-## Gamification
-- Skill tree with locked branches: Linux Basics → Files & Permissions → Processes → Text Processing
-  → Docker Basics → Images & Dockerfile → Volumes & Networks → Compose → Troubleshooting
-- XP, levels, daily streak, 3 hearts per lesson (wrong validations / destructive mistakes cost hearts)
-- Bonus XP: no hints, fewer commands than `par`
-- Badges (first CrashLoop fix, 10 missions no hints, etc.), daily mission, timed Interview Mode
-- Spaced review: finished missions come back as quick "recall" challenges
-
-## MVP scope (build in this order, commit after each step)
-1. Project scaffold, terminal component, shell parser, VFS, core Linux commands + tests
-2. Mission engine + validators + lesson pane + 8 Linux missions
-3. XP / hearts / streak / localStorage persistence / skill tree screen
-4. Docker simulator (run, ps, images, stop, rm, logs, exec, volumes, ports) + tests
-5. 8 Docker missions + 3 boss fights
-6. Badges, daily mission, Interview Mode, deploy
-
-## Content pipeline (later)
-A Node script reads Obsidian markdown notes and uses the Claude API to draft lessons/missions
-in the JSON format above. Output must be reviewed; a QA pass flags wrong or ambiguous missions.
-
-## Working rules
-- Plan first, then implement step by step; run tests after each step.
-- Prefer small, composable commands; no giant files.
-- Never add runtime network calls or paid services.
+## Working rules (the owner's)
+- Plan first, then implement step by step; **run tests (and typecheck) after each step**.
+- Commit after each step with clear messages and push to the session's designated branch.
+- **Do not open pull requests** — the owner merges when a body of work is finished.
+- After finishing a step, summarize and **stop; wait for "start step N"** before the next one.
+- Park improvement suggestions unless asked; the owner likes a recommended choice, not a survey.
+- Verify UI changes in a real browser (Playwright + `npx vite preview --port 4173`).
+- Prefer small, composable modules; no giant files. Never add runtime network calls or paid services.
