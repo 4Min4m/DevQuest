@@ -73,6 +73,7 @@ literally in the repository.
 - The shell is a bash subset (`src/sim/shell/`): `$(...)`, `$(( ))`, `${var%...}` forms, brace expansion,
   here-documents, `if`/`case`/`for`/`while`/`until`, `[[ ]]`, `(( ))`, functions with `local`/`return`,
   `read`, `set -euo pipefail`/`-x`, `trap ... EXIT`, scripts (`bash file`, `./file`, `source`, `bash -c`).
+  Text tools include `awk` (no user functions/getline), `xargs`, `cut`, `tr`, `seq`.
   Known gaps: arrays, background jobs (`&`), `select`, `getopts`, process substitution. Loops stop after
   10 000 iterations; `read` cannot prompt (the shell is synchronous).
 

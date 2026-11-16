@@ -49,6 +49,8 @@ export interface ShellApi {
   requestClear(): void;
   /** Open an editor in the UI once the command finishes. */
   edit(req: EditRequest): void;
+  /** Run a command (already split into words) in this shell; its output joins the calling command's. Returns the exit status. */
+  exec(argv: string[], stdin?: string): number;
   /** A separate shell over another machine state (e.g. a container), sharing the command set. */
   spawn(state: SimState): ShellLike;
   /**

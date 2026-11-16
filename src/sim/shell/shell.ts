@@ -24,8 +24,8 @@ type Sink =
 
 /** Real commands we deliberately don't simulate (yet): say so instead of "not found". */
 const NOT_SIMULATED = new Set([
-  'awk', 'less', 'more', 'su', 'yum', 'scp', 'wget', 'tar', 'gzip',
-  'ln', 'stat', 'file', 'htop', 'tr', 'cut', 'xargs', 'diff', 'man', 'date',
+  'less', 'more', 'su', 'yum', 'scp', 'wget', 'tar', 'gzip',
+  'ln', 'stat', 'file', 'htop', 'diff', 'man', 'date',
   'python', 'python3', 'make', 'docker-compose', 'minikube', 'kind', 'k9s',
   'tcpdump', 'strace', 'iostat', 'iotop', 'mpstat', 'pidstat', 'perf', 'iftop', 'nethogs', 'mtr',
   'iptables', 'nft', 'lsblk', 'mount', 'ncdu', 'watch', 'nc', 'telnet', 'dmesg',
@@ -502,6 +502,11 @@ export class Shell {
         },
         edit: (req) => {
           this.editRequest = req;
+        },
+        exec: (words, text = '') => {
+          const frame: Frame = { out: (t) => write(1, t), err: (t, note) => write(2, t, note), stdin: { text } };
+          const simple: SimpleCommand = { kind: 'simple', assignments: [], words: words.map((w) => ({ parts: [{ text: w, quote: 'literal' }] })), redirects: [] };
+          return this.withFrame(frame, () => this.runCommand(simple, null, true).code);
         },
         spawn: (s) => this.spawn(s),
         attach: (s, onExit) => {

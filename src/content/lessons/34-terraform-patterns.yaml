@@ -108,7 +108,19 @@ missions:
     xp: 70
     par: 5
     solution:
-      - printf '\nmodule "logs" {\n  source    = "./modules/bucket"\n  name      = "dq-platform-logs"\n  versioned = true\n}\n\noutput "logs_arn" {\n  value = module.logs.arn\n}\n' >> main.tf
+      - |
+        cat >> main.tf <<'EOF'
+
+        module "logs" {
+          source    = "./modules/bucket"
+          name      = "dq-platform-logs"
+          versioned = true
+        }
+
+        output "logs_arn" {
+          value = module.logs.arn
+        }
+        EOF
       - terraform init
       - terraform plan
       - terraform apply -auto-approve

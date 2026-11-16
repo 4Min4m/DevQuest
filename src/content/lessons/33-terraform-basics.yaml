@@ -307,9 +307,25 @@ missions:
     xp: 80
     par: 5
     solution:
-      - printf 'data "aws_ami" "ubuntu" {\n  most_recent = true\n  owners      = ["099720109477"]\n\n  filter {\n    name   = "name"\n    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]\n  }\n}\n' > ami.tf
+      - |
+        cat > ami.tf <<'EOF'
+        data "aws_ami" "ubuntu" {
+          most_recent = true
+          owners      = ["099720109477"]
+
+          filter {
+            name   = "name"
+            values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
+          }
+        }
+        EOF
       - sed -i 's/"ami-0e86e20dae9224db8"/data.aws_ami.ubuntu.id/' main.tf
-      - printf 'output "public_ip" {\n  value = aws_instance.web.public_ip\n}\n' > outputs.tf
+      - |
+        cat > outputs.tf <<'EOF'
+        output "public_ip" {
+          value = aws_instance.web.public_ip
+        }
+        EOF
       - terraform plan
       - terraform apply -auto-approve
     explain: |

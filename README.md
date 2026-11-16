@@ -127,6 +127,12 @@ knowledge checks — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) 
   `bash file`, `./file` with a shebang, `bash -c`, `source`, `set -e/-u/-x/-o pipefail`, `trap ... EXIT`,
   `eval`, `type`, `command -v`, `which`.
 
+- **Text tools (second roadmap, step 3):** `awk` (an interpreter for the common language: patterns, ranges,
+  `BEGIN`/`END`, fields and `NF`/`NR`/`FS`/`OFS`, associative arrays, `if`/`for`/`while`, `printf`,
+  string functions, `-F`, `-v`, `-f`), `xargs` (`-n`, `-I`, `-L`, `-d`, `-0`, `-t`), `cut`, `tr`, `seq`,
+  `basename` and `dirname`. Lesson solutions that wrote multi-line files with `printf` now use
+  here-documents.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

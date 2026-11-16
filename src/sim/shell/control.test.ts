@@ -168,7 +168,7 @@ describe('functions', () => {
     expect(t.run('fact 5').out).toBe('120\n');
     t.run('log() { echo "[log] $*"; }');
     expect(t.run('log saved > log.txt; cat log.txt').out).toBe('[log] saved\n');
-    expect(t.run('log x | tr a-z A-Z').code).toBe(127); // tr arrives in the next step
+    expect(t.run('log x | tr a-z A-Z').out).toBe('[LOG] X\n');
   });
 
   it('rejects return and local outside a function', () => {
