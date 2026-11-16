@@ -9,11 +9,13 @@ import { commitTree, findRepo, revList } from '../sim/git/repo';
 import type { SimState } from '../sim/state';
 import { Vfs } from '../sim/vfs/vfs';
 import type { Check } from './types';
-import { hostState } from './infraChecks';
+import { OPS_CHECK_TYPES } from './checkTypes';
+
+export { OPS_CHECK_TYPES };
+import { hostState } from './hosts';
 
 export type OpsCheck = Extract<Check, { type: 'promqlMatches' | 'alertState' | 'ruleLoaded' | 'trivyClean' | 'configClean' | 'secretsClean' | 'awsKey' | 'reachable' | 'sshdSetting' | 'certFile' }>;
 
-export const OPS_CHECK_TYPES = ['promqlMatches', 'alertState', 'ruleLoaded', 'trivyClean', 'configClean', 'secretsClean', 'awsKey', 'reachable', 'sshdSetting', 'certFile'] as const;
 
 const rootVfs = (s: SimState) => new Vfs(s.fs, { name: 'root', groups: ['root'] });
 const read = (s: SimState, p: string) => {

@@ -144,6 +144,14 @@ knowledge checks — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) 
   Sandbox or Interview Mode is opened. CI fails if the first-load chunk passes 300 kB
   (`npm run check:bundle`).
 
+- **Simulator packs (second roadmap, step 5, part 2):** the simulators are split into a core (shell, Linux,
+  systemd, networking, servers) and five packs loaded on demand — `git`, `docker`, `kube` (kubectl, Helm,
+  Argo CD, CI), `cloud` (AWS, Terraform, Ansible) and `ops` (Prometheus, Loki, security tools). A lesson
+  loads only the packs its missions need (a Linux lesson downloads about half of what it did; theory
+  quizzes and Linux need no pack at all), the Sandbox loads all of them, and typing a command of a pack
+  that is not loaded (`kubectl` in a Linux lesson) loads it first. Every mission is tested with only its
+  lesson's packs.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

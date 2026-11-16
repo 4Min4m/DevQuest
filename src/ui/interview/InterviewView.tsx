@@ -10,6 +10,7 @@ import {
   scoreInterview,
 } from '../../game/interview';
 import { loadMissions } from '../../content/load';
+import { loadPacks, packsForMissions } from '../../game/packs';
 import { MissionSession } from '../../game/session';
 import type { Mission } from '../../game/types';
 import { Markdown } from '../Markdown';
@@ -27,9 +28,9 @@ export function InterviewView() {
 
   // The clock starts once the picked missions are loaded.
   const start = () =>
-    void loadMissions(pickInterview(pool, INTERVIEW_QUESTIONS, Date.now()).map((m) => m.id)).then((questions) =>
-      setPhase({ kind: 'running', questions, index: 0, solved: [], startedAt: Date.now() }),
-    );
+    void loadMissions(pickInterview(pool, INTERVIEW_QUESTIONS, Date.now()).map((m) => m.id))
+      .then((questions) => loadPacks(packsForMissions(questions)).then(() => questions))
+      .then((questions) => setPhase({ kind: 'running', questions, index: 0, solved: [], startedAt: Date.now() }));
 
   const finish = useCallback((solved: boolean[], total: number, startedAt: number) => {
     const result = scoreInterview(solved.filter(Boolean).length, total, Date.now() - startedAt);

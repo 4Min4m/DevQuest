@@ -38,8 +38,13 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
      fixes show in metrics), PromQL engine, Prometheus rules/alerts/HTTP API, promtool, amtool, Loki +
      LogQL + logcli · `security/` X.509 + openssl + curl TLS verification, trivy (+ offline vulndb),
      gitleaks, ufw, sshd.
-   - `src/sim/index.ts` registers every command (`createShell`).
-2. `src/game/` — mission engine: `initialState.ts` (builds a `SimState` from a compact spec),
+   - **Packs:** `src/sim/core.ts` is the always-loaded core (`createShell`); `registry.ts` lists the packs
+     (`git`, `docker`, `kube` = kubectl/Helm/Argo CD/CI, `cloud` = AWS/Terraform/Ansible, `ops` =
+     observability/security), what they require and their command names; `packs/*.ts` register them.
+     `src/sim/index.ts` = core + every pack (tests and tools). App code imports `core`, never `index`.
+2. `src/game/` — mission engine: `packs.ts` (loads packs on demand; `packsForMission` derives them from
+   checks, `initialState` fields and commands), `packs/*.ts` (each pack's checks and starting-state seeders),
+   `checkTypes.ts` + `packTable.ts` (names only, so the core knows which pack owns what), `initialState.ts` (builds a `SimState` from a compact spec),
    `validators.ts` + `*Checks.ts` (declarative checks), `session.ts` (MissionSession: auto-validates
    after each command; explicit Check), `roadmaps.ts` (roadmap → tracks → branches), `progress.ts` (XP, levels, hearts, streaks,
    unlocking, skill tree), `saves.ts` + `store.ts` (one progress profile per roadmap), badges, daily mission, spaced review, Interview Mode, store.
@@ -60,7 +65,9 @@ Rules enforced by tests: every mission starts unsolved; the reference solution p
 solution lines print nothing on stderr (notes are fine; end a line with `|| true` when it is meant to
 fail); solution lines containing `": "` must be quoted; hands-on lessons have exactly one prerequisite
 that appears earlier in file order; theory-only lessons have none. `initialState` fields and every
-check type are documented in `src/game/types.ts`. Roadmaps, tracks and branches are data in
+check type are documented in `src/game/types.ts`. A new check type or `initialState` field for a pack's
+simulator is listed in `checkTypes.ts` / `packTable.ts` and implemented in that pack; a new command name
+goes into `PACK_COMMANDS` (`packs.test.ts` checks the tables against what the packs register). Roadmaps, tracks and branches are data in
 `src/game/roadmaps.ts`: adding a branch = one entry there (+ the expected list/counts in
 `content.test.ts`); a lesson's roadmap is its folder under `src/content/`. Lesson and mission ids are
 unique across roadmaps. Progress is saved per roadmap (`src/game/saves.ts`, save format version 3;

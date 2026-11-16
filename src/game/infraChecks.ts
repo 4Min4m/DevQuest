@@ -1,5 +1,5 @@
 /** Validator checks for servers, Ansible, AWS and Terraform missions. */
-import { createShell } from '../sim';
+import { createShell } from '../sim/core';
 import { publicRead, WORKSTATION_PUBLIC_IP } from '../sim/aws/api';
 import { internetPath } from '../sim/aws/shapes';
 import { isInstalled } from '../sim/machines/apt';
@@ -8,20 +8,12 @@ import type { SimState } from '../sim/state';
 import { answerOnMachine } from '../sim/systemd';
 import { Vfs } from '../sim/vfs/vfs';
 import type { Check } from './types';
+import { INFRA_CHECK_TYPES } from './checkTypes';
+
+export { INFRA_CHECK_TYPES };
 
 export type InfraCheck = Extract<Check, { type: 'packageInstalled' | 'ansibleRun' | 'awsResource' | 'awsHttp' | 'tfState' | 'tfNoChanges' }>;
 
-export const INFRA_CHECK_TYPES = ['packageInstalled', 'ansibleRun', 'awsResource', 'awsHttp', 'tfState', 'tfNoChanges'] as const;
-
-/** A managed machine by name: its state.machines key, its hostname, or an EC2 instance's Name tag. */
-export function hostState(state: SimState, host: string): SimState | undefined {
-  const ms = state.machines ?? {};
-  if (ms[host]) return ms[host];
-  const byName = Object.values(ms).find((m) => m.hostname === host);
-  if (byName) return byName;
-  const inst = state.aws?.instances.find((i) => i.tags.Name === host && i.state !== 'terminated');
-  return inst ? ms[inst.machine] : undefined;
-}
 
 function get(o: unknown, path: string): unknown {
   if (path.startsWith('tags.')) return (o as { tags?: Record<string, string> }).tags?.[path.slice(5)];

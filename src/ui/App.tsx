@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { findLessonMeta, lessonOfMission } from '../content/catalog';
+import { loadAllPacks } from '../game/packs';
 import { Header } from './Header';
 import { Profile } from './profile/Profile';
 import { useRoute } from './router';
@@ -10,7 +11,8 @@ import { SkillTree } from './tree/SkillTree';
 // so the skill tree appears quickly.
 const LessonView = lazy(() => import('./lesson/LessonView').then((m) => ({ default: m.LessonView })));
 const ReviewView = lazy(() => import('./lesson/LessonView').then((m) => ({ default: m.ReviewView })));
-const Sandbox = lazy(() => import('./sandbox/Sandbox').then((m) => ({ default: m.Sandbox })));
+// The Sandbox is for everything, so it waits for every simulator pack.
+const Sandbox = lazy(() => Promise.all([import('./sandbox/Sandbox'), loadAllPacks()]).then(([m]) => ({ default: m.Sandbox })));
 const InterviewView = lazy(() => import('./interview/InterviewView').then((m) => ({ default: m.InterviewView })));
 
 export function App() {

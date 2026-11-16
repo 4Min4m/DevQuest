@@ -12,6 +12,7 @@ import { ExpandContext, ExpansionError, expandString, expandWord } from './expan
 import type { GlobFs } from './glob';
 import { homeOf, identityOf } from './identity';
 import { needsMoreInput, parse, ParseError } from './parser';
+import { isPackLoaded, packOfCommand } from '../registry';
 import { ExitSignal, LoopLimit, LoopSignal, MAX_ITERATIONS, ReturnSignal } from './signals';
 import type { CommandContext, CommandDef, EditRequest, OutputChunk, RunResult, ShellApi, Stream } from './types';
 
@@ -77,6 +78,11 @@ export class Shell {
 
   register(def: CommandDef): void {
     this.commands.set(def.name, def);
+  }
+
+  /** Add commands that became available after this shell was created (a pack finished loading). */
+  addMissing(defs: CommandDef[]): void {
+    for (const d of defs) if (!this.commands.has(d.name)) this.register(d);
   }
 
   has(name: string): boolean {
@@ -571,6 +577,11 @@ export class Shell {
         err(`bash: ${name}: ${isVfsError(e) ? e.message : 'No such file or directory'}\n`);
         return 127;
       }
+    }
+    const pack = packOfCommand(name);
+    if (pack && !isPackLoaded(pack) && !this.state.context && !this.state.machine) {
+      err(`devquest: '${name}' is not loaded yet — type it directly at the prompt (not inside a script) and it will load\n`);
+      return 127;
     }
     if (NOT_SIMULATED.has(name)) {
       err(`devquest: '${name}' is a real command, but it is not available in this simulator yet\n`);

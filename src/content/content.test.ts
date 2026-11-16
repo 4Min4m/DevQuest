@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { correctAnswerText, grade, QuizSession, Response } from '../game/quiz';
+import { packsForMissions } from '../game/packs';
 import { MissionSession } from '../game/session';
+import { withOnlyPacks } from '../sim/registry';
 import type { Question } from '../game/types';
 import { brokenGuards, validate } from '../game/validators';
 import { lessons, parseLesson } from './index';
@@ -105,15 +107,19 @@ describe.each(quizMissions)('knowledge check %s', (_name, mission) => {
   });
 });
 
+/** Run a test body with only the simulator packs the app would load for the mission's lesson. */
+const lessonOf = new Map(lessons.flatMap((l) => l.missions.map((m) => [m.id, l] as const)));
+const likeTheApp = (missionId: string, body: () => void) => () => withOnlyPacks(packsForMissions(lessonOf.get(missionId)!.missions), body);
+
 describe.each(terminalMissions)('mission %s', (_name, mission) => {
-  it('starts unsolved with all guards intact', () => {
+  it('starts unsolved with all guards intact', likeTheApp(mission.id, () => {
     const s = new MissionSession(mission);
     const ctx = { state: s.shell.state, outputs: [] };
     expect(validate(mission.validator, ctx).passed).toBe(false);
     expect(brokenGuards(mission.validator, ctx)).toEqual([]);
-  });
+  }));
 
-  it('is solved by its reference solution', () => {
+  it('is solved by its reference solution', likeTheApp(mission.id, () => {
     const s = new MissionSession(mission);
     for (const line of mission.solution) {
       const { result } = s.run(line);
@@ -129,7 +135,7 @@ describe.each(terminalMissions)('mission %s', (_name, mission) => {
     expect(s.status).toBe('passed');
     expect(s.stats.mistakes).toBe(0);
     expect(mission.solution.length).toBeLessThanOrEqual(mission.par);
-  });
+  }));
 });
 
 describe('schema validation', () => {

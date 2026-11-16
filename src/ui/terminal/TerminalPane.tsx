@@ -2,6 +2,8 @@ import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef, useState } from 'react';
+import { loadPacks, packsInText } from '../../game/packs';
+import { allCommands, isPackLoaded } from '../../sim/registry';
 import type { Shell } from '../../sim/shell/shell';
 import type { EditRequest, RunResult } from '../../sim/shell/types';
 import { Editor } from './Editor';
@@ -73,24 +75,50 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
     term.write(editor.render(true));
     live.current = { term, editor };
 
+    const execute = (line: string) => {
+      const run = callbacks.current.execute ?? ((l: string) => shell.run(l));
+      const result = run(line);
+      if (result.clear) term.clear();
+      for (const chunk of result.output) {
+        const text = toTerminal(chunk.text);
+        term.write(chunk.stream === 'stderr' && !chunk.note ? RED + text + RESET : text);
+      }
+      const extra = callbacks.current.onCommand?.(line, result);
+      if (extra) term.write(toTerminal(extra));
+      if (result.edit) setEdit(result.edit);
+      term.write(editor.render(true));
+    };
+
+    /** While a simulator pack is loading, typed lines wait here so they still run in order. */
+    let waiting: Promise<void> | null = null;
+    const submit = (line: string) => {
+      // A command of a pack this lesson didn't need (say `kubectl` in a Linux lesson) loads it first.
+      const missing = packsInText(line).filter((id) => !isPackLoaded(id));
+      if (!missing.length && !waiting) return execute(line);
+      const before = waiting ?? Promise.resolve();
+      if (missing.length) term.write(`\x1b[2mLoading the ${missing.join(', ')} tools…\x1b[0m\r\n`);
+      const mine: Promise<void> = before
+        .then(() => loadPacks(missing))
+        .then(
+          () => shell.addMissing(allCommands()),
+          () => term.write(`${RED}devquest: could not load the ${missing.join(', ')} tools (are you offline?)${RESET}\r\n`),
+        )
+        .then(() => {
+          execute(line);
+          if (waiting === mine) waiting = null;
+        });
+      waiting = mine;
+    };
+
     const sub = term.onData((data) => {
       if (editing.current) return;
       for (const ev of editor.feed(data)) {
-        if (ev.type === 'write') term.write(ev.data);
-        else if (ev.type === 'clear') term.clear();
-        else {
-          const run = callbacks.current.execute ?? ((l: string) => shell.run(l));
-          const result = run(ev.line);
-          if (result.clear) term.clear();
-          for (const chunk of result.output) {
-            const text = toTerminal(chunk.text);
-            term.write(chunk.stream === 'stderr' && !chunk.note ? RED + text + RESET : text);
-          }
-          const extra = callbacks.current.onCommand?.(ev.line, result);
-          if (extra) term.write(toTerminal(extra));
-          if (result.edit) setEdit(result.edit);
-          term.write(editor.render(true));
-        }
+        if (ev.type === 'write') {
+          // Keystrokes typed while a pack loads are still edited; their echo follows the pending output.
+          if (waiting) void waiting.then(() => term.write(ev.data));
+          else term.write(ev.data);
+        } else if (ev.type === 'clear') term.clear();
+        else submit(ev.line);
       }
     });
 

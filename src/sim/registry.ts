@@ -1,0 +1,76 @@
+/**
+ * Command registry. The Linux core is always there; the bigger simulators come in packs that the
+ * app loads on demand (see `src/game/packs.ts`), so a Linux lesson doesn't download Kubernetes.
+ * Tests and tools import `src/sim/index.ts`, which registers every pack.
+ */
+import type { CommandDef } from './shell/types';
+
+export type PackId = 'git' | 'docker' | 'kube' | 'cloud' | 'ops';
+
+export const PACK_IDS: PackId[] = ['git', 'docker', 'kube', 'cloud', 'ops'];
+
+/** Packs a pack needs (its simulators call into theirs). */
+export const PACK_REQUIRES: Record<PackId, PackId[]> = {
+  git: [],
+  docker: ['git'],
+  kube: ['docker', 'git'],
+  cloud: ['git'],
+  ops: ['kube', 'docker', 'git', 'cloud'],
+};
+
+/** The commands each pack provides: known before the pack is loaded, so typing one can load it. */
+export const PACK_COMMANDS: Record<PackId, string[]> = {
+  git: ['git'],
+  docker: ['docker'],
+  kube: ['kubectl', 'helm', 'gh', 'glab', 'npm', 'node', 'argocd'],
+  cloud: ['ansible', 'ansible-playbook', 'ansible-inventory', 'aws', 'terraform'],
+  ops: ['promtool', 'amtool', 'logcli', 'openssl', 'update-ca-certificates', 'trivy', 'gitleaks', 'ufw', 'sshd'],
+};
+
+const core: CommandDef[] = [];
+const packs = new Map<PackId, CommandDef[]>();
+/** When set (tests), only these packs count as loaded. */
+let only: Set<PackId> | null = null;
+
+export function registerCore(defs: CommandDef[]): void {
+  core.push(...defs);
+}
+
+export function registerPack(id: PackId, defs: CommandDef[]): void {
+  packs.set(id, defs);
+}
+
+export function isPackLoaded(id: PackId): boolean {
+  return packs.has(id) && (!only || only.has(id));
+}
+
+/** Every command available now: the core plus the loaded packs. */
+export function allCommands(): CommandDef[] {
+  return [...core, ...PACK_IDS.filter(isPackLoaded).flatMap((id) => packs.get(id) ?? [])];
+}
+
+export function packOfCommand(name: string): PackId | undefined {
+  return PACK_IDS.find((id) => PACK_COMMANDS[id].includes(name));
+}
+
+/** `ids` plus everything they require, in load order. */
+export function withRequired(ids: Iterable<PackId>): PackId[] {
+  const want = new Set<PackId>();
+  const add = (id: PackId) => {
+    PACK_REQUIRES[id].forEach(add);
+    want.add(id);
+  };
+  for (const id of ids) add(id);
+  return PACK_IDS.filter((id) => want.has(id));
+}
+
+/** Run `fn` as if only `ids` (and what they require) were loaded. For tests of on-demand loading. */
+export function withOnlyPacks<T>(ids: PackId[], fn: () => T): T {
+  const before = only;
+  only = new Set(withRequired(ids));
+  try {
+    return fn();
+  } finally {
+    only = before;
+  }
+}

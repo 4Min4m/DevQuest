@@ -10,5 +10,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // Tests run with every simulator pack registered; the app loads them on demand.
+    setupFiles: ['src/game/packs/all.ts'],
   },
 });

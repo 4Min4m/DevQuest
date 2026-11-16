@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { catalog, findLessonMeta, lessonOfMission } from '../../content/catalog';
-import { cachedLesson, loadLesson } from '../../content/load';
+import { loadLesson } from '../../content/load';
+import { loadPacks, packsForMissions } from '../../game/packs';
 import { heartsLeft, isLessonComplete, isMissionDone, isMissionUnlocked, levelInfo, MAX_HEARTS } from '../../game/progress';
 import { QuizSession } from '../../game/quiz';
 import { MissionSession, SessionEvent } from '../../game/session';
@@ -37,11 +38,14 @@ function Locked({ text }: { text: string }) {
 
 /** The full lesson, fetched the first time it is opened: undefined while loading, null when it failed. */
 function useLesson(id: string | undefined): Lesson | null | undefined {
-  const [state, setState] = useState<{ id?: string; lesson: Lesson | null | undefined }>(() => ({ id, lesson: id ? cachedLesson(id) : null }));
+  // A lesson counts as loaded once the simulator packs its missions need are loaded too.
+  const [state, setState] = useState<{ id?: string; lesson: Lesson | null | undefined }>(() => ({ id, lesson: id ? undefined : null }));
   useEffect(() => {
     if (!id) return;
     let live = true;
-    loadLesson(id).then(
+    loadLesson(id)
+      .then((lesson) => loadPacks(packsForMissions(lesson.missions)).then(() => lesson))
+      .then(
       (lesson) => live && setState({ id, lesson }),
       () => live && setState({ id, lesson: null }),
     );
@@ -49,7 +53,7 @@ function useLesson(id: string | undefined): Lesson | null | undefined {
       live = false;
     };
   }, [id]);
-  return state.id === id ? state.lesson : id ? cachedLesson(id) : null;
+  return state.id === id ? state.lesson : id ? undefined : null;
 }
 
 function Loading() {

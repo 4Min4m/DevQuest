@@ -9,10 +9,12 @@ import type { J } from '../sim/kube/types';
 import type { SimState } from '../sim/state';
 import { Vfs } from '../sim/vfs/vfs';
 import type { Check } from './types';
+import { KUBE_CHECK_TYPES } from './checkTypes';
+
+export { KUBE_CHECK_TYPES };
 
 export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeHttp' | 'kubeIngress' | 'kubeCanI' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' }>;
 
-export const KUBE_CHECK_TYPES = ['kubeResource', 'kubePods', 'kubeRollout', 'kubeEndpoints', 'kubeHttp', 'kubeIngress', 'kubeCanI', 'helmRelease', 'kubeVolumeFile', 'argoApp'] as const;
 
 const ns = (c: { namespace?: string }) => c.namespace ?? 'default';
 

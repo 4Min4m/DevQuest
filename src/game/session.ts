@@ -1,4 +1,4 @@
-import { createShell } from '../sim';
+import { createShell } from '../sim/core';
 import type { Shell } from '../sim/shell/shell';
 import type { RunResult } from '../sim/shell/types';
 import { buildInitialState } from './initialState';

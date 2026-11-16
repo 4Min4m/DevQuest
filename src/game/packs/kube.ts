@@ -1,0 +1,56 @@
+/** Kubernetes pack: kubectl, Helm, Argo CD and CI (gh, glab, npm), their checks and the starting cluster. */
+import './docker';
+import '../../sim/packs/kube';
+import { parseAllDocuments } from 'yaml';
+import { installArgo } from '../../sim/kube/argocd';
+import { clusterOf, putObj } from '../../sim/kube/cluster';
+import { reconcile } from '../../sim/kube/controllers';
+import { admit } from '../../sim/kube/manifest';
+import { CiCheck, describeCi, evaluateCi } from '../ciChecks';
+import { CI_CHECK_TYPES } from '../checkTypes';
+import { registerSeeder } from '../initialState';
+import { SEED_KEYS } from '../packTable';
+import { describeKube, evaluateKube, KubeCheck } from '../kubeChecks';
+import { registerChecks } from '../validators';
+
+const isCi = (type: string) => (CI_CHECK_TYPES as readonly string[]).includes(type);
+
+registerChecks('kube', {
+  describe: (c) => (isCi(c.type) ? describeCi(c as CiCheck) : describeKube(c as KubeCheck)),
+  evaluate: (c, state) => (isCi(c.type) ? evaluateCi(c as CiCheck, state) : evaluateKube(c as KubeCheck, state)),
+});
+
+registerSeeder('kube', {
+  keys: SEED_KEYS.kube,
+  before(state, spec) {
+    if (spec.projects) state.projects = { ...(state.projects ?? {}), ...spec.projects };
+    if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd) {
+      const ks = clusterOf(state);
+      Object.assign(ks.images, spec.kubeImages ?? {});
+      if (spec.argocd) installArgo(ks, state.clock);
+      if (spec.kubeLoad) ks.load = { ...(ks.load ?? {}), ...spec.kubeLoad };
+      reconcile(state);
+      for (const doc of parseAllDocuments(spec.kubeManifests ?? '').map((d) => d.toJS()).filter(Boolean)) {
+        const r = admit(ks, doc, state.clock, { source: 'mission', mode: 'apply', lastApplied: true });
+        if (r.action === 'created') putObj(ks, r.obj);
+      }
+      if (spec.argoApps) {
+        // Let Argo CD come up first, then create the Applications.
+        state.clock += 60_000;
+        reconcile(state);
+        for (const doc of parseAllDocuments(spec.argoApps).map((d) => d.toJS()).filter(Boolean)) {
+          const r = admit(ks, doc, state.clock, { source: 'mission', mode: 'apply', lastApplied: true });
+          if (r.action === 'created') putObj(ks, r.obj);
+        }
+        // Let the Applications sync the starting state before setup changes anything in Git.
+        state.clock += 120_000;
+        reconcile(state);
+      }
+      // Without setup commands the cluster still runs for `setupAge` before the learner arrives.
+      if ((spec.kubeManifests || spec.argocd) && !spec.setup?.length) {
+        state.clock += (spec.setupAge ?? 300) * 1000;
+        reconcile(state);
+      }
+    }
+  },
+});
