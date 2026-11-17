@@ -57,6 +57,21 @@ export const PACKAGES: Record<string, PackageSpec> = {
     units: { 'nginx.service': unit('A high performance web server and a reverse proxy server', "/usr/sbin/nginx -g 'daemon off;'", 'Type=simple\nExecReload=/usr/sbin/nginx -s reload\n') },
     start: ['nginx.service'],
   },
+  bind9: {
+    version: '1:9.18.28-0ubuntu0.24.04.1',
+    size: 1240,
+    summary: 'Internet Domain Name Server',
+    deps: ['bind9-utils'],
+    files: {
+      '/etc/bind/named.conf': '// This is the primary configuration file for the BIND DNS server named.\ninclude "/etc/bind/named.conf.options";\ninclude "/etc/bind/named.conf.local";\n',
+      '/etc/bind/named.conf.options': 'options {\n\tdirectory "/var/cache/bind";\n\trecursion no;\n\tallow-query { any; };\n\tlisten-on { any; };\n};\n',
+      '/etc/bind/named.conf.local': '//\n// Do any local configuration here\n//\n\n// Consider adding the 1918 zones here, if they are not used in your\n// organization\n',
+    },
+    binaries: { '/usr/sbin/named': { name: 'named', listen: 53, app: 'named', startLog: ['starting BIND 9.18.28-0ubuntu0.24.04.1-Ubuntu (Extended Support Version)', 'running'] } },
+    units: { 'named.service': unit('BIND Domain Name Server', '/usr/sbin/named -f -u bind', 'Type=simple\nExecReload=/usr/sbin/rndc reload\n') },
+    start: ['named.service'],
+  },
+  'bind9-utils': { version: '1:9.18.28-0ubuntu0.24.04.1', size: 610, summary: 'Utilities for BIND 9', files: {} },
   'nginx-common': { version: '1.24.0-2ubuntu7.1', size: 31, summary: 'small, powerful, scalable web/proxy server - common files', files: { '/etc/nginx/mime.types': 'types {\n    text/html html htm;\n    text/css css;\n}\n' } },
   apache2: {
     version: '2.4.58-1ubuntu8.5',

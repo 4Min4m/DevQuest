@@ -5,6 +5,7 @@ import { sudo } from './commands/linux/sudo';
 import { crontab, date } from './cron/commands';
 import { nginxCommand, setNginxAnswerer } from './web/nginx';
 import { iptablesCommands } from './fw/iptables';
+import { bindCommands } from './dns/bind';
 import { answerOnMachine } from './systemd';
 import { cronTick } from './cron/engine';
 import { logrotate } from './cron/logrotate';
@@ -23,7 +24,7 @@ export { Shell } from './shell/shell';
 export * from './state';
 export type { RunResult, OutputChunk } from './shell/types';
 
-registerCore([...linuxCommands, sudo, ...userCommands, visudo, crontab, date, logrotate, nginxCommand, ...iptablesCommands, ...systemdCommands, ...netCommands, ...perfCommands, apt, aptGet, ssh]);
+registerCore([...linuxCommands, sudo, ...userCommands, visudo, crontab, date, logrotate, nginxCommand, ...iptablesCommands, ...bindCommands, ...systemdCommands, ...netCommands, ...perfCommands, apt, aptGet, ssh]);
 
 /** A shell with every command that is loaded right now (the Linux core plus the loaded packs). */
 export function createShell(state: SimState = createInitialState()): Shell {

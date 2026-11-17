@@ -1,6 +1,8 @@
 import type { CommandDef } from '../shell/types';
 import type { Process, SimState } from '../state';
-import { dnsLookup, isIp, isLocalIp, pingable, remoteFor, resolveHost } from './resolve';
+import { askDnsServer, dnsLookup, isIp, isLocalIp, pingable, remoteFor, resolveHost } from './resolve';
+
+const strip = (n: string) => n.replace(/\.$/, '').toLowerCase();
 import type { DnsRecord, RecordType } from './types';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -79,18 +81,31 @@ export const dig: CommandDef = {
     }
     if (!name) name = '.';
     const header = `; <<>> DiG 9.18.28-0ubuntu0.24.04.1-Ubuntu <<>> ${ctx.args.join(' ')}`;
+    let records: DnsRecord[] | undefined;
+    let authoritative = false;
     if (!serverOk(ctx.state, server)) {
-      ctx.out(`;; communications error to ${server}#53: timed out\n`.repeat(3));
-      if (!short) ctx.out(`\n${header}\n; (1 server found)\n;; global options: +cmd\n`);
-      ctx.out(';; no servers could be reached\n');
-      return 9;
+      const other = askDnsServer(ctx.state, server);
+      if (!other || other.kind !== 'ok') {
+        const why = other?.kind === 'refused' ? 'connection refused' : 'timed out';
+        ctx.out(`;; communications error to ${server}#53: ${why}\n`.repeat(3));
+        if (!short) ctx.out(`\n${header}\n; (1 server found)\n;; global options: +cmd\n`);
+        ctx.out(';; no servers could be reached\n');
+        return 9;
+      }
+      if (!other.authoritative(strip(name))) {
+        // An authoritative-only server refuses questions about other people's zones.
+        if (!short) ctx.out(`\n${header}\n;; global options: +cmd\n;; Got answer:\n;; ->>HEADER<<- opcode: QUERY, status: REFUSED, id: ${4242 + name.length * 7}\n;; flags: qr rd; QUERY: 1, ANSWER: 0, AUTHORITY: 0, ADDITIONAL: 1\n;; WARNING: recursion requested but not available\n\n;; QUESTION SECTION:\n;${dot(name)}\t\t\tIN\t${type}\n\n;; SERVER: ${server}#53(${server}) (UDP)\n\n`);
+        return 0;
+      }
+      records = other.records;
+      authoritative = true;
     }
     const types: RecordType[] = type === 'ANY' ? TYPES : [type];
     let chain: DnsRecord[] = [];
     const answers: DnsRecord[] = [];
     let exists = false;
     for (const t of types) {
-      const r = dnsLookup(ctx.state, name, t);
+      const r = dnsLookup(ctx.state, name, t, records);
       if (r) {
         exists = true;
         if (!chain.length) chain = r.chain;
@@ -106,7 +121,7 @@ export const dig: CommandDef = {
     const id = 4242 + name.length * 7;
     let out = `\n${header}\n;; global options: +cmd\n;; Got answer:\n`;
     out += `;; ->>HEADER<<- opcode: QUERY, status: ${status}, id: ${id}\n`;
-    out += `;; flags: qr rd ra; QUERY: 1, ANSWER: ${all.length}, AUTHORITY: 0, ADDITIONAL: 1\n\n`;
+    out += `;; flags: qr ${authoritative ? 'aa rd' : 'rd ra'}; QUERY: 1, ANSWER: ${all.length}, AUTHORITY: 0, ADDITIONAL: 1\n\n`;
     out += ';; OPT PSEUDOSECTION:\n; EDNS: version: 0, flags:; udp: 65494\n';
     out += `;; QUESTION SECTION:\n;${dot(name)}\t\t\tIN\t${type}\n\n`;
     if (all.length) {
@@ -130,9 +145,20 @@ export const nslookup: CommandDef = {
       return 1;
     }
     const server = srv ?? ctx.state.net?.resolver ?? '127.0.0.53';
+    let records: DnsRecord[] | undefined;
+    let auth = false;
     if (!serverOk(ctx.state, server)) {
-      ctx.out(`;; communications error to ${server}#53: timed out\n`.repeat(3) + ';; no servers could be reached\n\n');
-      return 1;
+      const other = askDnsServer(ctx.state, server);
+      if (!other || other.kind !== 'ok') {
+        ctx.out(`;; communications error to ${server}#53: ${other?.kind === 'refused' ? 'connection refused' : 'timed out'}\n`.repeat(3) + ';; no servers could be reached\n\n');
+        return 1;
+      }
+      if (!other.authoritative(strip(name))) {
+        ctx.out(`Server:\t\t${server}\nAddress:\t${server}#53\n\n** server can't find ${name}: REFUSED\n\n`);
+        return 1;
+      }
+      records = other.records;
+      auth = true;
     }
     ctx.out(`Server:\t\t${server}\nAddress:\t${server}#53\n\n`);
     if (isIp(name)) {
@@ -144,13 +170,13 @@ export const nslookup: CommandDef = {
       ctx.out(`Non-authoritative answer:\n${reverseName(name)}\tname = ${dot(r.answers[0].value)}\n\nAuthoritative answers can be found from:\n\n`);
       return 0;
     }
-    const a = dnsLookup(ctx.state, name, 'A');
-    const aaaa = dnsLookup(ctx.state, name, 'AAAA');
+    const a = dnsLookup(ctx.state, name, 'A', records);
+    const aaaa = dnsLookup(ctx.state, name, 'AAAA', records);
     if (!a && !aaaa) {
       ctx.out(`** server can't find ${name}: NXDOMAIN\n\n`);
       return 1;
     }
-    let out = 'Non-authoritative answer:\n';
+    let out = auth ? '' : 'Non-authoritative answer:\n';
     for (const c of a?.chain ?? []) out += `${c.name}\tcanonical name = ${dot(c.value)}\n`;
     for (const r of [...(a?.answers ?? []), ...(aaaa?.answers ?? [])]) out += `Name:\t${r.name}\nAddress: ${r.value}\n`;
     ctx.out(out + '\n');
