@@ -1,0 +1,261 @@
+id: users-sudo
+title: Users, groups and sudo
+branch: users-sudo
+prerequisites: [bash-scripting]
+sources:
+  - 03-Linux/01-Process-Management
+  - 03-Linux/02-Filesystem-and-Storage
+  - 10-Security/01-Security-Fundamentals
+theory: |
+  Every process runs as a **user**, and every file has an owner and a group. Permissions decide what
+  the user can do with the file; **sudo** decides what the user may do as someone else.
+
+  | Task | Command |
+  |---|---|
+  | Create a person (home, shell, extra groups) | `sudo useradd -m -s /bin/bash -G docker alice` |
+  | Add to a group **without** dropping the others | `sudo usermod -aG ops alice` (the `-a` matters) |
+  | Who am I / what am I in | `id`, `groups alice`, `getent group ops` |
+  | Remove a user and their home | `sudo userdel -r alice` |
+  | A group for a team | `sudo groupadd ops` |
+
+  - Accounts live in `/etc/passwd` (`name:x:uid:gid:comment:home:shell`) and groups in `/etc/group`.
+    Service accounts get a shell like `/usr/sbin/nologin`, so nobody can log in as them.
+  - A **shared directory** for a team: `chown root:ops dir` + `chmod 2770 dir`. The leading `2` is
+    **setgid**: new files inside get the `ops` group automatically.
+  - **sudo** reads `/etc/sudoers` and the files in `/etc/sudoers.d/`. A rule is
+    `WHO HOST=(AS_WHOM) [NOPASSWD:] COMMANDS`, e.g.
+    `deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx`. `%ops` means the group `ops`.
+  - **Least privilege**: grant exact commands (with their arguments), not `ALL`. `sudo -l` shows
+    what you may run; `sudo -l -U deploy` shows it for someone else.
+  - **Always edit sudoers with `visudo`** (or check with `visudo -c`): one syntax error in any sudoers
+    file breaks `sudo` for *everyone*, and you may have just locked yourself out.
+missions:
+  - id: add-deploy-user
+    title: An account for the deploy bot
+    type: guided
+    prompt: |
+      The CI system needs its own account on this server.
+
+      **Create the user `deploy` with a home directory and `/bin/bash` as its shell, as a member of
+      the `docker` group.** Check the result with `id deploy`.
+    initialState: {}
+    hints:
+      - text: "`useradd -m` creates the home directory, `-s` sets the shell, `-G` lists extra groups. It needs `sudo`."
+        cost: 5
+      - text: "`sudo useradd -m -s /bin/bash -G docker deploy`, then `id deploy`."
+        cost: 10
+    validator:
+      checks:
+        - type: fileContains
+          path: /etc/passwd
+          regex: "(^|\\n)deploy:x:\\d+:\\d+:[^:\\n]*:/home/deploy:/bin/bash(\\n|$)"
+          message: "`deploy` should exist with home `/home/deploy` and shell `/bin/bash`."
+        - type: fileContains
+          path: /etc/group
+          regex: "(^|\\n)docker:x:999:[^\\n]*\\bdeploy\\b"
+          message: "`deploy` should be a member of the `docker` group."
+        - type: fileExists
+          path: /home/deploy
+    xp: 40
+    par: 3
+    solution:
+      - sudo useradd -m -s /bin/bash -G docker deploy
+      - id deploy
+    explain: |
+      `useradd` also created a group named `deploy` (the primary group) and `/home/deploy` owned by
+      it. Without `-s`, the shell would have been `/bin/sh`.
+
+  - id: shared-dir
+    title: A shared folder for the team
+    type: guided
+    prompt: |
+      The on-call engineers need a place for runbooks that only they can read and write. `alice` is
+      on call, and so are you.
+
+      **Create a group `ops` with `alice` and `student` in it, and a directory `/srv/ops` owned by
+      `root:ops` with mode `2770`**, so new files there belong to the group automatically.
+    initialState:
+      setup:
+        - sudo useradd -m -s /bin/bash alice
+    hints:
+      - text: "`sudo groupadd ops`, then `sudo usermod -aG ops alice` (and the same for `student`). Without `-a`, `-G` replaces all of a user's groups."
+        cost: 5
+      - text: "`sudo mkdir -p /srv/ops`, `sudo chown root:ops /srv/ops`, `sudo chmod 2770 /srv/ops`."
+        cost: 10
+    validator:
+      checks:
+        - type: fileContains
+          path: /etc/group
+          regex: "(^|\\n)ops:x:\\d+:(?=[^\\n]*\\balice\\b)(?=[^\\n]*\\bstudent\\b)"
+          message: "The group `ops` should exist with `alice` and `student` as members."
+        - type: fileOwner
+          path: /srv/ops
+          owner: root
+          group: ops
+        - type: fileMode
+          path: /srv/ops
+          mode: "2770"
+          message: "`/srv/ops` should have mode 2770 (setgid, rwx for owner and group, nothing for others)."
+      guards:
+        - type: fileContains
+          path: /etc/group
+          regex: "(^|\\n)docker:x:999:[^\\n]*\\bstudent\\b"
+          message: "You removed yourself from the `docker` group — `usermod -G` without `-a` replaces the groups."
+    xp: 50
+    par: 7
+    solution:
+      - sudo groupadd ops
+      - sudo usermod -aG ops alice
+      - sudo usermod -aG ops student
+      - sudo mkdir -p /srv/ops
+      - sudo chown root:ops /srv/ops
+      - sudo chmod 2770 /srv/ops
+      - ls -ld /srv/ops
+    explain: |
+      `ls -ld` shows `drwxrws---`: the `s` in the group triplet is setgid. Group changes apply to new
+      logins, so on a real server alice would log out and back in (or run `newgrp ops`).
+
+  - id: least-privilege
+    title: Exactly one command
+    type: free
+    prompt: |
+      The `deploy` account restarts nginx after each release. Today it uses a shared admin password.
+
+      **Let `deploy` run `systemctl restart nginx` through sudo without a password — and nothing else.**
+      Put the rule in its own file in `/etc/sudoers.d/` and validate it with `visudo -c`.
+    initialState:
+      setup:
+        - sudo useradd -m -s /bin/bash deploy
+    hints: []
+    validator:
+      checks:
+        - type: sudoCan
+          user: deploy
+          command: systemctl restart nginx
+        - type: sudoCan
+          user: deploy
+          command: systemctl stop nginx
+          allowed: false
+        - type: sudoCan
+          user: deploy
+          command: bash
+          allowed: false
+      guards:
+        - type: sudoCan
+          user: student
+          command: whoami
+          message: "sudo no longer works for you: a sudoers file has a syntax error. `sudo visudo -c` shows where (root can still fix it)."
+    xp: 80
+    par: 4
+    solution:
+      - "echo 'deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx' | sudo tee /etc/sudoers.d/deploy > /dev/null"
+      - sudo chmod 440 /etc/sudoers.d/deploy
+      - sudo visudo -c
+      - sudo -l -U deploy
+    explain: |
+      Writing the arguments into the rule (`/usr/bin/systemctl restart nginx`) is what makes it least
+      privilege: `/usr/bin/systemctl` alone would allow stopping any service, and `ALL` would allow a
+      root shell.
+
+  - id: users-check
+    title: "Knowledge check: users and sudo"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: alice is in `docker` and `ops`. What does `sudo usermod -G ops alice` do?
+        options:
+          - Adds alice to ops
+          - Makes ops alice's only supplementary group, so she leaves docker
+          - Changes alice's primary group to ops
+          - Nothing, she is already in ops
+        answer: 1
+        explain: "`-G` sets the list of supplementary groups. `-aG` appends."
+      - kind: single
+        prompt: What does the `2` in `chmod 2770 /srv/ops` do?
+        options:
+          - Makes the directory sticky, so only owners can delete files
+          - Sets setgid, so files created inside inherit the directory's group
+          - Runs programs in it as root
+          - Hides the directory
+        answer: 1
+        explain: 4 = setuid, 2 = setgid, 1 = sticky. Setgid on a directory keeps a team's files in the team's group.
+      - kind: text
+        prompt: Which command checks every sudoers file for syntax errors?
+        accept: ["visudo -c", "sudo visudo -c", "/^(sudo )?visudo (-c|--check)$/"]
+        explain: Run it after any change; a broken sudoers file disables sudo for everybody.
+      - kind: multi
+        prompt: Which rules let `deploy` restart nginx but not stop it?
+        options:
+          - "deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx"
+          - "deploy ALL=(root) NOPASSWD: /usr/bin/systemctl"
+          - "deploy ALL=(ALL) ALL"
+          - "deploy ALL=(root) /usr/bin/systemctl restart nginx"
+        answers: [0, 3]
+        explain: Both name the command with its arguments; the last one just asks for deploy's password.
+      - kind: single
+        prompt: A user's line in /etc/passwd ends in `/usr/sbin/nologin`. What is it for?
+        options:
+          - A person who forgot their password
+          - A service account that runs programs but must never log in interactively
+          - A locked administrator
+          - A user without a home directory
+        answer: 1
+        explain: Services (www-data, postgres, deploy bots) get nologin so a leaked credential gives no shell.
+
+  - id: boss-sudo-broken
+    title: "Boss: nobody can sudo"
+    type: boss
+    prompt: |
+      🚨 Someone added a rule for the on-call team by hand, and since then `sudo` fails for everyone.
+      You got in on the server console as **root** (break-glass access).
+
+      **Make sudo work again, and let the members of `ops` run `journalctl` through sudo without a
+      password — nothing more. alice is on call this week, so she must be able to.**
+    initialState:
+      setup:
+        - sudo groupadd ops
+        - sudo useradd -m -s /bin/bash alice
+        - sudo useradd -m -s /bin/bash bob
+        - sudo usermod -aG ops bob
+      user: root
+      cwd: /root
+      files:
+        /etc/sudoers.d/ops:
+          mode: "440"
+          content: |
+            # On-call engineers may read the logs
+            %ops ALL=(root) NOPASSWD /usr/bin/journalctl
+    hints: []
+    validator:
+      checks:
+        - type: sudoCan
+          user: student
+          command: whoami
+          message: "sudo should work again (`visudo -c` must pass)."
+        - type: sudoCan
+          user: alice
+          command: journalctl -u nginx
+          message: "alice should be able to run `sudo journalctl` (she is on call)."
+        - type: sudoCan
+          user: bob
+          command: journalctl -n 50
+        - type: sudoCan
+          user: alice
+          command: bash
+          allowed: false
+          message: "The on-call rule should allow `journalctl` only, not a root shell."
+    xp: 150
+    par: 8
+    solution:
+      - visudo -c || true
+      - cat /etc/sudoers.d/ops
+      - "sed -i 's/NOPASSWD \\/usr/NOPASSWD: \\/usr/' /etc/sudoers.d/ops"
+      - visudo -c
+      - usermod -aG ops alice
+      - sudo -l -U alice
+    explain: |
+      `NOPASSWD` is a tag and needs its colon; without it, sudo cannot parse the file and refuses to
+      run at all, for everyone. Rules for a group (`%ops`) follow the membership: adding alice to `ops`
+      was enough, no new rule.

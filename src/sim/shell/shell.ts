@@ -371,8 +371,14 @@ export class Shell {
     let code = 0;
     let failed = 0;
     try {
+      // As in bash, every command of a real pipeline runs in a subshell: `cmd | while read x; do n=...; done`
+      // does not change `n` afterwards, and `cd` in a pipeline does not move the shell.
+      const inSubshell = pipeline.commands.length > 1;
       pipeline.commands.forEach((cmd, i) => {
-        const res = this.runCommand(cmd, stdin, i === pipeline.commands.length - 1);
+        const isLast = i === pipeline.commands.length - 1;
+        let res = { code: 0, piped: '' };
+        if (inSubshell) res.code = this.subshell(() => void (res = this.runCommand(cmd, stdin, isLast)));
+        else res = this.runCommand(cmd, stdin, isLast);
         stdin = res.piped;
         code = res.code;
         if (res.code !== 0) failed = res.code;

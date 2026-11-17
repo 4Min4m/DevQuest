@@ -7,8 +7,8 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** 38 lessons (one per skill-tree branch) — 100 hands-on missions, 29 boss fights and 44
-knowledge checks — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
+**Content:** 41 lessons (one per skill-tree branch) — 109 hands-on missions, 32 boss fights and 47
+knowledge checks, plus a capstone project and four practice exams — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
 
 ## Status
 
@@ -184,6 +184,15 @@ knowledge checks — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) 
   references such as mounted volumes), so a project survives a reload; each stage pays XP once.
   Projects are YAML in `src/content/<roadmap>/capstones/`, and their reference solutions are tested
   stage by stage, including save and restore.
+
+- **Linux, deeper (second roadmap, step 11):** account management (`useradd`, `usermod -aG`, `userdel`,
+  `groupadd`, `gpasswd`, `getent`, `su`), **sudoers** (`/etc/sudoers.d`, group rules, run-as, NOPASSWD,
+  exact commands, `sudo -l`, `visudo -c` — a broken file breaks sudo, as in real life), **cron** (crontab,
+  `/etc/cron.d`, a daemon that catches up on due jobs as simulated time passes, minimal job PATH,
+  syslog lines), `date` and **logrotate**. Pipelines now run each command in a subshell, like bash.
+  Three new lessons — Bash scripting, Users groups & sudo, Scheduled jobs & log rotation — with 9
+  missions, 3 knowledge checks and 3 boss fights (a health check that always says OK, nobody can sudo,
+  the report that stopped arriving).
 
 ### Roadmap (from the knowledge vault)
 

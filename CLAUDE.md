@@ -25,7 +25,8 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
      `&& || ;`, quotes, expansions, here-docs, control flow, functions, builtins; registry; tab completion) · `commands/linux/` (one module
      per command group) · `systemd/` (units, journal, failure modes; `hooks.ts` = start/reload hooks and
      `appHandlers` for programs with their own HTTP API) · `netsim/` (DNS, /etc/hosts, remotes, dig/ss/ip)
-     · `net.ts` (HTTP for curl: providers register by priority) · `disk.ts`.
+     · `net.ts` (HTTP for curl: providers register by priority) · `disk.ts` · `users/` (accounts,
+     sudoers, visudo) · `cron/` (schedules, crontab, the cron daemon via `registerTick`, date, logrotate).
    - `docker/` engine, catalog (offline images), Dockerfile builder, compose · `git/` real SHA-1 objects,
      porcelain · `kube/` time-stepped cluster (controllers, storage, HPA, ingress, netpol, RBAC, Argo CD
      controller) · `helm/` · `forge/` + `ci/` GitHub Actions & GitLab CI on runner machines, registry,
@@ -91,7 +92,7 @@ literally in the repository.
   here-documents, `if`/`case`/`for`/`while`/`until`, `[[ ]]`, `(( ))`, functions with `local`/`return`,
   `read`, `set -euo pipefail`/`-x`, `trap ... EXIT`, scripts (`bash file`, `./file`, `source`, `bash -c`).
   Text tools include `awk` (no user functions/getline), `xargs`, `cut`, `tr`, `seq`.
-  Known gaps: arrays, background jobs (`&`), `select`, `getopts`, process substitution. Loops stop after
+  Each command of a pipeline runs in a subshell (as in bash). Known gaps: arrays, background jobs (`&`), `select`, `getopts`, process substitution. Loops stop after
   10 000 iterations; `read` cannot prompt (the shell is synchronous).
 
 ## Gamification (done)
@@ -101,8 +102,8 @@ checks and broken guards cost one); badges; daily mission; spaced-review recall 
 Interview Mode; practice exams (LFCS, CKA, Terraform, AWS style).
 
 ## Current content
-38 lessons (one per branch): 100 guided/free missions, 29 boss fights, 44 knowledge checks, built
-from the owner's Obsidian vault (14 chapters: foundations → SRE).
+41 lessons (one per branch): 109 guided/free missions, 32 boss fights, 47 knowledge checks, built
+from the owner's Obsidian vault (14 chapters: foundations → SRE); 1 capstone project; 4 practice exams.
 
 ## Working rules (the owner's)
 - Plan first, then implement step by step; **run tests (and typecheck) after each step**.

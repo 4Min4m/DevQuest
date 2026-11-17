@@ -260,3 +260,19 @@ describe('parameter expansion and braces', () => {
 });
 
 const f = '/var/log/nginx/access.log.gz';
+
+describe('pipelines run in subshells', () => {
+  it('loses variables set inside a piped loop, like bash', () => {
+    const t = makeShell();
+    t.run('printf "a\\nb\\n" > list.txt');
+    expect(t.run('n=0; cat list.txt | while read x; do n=$((n + 1)); done; echo $n').out).toBe('0\n');
+    expect(t.run('n=0; while read x; do n=$((n + 1)); done < list.txt; echo $n').out).toBe('2\n');
+    expect(t.run('echo hi | read v; echo "[$v]"').out).toBe('[]\n');
+    expect(t.run('cd /tmp | true; pwd').out).toBe('/home/student\n');
+    // Files and exit statuses still flow.
+    expect(t.run('echo data | tee out.txt | wc -l').out).toBe('1\n');
+    expect(t.read('/home/student/out.txt')).toBe('data\n');
+    expect(t.run('true | false; echo $?').out).toBe('1\n');
+    expect(t.run('echo x | exit 3; echo after $?').out).toBe('after 3\n');
+  });
+});
