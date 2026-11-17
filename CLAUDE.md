@@ -26,7 +26,10 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
      per command group) · `systemd/` (units, journal, failure modes; `hooks.ts` = start/reload hooks and
      `appHandlers` for programs with their own HTTP API) · `netsim/` (DNS, /etc/hosts, remotes, dig/ss/ip)
      · `net.ts` (HTTP for curl: providers register by priority) · `disk.ts` · `users/` (accounts,
-     sudoers, visudo) · `cron/` (schedules, crontab, the cron daemon via `registerTick`, date, logrotate).
+     sudoers, visudo) · `cron/` (schedules, crontab, the cron daemon via `registerTick`, date, logrotate)
+     · `web/` (nginx config parser + reverse proxy/load balancer) · `fw/` (iptables) · `dns/` (BIND zones,
+     named, rndc; `dig @server` via `registerDnsServer`). Programs that read their own config at start use
+     `appStart` in `systemd/hooks.ts`; machines reach neighbours through `worldOf(m)` (hidden link).
    - `docker/` engine, catalog (offline images), Dockerfile builder, compose · `git/` real SHA-1 objects,
      porcelain · `kube/` time-stepped cluster (controllers, storage, HPA, ingress, netpol, RBAC, Argo CD
      controller) · `helm/` · `forge/` + `ci/` GitHub Actions & GitLab CI on runner machines, registry,
@@ -102,7 +105,7 @@ checks and broken guards cost one); badges; daily mission; spaced-review recall 
 Interview Mode; practice exams (LFCS, CKA, Terraform, AWS style).
 
 ## Current content
-41 lessons (one per branch): 109 guided/free missions, 32 boss fights, 47 knowledge checks, built
+44 lessons (one per branch): 118 guided/free missions, 35 boss fights, 50 knowledge checks, built
 from the owner's Obsidian vault (14 chapters: foundations → SRE); 1 capstone project; 4 practice exams.
 
 ## Working rules (the owner's)

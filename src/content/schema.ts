@@ -83,6 +83,20 @@ function checkCheck(c: unknown, where: string, p: Problems): void {
     case 'httpResponds':
       needs('url');
       break;
+    case 'portState':
+      needs('host');
+      if (typeof c.port !== 'number') p.add(where, 'portState needs a numeric port');
+      if (!['ok', 'timeout', 'refused'].includes(String(c.state))) p.add(where, 'portState state must be ok, timeout or refused');
+      break;
+    case 'nginxUpstream':
+      needs('host');
+      needs('name');
+      if (!Array.isArray(c.servers)) p.add(where, 'nginxUpstream needs a servers list');
+      break;
+    case 'dnsAnswer':
+      needs('server');
+      needs('name');
+      break;
     case 'sudoCan':
       needs('user');
       needs('command');

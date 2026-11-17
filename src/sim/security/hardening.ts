@@ -47,10 +47,10 @@ function inCidr(ip: string, cidr: string): boolean {
 }
 
 /** Does the firewall let a TCP connection from `from` reach `port`? */
-export function fwAllows(fw: Firewall | undefined, port: number, from: string): boolean {
+export function fwAllows(fw: Firewall | undefined, port: number, from: string, proto: 'tcp' | 'udp' = 'tcp'): boolean {
   if (!fw?.enabled) return true;
   for (const r of fw.rules) {
-    if (r.port !== port || r.proto === 'udp') continue;
+    if (r.port !== port || (r.proto !== 'any' && r.proto !== proto)) continue;
     if (r.from && !inCidr(from, r.from)) continue;
     return r.action !== 'deny';
   }
@@ -58,9 +58,9 @@ export function fwAllows(fw: Firewall | undefined, port: number, from: string): 
 }
 
 // The managed machines' firewalls apply to connections from the workstation.
-registerMachineGate((state, m, port, _via, source) => {
+registerMachineGate((state, m, port, _via, source, proto) => {
   const from = source ?? state.net?.interfaces.find((i) => i.name !== 'lo')?.ip ?? '10.0.1.15';
-  return fwAllows(m.firewall, port, from) ? null : 'timeout';
+  return fwAllows(m.firewall, port, from, proto) ? null : 'timeout';
 });
 
 function parseRule(args: string[]): { rules: Omit<FwRule, 'action'>[]; error?: string } {

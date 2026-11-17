@@ -7,7 +7,7 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** 41 lessons (one per skill-tree branch) — 109 hands-on missions, 32 boss fights and 47
+**Content:** 44 lessons (one per skill-tree branch) — 118 hands-on missions, 35 boss fights and 50
 knowledge checks, plus a capstone project and four practice exams — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
 
 ## Status
@@ -193,6 +193,16 @@ knowledge checks, plus a capstone project and four practice exams — built from
   Three new lessons — Bash scripting, Users groups & sudo, Scheduled jobs & log rotation — with 9
   missions, 3 knowledge checks and 3 boss fights (a health check that always says OK, nobody can sudo,
   the report that stopped arriving).
+
+- **Networking servers (second roadmap, step 11, part 2):** on managed servers, **nginx** as a reverse
+  proxy and load balancer (upstreams with weights, backups and failover, 502/504, Host routing,
+  redirects, `nginx -t` and a reload that refuses broken files), **iptables** (INPUT chain, policies,
+  DROP that times out vs REJECT that refuses, `-I/-D/-L --line-numbers`, save/restore) enforced on
+  every connection, and a **BIND DNS server** (zone files, `named-checkconf`, `named-checkzone`,
+  `rndc reload`, `dig @server` with authoritative answers, UDP/53 through firewalls). Three new lessons —
+  Reverse proxies & load balancing, Firewalls with iptables, Running a DNS server — with 9 missions, 3
+  knowledge checks and 3 boss fights (502 Bad Gateway, the site and metrics down after "hardening",
+  nobody can find anything).
 
 ### Roadmap (from the knowledge vault)
 

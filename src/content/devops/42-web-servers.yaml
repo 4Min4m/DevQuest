@@ -1,0 +1,311 @@
+id: web-servers
+title: Reverse proxies and load balancing
+branch: web-servers
+prerequisites: [cron-logs]
+sources:
+  - 02-Networking/03-Load-Balancing
+  - 02-Networking/04-HTTP-and-TLS
+theory: |
+  **nginx** sits in front of most web applications: it serves files, terminates TLS, and forwards
+  requests to the application servers behind it (a **reverse proxy**), spreading them over several
+  servers (a **load balancer**).
+
+  ```nginx
+  upstream shop {                  # the pool of application servers
+      server app1:80;
+      server app2:80 weight=2;     # gets twice the traffic
+      server app3:80 backup;       # only used when the others are down
+  }
+
+  server {
+      listen 80 default_server;
+      server_name shop.internal;
+
+      location = /health { return 200 "ok\n"; }    # answered by nginx itself
+      location /         { proxy_pass http://shop; }
+  }
+  ```
+
+  - On Ubuntu a site lives in `/etc/nginx/sites-available/` and is enabled with a symlink in
+    `sites-enabled/` (here, write it into `sites-enabled/` directly). The packaged `default` site is
+    also a `default_server` on port 80: remove it, or nginx refuses to start with *duplicate default
+    server*.
+  - **Always** `sudo nginx -t` before `sudo systemctl reload nginx`. A reload with a broken file is
+    refused (the old config keeps serving); a *restart* with a broken file takes the site down.
+  - The default balancing is **round-robin**. When a server does not answer, nginx tries the next one
+    (passive failover); a server that answers with a 500 is *not* skipped.
+  - **502 Bad Gateway** = nginx reached no upstream (nothing listening, wrong port, all down).
+    **504 Gateway Time-out** = an upstream did not answer in time (often a firewall dropping packets).
+  - `location = /x` matches exactly; `location /x` matches by prefix, the longest prefix wins.
+missions:
+  - id: lb-proxy
+    title: Put nginx in front of the shop
+    type: guided
+    prompt: |
+      `app1` serves the shop on port 80. `lb1` will be the public entry point; it runs nginx with the
+      packaged default site.
+
+      **Make `lb1` forward every request on port 80 to `app1`.** Remove the default site, test the
+      configuration and reload nginx. From your workstation, `curl lb1` should show the shop.
+    initialState:
+      machines:
+        - { hostname: lb1, ip: 10.0.2.10, packages: [nginx] }
+        - hostname: app1
+          ip: 10.0.2.11
+          packages: [nginx]
+          files:
+            /var/www/html/index.html: "Acme shop (app1)\n"
+    hints:
+      - text: "`ssh ubuntu@lb1` opens a shell there (`exit` comes back). The site file is `/etc/nginx/sites-enabled/shop`."
+        cost: 5
+      - text: "`server { listen 80 default_server; location / { proxy_pass http://app1; } }`. Remove `/etc/nginx/sites-enabled/default`."
+        cost: 10
+      - text: "`sudo nginx -t`, then `sudo systemctl reload nginx`."
+        cost: 5
+    validator:
+      checks:
+        - type: httpResponds
+          url: http://lb1
+          contains: Acme shop
+          message: "`curl lb1` should return the shop's page (from app1)."
+        - type: onHost
+          host: lb1
+          check: { type: fileContains, path: /etc/nginx/sites-enabled/shop, regex: "proxy_pass\\s+http://app1" }
+          message: "`/etc/nginx/sites-enabled/shop` on lb1 should proxy to app1."
+    xp: 50
+    par: 7
+    solution:
+      - ssh ubuntu@lb1
+      - sudo rm /etc/nginx/sites-enabled/default
+      - |
+        sudo tee /etc/nginx/sites-enabled/shop > /dev/null <<'EOF'
+        server {
+            listen 80 default_server;
+            location / {
+                proxy_pass http://app1;
+            }
+        }
+        EOF
+      - sudo nginx -t
+      - sudo systemctl reload nginx
+      - exit
+      - curl -s lb1
+    explain: |
+      The response came from app1, but the client only ever talked to lb1. That is the point of a
+      reverse proxy: the application servers can change, multiply or move without clients noticing.
+
+  - id: lb-balance
+    title: Spread the load
+    type: guided
+    prompt: |
+      Traffic grew. `app2` now runs the same shop, and `app3` is a spare in another room.
+
+      **On `lb1`, define an upstream named `shop` with `app1` and `app2`, and `app3` as a `backup`
+      server, and proxy to it.** Reload, then `curl lb1` a few times and watch the answers alternate.
+    initialState:
+      machines:
+        - { hostname: lb1, ip: 10.0.2.10, packages: [nginx] }
+        - { hostname: app1, ip: 10.0.2.11, packages: [nginx], files: { /var/www/html/index.html: "Acme shop (app1)\n" } }
+        - { hostname: app2, ip: 10.0.2.12, packages: [nginx], files: { /var/www/html/index.html: "Acme shop (app2)\n" } }
+        - { hostname: app3, ip: 10.0.2.13, packages: [nginx], files: { /var/www/html/index.html: "Acme shop (app3, spare)\n" } }
+      setup:
+        - ssh ubuntu@lb1 sudo rm /etc/nginx/sites-enabled/default
+        - "ssh ubuntu@lb1 \"echo 'server { listen 80 default_server; location / { proxy_pass http://app1; } }' | sudo tee /etc/nginx/sites-enabled/shop > /dev/null\""
+        - ssh ubuntu@lb1 sudo systemctl reload nginx
+    hints:
+      - text: "`upstream shop { server app1; server app2; server app3 backup; }` goes above the `server { }` block, in the same file."
+        cost: 10
+      - text: "Then `proxy_pass http://shop;` — the upstream's name takes the place of a host name."
+        cost: 5
+    validator:
+      checks:
+        - type: nginxUpstream
+          host: lb1
+          name: shop
+          servers: [app1, app2]
+          backup: [app3]
+        - type: onHost
+          host: lb1
+          check: { type: fileContains, path: /etc/nginx/sites-enabled/shop, regex: "proxy_pass\\s+http://shop" }
+        - type: httpResponds
+          url: http://lb1
+          contains: Acme shop
+    xp: 60
+    par: 8
+    solution:
+      - ssh ubuntu@lb1
+      - |
+        sudo tee /etc/nginx/sites-enabled/shop > /dev/null <<'EOF'
+        upstream shop {
+            server app1;
+            server app2;
+            server app3 backup;
+        }
+
+        server {
+            listen 80 default_server;
+            location / {
+                proxy_pass http://shop;
+            }
+        }
+        EOF
+      - sudo nginx -t
+      - sudo systemctl reload nginx
+      - exit
+      - curl -s lb1
+      - curl -s lb1
+    explain: |
+      Round-robin alternates app1 and app2. app3 only gets traffic when both primaries fail — try
+      `ssh ubuntu@app1 sudo systemctl stop nginx` and then the same on app2 to see it take over.
+
+  - id: lb-routes
+    title: One entry point, several services
+    type: free
+    prompt: |
+      The shop's API moved to its own server, `api1`.
+
+      **Make `lb1` send `/api/` requests to `api1`, everything else to `app1`, and answer `/health`
+      itself with status 200 and the body `ok`.**
+    initialState:
+      machines:
+        - { hostname: lb1, ip: 10.0.2.10, packages: [nginx] }
+        - { hostname: app1, ip: 10.0.2.11, packages: [nginx], files: { /var/www/html/index.html: "Acme shop (app1)\n" } }
+        - { hostname: api1, ip: 10.0.2.14, packages: [nginx], files: { /var/www/html/api/index.html: "{\"service\": \"api\", \"version\": 2}\n" } }
+      setup:
+        - ssh ubuntu@lb1 sudo rm /etc/nginx/sites-enabled/default
+        - "ssh ubuntu@lb1 \"echo 'server { listen 80 default_server; location / { proxy_pass http://app1; } }' | sudo tee /etc/nginx/sites-enabled/shop > /dev/null\""
+        - ssh ubuntu@lb1 sudo systemctl reload nginx
+    hints: []
+    validator:
+      checks:
+        - type: httpResponds
+          url: http://lb1/api/
+          contains: '"service": "api"'
+          message: "`curl lb1/api/` should be answered by api1."
+        - type: httpResponds
+          url: http://lb1/health
+          status: 200
+          contains: ok
+          message: "`curl lb1/health` should answer 200 `ok` (from nginx itself)."
+        - type: httpResponds
+          url: http://lb1/
+          contains: Acme shop
+    xp: 80
+    par: 7
+    solution:
+      - ssh ubuntu@lb1
+      - |
+        sudo tee /etc/nginx/sites-enabled/shop > /dev/null <<'EOF'
+        server {
+            listen 80 default_server;
+            location = /health { return 200 "ok\n"; }
+            location /api/ { proxy_pass http://api1; }
+            location / { proxy_pass http://app1; }
+        }
+        EOF
+      - sudo nginx -t
+      - sudo systemctl reload nginx
+      - exit
+      - curl -s lb1/api/
+    explain: |
+      Locations pick the longest matching prefix, so `/api/cart` goes to api1 and `/cart` to app1,
+      whatever order you write them in. `location =` is checked first and stops the search.
+
+  - id: web-check
+    title: "Knowledge check: proxies and balancing"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: Users get `502 Bad Gateway` from the load balancer. What does it tell you?
+        options:
+          - The load balancer itself is down
+          - nginx is up but could not get a response from any upstream server
+          - The client sent a malformed request
+          - The TLS certificate expired
+        answer: 1
+        explain: 502 comes from nginx. Check that the upstreams are running and listening on the port in the config.
+      - kind: single
+        prompt: You edited the site and want to apply it. What is the safe sequence?
+        options:
+          - sudo systemctl restart nginx
+          - sudo nginx -t, then sudo systemctl reload nginx
+          - sudo systemctl stop nginx, edit, start
+          - Reboot the server
+        answer: 1
+        explain: A reload with a broken file is refused and the old config keeps serving; a restart would take the site down.
+      - kind: single
+        prompt: "`server app3 backup;` means:"
+        options:
+          - app3 gets a copy of every request
+          - app3 is used only when all the other servers are unavailable
+          - app3 stores nginx's logs
+          - app3 is checked first
+        answer: 1
+      - kind: single
+        prompt: "Two locations: `location /` and `location /api/`. Where does `/api/orders` go?"
+        options:
+          - To `location /`, because it comes first in the file
+          - To `location /api/`, the longest matching prefix
+          - To both
+          - Nowhere, it is ambiguous
+        answer: 1
+      - kind: text
+        prompt: Which command checks nginx's configuration without applying it?
+        accept: ["nginx -t", "sudo nginx -t", "/^(sudo )?nginx -t$/"]
+
+  - id: boss-502
+    title: "Boss: 502 Bad Gateway"
+    type: boss
+    prompt: |
+      🚨 The shop answers **502 Bad Gateway**. Yesterday's change "moved the app to port 8080" on lb1,
+      and app2 went down for maintenance and was forgotten.
+
+      **Bring the shop back through `lb1` with both `app1` and `app2` serving it.** Keep both in the
+      upstream.
+    initialState:
+      machines:
+        - { hostname: lb1, ip: 10.0.2.10, packages: [nginx] }
+        - { hostname: app1, ip: 10.0.2.11, packages: [nginx], files: { /var/www/html/index.html: "Acme shop (app1)\n" } }
+        - { hostname: app2, ip: 10.0.2.12, packages: [nginx], files: { /var/www/html/index.html: "Acme shop (app2)\n" } }
+      setup:
+        - ssh ubuntu@lb1 sudo rm /etc/nginx/sites-enabled/default
+        - "ssh ubuntu@lb1 \"printf 'upstream shop {\\n    server app1:8080;\\n    server app2:8080;\\n}\\n\\nserver {\\n    listen 80 default_server;\\n    location / {\\n        proxy_pass http://shop;\\n    }\\n}\\n' | sudo tee /etc/nginx/sites-enabled/shop > /dev/null\""
+        - ssh ubuntu@lb1 sudo systemctl reload nginx
+        - ssh ubuntu@app2 sudo systemctl stop nginx
+    hints: []
+    validator:
+      checks:
+        - type: httpResponds
+          url: http://lb1
+          status: 200
+          contains: Acme shop
+        - type: onHost
+          host: app2
+          check: { type: serviceActive, unit: nginx }
+          message: app2 should be serving again.
+        - type: onHost
+          host: lb1
+          check: { type: fileContains, path: /etc/nginx/sites-enabled/shop, regex: "server\\s+app2(:80)?;" }
+          message: "The upstream should point at app2 on the port it really uses."
+      guards:
+        - type: onHost
+          host: lb1
+          check: { type: fileContains, path: /etc/nginx/sites-enabled/shop, text: app2 }
+          message: Keep app2 in the upstream — fix it instead of removing it.
+    xp: 150
+    par: 9
+    solution:
+      - curl -s lb1 | head -3
+      - ssh ubuntu@lb1 cat /etc/nginx/sites-enabled/shop
+      - ssh ubuntu@app1 sudo ss -tlnp
+      - ssh ubuntu@app2 systemctl is-active nginx || true
+      - ssh ubuntu@app2 sudo systemctl start nginx
+      - ssh ubuntu@lb1 sudo sed -i 's/:8080//' /etc/nginx/sites-enabled/shop
+      - ssh ubuntu@lb1 sudo nginx -t
+      - ssh ubuntu@lb1 sudo systemctl reload nginx
+      - curl -s lb1
+    explain: |
+      Nothing listened on 8080 on either server, so nginx had no upstream to talk to: 502. `ss -tlnp`
+      on the backend shows what really listens; the upstream must match it.

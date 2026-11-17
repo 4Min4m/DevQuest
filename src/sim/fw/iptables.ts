@@ -50,12 +50,12 @@ function inCidr(ip: string, cidr: string): boolean {
   return Math.floor(n(ip) / size) === Math.floor(n(base) / size);
 }
 
-/** The verdict of the INPUT chain for a new TCP connection from `from` to `port` arriving on eth0. */
-export function inputVerdict(t: Iptables | undefined, port: number, from: string): 'ACCEPT' | 'DROP' | 'REJECT' {
+/** The verdict of the INPUT chain for a new TCP connection (or UDP packet) from `from` to `port` arriving on eth0. */
+export function inputVerdict(t: Iptables | undefined, port: number, from: string, proto: 'tcp' | 'udp' = 'tcp'): 'ACCEPT' | 'DROP' | 'REJECT' {
   if (!t) return 'ACCEPT';
   for (const r of t.rules) {
     if (r.chain !== 'INPUT') continue;
-    if (r.proto && r.proto !== 'tcp' && r.proto !== 'all') continue;
+    if (r.proto && r.proto !== proto && r.proto !== 'all') continue;
     if (r.dport !== undefined && r.dport !== port) continue;
     if (r.source && !inCidr(from, r.source)) continue;
     if (r.iface && r.iface !== 'eth0') continue;
@@ -68,9 +68,9 @@ export function inputVerdict(t: Iptables | undefined, port: number, from: string
   return t.policy.INPUT;
 }
 
-registerMachineGate((state, m, port, _via, source) => {
+registerMachineGate((state, m, port, _via, source, proto) => {
   const from = source ?? state.net?.interfaces.find((i) => i.name !== 'lo')?.ip ?? '10.0.1.15';
-  const v = inputVerdict(m.iptables, port, from);
+  const v = inputVerdict(m.iptables, port, from, proto);
   return v === 'DROP' ? 'timeout' : v === 'REJECT' ? 'refused' : null;
 });
 

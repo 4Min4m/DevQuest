@@ -1,0 +1,334 @@
+id: dns-servers
+title: Running a DNS server
+branch: dns-servers
+prerequisites: [firewalls]
+sources:
+  - 02-Networking/02-DNS
+theory: |
+  Internal names (`shop.internal`, `db1.prod.acme`) need a nameserver that is **authoritative** for
+  them. BIND (`named`) is the classic one.
+
+  ```
+  // /etc/bind/named.conf.local — which zones this server owns
+  zone "shop.internal" {
+      type master;
+      file "/etc/bind/db.shop.internal";
+  };
+  ```
+
+  ```
+  ; /etc/bind/db.shop.internal — the zone file
+  $TTL 3600
+  @     IN SOA ns1.shop.internal. admin.shop.internal. (
+              2026111701 ; serial — bump it on every change
+              3600 900 604800 300 )
+        IN NS    ns1
+  ns1   IN A     10.0.2.53
+  www   IN A     10.0.2.10
+  cdn   IN CNAME www
+  @     IN MX 10 mail
+  ```
+
+  - Names without a trailing dot are **relative** to the zone: `www` means `www.shop.internal.`
+    A full name needs the dot: `www.shop.internal.` — forget it and you get
+    `www.shop.internal.shop.internal.`, the most common zone-file bug.
+  - Every zone needs an **SOA** and at least one **NS**; an NS inside the zone needs an A record
+    ("glue").
+  - Check before you reload: `named-checkconf` (the config), `named-checkzone ZONE FILE` (a zone).
+    Then `sudo rndc reload`. A broken zone is not loaded; on reload the old data keeps serving.
+  - Query a specific server with `dig @ns1 www.shop.internal` (`+short` for just the answer). The
+    `aa` flag means the answer is authoritative.
+  - DNS queries travel over **UDP port 53** (TCP for large answers): a firewall must allow
+    `-p udp --dport 53`.
+missions:
+  - id: dns-first-zone
+    title: Your first zone
+    type: guided
+    prompt: |
+      `ns1` runs BIND with no zones yet.
+
+      **Make `ns1` authoritative for `shop.internal`, with `ns1` at `10.0.2.53` and `www` at
+      `10.0.2.10`.** Check the files, reload, and ask `dig @ns1 www.shop.internal` from your
+      workstation.
+    initialState:
+      machines:
+        - { hostname: ns1, ip: 10.0.2.53, packages: [bind9] }
+    hints:
+      - text: "Declare the zone in `/etc/bind/named.conf.local` (`zone \"shop.internal\" { type master; file \"/etc/bind/db.shop.internal\"; };`) and write the zone file — the theory has a template."
+        cost: 10
+      - text: "`sudo named-checkconf`, `named-checkzone shop.internal /etc/bind/db.shop.internal`, then `sudo rndc reload`."
+        cost: 5
+    validator:
+      checks:
+        - type: dnsAnswer
+          server: ns1
+          name: www.shop.internal
+          value: 10.0.2.10
+        - type: dnsAnswer
+          server: ns1
+          name: ns1.shop.internal
+          value: 10.0.2.53
+    xp: 60
+    par: 8
+    solution:
+      - ssh ubuntu@ns1
+      - |
+        sudo tee -a /etc/bind/named.conf.local > /dev/null <<'EOF'
+        zone "shop.internal" {
+            type master;
+            file "/etc/bind/db.shop.internal";
+        };
+        EOF
+      - |
+        sudo tee /etc/bind/db.shop.internal > /dev/null <<'EOF'
+        $TTL 3600
+        @     IN SOA ns1.shop.internal. admin.shop.internal. (
+                    2026111701 3600 900 604800 300 )
+              IN NS  ns1
+        ns1   IN A   10.0.2.53
+        www   IN A   10.0.2.10
+        EOF
+      - sudo named-checkconf
+      - named-checkzone shop.internal /etc/bind/db.shop.internal
+      - sudo rndc reload
+      - exit
+      - dig +short @ns1 www.shop.internal
+    explain: |
+      `named-checkzone` printed `loaded serial 2026111701` and `OK`; only then is a reload safe. The
+      answer carries the `aa` flag: ns1 owns this zone.
+
+  - id: dns-records
+    title: More records
+    type: guided
+    prompt: |
+      `ns1` serves `shop.internal`.
+
+      **Add `api` → `10.0.2.20`, a `cdn` alias (CNAME) for `www`, and a mail exchanger `mail`
+      (`10.0.2.25`) with priority 10 for the domain.** Bump the serial and reload.
+    initialState:
+      machines:
+        - hostname: ns1
+          ip: 10.0.2.53
+          packages: [bind9]
+          files:
+            /etc/bind/named.conf.local: |
+              zone "shop.internal" {
+                  type master;
+                  file "/etc/bind/db.shop.internal";
+              };
+            /etc/bind/db.shop.internal: |
+              $TTL 3600
+              @     IN SOA ns1.shop.internal. admin.shop.internal. (
+                          2026111701 3600 900 604800 300 )
+                    IN NS  ns1
+              ns1   IN A   10.0.2.53
+              www   IN A   10.0.2.10
+    hints:
+      - text: "`api IN A 10.0.2.20`, `cdn IN CNAME www`, `mail IN A 10.0.2.25` and `@ IN MX 10 mail`."
+        cost: 10
+      - text: "Change `2026111701` to `2026111702`, check with `named-checkzone`, then `sudo rndc reload`."
+        cost: 5
+    validator:
+      checks:
+        - type: dnsAnswer
+          server: ns1
+          name: api.shop.internal
+          value: 10.0.2.20
+        - type: dnsAnswer
+          server: ns1
+          name: cdn.shop.internal
+          recordType: CNAME
+          value: www.shop.internal
+        - type: dnsAnswer
+          server: ns1
+          name: shop.internal
+          recordType: MX
+          value: 10 mail.shop.internal
+        - type: onHost
+          host: ns1
+          check: { type: fileContains, path: /etc/bind/db.shop.internal, text: "2026111702" }
+          message: Bump the serial to 2026111702 (secondary servers only copy a zone when its serial grows).
+    xp: 60
+    par: 6
+    solution:
+      - ssh ubuntu@ns1
+      - sudo sed -i 's/2026111701/2026111702/' /etc/bind/db.shop.internal
+      - |
+        sudo tee -a /etc/bind/db.shop.internal > /dev/null <<'EOF'
+        api   IN A     10.0.2.20
+        cdn   IN CNAME www
+        mail  IN A     10.0.2.25
+        @     IN MX 10 mail
+        EOF
+      - named-checkzone shop.internal /etc/bind/db.shop.internal
+      - sudo rndc reload
+      - exit
+    explain: |
+      `dig @ns1 cdn.shop.internal` shows the CNAME and then the A record it points to. MX records name
+      a host, never an IP address, so the mail server needs its own A record.
+
+  - id: dns-trailing-dot
+    title: The missing dot
+    type: free
+    prompt: |
+      `img.shop.internal` should be an alias of the CDN host `cdn.shop.internal`, but
+      `dig @ns1 img.shop.internal` returns nothing useful.
+
+      **Fix the zone on `ns1` so `img.shop.internal` is a CNAME for `cdn.shop.internal` and resolves to
+      its address.**
+    initialState:
+      machines:
+        - hostname: ns1
+          ip: 10.0.2.53
+          packages: [bind9]
+          files:
+            /etc/bind/named.conf.local: |
+              zone "shop.internal" {
+                  type master;
+                  file "/etc/bind/db.shop.internal";
+              };
+            /etc/bind/db.shop.internal: |
+              $TTL 3600
+              @     IN SOA ns1.shop.internal. admin.shop.internal. (
+                          2026111703 3600 900 604800 300 )
+                    IN NS    ns1
+              ns1   IN A     10.0.2.53
+              cdn   IN A     10.0.2.40
+              img   IN CNAME cdn.shop.internal
+    hints: []
+    validator:
+      checks:
+        - type: dnsAnswer
+          server: ns1
+          name: img.shop.internal
+          recordType: CNAME
+          value: cdn.shop.internal
+        - type: dnsAnswer
+          server: ns1
+          name: img.shop.internal
+          value: 10.0.2.40
+    xp: 80
+    par: 5
+    solution:
+      - dig @ns1 img.shop.internal CNAME
+      - ssh ubuntu@ns1 cat /etc/bind/db.shop.internal
+      - ssh ubuntu@ns1 sudo sed -i 's/CNAME cdn.shop.internal$/CNAME cdn.shop.internal./' /etc/bind/db.shop.internal
+      - ssh ubuntu@ns1 sudo rndc reload
+      - dig +short @ns1 img.shop.internal
+    explain: |
+      Without the final dot, `cdn.shop.internal` was relative to the zone and became
+      `cdn.shop.internal.shop.internal.` — a name that does not exist. `cdn` alone, or the full name
+      with a trailing dot, both work.
+
+  - id: dns-check
+    title: "Knowledge check: DNS servers"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: "In the zone `shop.internal`, the line `www IN CNAME web.shop.internal` points www to:"
+        options:
+          - web.shop.internal
+          - web.shop.internal.shop.internal
+          - Nowhere, it is a syntax error
+          - www.shop.internal
+        answer: 1
+        explain: No trailing dot = relative to the zone. Write `web.shop.internal.` or just `web`.
+      - kind: single
+        prompt: Which records must every zone have?
+        options:
+          - A and MX
+          - SOA and NS
+          - CNAME and TXT
+          - PTR
+        answer: 1
+      - kind: single
+        prompt: You fixed a zone file. What should you run before `rndc reload`?
+        options:
+          - named-checkzone shop.internal /etc/bind/db.shop.internal
+          - systemctl restart named
+          - dig +trace shop.internal
+          - nothing, BIND checks it
+        answer: 0
+        explain: If the zone does not load, a restart would take the zone down; checking first is free.
+      - kind: single
+        prompt: A firewall allows `-p tcp --dport 53`. Clients still time out on `dig @ns1`. Why?
+        options:
+          - dig needs port 853
+          - DNS queries use UDP port 53, which is still dropped
+          - The zone has no SOA
+          - TCP must be disabled
+        answer: 1
+      - kind: text
+        prompt: Which dig flag in the answer header says the server owns the zone? (two letters)
+        accept: ["aa", "/^aa$/i"]
+
+  - id: boss-dns-outage
+    title: "Boss: nobody can find anything"
+    type: boss
+    prompt: |
+      🚨 Internal names stopped resolving after last night's change on `ns1`. Someone edited the zone,
+      restarted BIND, and then "tightened the firewall".
+
+      **Make `ns1` answer for `shop.internal` again — `www` at `10.0.2.10` and `api` at `10.0.2.20` —
+      reachable from the network, without opening anything but DNS and ssh.**
+    initialState:
+      machines:
+        - hostname: ns1
+          ip: 10.0.2.53
+          packages: [bind9]
+          files:
+            /etc/bind/named.conf.local: |
+              zone "shop.internal" {
+                  type master;
+                  file "/etc/bind/db.shop.internal";
+              };
+            /etc/bind/db.shop.internal: |
+              $TTL 3600
+              @     IN SOA ns1.shop.internal. admin.shop.internal. (
+                          2026111704 3600 900 604800 300 )
+                    IN NS  ns1
+              ns1   IN A   10.0.2.53
+              www   IN A   10.0.2.10
+              api   IN A   10.0.2.200.1
+      setup:
+        - ssh ubuntu@ns1 sudo systemctl restart named || true
+        - ssh ubuntu@ns1 sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT
+        - ssh ubuntu@ns1 sudo iptables -A INPUT -p tcp --dport 53 -j ACCEPT
+        - ssh ubuntu@ns1 sudo iptables -P INPUT DROP
+    hints: []
+    validator:
+      checks:
+        - type: dnsAnswer
+          server: ns1
+          name: www.shop.internal
+          value: 10.0.2.10
+        - type: dnsAnswer
+          server: ns1
+          name: api.shop.internal
+          value: 10.0.2.20
+        - type: portState
+          host: ns1
+          port: 80
+          state: timeout
+          message: Don't open the firewall wider than DNS and ssh.
+      guards:
+        - type: portState
+          host: ns1
+          port: 22
+          state: ok
+          message: You locked yourself out of ns1 (ssh is blocked).
+    xp: 150
+    par: 9
+    solution:
+      - dig @ns1 www.shop.internal || true
+      - ssh ubuntu@ns1 systemctl is-active named || true
+      - ssh ubuntu@ns1 named-checkzone shop.internal /etc/bind/db.shop.internal || true
+      - ssh ubuntu@ns1 sudo sed -i 's/10.0.2.200.1/10.0.2.20/' /etc/bind/db.shop.internal
+      - ssh ubuntu@ns1 sudo systemctl start named
+      - ssh ubuntu@ns1 sudo iptables -A INPUT -p udp --dport 53 -j ACCEPT
+      - dig +short @ns1 api.shop.internal
+    explain: |
+      Two faults: a typo (`10.0.2.200.1`) stopped the zone from loading, so the restart left BIND
+      failed; and the firewall allowed DNS over TCP only, while queries arrive over UDP.

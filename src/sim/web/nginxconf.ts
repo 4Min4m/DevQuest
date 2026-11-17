@@ -47,6 +47,8 @@ export interface Server {
   ret?: { code: number; text?: string };
   locations: Location[];
   headers: Record<string, string>;
+  /** `file:line` of each `listen ... default_server`, for the duplicate check. */
+  defaultAt?: string;
 }
 
 export interface NginxConfig {
@@ -231,7 +233,10 @@ export function loadNginxConfig(vfs: Vfs, main = MAIN_CONF): NginxConfig {
         const port = parsePort(c.args[0]);
         if (port === null || port < 1 || port > 65535) throw emerg(`invalid port in "${c.args[0]}" of the "listen" directive`, c.file, c.line);
         if (!c.args[0].startsWith('[')) srv.listen.push(port);
-        if (c.args.includes('default_server')) srv.defaultServer = true;
+        if (c.args.includes('default_server')) {
+          srv.defaultServer = true;
+          srv.defaultAt = `${c.file}:${c.line}`;
+        }
       } else if (c.name === 'server_name') srv.names.push(...c.args);
       else if (c.name === 'root') {
         check(c, 1);
@@ -289,6 +294,15 @@ export function loadNginxConfig(vfs: Vfs, main = MAIN_CONF): NginxConfig {
     unknown(d);
     if (d.name === 'http') walkHttp(d.block ?? []);
     else if (['server', 'location', 'upstream', 'listen', 'proxy_pass'].includes(d.name)) throw emerg(`"${d.name}" directive is not allowed here`, d.file, d.line);
+  }
+  // Only one server block per port may be the default.
+  const defaults = new Map<number, Server>();
+  for (const srv of cfg.servers) {
+    if (!srv.defaultServer) continue;
+    for (const port of srv.listen) {
+      if (defaults.has(port)) throw new NginxConfError(`[emerg] a duplicate default server for 0.0.0.0:${port} in ${srv.defaultAt}`);
+      defaults.set(port, srv);
+    }
   }
   // proxy_pass to a name that is neither an upstream nor a resolvable host is checked by the caller.
   return cfg;

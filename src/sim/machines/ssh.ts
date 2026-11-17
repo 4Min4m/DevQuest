@@ -137,7 +137,7 @@ export const ssh: CommandDef = {
     if (cmd.length) {
       const line = cmd.length === 1 ? cmd[0] : cmd.map(quote).join(' ');
       const r = machineShell(m).run(line, ctx.stdin);
-      for (const c of r.output) (c.stream === 'stdout' ? ctx.out : ctx.err)(c.text);
+      for (const c of r.output) (c.stream === 'stdout' ? ctx.out : c.note ? ctx.note : ctx.err)(c.text);
       return r.exitCode;
     }
     ctx.out(`Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-1015-aws x86_64)\n\n * Documentation:  https://help.ubuntu.com\n\nLast login: Thu Nov  5 09:12:44 2026 from 10.0.1.15\n`);

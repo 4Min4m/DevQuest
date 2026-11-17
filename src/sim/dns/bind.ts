@@ -70,7 +70,8 @@ const zoneOf = (zones: Record<string, Zone>, name: string): Zone | undefined =>
 registerDnsServer((state, server) => {
   const m = findMachine(state, server);
   if (!m?.machine) return undefined;
-  const r = reach(state, m, m.machine.ip, 53);
+  // DNS queries are UDP: a firewall must allow udp/53.
+  const r = reach(state, m, m.machine.ip, 53, undefined, 'udp');
   if (r !== 'ok') return { kind: r };
   const zones = m.namedZones ?? {};
   return {

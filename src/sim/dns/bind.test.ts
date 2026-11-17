@@ -107,7 +107,10 @@ describe('named', () => {
   it('is unreachable through a firewall, and needs root for rndc', () => {
     const t = world();
     put(t, { '/etc/bind/named.conf.local': LOCAL, '/etc/bind/db.shop.internal': ZONE });
+    // DNS queries are UDP: dropping tcp/53 does not stop them, dropping udp/53 does.
     t.setup('ssh ubuntu@ns1 sudo rndc reload', 'ssh ubuntu@ns1 sudo iptables -A INPUT -p tcp --dport 53 -j DROP');
+    expect(t.run('dig +short @ns1 www.shop.internal').out).toBe('10.0.2.10\n');
+    t.setup('ssh ubuntu@ns1 sudo iptables -A INPUT -p udp --dport 53 -j DROP');
     expect(t.run('dig +short @ns1 www.shop.internal')).toMatchObject({ code: 9, out: expect.stringContaining('timed out') });
     expect(t.run('ssh ubuntu@ns1 rndc reload').err).toContain('rndc: open: /etc/bind/rndc.key: permission denied');
     expect(t.run('named-checkzone x y').code).toBe(127);

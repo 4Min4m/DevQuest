@@ -168,6 +168,12 @@ export type Check = CheckBase &
     /** A request from the host (like curl) succeeds, optionally containing text / with a status. */
     | { type: 'httpResponds'; url: string; contains?: string; status?: number }
     // ---- systemd / host
+    /** A connection to `port` on a managed machine (from the workstation, or from machine `from`) succeeds (`ok`), times out (DROP) or is refused (REJECT, nothing listening). */
+    | { type: 'portState'; host: string; port: number; state: 'ok' | 'timeout' | 'refused'; from?: string; proto?: 'tcp' | 'udp' }
+    /** The nginx running on machine `host` has loaded an upstream `name` with these servers (host names, any port), and `backup` ones. */
+    | { type: 'nginxUpstream'; host: string; name: string; servers: string[]; backup?: string[] }
+    /** The DNS server `server` (a managed machine running named) answers `name` (type, default A) with `value`; `none` expects NXDOMAIN or no answer. */
+    | { type: 'dnsAnswer'; server: string; name: string; recordType?: string; value?: string; none?: boolean }
     /** `user` may (or, with `allowed: false`, may not) run `command` through sudo as `runAs` (default root). */
     | { type: 'sudoCan'; user: string; command: string; runAs?: string; allowed?: boolean }
     /** A systemd unit is in this state (default "active"). */

@@ -22,10 +22,11 @@ describe('lesson catalog', () => {
       'cloud-aws', 'cloud-iac', 'iac-patterns', 'config-mgmt',
       'observability', 'security', 'incident-response',
       'bash-scripting', 'users-sudo', 'cron-logs',
+      'web-servers', 'firewalls', 'dns-servers',
     ]);
     const missions = lessons.flatMap((l) => l.missions);
-    expect(missions.filter((m) => m.type === 'guided' || m.type === 'free')).toHaveLength(109); // 9 Linux scripting, users & cron + 8 Linux + 8 Docker + 7 services/network/performance + 13 Git + 25 Kubernetes + 12 CI/CD + 16 Cloud & IaC + 11 Observability, Security & Incidents
-    expect(missions.filter((m) => m.type === 'boss')).toHaveLength(32);
+    expect(missions.filter((m) => m.type === 'guided' || m.type === 'free')).toHaveLength(118); // 9 web servers, firewalls & DNS + 9 Linux scripting, users & cron + 8 Linux + 8 Docker + 7 services/network/performance + 13 Git + 25 Kubernetes + 12 CI/CD + 16 Cloud & IaC + 11 Observability, Security & Incidents
+    expect(missions.filter((m) => m.type === 'boss')).toHaveLength(35);
     expect(missions.filter((m) => m.type === 'quiz').length).toBeGreaterThanOrEqual(20);
   });
 

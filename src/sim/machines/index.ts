@@ -152,18 +152,18 @@ export function findMachine(state: SimState, name: string): SimState | undefined
 }
 
 /** Network policy hook (EC2 security groups, routes): a reason the port is unreachable, or null. */
-type Gate = (state: SimState, m: SimState, port: number, via: 'public' | 'private', from?: string) => 'timeout' | 'refused' | null;
+type Gate = (state: SimState, m: SimState, port: number, via: 'public' | 'private', from?: string, proto?: 'tcp' | 'udp') => 'timeout' | 'refused' | null;
 const gates: Gate[] = [];
 export function registerMachineGate(g: Gate): void {
   if (!gates.includes(g)) gates.push(g);
 }
 
 /** Can the workstation (or, with `from`, another machine at that address) open a TCP connection to `port` on machine `m` (reached at `ip`)? */
-export function reach(state: SimState, m: SimState, ip: string, port: number, from?: string): 'ok' | 'timeout' | 'refused' {
+export function reach(state: SimState, m: SimState, ip: string, port: number, from?: string, proto: 'tcp' | 'udp' = 'tcp'): 'ok' | 'timeout' | 'refused' {
   if (!m.machine?.up) return 'timeout';
   const via = ip === m.machine.publicIp ? 'public' : 'private';
   for (const g of gates) {
-    const r = g(state, m, port, via, from);
+    const r = g(state, m, port, via, from, proto);
     if (r) return r;
   }
   return m.processes.some((p) => p.ports?.includes(port)) ? 'ok' : 'refused';

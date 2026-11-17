@@ -4,6 +4,9 @@ import type { SimState } from '../sim/state';
 import { diskUsage, mountFor } from '../sim/disk';
 import { unitName } from '../sim/systemd/unitfile';
 import { sudoDecision } from '../sim/users/sudoers';
+import { findMachine, reach } from '../sim/machines';
+import { askDnsServer, dnsLookup } from '../sim/netsim/resolve';
+import type { RecordType } from '../sim/netsim/types';
 import { normalize } from '../sim/vfs/path';
 import type { FsNode } from '../sim/vfs/types';
 import { Vfs } from '../sim/vfs/vfs';
@@ -97,6 +100,12 @@ export function describe(check: Check): string {
       return `on \`${check.host}\`: ${describe(check.check)}`;
     case 'httpResponds':
       return `${check.url} should respond${check.contains ? ` with \`${check.contains}\`` : ''}`;
+    case 'portState':
+      return `${check.proto === 'udp' ? 'udp' : 'tcp'} port ${check.port} on \`${check.host}\`${check.from ? ` (from \`${check.from}\`)` : ''} should ${check.state === 'ok' ? 'be reachable' : check.state === 'timeout' ? 'be dropped (time out)' : 'be refused'}`;
+    case 'nginxUpstream':
+      return `nginx on \`${check.host}\` should have loaded upstream \`${check.name}\` with ${check.servers.join(', ')}${check.backup?.length ? ` (backup: ${check.backup.join(', ')})` : ''} — reload it after editing`;
+    case 'dnsAnswer':
+      return check.none ? `\`dig @${check.server} ${check.name}\` should find no ${check.recordType ?? 'A'} record` : `\`dig @${check.server} ${check.name} ${check.recordType ?? 'A'}\` should answer${check.value ? ` \`${check.value}\`` : ''}`;
     case 'sudoCan':
       return `\`${check.user}\` should ${check.allowed === false ? 'not ' : ''}be allowed to run \`sudo ${check.runAs ? `-u ${check.runAs} ` : ''}${check.command}\``;
     case 'serviceActive':
@@ -173,6 +182,27 @@ function evaluate(check: Check, ctx: ValidationContext): boolean {
       if (r.kind !== 'response') return false;
       if (check.status !== undefined ? r.res.status !== check.status : r.res.status >= 400) return false;
       return check.contains === undefined || r.res.body.includes(check.contains);
+    }
+    case 'portState': {
+      const m = findMachine(state, check.host);
+      if (!m?.machine) return false;
+      const from = check.from ? findMachine(state, check.from)?.machine?.ip : undefined;
+      if (check.from && !from) return false;
+      return reach(state, m, m.machine.ip, check.port, from, check.proto ?? 'tcp') === check.state;
+    }
+    case 'nginxUpstream': {
+      const up = hostState(state, check.host)?.nginxLoaded?.upstreams[check.name];
+      if (!up) return false;
+      const names = (backup: boolean) => up.servers.filter((s) => s.backup === backup && !s.down).map((s) => s.host).sort().join(',');
+      return names(false) === [...check.servers].sort().join(',') && names(true) === [...(check.backup ?? [])].sort().join(',');
+    }
+    case 'dnsAnswer': {
+      const answer = askDnsServer(state, check.server);
+      if (!answer || answer.kind !== 'ok' || !answer.authoritative(check.name.replace(/\.$/, '').toLowerCase())) return false;
+      const r = dnsLookup(state, check.name, (check.recordType ?? 'A') as RecordType, answer.records);
+      const values = [...(r?.chain ?? []), ...(r?.answers ?? [])].filter((x) => x.type === (check.recordType ?? 'A')).map((x) => x.value);
+      if (check.none) return values.length === 0;
+      return check.value === undefined ? values.length > 0 : values.includes(check.value.replace(/\.$/, ''));
     }
     case 'sudoCan': {
       if (!state.users.some((u) => u.name === check.user)) return false;
