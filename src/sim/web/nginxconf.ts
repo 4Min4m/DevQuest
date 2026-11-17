@@ -1,0 +1,298 @@
+/**
+ * nginx configuration: a tokenizer and parser for the directive/block syntax (with `include`), and the
+ * model the simulator serves from — server blocks, locations, upstreams. Errors are worded like nginx's
+ * `[emerg]` messages, with the file and line.
+ */
+import { expandGlob } from '../shell/glob';
+import type { Vfs } from '../vfs/vfs';
+
+export const MAIN_CONF = '/etc/nginx/nginx.conf';
+
+export interface UpstreamServer {
+  host: string;
+  port: number;
+  weight: number;
+  backup: boolean;
+  down: boolean;
+  /** `file:line`, for error messages. */
+  at: string;
+}
+
+export interface Upstream {
+  name: string;
+  servers: UpstreamServer[];
+  /** `least_conn` / `ip_hash` are accepted; the simulator balances round-robin either way. */
+  method: 'round-robin' | 'least_conn' | 'ip_hash';
+}
+
+export interface Location {
+  /** `=` exact, `^~` / plain prefix (regex locations are not simulated). */
+  match: 'exact' | 'prefix';
+  path: string;
+  proxyPass?: string;
+  /** `file:line` of proxy_pass. */
+  proxyAt?: string;
+  ret?: { code: number; text?: string };
+  root?: string;
+  index?: string[];
+  headers: Record<string, string>;
+}
+
+export interface Server {
+  listen: number[];
+  defaultServer: boolean;
+  names: string[];
+  root?: string;
+  index?: string[];
+  ret?: { code: number; text?: string };
+  locations: Location[];
+  headers: Record<string, string>;
+}
+
+export interface NginxConfig {
+  servers: Server[];
+  upstreams: Record<string, Upstream>;
+}
+
+interface Directive {
+  name: string;
+  args: string[];
+  file: string;
+  line: number;
+  block?: Directive[];
+}
+
+export class NginxConfError extends Error {}
+
+const emerg = (msg: string, file: string, line: number) => new NginxConfError(`[emerg] ${msg} in ${file}:${line}`);
+
+/** Split a file into directives and blocks. */
+function parseFile(text: string, file: string, vfs: Vfs, depth: number): Directive[] {
+  let i = 0;
+  let line = 1;
+  const word = (): { text: string; quoted: boolean } | null => {
+    while (i < text.length) {
+      const c = text[i];
+      if (c === '\n') line++;
+      if (c === '#') {
+        while (i < text.length && text[i] !== '\n') i++;
+      } else if (/\s/.test(c)) i++;
+      else break;
+    }
+    if (i >= text.length) return null;
+    const c = text[i];
+    if (c === '{' || c === '}' || c === ';') {
+      i++;
+      return { text: c, quoted: false };
+    }
+    if (c === '"' || c === "'") {
+      // nginx understands \" \' \\ \n \r \t inside quotes.
+      let t = '';
+      let k = i + 1;
+      for (; k < text.length && text[k] !== c; k++) {
+        if (text[k] === '\\' && k + 1 < text.length) {
+          const n = text[++k];
+          t += n === 'n' ? '\n' : n === 'r' ? '\r' : n === 't' ? '\t' : n;
+        } else {
+          if (text[k] === '\n') line++;
+          t += text[k];
+        }
+      }
+      if (k >= text.length) throw emerg('unexpected end of file, expecting ";" or "}"', file, line);
+      i = k + 1;
+      return { text: t, quoted: true };
+    }
+    let t = '';
+    while (i < text.length && !/[\s;{}]/.test(text[i])) t += text[i++];
+    return { text: t, quoted: false };
+  };
+
+  const block = (inside: boolean): Directive[] => {
+    const out: Directive[] = [];
+    for (;;) {
+      const first = word();
+      if (!first) {
+        if (inside) throw emerg('unexpected end of file, expecting "}"', file, line);
+        return out;
+      }
+      if (first.text === '}' && !first.quoted) {
+        if (!inside) throw emerg('unexpected "}"', file, line);
+        return out;
+      }
+      if ((first.text === ';' || first.text === '{') && !first.quoted) throw emerg(`unexpected "${first.text}"`, file, line);
+      const d: Directive = { name: first.text, args: [], file, line };
+      for (;;) {
+        const w = word();
+        if (!w) throw emerg('unexpected end of file, expecting ";" or "}"', file, line);
+        if (!w.quoted && w.text === ';') break;
+        if (!w.quoted && w.text === '{') {
+          d.block = block(true);
+          break;
+        }
+        if (!w.quoted && w.text === '}') throw emerg(`directive "${d.name}" is not terminated by ";"`, file, d.line);
+        d.args.push(w.text);
+      }
+      if (d.name === 'include' && !d.block) {
+        out.push(...include(d, vfs, depth));
+        continue;
+      }
+      out.push(d);
+    }
+  };
+  return block(false);
+}
+
+function include(d: Directive, vfs: Vfs, depth: number): Directive[] {
+  if (d.args.length !== 1) throw emerg('invalid number of arguments in "include" directive', d.file, d.line);
+  if (depth > 8) throw emerg('include nesting is too deep', d.file, d.line);
+  const pattern = d.args[0];
+  const files = /[*?[]/.test(pattern)
+    ? expandGlob({ text: pattern, active: Array.from(pattern, () => true) }, '/etc/nginx', { readdir: (p) => (vfs.exists(p) && vfs.isDir(p) ? vfs.readdir(p) : null), exists: (p) => vfs.exists(p) })
+    : [pattern.startsWith('/') ? pattern : `/etc/nginx/${pattern}`];
+  const out: Directive[] = [];
+  for (const f of files) {
+    if (!vfs.exists(f)) {
+      if (/[*?[]/.test(pattern)) continue;
+      throw emerg(`open() "${f}" failed (2: No such file or directory)`, d.file, d.line);
+    }
+    if (vfs.isDir(f)) continue;
+    out.push(...parseFile(vfs.readFile(f), f, vfs, depth + 1));
+  }
+  return out;
+}
+
+/** Directives that are accepted (and mostly ignored) in each context. */
+const KNOWN = new Set([
+  'user', 'worker_processes', 'pid', 'events', 'worker_connections', 'http', 'sendfile', 'tcp_nopush', 'types_hash_max_size',
+  'access_log', 'error_log', 'default_type', 'types', 'gzip', 'keepalive_timeout', 'server', 'upstream', 'listen', 'server_name',
+  'root', 'index', 'location', 'try_files', 'proxy_pass', 'proxy_set_header', 'proxy_connect_timeout', 'proxy_read_timeout',
+  'proxy_next_upstream', 'proxy_http_version', 'return', 'add_header', 'keepalive', 'least_conn', 'ip_hash', 'client_max_body_size',
+  'ssl_certificate', 'ssl_certificate_key', 'ssl_protocols', 'include_subdomains', 'server_tokens', 'charset', 'expires',
+]);
+
+const parsePort = (text: string): number | null => {
+  const m = /^(?:\[[^\]]*\]:|[\w.-]+:)?(\d+)$/.exec(text);
+  return m ? Number(m[1]) : /^[\w.-]+$/.test(text) && !/^\d+$/.test(text) ? 80 : null;
+};
+
+function parseReturn(d: Directive): { code: number; text?: string } {
+  const [code, text] = d.args;
+  if (!/^\d{3}$/.test(code ?? '')) {
+    if (code && /^https?:\/\//.test(code) && d.args.length === 1) return { code: 302, text: code };
+    throw emerg(`invalid return code "${code ?? ''}"`, d.file, d.line);
+  }
+  return text === undefined ? { code: Number(code) } : { code: Number(code), text };
+}
+
+function check(d: Directive, min: number, max = min): void {
+  if (d.args.length < min || d.args.length > max) throw emerg(`invalid number of arguments in "${d.name}" directive`, d.file, d.line);
+}
+
+/** Read and interpret the configuration the way `nginx -t` does. Throws NginxConfError. */
+export function loadNginxConfig(vfs: Vfs, main = MAIN_CONF): NginxConfig {
+  if (!vfs.exists(main)) throw new NginxConfError(`[emerg] open() "${main}" failed (2: No such file or directory)`);
+  const top = parseFile(vfs.readFile(main), main, vfs, 0);
+  const cfg: NginxConfig = { servers: [], upstreams: {} };
+  const unknown = (d: Directive) => {
+    if (!KNOWN.has(d.name)) throw emerg(`unknown directive "${d.name}"`, d.file, d.line);
+  };
+  const walkLocation = (d: Directive, srv: Server): Location => {
+    const exact = d.args[0] === '=';
+    const prefixArgs = d.args[0] === '=' || d.args[0] === '^~' ? d.args.slice(1) : d.args;
+    if (d.args[0] === '~' || d.args[0] === '~*') throw new NginxConfError(`[emerg] devquest: regex locations (location ~ ...) are not simulated in ${d.file}:${d.line}`);
+    if (prefixArgs.length !== 1) throw emerg('invalid number of arguments in "location" directive', d.file, d.line);
+    const loc: Location = { match: exact ? 'exact' : 'prefix', path: prefixArgs[0], headers: {} };
+    for (const c of d.block ?? []) {
+      unknown(c);
+      if (c.name === 'proxy_pass') {
+        check(c, 1);
+        if (!/^https?:\/\//.test(c.args[0])) throw emerg(`invalid URL prefix in "${c.args[0]}"`, c.file, c.line);
+        loc.proxyPass = c.args[0];
+        loc.proxyAt = `${c.file}:${c.line}`;
+      } else if (c.name === 'return') loc.ret = parseReturn(c);
+      else if (c.name === 'root') {
+        check(c, 1);
+        loc.root = c.args[0];
+      } else if (c.name === 'index') loc.index = c.args;
+      else if (c.name === 'add_header') {
+        check(c, 2, 3);
+        loc.headers[c.args[0]] = c.args[1];
+      } else if (['listen', 'server_name', 'upstream', 'server', 'http', 'events'].includes(c.name)) throw emerg(`"${c.name}" directive is not allowed here`, c.file, c.line);
+    }
+    void srv;
+    return loc;
+  };
+  const walkServer = (d: Directive): Server => {
+    const srv: Server = { listen: [], defaultServer: false, names: [], locations: [], headers: {} };
+    for (const c of d.block ?? []) {
+      unknown(c);
+      if (c.name === 'listen') {
+        if (!c.args.length) throw emerg('invalid number of arguments in "listen" directive', c.file, c.line);
+        const port = parsePort(c.args[0]);
+        if (port === null || port < 1 || port > 65535) throw emerg(`invalid port in "${c.args[0]}" of the "listen" directive`, c.file, c.line);
+        if (!c.args[0].startsWith('[')) srv.listen.push(port);
+        if (c.args.includes('default_server')) srv.defaultServer = true;
+      } else if (c.name === 'server_name') srv.names.push(...c.args);
+      else if (c.name === 'root') {
+        check(c, 1);
+        srv.root = c.args[0];
+      } else if (c.name === 'index') srv.index = c.args;
+      else if (c.name === 'return') srv.ret = parseReturn(c);
+      else if (c.name === 'location') srv.locations.push(walkLocation(c, srv));
+      else if (c.name === 'add_header') srv.headers[c.args[0]] = c.args[1];
+      else if (c.name === 'proxy_pass') throw emerg('"proxy_pass" directive is not allowed here', c.file, c.line);
+      else if (['upstream', 'http', 'events'].includes(c.name)) throw emerg(`"${c.name}" directive is not allowed here`, c.file, c.line);
+    }
+    if (!srv.listen.length) srv.listen.push(80);
+    return srv;
+  };
+  const walkUpstream = (d: Directive): Upstream => {
+    check(d, 1);
+    const up: Upstream = { name: d.args[0], servers: [], method: 'round-robin' };
+    for (const c of d.block ?? []) {
+      unknown(c);
+      if (c.name === 'least_conn' || c.name === 'ip_hash') up.method = c.name;
+      else if (c.name === 'server') {
+        if (!c.args.length) throw emerg('invalid number of arguments in "server" directive', c.file, c.line);
+        const [addr, ...params] = c.args;
+        const m = /^([\w.-]+)(?::(\d+))?$/.exec(addr);
+        if (!m) throw emerg(`invalid host in upstream "${addr}"`, c.file, c.line);
+        const s: UpstreamServer = { host: m[1], port: m[2] ? Number(m[2]) : 80, weight: 1, backup: false, down: false, at: `${c.file}:${c.line}` };
+        for (const p of params) {
+          if (p === 'backup') s.backup = true;
+          else if (p === 'down') s.down = true;
+          else if (/^weight=\d+$/.test(p)) s.weight = Math.max(1, Number(p.slice(7)));
+          else if (/^(max_fails|fail_timeout)=\w+$/.test(p)) continue;
+          else throw emerg(`invalid parameter "${p}"`, c.file, c.line);
+        }
+        up.servers.push(s);
+      } else if (c.name !== 'keepalive') throw emerg(`"${c.name}" directive is not allowed here`, c.file, c.line);
+    }
+    if (!up.servers.length) throw emerg(`no servers are inside upstream`, d.file, d.line);
+    return up;
+  };
+  const walkHttp = (list: Directive[]) => {
+    for (const d of list) {
+      unknown(d);
+      if (d.name === 'server') {
+        if (!d.block) throw emerg('directive "server" has no opening "{"', d.file, d.line);
+        cfg.servers.push(walkServer(d));
+      } else if (d.name === 'upstream') {
+        if (!d.block) throw emerg('directive "upstream" has no opening "{"', d.file, d.line);
+        const up = walkUpstream(d);
+        if (cfg.upstreams[up.name]) throw emerg(`duplicate upstream "${up.name}"`, d.file, d.line);
+        cfg.upstreams[up.name] = up;
+      } else if (['location', 'listen', 'proxy_pass', 'server_name'].includes(d.name)) throw emerg(`"${d.name}" directive is not allowed here`, d.file, d.line);
+    }
+  };
+  for (const d of top) {
+    unknown(d);
+    if (d.name === 'http') walkHttp(d.block ?? []);
+    else if (['server', 'location', 'upstream', 'listen', 'proxy_pass'].includes(d.name)) throw emerg(`"${d.name}" directive is not allowed here`, d.file, d.line);
+  }
+  // proxy_pass to a name that is neither an upstream nor a resolvable host is checked by the caller.
+  return cfg;
+}
+
+/** The ports a configuration listens on. */
+export const listenPorts = (cfg: NginxConfig): number[] => [...new Set(cfg.servers.flatMap((s) => s.listen))].sort((a, b) => a - b);

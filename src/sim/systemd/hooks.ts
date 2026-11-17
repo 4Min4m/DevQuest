@@ -8,5 +8,11 @@ export const reloadHooks: ((state: SimState, unit: string, exe: string) => { msg
 /** HTTP handlers for BinarySpec.app programs. */
 export const appHandlers: Record<string, (state: SimState, req: Request & { body?: string }) => HttpResult> = {};
 
+/**
+ * Programs that read their own configuration when they start (nginx, named): check it, and either
+ * fail the start with the program's log lines or say which ports it listens on. Keyed by BinarySpec.app.
+ */
+export const appStart: Record<string, (state: SimState) => { ports: number[] } | { error: string[] }> = {};
+
 /** A unit started successfully: (state, unit). */
 export const startHooks: ((state: SimState, unit: string) => void)[] = [];

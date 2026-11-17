@@ -1,0 +1,246 @@
+/**
+ * nginx as a web server, reverse proxy and load balancer on a simulated machine. The configuration is
+ * read when nginx starts or reloads (a broken file keeps the old one running on reload, and stops a
+ * start); requests pick a server block by port and Host, a location by prefix, and then serve files,
+ * return a fixed response, or proxy to an upstream (round-robin with weights, backups and failover).
+ */
+import { attachWorld, reach, worldOf } from '../machines';
+import type { HttpResult, Request } from '../net';
+import { resolveHost } from '../netsim/resolve';
+import type { CommandDef } from '../shell/types';
+import type { SimState } from '../state';
+import { appHandlers, appStart, reloadHooks } from '../systemd/hooks';
+import { joinPath, normalize } from '../vfs/path';
+import { Vfs } from '../vfs/vfs';
+import { listenPorts, loadNginxConfig, Location, MAIN_CONF, NginxConfError, NginxConfig, Server, UpstreamServer } from './nginxconf';
+
+declare module '../state' {
+  interface SimState {
+    /** The configuration the running nginx loaded. */
+    nginxLoaded?: NginxConfig;
+    /** Round-robin position per upstream. */
+    nginxRR?: Record<string, number>;
+  }
+}
+
+const SERVER = 'nginx/1.24.0 (Ubuntu)';
+const rootVfs = (state: SimState) => new Vfs(state.fs, { name: 'root', groups: ['root'] }, () => state.clock);
+
+function page(code: number, reason: string): HttpResult {
+  return {
+    kind: 'response',
+    res: { status: code, body: `<html>\r\n<head><title>${code} ${reason}</title></head>\r\n<body>\r\n<center><h1>${code} ${reason}</h1></center>\r\n<hr><center>nginx/1.24.0 (Ubuntu)</center>\r\n</body>\r\n</html>\r\n`, headers: { Server: SERVER, 'Content-Type': 'text/html' } },
+  };
+}
+
+const REASONS: Record<number, string> = { 200: 'OK', 301: 'Moved Permanently', 302: 'Found', 403: 'Forbidden', 404: 'Not Found', 500: 'Internal Server Error', 502: 'Bad Gateway', 503: 'Service Temporarily Unavailable', 504: 'Gateway Time-out' };
+
+/** Where `proxy_pass` hosts and upstream servers live: a neighbour machine, or this machine itself. */
+function target(state: SimState, host: string): { machine: SimState; ip: string } | null {
+  if (host === 'localhost' || host === '127.0.0.1' || host === state.hostname) return { machine: state, ip: '127.0.0.1' };
+  const world = worldOf(state);
+  const ip = resolveHost(world ?? state, host) ?? resolveHost(state, host);
+  if (!ip) return null;
+  if (ip === state.machine?.ip) return { machine: state, ip };
+  const machine = Object.values(world?.machines ?? {}).find((m) => m.machine?.ip === ip || m.machine?.publicIp === ip);
+  return machine ? { machine, ip } : null;
+}
+
+/** Hosts in the configuration must resolve when nginx starts, as with real nginx. */
+function checkHosts(state: SimState, cfg: NginxConfig): string | null {
+  // Without a known network (a machine never looked up from the workstation) names cannot be checked.
+  if (!worldOf(state) && !state.machine) return null;
+  for (const up of Object.values(cfg.upstreams)) {
+    for (const s of up.servers) if (!target(state, s.host) && !/^\d+\.\d+\.\d+\.\d+$/.test(s.host)) return `[emerg] host not found in upstream "${s.host}:${s.port}" in ${s.at}`;
+  }
+  for (const srv of cfg.servers) {
+    for (const loc of srv.locations) {
+      if (!loc.proxyPass) continue;
+      const host = new URL(loc.proxyPass).hostname;
+      if (!cfg.upstreams[host] && !target(state, host) && !/^\d+\.\d+\.\d+\.\d+$/.test(host)) return `[emerg] host not found in upstream "${host}" in ${loc.proxyAt}`;
+    }
+  }
+  return null;
+}
+
+/** Load and check the configuration: the model, or nginx's error line. */
+export function testConfig(state: SimState): { cfg: NginxConfig } | { error: string } {
+  try {
+    const cfg = loadNginxConfig(rootVfs(state));
+    const hosts = checkHosts(state, cfg);
+    return hosts ? { error: hosts } : { cfg };
+  } catch (e) {
+    if (e instanceof NginxConfError) return { error: e.message };
+    throw e;
+  }
+}
+
+appStart.nginx = (state) => {
+  const r = testConfig(state);
+  if ('error' in r) return { error: [`nginx: ${r.error}`] };
+  state.nginxLoaded = r.cfg;
+  state.nginxRR = {};
+  return { ports: listenPorts(r.cfg) };
+};
+
+/** `nginx -s reload` / `systemctl reload nginx`: a good file is applied, a bad one is refused and the old one keeps running. */
+function reload(state: SimState): { msg: string; prio: number }[] {
+  const r = testConfig(state);
+  if ('error' in r) return [{ msg: `nginx: ${r.error}`, prio: 3 }];
+  state.nginxLoaded = r.cfg;
+  state.nginxRR = {};
+  const proc = state.processes.find((p) => p.command.startsWith('/usr/sbin/nginx'));
+  if (proc) proc.ports = listenPorts(r.cfg);
+  return [{ msg: 'signal process started', prio: 6 }];
+}
+
+reloadHooks.push((state, _unit, exe) => (/\/nginx$/.test(exe) ? reload(state) : undefined));
+
+function pickServer(cfg: NginxConfig, port: number, host: string): Server | undefined {
+  const onPort = cfg.servers.filter((s) => s.listen.includes(port));
+  const name = host.split(':')[0];
+  return onPort.find((s) => s.names.includes(name)) ?? onPort.find((s) => s.defaultServer) ?? onPort[0];
+}
+
+function pickLocation(srv: Server, path: string): Location | undefined {
+  const exact = srv.locations.find((l) => l.match === 'exact' && l.path === path);
+  if (exact) return exact;
+  return srv.locations.filter((l) => l.match === 'prefix' && path.startsWith(l.path)).sort((a, b) => b.path.length - a.path.length)[0];
+}
+
+function serveFiles(state: SimState, root: string, index: string[], path: string, headers: Record<string, string>): HttpResult {
+  const vfs = rootVfs(state);
+  const clean = normalize(joinPath(root, path.split('?')[0]));
+  const candidates = vfs.isDir(clean) ? index.map((i) => joinPath(clean, i)) : [clean];
+  for (const c of candidates) {
+    try {
+      return { kind: 'response', res: { status: 200, body: vfs.readFile(c), headers: { Server: SERVER, 'Content-Type': c.endsWith('.html') ? 'text/html' : 'text/plain', ...headers } } };
+    } catch {
+      /* next */
+    }
+  }
+  return page(404, 'Not Found');
+}
+
+/** Upstream servers in the order to try: weighted round-robin among the primaries, then the backups. */
+function order(state: SimState, name: string, servers: UpstreamServer[]): UpstreamServer[] {
+  const live = servers.filter((s) => !s.down);
+  const primaries = live.filter((s) => !s.backup).flatMap((s) => Array.from({ length: s.weight }, () => s));
+  const rr = (state.nginxRR ??= {});
+  const start = primaries.length ? (rr[name] ?? 0) % primaries.length : 0;
+  rr[name] = start + 1;
+  const rotated = [...primaries.slice(start), ...primaries.slice(0, start)];
+  const unique = rotated.filter((s, i) => rotated.indexOf(s) === i);
+  return [...unique, ...live.filter((s) => s.backup)];
+}
+
+function proxy(state: SimState, loc: Location, req: Request): HttpResult {
+  const url = new URL(loc.proxyPass as string);
+  const cfg = state.nginxLoaded as NginxConfig;
+  const up = cfg.upstreams[url.hostname];
+  const servers = up ? order(state, up.name, up.servers) : [{ host: url.hostname, port: Number(url.port) || 80, weight: 1, backup: false, down: false, at: '' }];
+  // proxy_pass with a URI replaces the matched location prefix; without one the path is passed as is.
+  const uri = url.pathname !== '/' || (loc.proxyPass as string).replace(/^https?:\/\/[^/]+/, '') === '/' ? url.pathname : '';
+  const path = uri ? normalize(uri + req.path.slice(loc.path.length)) || '/' : req.path;
+  const world = worldOf(state);
+  let timedOut = false;
+  for (const s of servers) {
+    const t = target(state, s.host);
+    if (!t) continue;
+    const r = t.machine === state ? 'ok' : reach(world ?? state, t.machine, t.ip, s.port, state.machine?.ip);
+    if (r === 'timeout') timedOut = true;
+    if (r !== 'ok') continue;
+    if (!t.machine.processes.some((p) => p.ports?.includes(s.port))) continue;
+    const answer = answerer?.(t.machine, s.port, path, { ...req, path, port: s.port, host: s.host, key: `http://${s.host}:${s.port}${path}` });
+    if (!answer || answer.kind === 'error') continue;
+    // nginx shows its own Server header and passes the rest of the upstream's response through.
+    return { kind: 'response', res: { ...answer.res, headers: { ...(answer.res.headers ?? {}), Server: SERVER, ...loc.headers } } };
+  }
+  return timedOut && servers.length === 1 ? page(504, 'Gateway Time-out') : page(502, 'Bad Gateway');
+}
+
+/** Set by the machines module: how a machine answers HTTP on a port (avoids an import cycle with systemd). */
+let answerer: ((m: SimState, port: number, path: string, req: Request) => HttpResult | undefined) | undefined;
+export function setNginxAnswerer(f: typeof answerer): void {
+  answerer = f;
+}
+
+function substitute(text: string, req: Request): string {
+  return text.replace(/\$host/g, (req.headers?.host ?? req.host).split(':')[0]).replace(/\$request_uri/g, req.path).replace(/\$scheme/g, req.key.split(':')[0]);
+}
+
+appHandlers.nginx = (state, req) => {
+  const world = worldOf(state);
+  if (world) attachWorld(world);
+  const cfg = state.nginxLoaded;
+  if (!cfg) return page(500, 'Internal Server Error');
+  const srv = pickServer(cfg, req.port, req.headers?.host ?? req.host);
+  if (!srv) return { kind: 'error', code: 52, message: 'Empty reply from server' };
+  const loc = pickLocation(srv, req.path);
+  const ret = loc?.ret ?? (loc ? undefined : srv.ret);
+  if (ret) {
+    if (ret.code >= 301 && ret.code <= 308 && ret.text) {
+      return { kind: 'response', res: { status: ret.code, body: page(ret.code, REASONS[ret.code] ?? '').kind === 'response' ? (page(ret.code, REASONS[ret.code] ?? 'Redirect') as { res: { body: string } }).res.body : '', headers: { Server: SERVER, Location: substitute(ret.text, req), 'Content-Type': 'text/html' } } };
+    }
+    if (ret.text !== undefined) return { kind: 'response', res: { status: ret.code, body: substitute(ret.text, req), headers: { Server: SERVER, 'Content-Type': 'text/plain' } } };
+    return page(ret.code, REASONS[ret.code] ?? '');
+  }
+  if (loc?.proxyPass) return proxy(state, loc, req);
+  const root = loc?.root ?? srv.root ?? '/usr/share/nginx/html';
+  return serveFiles(state, root, loc?.index ?? srv.index ?? ['index.html', 'index.htm'], req.path, { ...srv.headers, ...(loc?.headers ?? {}) });
+};
+
+/** The `nginx` binary itself: -t / -T test the configuration, -s reload signals the running server, -v prints the version. */
+export const nginxCommand: CommandDef = {
+  name: 'nginx',
+  summary: 'nginx: -t (test the configuration), -T (test and print it), -s reload, -v',
+  run(ctx) {
+    const { state } = ctx;
+    const installed = !!state.systemd?.binaries['/usr/sbin/nginx'];
+    if (!installed) {
+      ctx.err("Command 'nginx' not found, but can be installed with:\nsudo apt install nginx\n");
+      return 127;
+    }
+    const a = ctx.args;
+    if (a[0] === '-v' || a[0] === '-V') {
+      ctx.note('nginx version: nginx/1.24.0 (Ubuntu)\n');
+      return 0;
+    }
+    if (a[0] === '-t' || a[0] === '-T') {
+      if (state.user !== 'root') {
+        ctx.err(`nginx: [alert] could not open error log file: open() "/var/log/nginx/error.log" failed (13: Permission denied)\n`);
+      }
+      const r = testConfig(state);
+      if ('error' in r) {
+        ctx.err(`nginx: ${r.error}\nnginx: configuration file ${MAIN_CONF} test failed\n`);
+        return 1;
+      }
+      if (state.user !== 'root') {
+        ctx.err(`nginx: [emerg] open() "/run/nginx.pid" failed (13: Permission denied)\nnginx: configuration file ${MAIN_CONF} test failed\n`);
+        return 1;
+      }
+      ctx.note(`nginx: the configuration file ${MAIN_CONF} syntax is ok\nnginx: configuration file ${MAIN_CONF} test is successful\n`);
+      if (a[0] === '-T') ctx.out(`# configuration file ${MAIN_CONF}:\n${rootVfs(state).readFile(MAIN_CONF)}\n`);
+      return 0;
+    }
+    if (a[0] === '-s' && a[1] === 'reload') {
+      if (state.user !== 'root') {
+        ctx.err(`nginx: [alert] kill(…, 1) failed (1: Operation not permitted)\n`);
+        return 1;
+      }
+      if (state.systemd?.units['nginx.service']?.active !== 'active') {
+        ctx.err('nginx: [error] invalid PID number "" in "/run/nginx.pid"\n');
+        return 1;
+      }
+      const lines = reload(state);
+      const err = lines.find((l) => l.prio === 3);
+      if (err) {
+        ctx.err(err.msg + '\n');
+        return 1;
+      }
+      return 0;
+    }
+    ctx.err(`devquest: nginx runs as the nginx service (systemctl start nginx); here use nginx -t, nginx -T, nginx -s reload or nginx -v\n`);
+    return 1;
+  },
+};

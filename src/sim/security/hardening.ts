@@ -58,8 +58,8 @@ export function fwAllows(fw: Firewall | undefined, port: number, from: string): 
 }
 
 // The managed machines' firewalls apply to connections from the workstation.
-registerMachineGate((state, m, port) => {
-  const from = state.net?.interfaces.find((i) => i.name !== 'lo')?.ip ?? '10.0.1.15';
+registerMachineGate((state, m, port, _via, source) => {
+  const from = source ?? state.net?.interfaces.find((i) => i.name !== 'lo')?.ip ?? '10.0.1.15';
   return fwAllows(m.firewall, port, from) ? null : 'timeout';
 });
 

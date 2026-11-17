@@ -29,7 +29,7 @@ const NOT_SIMULATED = new Set([
   'ln', 'stat', 'file', 'htop', 'diff', 'man',
   'python', 'python3', 'make', 'docker-compose', 'minikube', 'kind', 'k9s',
   'tcpdump', 'strace', 'iostat', 'iotop', 'mpstat', 'pidstat', 'perf', 'iftop', 'nethogs', 'mtr',
-  'iptables', 'nft', 'lsblk', 'mount', 'ncdu', 'watch', 'nc', 'telnet', 'dmesg',
+  'nft', 'lsblk', 'mount', 'ncdu', 'watch', 'nc', 'telnet', 'dmesg',
 ]);
 
 /** Where a command's output goes and where its input comes from, for everything run inside it. */

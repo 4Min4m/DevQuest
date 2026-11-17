@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { buildInitialState } from '../../game/initialState';
+import { makeShell } from '../testing';
+import { Vfs } from '../vfs/vfs';
+
+const site = (name: string) => ({ '/var/www/html/index.html': `hello from ${name}\n` });
+
+/** A workstation with a load balancer (lb1) and two web servers that already run nginx. */
+function world() {
+  const state = buildInitialState({
+    machines: [
+      { hostname: 'lb1', ip: '10.0.2.10', packages: ['nginx'] },
+      { hostname: 'web1', ip: '10.0.2.11', packages: ['nginx'], files: site('web1') },
+      { hostname: 'web2', ip: '10.0.2.12', packages: ['nginx'], files: site('web2') },
+    ],
+  });
+  const t = makeShell(state);
+  // Accept the host keys once, so later commands print only their own output.
+  t.setup('ssh -o StrictHostKeyChecking=accept-new ubuntu@lb1 true 2>/dev/null; ssh ubuntu@web1 true 2>/dev/null; ssh ubuntu@web2 true 2>/dev/null; true');
+  return t;
+}
+
+const LB = `upstream web {
+    server web1:80;
+    server web2:80;
+}
+
+server {
+    listen 80 default_server;
+    server_name shop.internal;
+
+    location / {
+        proxy_pass http://web;
+    }
+
+    location = /health {
+        return 200 "ok\\n";
+    }
+}
+`;
+
+/** Install a site on lb1 (replacing the default site). */
+function deploy(t: ReturnType<typeof makeShell>, conf: string) {
+  const m = t.state.machines!.lb1;
+  const vfs = new Vfs(m.fs, { name: 'root', groups: ['root'] }, () => m.clock);
+  vfs.writeFile('/etc/nginx/sites-enabled/lb', conf);
+  if (vfs.exists('/etc/nginx/sites-enabled/default')) vfs.remove('/etc/nginx/sites-enabled/default');
+}
+
+describe('nginx', () => {
+  it('serves its default page and tests its configuration', () => {
+    const t = world();
+    expect(t.run('curl -s web1').out).toBe('hello from web1\n');
+    expect(t.run('ssh ubuntu@web1 sudo nginx -t')).toMatchObject({ code: 0, err: 'nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n' });
+    expect(t.run('ssh ubuntu@web1 nginx -t').err).toContain('test failed');
+    expect(t.run('nginx -t')).toMatchObject({ code: 127 });
+  });
+
+  it('balances round-robin across an upstream and answers fixed locations itself', () => {
+    const t = world();
+    deploy(t, LB);
+    expect(t.run('ssh ubuntu@lb1 sudo nginx -t').code).toBe(0);
+    t.setup('ssh ubuntu@lb1 sudo systemctl reload nginx');
+    const bodies = [1, 2, 3, 4].map(() => t.run('curl -s lb1').out);
+    expect(bodies).toEqual(['hello from web1\n', 'hello from web2\n', 'hello from web1\n', 'hello from web2\n']);
+    expect(t.run('curl -s lb1/health').out).toBe('ok\n');
+    expect(t.run('curl -sI lb1').out).toContain('Server: nginx/1.24.0 (Ubuntu)');
+  });
+
+  it('fails over when a backend is down and answers 502 when all are', () => {
+    const t = world();
+    deploy(t, LB);
+    t.setup('ssh ubuntu@lb1 sudo systemctl reload nginx', 'ssh ubuntu@web2 sudo systemctl stop nginx');
+    expect([1, 2, 3].map(() => t.run('curl -s lb1').out)).toEqual(['hello from web1\n', 'hello from web1\n', 'hello from web1\n']);
+    t.setup('ssh ubuntu@web1 sudo systemctl stop nginx');
+    const r = t.run('curl -s -o /dev/null -w "%{http_code}" lb1');
+    expect(r.out).toBe('502');
+    expect(t.run('curl -s lb1').out).toContain('<title>502 Bad Gateway</title>');
+  });
+
+  it('honours weights and backup servers', () => {
+    const t = world();
+    deploy(t, LB.replace('server web1:80;', 'server web1:80 weight=3;').replace('server web2:80;', 'server web2:80 backup;'));
+    t.setup('ssh ubuntu@lb1 sudo systemctl reload nginx');
+    expect([1, 2, 3].map(() => t.run('curl -s lb1').out).every((b) => b === 'hello from web1\n')).toBe(true);
+    t.setup('ssh ubuntu@web1 sudo systemctl stop nginx');
+    expect(t.run('curl -s lb1').out).toBe('hello from web2\n');
+  });
+
+  it('refuses a broken file on reload (the old one keeps serving) and on start', () => {
+    const t = world();
+    deploy(t, LB);
+    t.setup('ssh ubuntu@lb1 sudo systemctl reload nginx');
+    deploy(t, LB.replace('proxy_pass http://web;', 'proxy_pas http://web;'));
+    expect(t.run('ssh ubuntu@lb1 sudo nginx -t')).toMatchObject({ code: 1, err: 'nginx: [emerg] unknown directive "proxy_pas" in /etc/nginx/sites-enabled/lb:11\nnginx: configuration file /etc/nginx/nginx.conf test failed\n' });
+    t.run('ssh ubuntu@lb1 sudo systemctl reload nginx');
+    expect(t.run('curl -s lb1').out).toMatch(/^hello from web\d\n$/);
+    expect(t.run('ssh ubuntu@lb1 sudo journalctl -u nginx --no-pager | grep emerg').out).toContain('unknown directive "proxy_pas"');
+    t.run('ssh ubuntu@lb1 sudo systemctl restart nginx');
+    expect(t.run('ssh ubuntu@lb1 systemctl is-active nginx').out).toBe('failed\n');
+    expect(t.run('curl -s lb1').code).toBe(7);
+  });
+
+  it('reports the errors nginx reports', () => {
+    const t = world();
+    const err = (conf: string) => {
+      deploy(t, conf);
+      return t.run('ssh ubuntu@lb1 sudo nginx -t').err.split('\n')[0];
+    };
+    expect(err('server {\n  listen 80\n}\n')).toBe('nginx: [emerg] directive "listen" is not terminated by ";" in /etc/nginx/sites-enabled/lb:2');
+    expect(err('server {\n  listen 80;\n')).toBe('nginx: [emerg] unexpected end of file, expecting "}" in /etc/nginx/sites-enabled/lb:3');
+    expect(err('upstream web {\n  server web9:80;\n}\nserver { location / { proxy_pass http://web; } }\n')).toBe('nginx: [emerg] host not found in upstream "web9:80" in /etc/nginx/sites-enabled/lb:2');
+    expect(err('location / { }\n')).toBe('nginx: [emerg] "location" directive is not allowed here in /etc/nginx/sites-enabled/lb:1');
+    expect(err('server { listen 99999; }\n')).toBe('nginx: [emerg] invalid port in "99999" of the "listen" directive in /etc/nginx/sites-enabled/lb:1');
+  });
+
+  it('routes by Host header and redirects', () => {
+    const t = world();
+    deploy(t, `server {\n  listen 80;\n  server_name old.internal;\n  return 301 http://shop.internal$request_uri;\n}\nserver {\n  listen 80 default_server;\n  server_name shop.internal;\n  location / { proxy_pass http://web1:80; }\n}\n`);
+    t.setup('ssh ubuntu@lb1 sudo systemctl reload nginx');
+    expect(t.run('curl -s lb1/x').out).toBe(t.run('curl -s web1/x').out);
+    expect(t.run('curl -s -H "Host: shop.internal" lb1').out).toBe('hello from web1\n');
+    const r = t.run('curl -sI -H "Host: old.internal" lb1/cart');
+    expect(r.out).toContain('HTTP/1.1 301');
+    expect(r.out).toContain('Location: http://shop.internal/cart');
+  });
+});
