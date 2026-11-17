@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { Capstone, CapstoneSession, packsForCapstone } from '../game/capstone';
+import { memoryCapstoneStorage } from '../game/capstoneStore';
+import * as P from '../game/progress';
+import { createProgressStore } from '../game/store';
+import { withOnlyPacks } from '../sim/registry';
+import { capstoneCatalog, capstonesOf } from './catalog';
+import { capstones } from './index';
+import { loadCapstone } from './load';
+import { parseCapstone } from './parse';
+
+const stderrOf = (r: { output: { stream: string; text: string; note?: boolean }[] }) => r.output.filter((c) => c.stream === 'stderr' && !c.note).map((c) => c.text).join('');
+
+/** Play the reference solution of the current stage; returns the events of its last line. */
+function solveStage(s: CapstoneSession) {
+  const stage = s.current!;
+  let passed = false;
+  for (const line of stage.solution) {
+    const { result, events } = s.run(line);
+    expect(result.exitCode, `${stage.id}: exit code of '${line}'`).toBe(0);
+    if (!/\|\| true$/.test(line)) expect(stderrOf(result), `${stage.id}: stderr of '${line}'`).toBe('');
+    if (events.some((e) => e.type === 'guardBroken')) throw new Error(`${stage.id}: '${line}' broke a guard`);
+    passed ||= events.some((e) => e.type === 'stagePassed');
+  }
+  return passed;
+}
+
+describe('capstone catalog', () => {
+  it('lists the projects with their stages, matching the full content', () => {
+    expect(capstoneCatalog).toEqual(
+      capstones.map((c) => ({
+        id: c.id,
+        roadmap: c.roadmap,
+        file: expect.stringMatching(new RegExp(`^\\./${c.roadmap}/capstones/.*\\.yaml$`)),
+        title: c.title,
+        summary: c.summary,
+        stages: c.stages.map((s) => ({ id: s.id, title: s.title, xp: s.xp })),
+      })),
+    );
+    expect(capstonesOf('devops').map((c) => c.id)).toEqual(['ship-the-shop']);
+    expect(capstonesOf('ml-engineer')).toEqual([]);
+    expect(new Set(capstones.map((c) => c.id)).size).toBe(capstones.length);
+  });
+
+  it('loads one project on demand', async () => {
+    expect((await loadCapstone('ship-the-shop')).stages).toHaveLength(6);
+    await expect(loadCapstone('nope')).rejects.toThrow("Unknown capstone 'nope'");
+  });
+
+  it('rejects malformed projects with every problem listed', () => {
+    expect(() => parseCapstone('id: x\ntitle: X\nsummary: s\nintro: i\ninitialState: {}\nstages:\n  - id: a\n    title: A\n    prompt: p\n    hints: []\n    xp: 0\n    solution: [ls]\n    validator: { checks: [{ type: teleport }] }\n', 'bad.yaml')).toThrow(
+      /a capstone needs at least two stages[\s\S]*'xp' must be a positive number[\s\S]*unknown check type 'teleport'/,
+    );
+  });
+});
+
+describe.each(capstones.map((c) => [c.id, c] as const))('capstone %s', (_id, capstone: Capstone) => {
+  const packs = packsForCapstone(capstone);
+
+  it(
+    'is solved stage by stage by its reference solutions, on one machine',
+    () =>
+      withOnlyPacks(packs, () => {
+        const s = new CapstoneSession(capstone);
+        capstone.stages.forEach((stage, i) => {
+          expect(s.stage).toBe(i);
+          // Each stage starts unsolved, even though the earlier ones are done.
+          expect(s.check().passed, `${stage.id} starts unsolved`).toBe(false);
+          s.stagePassed = false;
+          expect(solveStage(s), `${stage.id} is solved by its solution`).toBe(true);
+          expect(s.advance()).toBe(true);
+        });
+        expect(s.finished).toBe(true);
+        expect(s.advance()).toBe(false);
+      }),
+    60_000,
+  );
+
+  it(
+    'can be saved after any stage and continued from the save',
+    async () => {
+      const storage = memoryCapstoneStorage();
+      await withOnlyPacks(packs, async () => {
+        let s = new CapstoneSession(capstone);
+        for (let i = 0; i < capstone.stages.length; i++) {
+          expect(solveStage(s), capstone.stages[i].id).toBe(true);
+          // Save with the stage solved but not advanced, reload, and carry on from there.
+          await storage.save(s.snapshot());
+          const saved = await storage.load(capstone.id);
+          expect(saved).toMatchObject({ v: 1, capstoneId: capstone.id, stage: i, stagePassed: true });
+          s = new CapstoneSession(capstone, saved ?? undefined);
+          expect(s.stage).toBe(i);
+          expect(s.advance()).toBe(true);
+        }
+        expect(s.finished).toBe(true);
+        expect(JSON.stringify(await storage.load(capstone.id)).length).toBeLessThan(8_000_000);
+        await storage.clear(capstone.id);
+        expect(await storage.load(capstone.id)).toBeNull();
+      });
+    },
+    60_000,
+  );
+});
+
+describe('capstone session', () => {
+  const capstone = capstones[0];
+
+  it('reveals hints, reports what is missing and does not advance early', () =>
+    withOnlyPacks(packsForCapstone(capstone), () => {
+      const s = new CapstoneSession(capstone);
+      expect(s.advance()).toBe(false);
+      const v = s.check();
+      expect(v.passed).toBe(false);
+      expect(v.results.filter((r) => !r.passed).length).toBe(capstone.stages[0].validator.checks.length);
+      expect(s.revealHint()).toBe(capstone.stages[0].hints[0]);
+      expect(s.hintsRevealed).toBe(1);
+      // A snapshot of another project is ignored: the project starts fresh.
+      const other = new CapstoneSession(capstone, { ...s.snapshot(), capstoneId: 'other' });
+      expect(other.hintsRevealed).toBe(0);
+    }));
+
+  it('pays each stage once and awards the badge at the end', () => {
+    const memory = () => {
+      const data = new Map<string, string>();
+      return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) };
+    };
+    const store = createProgressStore(memory(), []);
+    const total = capstone.stages.length;
+    expect(store.getState().completeCapstoneStage(capstone.id, 0, 60, total).awarded).toBe(60);
+    expect(store.getState().completeCapstoneStage(capstone.id, 0, 60, total).awarded).toBe(0);
+    for (let i = 1; i < total - 1; i++) store.getState().completeCapstoneStage(capstone.id, i, 10, total);
+    const last = store.getState().completeCapstoneStage(capstone.id, total - 1, 150, total);
+    expect(last.badges.map((b) => b.id)).toContain('shipped');
+    const record = store.getState().progress.capstones[capstone.id];
+    expect(record.stagesDone).toBe(total);
+    expect(record.completedAt).toBeDefined();
+    expect(P.importProgress(P.exportProgress(store.getState().progress)).capstones).toEqual(store.getState().progress.capstones);
+  });
+});

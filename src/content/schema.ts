@@ -1,3 +1,4 @@
+import type { Capstone } from '../game/capstone';
 import type { Check, Lesson } from '../game/types';
 import { findRoadmap, RoadmapId } from '../game/roadmaps';
 import { CHECK_TYPES } from '../game/validators';
@@ -334,3 +335,34 @@ export function assertCatalog(lessons: Lesson[]): void {
   if (problems.length) throw new Error('Invalid lesson catalog:\n  ' + problems.join('\n  '));
 }
 
+
+/** Validate an untrusted parsed capstone project. Throws with every problem listed. */
+export function assertCapstone(data: unknown, source: string, roadmap: RoadmapId = 'devops'): Capstone {
+  const p = new Problems();
+  if (!isObj(data)) throw new Error(`${source}: capstone must be an object`);
+  for (const k of ['id', 'title', 'summary', 'intro']) if (!isStr(data[k])) p.add(source, `missing '${k}'`);
+  if (!isObj(data.initialState)) p.add(source, "missing 'initialState'");
+  if (!Array.isArray(data.stages) || data.stages.length < 2) p.add(source, 'a capstone needs at least two stages');
+  if (Array.isArray(data.stages)) {
+    const ids = new Set<string>();
+    data.stages.forEach((st, i) => {
+      const where = `${source} stages[${i}]`;
+      if (!isObj(st)) return p.add(where, 'stage must be an object');
+      for (const k of ['id', 'title', 'prompt']) if (!isStr(st[k])) p.add(where, `missing '${k}'`);
+      if (ids.has(String(st.id))) p.add(where, `duplicate stage id '${String(st.id)}'`);
+      ids.add(String(st.id));
+      if (!Array.isArray(st.hints) || !st.hints.every(isStr)) p.add(where, "'hints' must be a list of strings (use [] for none)");
+      if (typeof st.xp !== 'number' || st.xp <= 0) p.add(where, "'xp' must be a positive number");
+      if (st.setup !== undefined && (!Array.isArray(st.setup) || !st.setup.every(isStr))) p.add(where, "'setup' must be a list of command lines");
+      if (!Array.isArray(st.solution) || !st.solution.length || !st.solution.every((l) => typeof l === 'string')) p.add(where, "missing 'solution' (reference command lines)");
+      const v = st.validator;
+      if (!isObj(v) || !Array.isArray(v.checks) || !v.checks.length) p.add(where, 'validator needs at least one check');
+      else {
+        v.checks.forEach((c, k) => checkCheck(c, `${where}.validator.checks[${k}]`, p));
+        if (Array.isArray(v.guards)) v.guards.forEach((c, k) => checkCheck(c, `${where}.validator.guards[${k}]`, p));
+      }
+    });
+  }
+  if (p.list.length) throw new Error('Invalid capstone content:\n  ' + p.list.join('\n  '));
+  return { ...(data as unknown as Capstone), roadmap };
+}

@@ -1,6 +1,7 @@
 import { ROADMAPS, RoadmapId } from '../game/roadmaps';
 import type { Lesson } from '../game/types';
-import { parseLesson, roadmapOfPath } from './parse';
+import type { Capstone } from '../game/capstone';
+import { parseCapstone, parseLesson, roadmapOfPath } from './parse';
 import { assertCatalog } from './schema';
 
 export { FAKE_SECRETS, parseLesson } from './parse';
@@ -19,6 +20,13 @@ const files = import.meta.glob('./*/*.yaml', { query: '?raw', import: 'default',
 export const lessons: Lesson[] = Object.keys(files)
   .sort()
   .map((path) => parseLesson(files[path], path, roadmapOfPath(path)));
+
+const capstoneFiles = import.meta.glob('./*/capstones/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+
+/** Every capstone project, parsed and validated. */
+export const capstones: Capstone[] = Object.keys(capstoneFiles)
+  .sort()
+  .map((path) => parseCapstone(capstoneFiles[path], path, roadmapOfPath(path)));
 
 /** The lessons of one roadmap, in course order. */
 export function lessonsOf(roadmap: RoadmapId): Lesson[] {

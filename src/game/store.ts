@@ -45,6 +45,8 @@ export interface ProgressStore {
   recordInterview(result: InterviewResult, now?: Date): BadgeDef[];
   /** Store a practice exam result; returns the XP it earned and any new badges. */
   recordExam(def: ExamDef, result: ExamResult, now?: Date): { xp: number; badges: BadgeDef[] };
+  /** A capstone stage was solved; returns the XP paid (0 when that stage was paid before) and new badges. */
+  completeCapstoneStage(capstoneId: string, stageIndex: number, xp: number, total: number, now?: Date): { awarded: number; badges: BadgeDef[] };
   /** Returns the hearts left in the lesson after losing one. */
   loseHeart(lessonId: string): number;
   refillHearts(lessonId: string): void;
@@ -151,6 +153,12 @@ export function createProgressStore(storage: StateStorage = browserStorage(), ca
             const x = extras(r.progress, null, now);
             commit(x.progress);
             return { xp: r.xp, badges: x.badges };
+          },
+          completeCapstoneStage(capstoneId, stageIndex, xp, total, now = new Date()) {
+            const r = P.completeCapstoneStage(get().progress, capstoneId, stageIndex, xp, total, now);
+            const x = extras(r.progress, null, now);
+            commit(x.progress);
+            return { awarded: r.awarded, badges: x.badges };
           },
           loseHeart(lessonId) {
             const progress = P.loseHeart(get().progress, lessonId);

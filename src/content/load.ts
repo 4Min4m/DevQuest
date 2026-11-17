@@ -3,8 +3,9 @@
  * host) the first time its lesson is opened and cached afterwards.
  */
 import type { Lesson, Mission } from '../game/types';
-import { findLessonMeta, lessonOfMission } from './catalog';
-import { parseLesson, roadmapOfPath } from './parse';
+import type { Capstone } from '../game/capstone';
+import { capstoneCatalog, findLessonMeta, lessonOfMission } from './catalog';
+import { parseCapstone, parseLesson, roadmapOfPath } from './parse';
 
 const files = import.meta.glob('./*/*.yaml', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
 
@@ -24,6 +25,15 @@ export async function loadLesson(id: string): Promise<Lesson> {
   if (lesson.id !== id) throw new Error(`${path}: expected lesson '${id}', found '${lesson.id}'`);
   cache.set(id, lesson);
   return lesson;
+}
+
+const capstoneFiles = import.meta.glob('./*/capstones/*.yaml', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
+
+/** A full capstone project (parsed and validated), loaded when it is opened. */
+export async function loadCapstone(id: string): Promise<Capstone> {
+  const path = capstoneCatalog.find((c) => c.id === id)?.file;
+  if (!path || !capstoneFiles[path]) throw new Error(`Unknown capstone '${id}'`);
+  return parseCapstone(await capstoneFiles[path](), path, roadmapOfPath(path));
 }
 
 /** The full missions with these ids (loading the lessons that contain them). */

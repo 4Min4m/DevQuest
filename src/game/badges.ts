@@ -63,6 +63,7 @@ export const BADGES: BadgeDef[] = [
   { id: 'reviewer-5', title: 'Total recall', description: 'Complete 5 recall challenges', icon: '🔄', earned: (p) => totalReviews(p) >= 5 },
   { id: 'interview-pass', title: 'Hired!', description: 'Pass an Interview Mode session', icon: '🎤', earned: (p) => p.interviews.passed > 0 },
   { id: 'certified', title: 'Certified (sort of)', description: 'Pass a practice exam', icon: '🎓', earned: (p) => Object.values(p.exams).some((e) => e.passes > 0) },
+  { id: 'shipped', title: 'Shipped it', description: 'Finish a capstone project', icon: '🚢', earned: (p) => Object.values(p.capstones).some((c) => !!c.completedAt) },
   { id: 'level-5', title: 'Level 5', description: 'Reach level 5', icon: '⭐', earned: (p) => levelInfo(p.xp).level >= 5 },
 ];
 

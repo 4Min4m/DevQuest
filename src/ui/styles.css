@@ -1693,3 +1693,75 @@ body {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* ---------- capstone projects ---------- */
+
+.exam-card.wide {
+  grid-column: 1 / -1;
+}
+
+.stage-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.stage-list li span {
+  display: inline-block;
+  width: 1.6em;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  margin-right: 6px;
+  font-size: 12px;
+  line-height: 1.5em;
+}
+
+.stage-list li.done {
+  color: var(--text);
+}
+
+.stage-list li.done span {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.stage-list li.current {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.stage-list li.current span {
+  border-color: var(--accent);
+}
+
+.capstone-intro {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 8px 0;
+}
+
+.capstone-intro summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.capstone-footer {
+  margin-top: 24px;
+}
+
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--muted);
+  text-decoration: underline;
+  font: inherit;
+  cursor: pointer;
+}

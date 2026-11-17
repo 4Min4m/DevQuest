@@ -177,6 +177,14 @@ knowledge checks — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) 
   per-domain scores and links to the lessons of the weak domains. Best scores are saved; XP is paid for
   improving them.
 
+- **Capstone projects (second roadmap, step 10):** a **Projects** page with multi-stage scenarios on one
+  machine that keeps its state. The first one, *Ship the shop*, has six stages: build the image → publish
+  it from CI → Terraform a bucket → deploy with Argo CD → add an alert → roll back a bad release until
+  the alert resolves. The machine is saved in IndexedDB after every command (snapshots keep shared
+  references such as mounted volumes), so a project survives a reload; each stage pays XP once.
+  Projects are YAML in `src/content/<roadmap>/capstones/`, and their reference solutions are tested
+  stage by stage, including save and restore.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

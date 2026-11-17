@@ -206,6 +206,14 @@ containers, Kubernetes objects, Git, CI runs, AWS resources, Terraform state, Pr
 certificates, firewall reachability…). `npm test` verifies that each mission starts unsolved, that its
 reference solution solves it within par, and that the solution prints no errors.
 
+### Capstone projects
+
+**Projects** in the header opens longer scenarios. A project runs on one machine through all its stages:
+what you build in one stage is what the next stage uses. Finish a stage (it completes by itself, or press
+**Check** to see what is missing), read the short debrief, then go to the next stage. Hints are free. The
+machine is saved in this browser after every command, so you can close the tab and continue later;
+**Restart the project** deletes the saved machine. Saved machines are not part of "Export progress".
+
 ### Practice exams
 
 **Exams** in the header lists timed exams modelled on LFCS, CKA/CKAD, Terraform Associate and AWS. Each

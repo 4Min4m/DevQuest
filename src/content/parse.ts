@@ -1,7 +1,8 @@
 import { parse } from 'yaml';
 import { DEFAULT_ROADMAP, isRoadmapId, RoadmapId } from '../game/roadmaps';
 import type { Lesson } from '../game/types';
-import { assertLesson } from './schema';
+import type { Capstone } from '../game/capstone';
+import { assertCapstone, assertLesson } from './schema';
 
 /**
  * Fake credentials used by security missions. They are assembled here instead of being written out in
@@ -15,6 +16,10 @@ export const FAKE_SECRETS: Record<string, string> = {
 export function parseLesson(yamlText: string, source: string, roadmap: RoadmapId = DEFAULT_ROADMAP): Lesson {
   const text = yamlText.replace(/__LEAKED_AWS_(KEY_ID|SECRET)__/g, (m) => FAKE_SECRETS[m]);
   return assertLesson(parse(text), source, roadmap);
+}
+
+export function parseCapstone(yamlText: string, source: string, roadmap: RoadmapId = DEFAULT_ROADMAP): Capstone {
+  return assertCapstone(parse(yamlText), source, roadmap);
 }
 
 /** `./devops/01-x.yaml` → `devops` */

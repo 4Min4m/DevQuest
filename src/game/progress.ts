@@ -93,6 +93,22 @@ export interface ProgressState {
   struggles: Record<string, Struggle>;
   /** Practice exam results by exam id (see `exams.ts`). */
   exams: Record<string, ExamRecord>;
+  /** Capstone projects: how many stages were completed (and paid) so far. */
+  capstones: Record<string, CapstoneRecord>;
+}
+
+export interface CapstoneRecord {
+  stagesDone: number;
+  /** Set when the last stage was completed. */
+  completedAt?: string;
+}
+
+/** A capstone stage was completed: pay its XP the first time that stage is reached. */
+export function completeCapstoneStage(p: ProgressState, capstoneId: string, stageIndex: number, xp: number, total: number, now: Date): { progress: ProgressState; awarded: number } {
+  const prev = p.capstones[capstoneId] ?? { stagesDone: 0 };
+  if (stageIndex < prev.stagesDone) return { progress: p, awarded: 0 };
+  const record: CapstoneRecord = { stagesDone: stageIndex + 1, ...(stageIndex + 1 >= total ? { completedAt: prev.completedAt ?? now.toISOString() } : {}) };
+  return { progress: { ...p, xp: p.xp + xp, streak: touchStreak(p.streak, now), capstones: { ...p.capstones, [capstoneId]: record } }, awarded: xp };
 }
 
 export function initialProgress(): ProgressState {
@@ -109,6 +125,7 @@ export function initialProgress(): ProgressState {
     perfectLessons: [],
     struggles: {},
     exams: {},
+    capstones: {},
   };
 }
 
@@ -414,7 +431,13 @@ function migrateV1(p: ProgressState): ProgressState {
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function readV2Fields(data: Record<string, unknown>): Pick<ProgressState, 'badges' | 'reviews' | 'daily' | 'interviews' | 'perfectLessons' | 'struggles' | 'exams'> {
+function readV2Fields(data: Record<string, unknown>): Pick<ProgressState, 'badges' | 'reviews' | 'daily' | 'interviews' | 'perfectLessons' | 'struggles' | 'exams' | 'capstones'> {
+  const capstones: Record<string, CapstoneRecord> = {};
+  if (isObj(data.capstones)) {
+    for (const [k, v] of Object.entries(data.capstones)) {
+      if (isObj(v) && isNum(v.stagesDone)) capstones[k] = { stagesDone: v.stagesDone, ...(typeof v.completedAt === 'string' ? { completedAt: v.completedAt } : {}) };
+    }
+  }
   const exams: Record<string, ExamRecord> = {};
   if (isObj(data.exams)) {
     for (const [k, v] of Object.entries(data.exams)) {
@@ -459,5 +482,6 @@ function readV2Fields(data: Record<string, unknown>): Pick<ProgressState, 'badge
     perfectLessons: Array.isArray(data.perfectLessons) ? data.perfectLessons.filter((x): x is string => typeof x === 'string') : [],
     struggles,
     exams,
+    capstones,
   };
 }
