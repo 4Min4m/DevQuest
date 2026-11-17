@@ -83,6 +83,10 @@ function checkCheck(c: unknown, where: string, p: Problems): void {
     case 'httpResponds':
       needs('url');
       break;
+    case 'sudoCan':
+      needs('user');
+      needs('command');
+      break;
     case 'serviceActive':
     case 'serviceEnabled':
       needs('unit');

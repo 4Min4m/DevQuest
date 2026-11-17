@@ -12,7 +12,7 @@ import { ExpandContext, ExpansionError, expandString, expandWord } from './expan
 import type { GlobFs } from './glob';
 import { homeOf, identityOf } from './identity';
 import { needsMoreInput, parse, ParseError } from './parser';
-import { isPackLoaded, packOfCommand } from '../registry';
+import { isPackLoaded, packOfCommand, runTicks } from '../registry';
 import { ExitSignal, LoopLimit, LoopSignal, MAX_ITERATIONS, ReturnSignal } from './signals';
 import type { CommandContext, CommandDef, EditRequest, OutputChunk, RunResult, ShellApi, Stream } from './types';
 
@@ -25,8 +25,8 @@ type Sink =
 
 /** Real commands we deliberately don't simulate (yet): say so instead of "not found". */
 const NOT_SIMULATED = new Set([
-  'less', 'more', 'su', 'yum', 'scp', 'wget', 'tar', 'gzip',
-  'ln', 'stat', 'file', 'htop', 'diff', 'man', 'date',
+  'less', 'more', 'yum', 'scp', 'wget', 'tar', 'gzip',
+  'ln', 'stat', 'file', 'htop', 'diff', 'man',
   'python', 'python3', 'make', 'docker-compose', 'minikube', 'kind', 'k9s',
   'tcpdump', 'strace', 'iostat', 'iotop', 'mpstat', 'pidstat', 'perf', 'iftop', 'nethogs', 'mtr',
   'iptables', 'nft', 'lsblk', 'mount', 'ncdu', 'watch', 'nc', 'telnet', 'dmesg',
@@ -158,6 +158,8 @@ export class Shell {
     if (line.trim()) state.history.push(line);
     state.clock += 1000;
 
+    const tick = () => runTicks(state, (s) => this.spawn(s));
+    tick();
     const script = this.parseOrReport(line, 'bash: ');
     if (!script) return this.result();
     try {
@@ -174,6 +176,8 @@ export class Shell {
       } else if (e instanceof ExitSignal || e instanceof ReturnSignal) state.lastExit = e.code;
       else if (!(e instanceof LoopSignal)) throw e;
     }
+    // Time may have moved while the line ran (`sleep 120`): let cron catch up before the prompt returns.
+    tick();
     return this.result();
   }
 

@@ -168,6 +168,8 @@ export type Check = CheckBase &
     /** A request from the host (like curl) succeeds, optionally containing text / with a status. */
     | { type: 'httpResponds'; url: string; contains?: string; status?: number }
     // ---- systemd / host
+    /** `user` may (or, with `allowed: false`, may not) run `command` through sudo as `runAs` (default root). */
+    | { type: 'sudoCan'; user: string; command: string; runAs?: string; allowed?: boolean }
     /** A systemd unit is in this state (default "active"). */
     | { type: 'serviceActive'; unit: string; state?: 'active' | 'inactive' | 'failed' }
     | { type: 'serviceEnabled'; unit: string; enabled?: boolean }

@@ -3,6 +3,7 @@ import { isPackLoaded, PackId } from '../sim/registry';
 import type { SimState } from '../sim/state';
 import { diskUsage, mountFor } from '../sim/disk';
 import { unitName } from '../sim/systemd/unitfile';
+import { sudoDecision } from '../sim/users/sudoers';
 import { normalize } from '../sim/vfs/path';
 import type { FsNode } from '../sim/vfs/types';
 import { Vfs } from '../sim/vfs/vfs';
@@ -96,6 +97,8 @@ export function describe(check: Check): string {
       return `on \`${check.host}\`: ${describe(check.check)}`;
     case 'httpResponds':
       return `${check.url} should respond${check.contains ? ` with \`${check.contains}\`` : ''}`;
+    case 'sudoCan':
+      return `\`${check.user}\` should ${check.allowed === false ? 'not ' : ''}be allowed to run \`sudo ${check.runAs ? `-u ${check.runAs} ` : ''}${check.command}\``;
     case 'serviceActive':
       return `\`${unitName(check.unit)}\` should be ${check.state ?? 'active'}`;
     case 'serviceEnabled':
@@ -170,6 +173,10 @@ function evaluate(check: Check, ctx: ValidationContext): boolean {
       if (r.kind !== 'response') return false;
       if (check.status !== undefined ? r.res.status !== check.status : r.res.status >= 400) return false;
       return check.contains === undefined || r.res.body.includes(check.contains);
+    }
+    case 'sudoCan': {
+      if (!state.users.some((u) => u.name === check.user)) return false;
+      return sudoDecision(state, check.user, check.runAs ?? 'root', check.command.split(/\s+/)).allowed === (check.allowed ?? true);
     }
     case 'serviceActive': {
       const rt = state.systemd?.units[unitName(check.unit)];

@@ -6,6 +6,7 @@ import type { ForgeState, ProjectSpec, RegistryState } from './forge/types';
 import type { SystemdState } from './systemd/types';
 import { makeDir, makeFile } from './vfs/vfs';
 import type { DirNode, FsNode } from './vfs/types';
+import { DEFAULT_SUDOERS } from './users/defaults';
 
 /**
  * The entire simulated machine as plain serializable data.
@@ -22,6 +23,8 @@ export interface SimState {
   /** Shell variables. Only names in `exported` are visible to `env`. */
   vars: Record<string, string>;
   exported: string[];
+  /** The last minute (clock / 60000) the cron daemon looked at its tables. */
+  cronMinute?: number;
   /** Shell functions by name (each one is the parsed body, plain data). */
   functions?: Record<string, unknown>;
   users: UserEntry[];
@@ -99,6 +102,10 @@ export interface UserEntry {
   gid: number;
   home: string;
   shell: string;
+  /** The comment field of /etc/passwd (full name). */
+  gecos?: string;
+  /** `usermod -L` / `passwd -l`: the account cannot log in. */
+  locked?: boolean;
 }
 
 export interface GroupEntry {
@@ -203,10 +210,12 @@ export function createDefaultFs(clock = DEFAULT_CLOCK): DirNode {
           'root:x:0:0:root:/root:/bin/bash\n' +
           'student:x:1000:1000:Student:/home/student:/bin/bash\n' +
           'www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\n',
-        group: 'root:x:0:\nsudo:x:27:student\nwww-data:x:33:\ndocker:x:999:student\nstudent:x:1000:\n',
+        group: 'root:x:0:\nsudo:x:27:student\nwww-data:x:33:\ncrontab:x:101:\ndocker:x:999:student\nstudent:x:1000:\n',
         'os-release': 'NAME="DevQuest Linux"\nID=devquest\nVERSION_ID="1.0"\n',
         hosts: '127.0.0.1\tlocalhost\n127.0.1.1\tdevquest\n::1\tlocalhost ip6-localhost ip6-loopback\n',
         'resolv.conf': '# This is /run/systemd/resolve/stub-resolv.conf managed by systemd-resolved\nnameserver 127.0.0.53\noptions edns0 trust-ad\nsearch .\n',
+        sudoers: DEFAULT_SUDOERS,
+        'sudoers.d': { README: '# Files in this directory are read by sudo after /etc/sudoers.\n# Names with a dot or ending in ~ are ignored. Always check with: visudo -c\n' },
         systemd: { system: {} },
         security: { 'limits.conf': '# /etc/security/limits.conf\n#<domain>  <type>  <item>  <value>\n' },
       },
@@ -251,6 +260,10 @@ export function createDefaultFs(clock = DEFAULT_CLOCK): DirNode {
   (root.children.root as DirNode).mode = 0o700;
   const syslog = ((root.children.var as DirNode).children.log as DirNode).children.syslog;
   syslog.mode = 0o640;
+  const etc = root.children.etc as DirNode;
+  etc.children.sudoers.mode = 0o440;
+  etc.children['sudoers.d'].mode = 0o750;
+  (etc.children['sudoers.d'] as DirNode).children.README.mode = 0o440;
   const sbin = (root.children.usr as DirNode).children.sbin as DirNode;
   for (const f of Object.values(sbin.children)) f.mode = 0o755;
   return root;
@@ -284,6 +297,7 @@ export function createInitialState(overrides: Partial<SimState> = {}): SimState 
       { name: 'root', gid: 0, members: [] },
       { name: 'sudo', gid: 27, members: ['student'] },
       { name: 'www-data', gid: 33, members: [] },
+      { name: 'crontab', gid: 101, members: [] },
       { name: 'docker', gid: 999, members: ['student'] },
       { name: 'student', gid: 1000, members: [] },
     ],

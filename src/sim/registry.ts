@@ -3,7 +3,8 @@
  * app loads on demand (see `src/game/packs.ts`), so a Linux lesson doesn't download Kubernetes.
  * Tests and tools import `src/sim/index.ts`, which registers every pack.
  */
-import type { CommandDef } from './shell/types';
+import type { CommandDef, ShellLike } from './shell/types';
+import type { SimState } from './state';
 
 export type PackId = 'git' | 'docker' | 'kube' | 'cloud' | 'ops';
 
@@ -26,6 +27,18 @@ export const PACK_COMMANDS: Record<PackId, string[]> = {
   cloud: ['ansible', 'ansible-playbook', 'ansible-inventory', 'aws', 'terraform'],
   ops: ['promtool', 'amtool', 'logcli', 'openssl', 'update-ca-certificates', 'trivy', 'gitleaks', 'ufw', 'sshd'],
 };
+
+/** Something that follows simulated time (the cron daemon): called after commands with a way to run a shell as another user. */
+export type Tick = (state: SimState, spawn: (state: SimState) => ShellLike) => void;
+const ticks: Tick[] = [];
+
+export function registerTick(tick: Tick): void {
+  if (!ticks.includes(tick)) ticks.push(tick);
+}
+
+export function runTicks(state: SimState, spawn: (state: SimState) => ShellLike): void {
+  for (const tick of ticks) tick(state, spawn);
+}
 
 const core: CommandDef[] = [];
 const packs = new Map<PackId, CommandDef[]>();

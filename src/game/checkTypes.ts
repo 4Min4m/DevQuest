@@ -9,7 +9,7 @@ import type { Check } from './types';
 export const CORE_CHECK_TYPES = [
   'fileExists', 'fileMissing', 'fileContains', 'fileMode', 'fileOwner', 'cwd', 'varEquals',
   'processRunning', 'processAbsent', 'commandUsed', 'outputContains', 'anyOf', 'not', 'onHost',
-  'httpResponds', 'serviceActive', 'serviceEnabled', 'diskUsageBelow', 'inodeUsageBelow',
+  'httpResponds', 'sudoCan', 'serviceActive', 'serviceEnabled', 'diskUsageBelow', 'inodeUsageBelow',
 ] as const;
 
 export const DOCKER_CHECK_TYPES = [
