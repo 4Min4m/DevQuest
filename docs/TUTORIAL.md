@@ -206,6 +206,15 @@ containers, Kubernetes objects, Git, CI runs, AWS resources, Terraform state, Pr
 certificates, firewall reachability…). `npm test` verifies that each mission starts unsolved, that its
 reference solution solves it within par, and that the solution prints no errors.
 
+### Practice exams
+
+**Exams** in the header lists timed exams modelled on LFCS, CKA/CKAD, Terraform Associate and AWS. Each
+sitting draws different tasks from that exam's domains. Every task has its own machine; switch between
+tasks with the numbered buttons (your work is kept, the terminal screen is not), flag the ones you want
+to revisit, and press **Finish exam** when done or let the clock run out. There are no hints and no
+"mission complete" messages. The report shows what each task and domain scored and links to the lessons
+worth repeating.
+
 ### Views above the terminal
 
 When there is something to look at, a **Views** bar appears above the terminal: 🐳 Docker, ☸ Kubernetes and

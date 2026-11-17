@@ -3,6 +3,7 @@
  * Everything here is pure: functions take a ProgressState and return a new one,
  * so the logic is easy to test and the state is trivially serializable.
  */
+import type { ExamRecord } from './exams';
 import type { SessionStats } from './session';
 import { findRoadmap, Roadmap } from './roadmaps';
 import type { LessonMeta, Mission } from './types';
@@ -90,6 +91,8 @@ export interface ProgressState {
   perfectLessons: string[];
   /** Per mission: hints, failed checks and mistakes so far (see `recommend.ts`). */
   struggles: Record<string, Struggle>;
+  /** Practice exam results by exam id (see `exams.ts`). */
+  exams: Record<string, ExamRecord>;
 }
 
 export function initialProgress(): ProgressState {
@@ -105,6 +108,7 @@ export function initialProgress(): ProgressState {
     interviews: { attempts: 0, passed: 0, bestMs: null },
     perfectLessons: [],
     struggles: {},
+    exams: {},
   };
 }
 
@@ -410,7 +414,14 @@ function migrateV1(p: ProgressState): ProgressState {
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function readV2Fields(data: Record<string, unknown>): Pick<ProgressState, 'badges' | 'reviews' | 'daily' | 'interviews' | 'perfectLessons' | 'struggles'> {
+function readV2Fields(data: Record<string, unknown>): Pick<ProgressState, 'badges' | 'reviews' | 'daily' | 'interviews' | 'perfectLessons' | 'struggles' | 'exams'> {
+  const exams: Record<string, ExamRecord> = {};
+  if (isObj(data.exams)) {
+    for (const [k, v] of Object.entries(data.exams)) {
+      if (!isObj(v) || !isNum(v.attempts) || !isNum(v.best)) continue;
+      exams[k] = { attempts: v.attempts, passes: isNum(v.passes) ? v.passes : 0, best: Math.min(100, v.best), last: isNum(v.last) ? Math.min(100, v.last) : 0, lastAt: typeof v.lastAt === 'string' ? v.lastAt : '' };
+    }
+  }
   const struggles: Record<string, Struggle> = {};
   if (isObj(data.struggles)) {
     for (const [k, v] of Object.entries(data.struggles)) {
@@ -447,5 +458,6 @@ function readV2Fields(data: Record<string, unknown>): Pick<ProgressState, 'badge
     },
     perfectLessons: Array.isArray(data.perfectLessons) ? data.perfectLessons.filter((x): x is string => typeof x === 'string') : [],
     struggles,
+    exams,
   };
 }

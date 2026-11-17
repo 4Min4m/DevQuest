@@ -40,6 +40,11 @@ export class MissionSession {
     this.shell = createShell(buildInitialState(mission.initialState));
   }
 
+  /** What validators look at: the machine and what the learner saw. */
+  context(): ValidationContext {
+    return this.ctx();
+  }
+
   private ctx(): ValidationContext {
     return { state: this.shell.state, outputs: this.outputs };
   }

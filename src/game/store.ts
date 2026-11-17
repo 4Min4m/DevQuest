@@ -2,6 +2,7 @@ import { createStore, StoreApi } from 'zustand/vanilla';
 import { createJSONStorage, persist, StateStorage } from 'zustand/middleware';
 import { awardBadges, BadgeDef } from './badges';
 import { claimDaily, ensureDaily } from './daily';
+import { ExamDef, ExamResult, recordExam } from './exams';
 import { InterviewResult, recordInterview } from './interview';
 import * as P from './progress';
 import * as R from './review';
@@ -42,6 +43,8 @@ export interface ProgressStore {
    */
   ensureDaily(now?: Date): void;
   recordInterview(result: InterviewResult, now?: Date): BadgeDef[];
+  /** Store a practice exam result; returns the XP it earned and any new badges. */
+  recordExam(def: ExamDef, result: ExamResult, now?: Date): { xp: number; badges: BadgeDef[] };
   /** Returns the hearts left in the lesson after losing one. */
   loseHeart(lessonId: string): number;
   refillHearts(lessonId: string): void;
@@ -142,6 +145,12 @@ export function createProgressStore(storage: StateStorage = browserStorage(), ca
             const x = extras(recordInterview(get().progress, result), null, now);
             commit(x.progress);
             return x.badges;
+          },
+          recordExam(def, result, now = new Date()) {
+            const r = recordExam(get().progress, def, result, now);
+            const x = extras(r.progress, null, now);
+            commit(x.progress);
+            return { xp: r.xp, badges: x.badges };
           },
           loseHeart(lessonId) {
             const progress = P.loseHeart(get().progress, lessonId);

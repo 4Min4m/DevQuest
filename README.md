@@ -170,6 +170,13 @@ knowledge checks — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) 
   those missions come first, and a shaky recall repeats its interval instead of lengthening it. Clean
   recalls take a mission off the list.
 
+- **Practice exams (second roadmap, step 9):** an **Exams** page with four timed, scored exams modelled on
+  LFCS, CKA/CKAD, Terraform Associate and AWS: tasks are drawn from the missions of the exam's domains
+  (spread over them, different every sitting), each on its own machine that keeps your work while you
+  move between tasks; no hints or feedback; partial credit per requirement; a report with per-task and
+  per-domain scores and links to the lessons of the weak domains. Best scores are saved; XP is paid for
+  improving them.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

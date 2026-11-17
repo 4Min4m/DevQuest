@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { findLessonMeta, lessonOfMission } from '../content/catalog';
 import { loadAllPacks } from '../game/packs';
+import { ExamList } from './exam/ExamList';
 import { Header } from './Header';
 import { Profile } from './profile/Profile';
 import { useRoute } from './router';
@@ -13,6 +14,7 @@ const LessonView = lazy(() => import('./lesson/LessonView').then((m) => ({ defau
 const ReviewView = lazy(() => import('./lesson/LessonView').then((m) => ({ default: m.ReviewView })));
 // The Sandbox is for everything, so it waits for every simulator pack.
 const Sandbox = lazy(() => Promise.all([import('./sandbox/Sandbox'), loadAllPacks()]).then(([m]) => ({ default: m.Sandbox })));
+const ExamView = lazy(() => import('./exam/ExamView').then((m) => ({ default: m.ExamView })));
 const InterviewView = lazy(() => import('./interview/InterviewView').then((m) => ({ default: m.InterviewView })));
 
 export function App() {
@@ -29,6 +31,8 @@ export function App() {
     body = <Profile />;
   } else if (route.view === 'sandbox') {
     body = <Sandbox />;
+  } else if (route.view === 'exams') {
+    body = route.examId ? <ExamView key={route.examId} examId={route.examId} /> : <ExamList />;
   } else if (route.view === 'interview') {
     body = <InterviewView />;
   } else if (route.view === 'review') {
