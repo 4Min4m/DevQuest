@@ -387,21 +387,29 @@ interface IgnoreRule {
   re: RegExp;
   negate: boolean;
   dirOnly: boolean;
+  /** Directory of the .gitignore that holds the rule ('' for the top level). */
+  base: string;
 }
 
+/** Rules from every .gitignore in the work tree; a nested file's rules apply below its directory. */
 export function ignoreRules(files: Record<string, WorkFile>): IgnoreRule[] {
-  const text = files['.gitignore']?.content ?? '';
   const rules: IgnoreRule[] = [];
-  for (const raw of text.split('\n')) {
-    let line = raw.replace(/\s+$/, '');
-    if (!line || line.startsWith('#')) continue;
-    const negate = line.startsWith('!');
-    if (negate) line = line.slice(1);
-    const dirOnly = line.endsWith('/');
-    if (dirOnly) line = line.slice(0, -1);
-    const anchored = line.includes('/');
-    if (line.startsWith('/')) line = line.slice(1);
-    rules.push({ re: globRe(line, anchored), negate, dirOnly });
+  const sources = Object.keys(files)
+    .filter((p) => p === '.gitignore' || p.endsWith('/.gitignore'))
+    .sort((a, b) => a.split('/').length - b.split('/').length);
+  for (const src of sources) {
+    const base = src === '.gitignore' ? '' : src.slice(0, -'/.gitignore'.length);
+    for (const raw of (files[src]?.content ?? '').split('\n')) {
+      let line = raw.replace(/\s+$/, '');
+      if (!line || line.startsWith('#')) continue;
+      const negate = line.startsWith('!');
+      if (negate) line = line.slice(1);
+      const dirOnly = line.endsWith('/');
+      if (dirOnly) line = line.slice(0, -1);
+      const anchored = line.includes('/');
+      if (line.startsWith('/')) line = line.slice(1);
+      rules.push({ re: globRe(line, anchored), negate, dirOnly, base });
+    }
   }
   return rules;
 }
@@ -415,7 +423,8 @@ export function isIgnored(rules: IgnoreRule[], path: string): boolean {
     let ignored = false;
     for (const r of rules) {
       if (r.dirOnly && !isDir) continue;
-      if (r.re.test(sub)) ignored = !r.negate;
+      if (r.base && !sub.startsWith(r.base + '/')) continue;
+      if (r.re.test(r.base ? sub.slice(r.base.length + 1) : sub)) ignored = !r.negate;
     }
     if (ignored) return true;
   }

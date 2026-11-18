@@ -159,6 +159,17 @@ export type Check = CheckBase &
     | { type: 'sshdSetting'; key: string; value: string }
     /** A certificate file that is valid for at least minDays more days (and covers san). */
     | { type: 'certFile'; path: string; minDays?: number; san?: string }
+    // ---- ML (MLflow, DVC, model serving)
+    /** At least `minRuns` (default 1) runs in tracking store `store` ("host:port" of a server, or an mlruns path) match: experiment, a metric within min/max, params. */
+    | { type: 'mlRun'; store: string; experiment?: string; minRuns?: number; metric?: string; min?: number; max?: number; params?: Record<string, string> }
+    /** Registered model `name` exists (with `minVersions`); `alias` points at `version` (if given) and that version's run has `metric` ≥ `min`. */
+    | { type: 'mlModel'; store: string; name: string; minVersions?: number; alias?: string; version?: number; metric?: string; min?: number }
+    /** DVC tracks `path` (absolute) and the workspace matches it; `remote`: its data is in the default remote; `committed`: the pointer is committed in Git. */
+    | { type: 'dvcTracked'; path: string; remote?: boolean; committed?: boolean }
+    /** Stage `stage` of the DVC project at `dir` exists and (upToDate, default true) its lock file matches the workspace. */
+    | { type: 'dvcStage'; dir: string; stage: string; upToDate?: boolean }
+    /** POST JSON `body` to a model server's /invocations `url`: status 200 and, if given, these predictions. */
+    | { type: 'modelPredicts'; url: string; body: string; expect?: number[] }
     | { type: 'not'; check: Check }
     // ---- Docker
     /** A running container, matched by name and/or image reference. */
@@ -359,6 +370,10 @@ export interface InitialStateSpec {
   kubeManifests?: string;
   /** Extra CPU demand (millicores) on workloads, "namespace/deployment" → m (traffic for HPA missions). */
   kubeLoad?: Record<string, number>;
+  /** MLflow tracking servers on the network ("host:port", e.g. "mlflow.internal:5000"), empty at the start. */
+  mlflow?: { servers: string[] };
+  /** Generated CSV datasets (a customer-churn table): path, rows, seed, rows with a missing value, drift. */
+  datasets?: import('../sim/ml/data').DatasetSpec[];
   /** Simulated seconds that pass after setup (so containers look "Up 5 minutes"). Default 300. */
   setupAge?: number;
 }

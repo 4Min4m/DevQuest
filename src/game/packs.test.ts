@@ -23,7 +23,8 @@ describe('simulator packs', () => {
   it('load what they require first', () => {
     expect(withRequired(['kube'])).toEqual(['git', 'docker', 'kube']);
     expect(withRequired(['cloud'])).toEqual(['git', 'cloud']);
-    expect(withRequired(['ops'])).toEqual(PACK_IDS);
+    expect(withRequired(['ops'])).toEqual(['git', 'docker', 'kube', 'cloud', 'ops']);
+    expect(withRequired(['ml'])).toEqual(['git', 'docker', 'ml']);
     expect(withRequired([])).toEqual([]);
   });
 

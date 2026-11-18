@@ -14,6 +14,7 @@ const LOADERS: Record<PackId, () => Promise<unknown>> = {
   kube: () => import('./packs/kube'),
   cloud: () => import('./packs/cloud'),
   ops: () => import('./packs/ops'),
+  ml: () => import('./packs/ml'),
 };
 
 /** Load these packs and the ones they require. Resolves at once when they are already loaded. */

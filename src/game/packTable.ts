@@ -8,4 +8,5 @@ export const SEED_KEYS: Record<PackId, (keyof InitialStateSpec)[]> = {
   kube: ['projects', 'kubeImages', 'kubeManifests', 'kubeLoad', 'argocd', 'argoApps'],
   cloud: ['aws'],
   ops: ['observability'],
+  ml: ['mlflow', 'datasets'],
 };

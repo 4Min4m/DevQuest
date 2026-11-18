@@ -7,5 +7,6 @@ import './packs/docker';
 import './packs/kube';
 import './packs/cloud';
 import './packs/ops';
+import './packs/ml';
 
 export * from './core';

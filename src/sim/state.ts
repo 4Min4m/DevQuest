@@ -77,6 +77,8 @@ export interface SimState {
   ansible?: { runs: { playbook: string; check: boolean; at: number; recap: Record<string, { ok: number; changed: number; unreachable: number; failed: number; skipped: number }> }[] };
   /** Other machines on the network (servers managed with ssh / Ansible, EC2 instances), by hostname. */
   machines?: Record<string, SimState>;
+  /** MLflow tracking stores (local ./mlruns and servers on the network). */
+  ml?: import('./ml/types').MlState;
   /** Set on a managed machine: what reaches it and how. */
   machine?: { ip: string; publicIp?: string; up: boolean; sshUsers: string[]; ec2?: string; keyFile?: string };
   /** Set when this state is a container's view of the world (docker exec). */

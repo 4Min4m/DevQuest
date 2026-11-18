@@ -73,8 +73,19 @@ export const curl: CommandDef = {
         const colon = h.indexOf(':');
         if (colon > 0) reqHeaders[h.slice(0, colon).trim().toLowerCase()] = h.slice(colon + 1).trim();
       } else if (a === '-X' || a === '--request') method = (args[++i] ?? 'GET').toUpperCase();
-      else if (a === '-d' || a === '--data' || a === '--data-raw' || a === '--data-urlencode') {
-        const d = args[++i] ?? '';
+      else if (a === '-d' || a === '--data' || a === '--data-raw' || a === '--data-urlencode' || a === '--data-binary') {
+        let d = args[++i] ?? '';
+        if (d.startsWith('@') && a !== '--data-raw' && a !== '--data-urlencode') {
+          // -d @file: read the body from a file (-d drops newlines, --data-binary keeps them).
+          const name = d.slice(1);
+          try {
+            d = name === '-' ? ctx.stdin : ctx.vfs.readFile(ctx.resolve(name));
+          } catch {
+            ctx.err(`Warning: Couldn't read data from file "${name}", this makes an empty\nWarning: POST.\n`);
+            d = '';
+          }
+          if (a !== '--data-binary') d = d.replace(/\r?\n/g, '');
+        }
         const enc = a === '--data-urlencode' ? d.replace(/^([^=]*=)?(.*)$/s, (_m, k: string | undefined, v: string) => (k ?? '') + encodeURIComponent(v)) : d;
         body = body === undefined ? enc : body + '&' + enc;
       } else if (a === '-G' || a === '--get') getData = true;
