@@ -63,6 +63,7 @@ describe('data drift', () => {
     t.setup('tail -n +2 data/production.csv >> data/churn.csv', 'python3 train.py', 'mlflow models build-docker -m models:/churn/2 -n churn-model', 'docker rm -f churn', 'docker run -d --name churn -p 5001:8080 churn-model');
     t.setup("curl -s -H 'Content-Type: application/json' -d @production.json localhost:5001/invocations");
     const after = Number(/model_feature_drift_zscore\{feature="monthly_charges"\} (\S+)/.exec(t.run('curl -s localhost:5001/metrics').out)![1]);
+    expect(Math.abs(after)).toBeLessThan(1);
     expect(evaluateMl({ type: 'modelDrift', url: 'http://localhost:5001/metrics', feature: 'monthly_charges', max: 1 }, t.state)).toBe(true);
   });
 });
