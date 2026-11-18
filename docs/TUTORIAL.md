@@ -34,6 +34,11 @@ Other scripts: `npm test` (the simulator and every lesson's reference solution a
 `npm run build` (static site in `dist/`), `npm run preview` (serve the build),
 `npm run sim -- 'ls -la' 'docker ps'` (drive the simulator from your own terminal).
 
+Notebook missions (the ML Engineer roadmap) run real Python. Run `npm run fetch:python` once: it
+downloads the Pyodide release (about 390 MB, cached in `.cache/`) and copies the 56 MB that the site
+needs into `public/pyodide/`. Without it the terminal lessons still work and the notebook tests are
+skipped.
+
 ## 2. The screens
 
 The header has four tabs and your level, XP bar and streak 🔥.
@@ -229,6 +234,20 @@ When there is something to look at, a **Views** bar appears above the terminal: 
 ☁ AWS draw what exists right now (boxes are marked ● healthy, ▲ starting, ✕ failing, ○ stopped; hover for
 details), and 📈 Chart plots a PromQL query in missions that have Prometheus. The views are read-only and
 refresh after each command.
+
+### Notebook missions
+
+Some lessons (the ML Engineer roadmap) use a **notebook** instead of a terminal: real Python runs in your
+browser. Type code in a cell and press **Shift+Enter** (run and go to the next cell) or **Ctrl+Enter** (run
+and stay); Tab indents. Variables live on between cells, the value of a cell's last line is shown, pandas
+tables are drawn as tables and matplotlib figures as images. The first notebook takes a few seconds to
+start Python; packages (numpy, pandas, scikit-learn, matplotlib) load the first time a cell imports them.
+The mission checks your variables after every run.
+
+In YAML, a notebook mission has a `notebook` block (`packages`, `files` written before it starts, hidden
+`setup` code, starter `cells`) instead of `initialState`, `pyCheck` checks (`expr` is a Python
+expression evaluated in the learner's namespace, e.g. `"round(average, 2) == 42.5"`) and its
+`solution` is a list of cells.
 
 ### On a phone
 

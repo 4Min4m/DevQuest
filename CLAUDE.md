@@ -58,7 +58,12 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
    (`virtual:lesson-index`, the only content the app shell imports), `load.ts` = one full lesson on demand,
    `index.ts` = everything eagerly (tests and tools only — never import it from `src/ui`). **All content** (never hardcode lessons in components). `schema.ts`
    validates; `content.test.ts` checks the catalog and runs every reference solution.
-4. `src/ui/` — skill tree, lesson/mission pane, quiz runner, terminal pane + nano editor, sandbox,
+4. `src/py/` — Pyodide runtime (`runtime.ts`: lazy loader, `PyNamespace` run/check, packages loaded on
+   import; `helpers.ts`: the Python side). Self-hosted in `public/pyodide/` (git-ignored, made by
+   `npm run fetch:python` from `scripts/pyodide-packages.json`); `src/game/notebook.ts` = NotebookSession.
+   Notebook missions: `notebook {packages, files, setup, cells}`, `pyCheck` checks, solution = cells;
+   `notebooks.test.ts` runs them (skipped without `public/pyodide`, required in CI by `REQUIRE_PYODIDE`).
+5. `src/ui/` — skill tree, lesson/mission pane, quiz runner, terminal pane + nano editor, sandbox,
    interview, profile. Hash router (works on any static host).
 
 ## Content format (see docs/TUTORIAL.md §10)
@@ -105,7 +110,7 @@ checks and broken guards cost one); badges; daily mission; spaced-review recall 
 Interview Mode; practice exams (LFCS, CKA, Terraform, AWS style).
 
 ## Current content
-44 lessons (one per branch): 118 guided/free missions, 35 boss fights, 50 knowledge checks, built
+44 DevOps lessons (one per branch) + 1 sample ML Engineer lesson (notebook missions; placeholder until the owner's notes): 118 guided/free missions, 35 boss fights, 50 knowledge checks, built
 from the owner's Obsidian vault (14 chapters: foundations → SRE); 1 capstone project; 4 practice exams.
 
 ## Working rules (the owner's)

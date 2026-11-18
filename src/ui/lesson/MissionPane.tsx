@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BadgeDef } from '../../game/badges';
 import type { QuizSession } from '../../game/quiz';
+import type { NotebookSession } from '../../game/notebook';
 import type { MissionSession } from '../../game/session';
 import type { Lesson } from '../../game/types';
 import type { CheckResult } from '../../game/validators';
@@ -10,7 +11,7 @@ import { Markdown } from '../Markdown';
 interface Props {
   lesson: Lesson;
   missionIndex: number;
-  session: MissionSession | QuizSession;
+  session: MissionSession | QuizSession | NotebookSession;
   hearts: number;
   /** Set once the mission has been completed and scored. */
   reward: RewardView | null;

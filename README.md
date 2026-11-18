@@ -204,6 +204,15 @@ knowledge checks, plus a capstone project and four practice exams — built from
   knowledge checks and 3 boss fights (502 Bad Gateway, the site and metrics down after "hardening",
   nobody can find anything).
 
+- **Real Python in the browser (second roadmap, step 12):** **Pyodide** (CPython compiled to
+  WebAssembly) with numpy, pandas, scikit-learn and matplotlib, **self-hosted** from `public/pyodide/`
+  (no CDN, no runtime network calls) and loaded only when a notebook mission opens. A new mission kind,
+  **notebook**: Jupyter-like cells (`In [n]`, Shift+Enter, the last expression's value, pandas tables,
+  matplotlib figures, trimmed tracebacks) checked by `pyCheck` expressions evaluated in the learner's
+  namespace. The **ML Engineer** roadmap has a sample lesson (*Python for data*) until the owner's notes
+  arrive. `npm run fetch:python` extracts the 19 needed packages (56 MB) from the Pyodide release
+  tarball at build time; CI caches it and runs every notebook solution in Node (`REQUIRE_PYODIDE=1`).
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

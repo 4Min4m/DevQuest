@@ -23,20 +23,26 @@ describe('lesson catalog', () => {
       'observability', 'security', 'incident-response',
       'bash-scripting', 'users-sudo', 'cron-logs',
       'web-servers', 'firewalls', 'dns-servers',
+      // ML Engineer roadmap (sample lesson until the owner's notes arrive)
+      'python-basics',
     ]);
     const missions = lessons.flatMap((l) => l.missions);
-    expect(missions.filter((m) => m.type === 'guided' || m.type === 'free')).toHaveLength(118); // 9 web servers, firewalls & DNS + 9 Linux scripting, users & cron + 8 Linux + 8 Docker + 7 services/network/performance + 13 Git + 25 Kubernetes + 12 CI/CD + 16 Cloud & IaC + 11 Observability, Security & Incidents
+    expect(missions.filter((m) => m.type === 'guided' || m.type === 'free')).toHaveLength(122); // 4 ML notebook missions + 9 web servers, firewalls & DNS + 9 Linux scripting, users & cron + 8 Linux + 8 Docker + 7 services/network/performance + 13 Git + 25 Kubernetes + 12 CI/CD + 16 Cloud & IaC + 11 Observability, Security & Incidents
     expect(missions.filter((m) => m.type === 'boss')).toHaveLength(35);
     expect(missions.filter((m) => m.type === 'quiz').length).toBeGreaterThanOrEqual(20);
   });
 
   it('hands-on lessons build on earlier ones; theory lessons are open from the start', () => {
-    const handsOn = lessons.filter((l) => l.missions.some((m) => m.type !== 'quiz'));
-    handsOn.slice(1).forEach((l, i) => {
-      const earlier = handsOn.slice(0, i + 1).map((x) => x.id);
-      expect(l.prerequisites.length, l.id).toBe(1);
-      expect(earlier, l.id).toContain(l.prerequisites[0]);
-    });
+    // Per roadmap: its first hands-on lesson is open, every later one builds on an earlier one.
+    for (const roadmap of new Set(lessons.map((l) => l.roadmap))) {
+      const handsOn = lessons.filter((l) => l.roadmap === roadmap && l.missions.some((m) => m.type !== 'quiz'));
+      expect(handsOn[0]?.prerequisites ?? [], `${roadmap}: first lesson`).toEqual([]);
+      handsOn.slice(1).forEach((l, i) => {
+        const earlier = handsOn.slice(0, i + 1).map((x) => x.id);
+        expect(l.prerequisites.length, l.id).toBe(1);
+        expect(earlier, l.id).toContain(l.prerequisites[0]);
+      });
+    }
     for (const l of lessons.filter((x) => x.missions.every((m) => m.type === 'quiz'))) {
       expect(l.prerequisites).toEqual([]);
       expect(l.sources?.length).toBeGreaterThan(0);
@@ -53,7 +59,7 @@ describe('lesson catalog', () => {
  * Content QA: every mission must start unsolved, and its reference solution
  * must solve it without errors, without breaking guards and within par.
  */
-const terminalMissions = lessons.flatMap((l) => l.missions.filter((m) => m.type !== 'quiz').map((m) => [`${l.id} / ${m.id}`, m] as const));
+const terminalMissions = lessons.flatMap((l) => l.missions.filter((m) => m.type !== 'quiz' && !m.notebook).map((m) => [`${l.id} / ${m.id}`, m] as const));
 const quizMissions = lessons.flatMap((l) => l.missions.filter((m) => m.type === 'quiz').map((m) => [`${l.id} / ${m.id}`, m] as const));
 
 /** The correct response for a question, in the shape the UI submits. */

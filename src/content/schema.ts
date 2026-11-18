@@ -2,6 +2,9 @@ import type { Capstone } from '../game/capstone';
 import type { Check, Lesson } from '../game/types';
 import { findRoadmap, RoadmapId } from '../game/roadmaps';
 import { CHECK_TYPES } from '../game/validators';
+import pyConfig from '../../scripts/pyodide-packages.json';
+
+const PY_PACKAGES: readonly string[] = pyConfig.packages;
 
 /** Collects every problem in a lesson file, so authors see them all at once. */
 class Problems {
@@ -87,6 +90,9 @@ function checkCheck(c: unknown, where: string, p: Problems): void {
       needs('host');
       if (typeof c.port !== 'number') p.add(where, 'portState needs a numeric port');
       if (!['ok', 'timeout', 'refused'].includes(String(c.state))) p.add(where, 'portState state must be ok, timeout or refused');
+      break;
+    case 'pyCheck':
+      needs('expr');
       break;
     case 'nginxUpstream':
       needs('host');
@@ -290,6 +296,22 @@ function checkMission(m: unknown, where: string, p: Problems): void {
     m.solution = [];
     if (m.par === undefined && Array.isArray(m.questions)) m.par = m.questions.length;
     return;
+  }
+  if (m.notebook !== undefined) {
+    const nb = m.notebook;
+    if (!isObj(nb)) p.add(where, "'notebook' must be an object");
+    else {
+      if (nb.packages !== undefined && (!Array.isArray(nb.packages) || !nb.packages.every((x) => typeof x === 'string' && (PY_PACKAGES as readonly string[]).includes(x)))) {
+        p.add(where, `notebook.packages must be a list of: ${PY_PACKAGES.join(', ')}`);
+      }
+      if (nb.files !== undefined && (!isObj(nb.files) || !Object.values(nb.files).every((v) => typeof v === 'string'))) p.add(where, 'notebook.files must map paths to text');
+      if (nb.cells !== undefined && (!Array.isArray(nb.cells) || !nb.cells.every((c) => typeof c === 'string'))) p.add(where, 'notebook.cells must be a list of code strings');
+    }
+    if (m.initialState !== undefined) p.add(where, "notebook missions don't take 'initialState'");
+    const checks = isObj(m.validator) && Array.isArray(m.validator.checks) ? m.validator.checks : [];
+    if (checks.some((c) => !isObj(c) || c.type !== 'pyCheck')) p.add(where, 'notebook missions are checked with pyCheck only');
+  } else if (isObj(m.validator) && Array.isArray(m.validator.checks) && m.validator.checks.some((c) => isObj(c) && c.type === 'pyCheck')) {
+    p.add(where, 'pyCheck only works in notebook missions');
   }
   if (!Array.isArray(m.hints)) p.add(where, "missing 'hints' (use [] for none)");
   else {

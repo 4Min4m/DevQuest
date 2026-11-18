@@ -73,6 +73,19 @@ export interface Mission {
   solution: string[];
   /** Knowledge-check questions (quiz missions only). */
   questions?: Question[];
+  /** A Python notebook instead of a terminal (see game/notebook.ts); the solution is then a list of cells. */
+  notebook?: NotebookSpec;
+}
+
+export interface NotebookSpec {
+  /** Pyodide packages to load first (numpy, pandas, scikit-learn, matplotlib). */
+  packages?: string[];
+  /** Files in Python's file system, e.g. a CSV dataset: path → content. */
+  files?: Record<string, string>;
+  /** Hidden code run before the learner starts (load data, define helpers). */
+  setup?: string;
+  /** Starter cells shown in the notebook. */
+  cells?: string[];
 }
 
 export interface Hint {
@@ -174,6 +187,8 @@ export type Check = CheckBase &
     | { type: 'nginxUpstream'; host: string; name: string; servers: string[]; backup?: string[] }
     /** The DNS server `server` (a managed machine running named) answers `name` (type, default A) with `value`; `none` expects NXDOMAIN or no answer. */
     | { type: 'dnsAnswer'; server: string; name: string; recordType?: string; value?: string; none?: boolean }
+    /** Notebook missions: a Python expression that must be true in the learner's namespace. */
+    | { type: 'pyCheck'; expr: string }
     /** `user` may (or, with `allowed: false`, may not) run `command` through sudo as `runAs` (default root). */
     | { type: 'sudoCan'; user: string; command: string; runAs?: string; allowed?: boolean }
     /** A systemd unit is in this state (default "active"). */

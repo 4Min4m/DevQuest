@@ -102,6 +102,8 @@ export function describe(check: Check): string {
       return `${check.url} should respond${check.contains ? ` with \`${check.contains}\`` : ''}`;
     case 'portState':
       return `${check.proto === 'udp' ? 'udp' : 'tcp'} port ${check.port} on \`${check.host}\`${check.from ? ` (from \`${check.from}\`)` : ''} should ${check.state === 'ok' ? 'be reachable' : check.state === 'timeout' ? 'be dropped (time out)' : 'be refused'}`;
+    case 'pyCheck':
+      return `\`${check.expr}\` should be true`;
     case 'nginxUpstream':
       return `nginx on \`${check.host}\` should have loaded upstream \`${check.name}\` with ${check.servers.join(', ')}${check.backup?.length ? ` (backup: ${check.backup.join(', ')})` : ''} — reload it after editing`;
     case 'dnsAnswer':
@@ -190,6 +192,9 @@ function evaluate(check: Check, ctx: ValidationContext): boolean {
       if (check.from && !from) return false;
       return reach(state, m, m.machine.ip, check.port, from, check.proto ?? 'tcp') === check.state;
     }
+    // Evaluated by NotebookSession against the Python namespace; there is no Python in a machine.
+    case 'pyCheck':
+      return false;
     case 'nginxUpstream': {
       const up = hostState(state, check.host)?.nginxLoaded?.upstreams[check.name];
       if (!up) return false;
