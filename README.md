@@ -213,6 +213,17 @@ knowledge checks, plus a capstone project and four practice exams — built from
   arrive. `npm run fetch:python` extracts the 19 needed packages (56 MB) from the Pyodide release
   tarball at build time; CI caches it and runs every notebook solution in Node (`REQUIRE_PYODIDE=1`).
 
+- **MLOps simulators (second roadmap, step 14):** a new `ml` pack. `python3 train.py` runs typical
+  scikit-learn training scripts: it reads what the script does (CSV, `params.yaml`, estimator, outputs,
+  MLflow calls) and really fits a small classifier to the data, so hyperparameters move the score and
+  bad data fails like Python (`ValueError: Input X contains NaN`). **MLflow**: a local `./mlruns` file
+  store or a team tracking server, runs/params/metrics/artifacts, the model registry with aliases and its
+  REST API, the `mlflow` CLI, `mlflow models build-docker` and a container that serves
+  `POST /invocations`. **DVC**: init, add, remotes, push/pull/fetch/checkout, status, `stage add`,
+  `repro` with `dvc.lock`, metrics/params diff, dag. Two sample lessons (MLflow and the registry, DVC)
+  with 6 missions, 2 knowledge checks and 2 boss fights (the bad model is live, the new data broke
+  training), as placeholders until the owner's notes.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

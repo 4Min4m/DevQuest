@@ -235,6 +235,17 @@ When there is something to look at, a **Views** bar appears above the terminal: 
 details), and 📈 Chart plots a PromQL query in missions that have Prometheus. The views are read-only and
 refresh after each command.
 
+### MLOps missions
+
+The MLflow and DVC lessons use the terminal. `python3 train.py` runs the project's training script (the
+simulator follows the script's steps and fits a small model to the CSV, so changing `params.yaml`
+really changes the score). `export MLFLOW_TRACKING_URI=http://mlflow.internal:5000` sends runs to the
+team's tracking server; `curl` talks to its REST API (`/api/2.0/mlflow/...`). `mlflow models
+build-docker` turns a registered model into an image you can `docker run`; send it predictions with
+`curl -H 'Content-Type: application/json' -d @request.json localhost:5001/invocations`. `dvc` versions
+data and pipelines next to Git. `mlflow server` and `mlflow models serve` run in the foreground, which
+this terminal cannot do: the missions provide the server, and serving goes through Docker.
+
 ### Notebook missions
 
 Some lessons (the ML Engineer roadmap) use a **notebook** instead of a terminal: real Python runs in your

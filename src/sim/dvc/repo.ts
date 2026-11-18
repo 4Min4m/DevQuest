@@ -329,7 +329,14 @@ export function paramValues(p: Project, keys: string[]): Record<string, unknown>
 /** Every output DVC knows about: from .dvc files and the lock file. */
 export function trackedOuts(p: Project): Out[] {
   const outs = readDvcFiles(p).flatMap((f) => f.outs);
-  for (const s of Object.values(readLock(p))) for (const o of s.outs ?? []) if (o.cache !== false) outs.push(o);
+  let stages: Stage[] = [];
+  try {
+    stages = readStages(p);
+  } catch {
+    /* a broken dvc.yaml: only the .dvc files count */
+  }
+  const uncached = new Set(stages.flatMap((s) => s.outs.filter((o) => !o.cache).map((o) => o.path)));
+  for (const s of Object.values(readLock(p))) for (const o of s.outs ?? []) if (o.cache !== false && !uncached.has(o.path)) outs.push(o);
   return outs;
 }
 

@@ -42,11 +42,14 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
      fixes show in metrics), PromQL engine, Prometheus rules/alerts/HTTP API, promtool, amtool, Loki +
      LogQL + logcli · `security/` X.509 + openssl + curl TLS verification, trivy (+ offline vulndb),
      gitleaks, ufw, sshd.
+   - `ml/` training scripts (`trainer.ts` reads a scikit-learn script and fits a real small model to the
+     CSV), MLflow tracking stores + registry + REST API (`server.ts`), `mlflow` CLI, model server program
+     (`serve.ts`, via docker's `extraPrograms`) · `dvc/` DVC (md5 cache, remotes, `dvc.yaml`/`dvc.lock`).
    - **Views:** `views.ts` (registry + plain view models); each simulator has a `view.ts` builder
      (docker, kube, aws topologies; obs PromQL chart) registered by its pack; `src/ui/views/` only draws.
    - **Packs:** `src/sim/core.ts` is the always-loaded core (`createShell`); `registry.ts` lists the packs
      (`git`, `docker`, `kube` = kubectl/Helm/Argo CD/CI, `cloud` = AWS/Terraform/Ansible, `ops` =
-     observability/security), what they require and their command names; `packs/*.ts` register them.
+     observability/security, `ml` = python3 training/MLflow/DVC), what they require and their command names; `packs/*.ts` register them.
      `src/sim/index.ts` = core + every pack (tests and tools). App code imports `core`, never `index`.
 2. `src/game/` — mission engine: `packs.ts` (loads packs on demand; `packsForMission` derives them from
    checks, `initialState` fields and commands), `packs/*.ts` (each pack's checks and starting-state seeders),
@@ -110,7 +113,7 @@ checks and broken guards cost one); badges; daily mission; spaced-review recall 
 Interview Mode; practice exams (LFCS, CKA, Terraform, AWS style).
 
 ## Current content
-44 DevOps lessons (one per branch) + 1 sample ML Engineer lesson (notebook missions; placeholder until the owner's notes): 118 guided/free missions, 35 boss fights, 50 knowledge checks, built
+44 DevOps lessons (one per branch) + 3 sample ML Engineer lessons (notebooks, MLflow, DVC; placeholders until the owner's notes): 118 guided/free missions, 35 boss fights, 50 knowledge checks, built
 from the owner's Obsidian vault (14 chapters: foundations → SRE); 1 capstone project; 4 practice exams.
 
 ## Working rules (the owner's)
