@@ -211,6 +211,15 @@ containers, Kubernetes objects, Git, CI runs, AWS resources, Terraform state, Pr
 certificates, firewall reachability…). `npm test` verifies that each mission starts unsolved, that its
 reference solution solves it within par, and that the solution prints no errors.
 
+### Drafting lessons from your notes
+
+`npm run draft:lesson -- notes/my-note.md --roadmap ml-engineer --branch numpy --id ml-numpy --prereq
+ml-python-basics` asks Claude to turn the note into a lesson, then plays the draft in the simulator
+and sends any problems back for a fix (up to `--rounds 3`). It needs an Anthropic API key
+(`ANTHROPIC_API_KEY`, or `ant auth login`) and costs a few cents per lesson; nothing in the app ever
+calls an API. Read and edit `drafts/<id>.yaml`, move it into `src/content/<roadmap>/`, add the branch
+to the expected list in `content.test.ts` and run `npm test`.
+
 ### Capstone projects
 
 **Projects** in the header opens longer scenarios. A project runs on one machine through all its stages:

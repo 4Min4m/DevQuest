@@ -16,7 +16,9 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
 - Vitest: ~910 tests. The simulators **and every lesson's reference solution** are tested.
 - Static hosting: `.github/workflows/deploy.yml` publishes `main` to GitHub Pages; `ci.yml` runs tests.
 - Scripts: `npm run dev | test | typecheck | build | preview | check:bundle` (first-load budget, also in CI), `npm run sim -- 'cmd' 'cmd'` (drive the
-  simulator from a real terminal).
+  simulator from a real terminal), `npm run draft:lesson -- note.md --branch x --id y` (authoring-time
+  Claude API draft from vault notes, verified by `src/content/verify.ts`, written to `drafts/`; the
+  SDK is a devDependency and must never be imported by `src/`).
 
 ## Architecture (keep these layers separate)
 1. `src/sim/` — the simulated world. `SimState` (`src/sim/state.ts`) is **plain serializable data**:

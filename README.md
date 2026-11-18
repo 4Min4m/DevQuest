@@ -224,6 +224,13 @@ knowledge checks, plus a capstone project and four practice exams — built from
   with 6 missions, 2 knowledge checks and 2 boss fights (the bad model is live, the new data broke
   training), as placeholders until the owner's notes.
 
+- **Content pipeline (second roadmap, step 15):** `npm run draft:lesson -- note.md --roadmap devops
+  --branch <id> --id <lesson-id> [--prereq <id>]` drafts a lesson from vault notes with Claude **at
+  authoring time only** (needs `ANTHROPIC_API_KEY` or `ant auth login`; the app itself never calls an
+  API). The draft is checked like a published lesson — schema, unique ids, and every reference solution
+  played in the simulator (`src/content/verify.ts`) — and the problems go back to Claude for up to
+  three rounds. The result lands in `drafts/<id>.yaml` for review before it moves into `src/content/`.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |
