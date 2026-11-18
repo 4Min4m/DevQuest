@@ -331,6 +331,8 @@ export function buildImage(ctx: BuildContext, req: BuildRequest): BuildOutput {
                 if (abs === req.contextDir && ignored(name)) continue;
                 dirNode.children[name] = chownTree(cloneNode(child));
                 copiedBytes += treeSize(child);
+                // The cache key covers what was copied, as Docker checksums every file.
+                content.push(name + '\u0001' + treeContent(child));
               }
             } else {
               const target = intoDir ? joinPath(destAbs, basename(abs)) : destAbs;
@@ -504,4 +506,14 @@ function runSegment(segment: string, env: SegmentEnv): { code: number; bytes: nu
   const r = shell.run(segment);
   for (const chunk of r.output) env.output.push(...chunk.text.split('\n').filter(Boolean));
   return { code: r.exitCode, bytes: 0 };
+}
+
+/** Every file's path and content in a tree, for cache keys. */
+function treeContent(node: FsNode, prefix = ''): string {
+  if (node.type === 'file') return `${prefix}\u0002${node.content}`;
+  if (node.type !== 'dir') return prefix;
+  return Object.entries(node.children)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([n, c]) => treeContent(c, `${prefix}/${n}`))
+    .join('\u0003');
 }

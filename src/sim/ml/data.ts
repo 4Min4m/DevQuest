@@ -12,6 +12,8 @@ export interface DatasetSpec {
   missing?: number;
   /** Added to monthly_charges: production data that drifted away from the training data. */
   drift?: number;
+  /** Also write the features (no id, no label) as a model-server request body (dataframe_split JSON). */
+  json?: string;
 }
 
 export const CHURN_COLUMNS = ['customer_id', 'tenure_months', 'monthly_charges', 'support_calls', 'contract_months', 'churned'];
@@ -45,6 +47,13 @@ export function generateChurn(spec: DatasetSpec): string {
     lines.push(row.join(','));
   }
   return lines.join('\n') + '\n';
+}
+
+/** A dataframe_split request body for the feature columns of a CSV. */
+export function requestJson(csv: string, drop = ['customer_id', 'churned']): string {
+  const t = parseCsv(csv);
+  const keep = t.columns.map((c, i) => [c, i] as const).filter(([c]) => !drop.includes(c));
+  return JSON.stringify({ dataframe_split: { columns: keep.map(([c]) => c), data: t.rows.map((r) => keep.map(([, i]) => r[i])) } }) + '\n';
 }
 
 export interface Table {

@@ -1,0 +1,310 @@
+id: ml-model-monitoring
+title: Monitoring models and data drift
+branch: model-monitoring
+prerequisites: [ml-data-versioning]
+sources:
+  - "ML-Engineer/TODO: your MLOps notes go here (sample lesson until then)"
+theory: |
+  > **Sample lesson.** It shows what the MLOps part of the roadmap can practise; it will be
+  > rewritten from your notes.
+
+  A model that was right in training goes wrong quietly: prices change, a new customer segment
+  arrives, an upstream system starts sending a field in other units. Nothing crashes — the
+  predictions just get worse. Monitoring a model means watching **its inputs and outputs**, not only
+  whether the server answers.
+
+  - **Data drift:** the distribution of a feature in production moves away from the training data.
+    Compare them per feature, e.g. with a two-sample **Kolmogorov–Smirnov test** (`scipy.stats.ks_2samp`):
+    a small p-value (< 0.05) says the two samples are unlikely to come from the same distribution.
+  - **Serving metrics:** a model server can export Prometheus metrics: requests, predictions per
+    class, and each feature's serving mean next to its training mean. A drift **z-score** =
+    (serving mean − training mean) / training standard deviation; |z| > 1 deserves a look.
+  - **Concept drift:** the relation between inputs and the label changes. You only see it when the
+    true labels arrive (days or weeks later) and accuracy on recent data drops.
+  - The usual answer is to **retrain on recent data**, compare the new run with the old one, promote
+    it (the `champion` alias) and redeploy — then check that the drift is gone for the traffic it serves.
+
+  ```bash
+  curl -s -H 'Content-Type: application/json' -d @production.json localhost:5001/invocations
+  curl -s localhost:5001/metrics | grep drift_zscore
+  python3 drift.py data/churn.csv data/production.csv     # exits 1 when a feature drifted
+  ```
+missions:
+  - id: drift-metrics
+    title: What does the model see?
+    type: guided
+    prompt: |
+      The churn model runs in the container `churn` (port 5001). `production.json` holds today's
+      requests from the shop.
+
+      **Send today's batch to the model, read its `/metrics` and write the name of the feature that
+      drifted to `~/churn/drifted.txt`.**
+    initialState:
+      cwd: /home/student/churn
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+        - { path: /home/student/churn/data/production.csv, rows: 120, seed: 7, drift: 40, json: /home/student/churn/production.json }
+      files:
+        /home/student/churn/train.py: &train |
+          import json
+          import os
+
+          import joblib
+          import mlflow
+          import mlflow.sklearn
+          import pandas as pd
+          import yaml
+          from sklearn.linear_model import LogisticRegression
+          from sklearn.metrics import accuracy_score, f1_score
+          from sklearn.model_selection import train_test_split
+
+          params = yaml.safe_load(open("params.yaml"))["train"]
+
+          df = pd.read_csv("data/churn.csv")
+          X = df.drop(columns=["customer_id", "churned"])
+          y = df["churned"]
+          X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
+
+          mlflow.set_experiment("churn")
+          with mlflow.start_run():
+              model = LogisticRegression(C=params["C"], max_iter=params["max_iter"])
+              model.fit(X_train, y_train)
+              pred = model.predict(X_test)
+              acc = accuracy_score(y_test, pred)
+              f1 = f1_score(y_test, pred)
+
+              mlflow.log_params(params)
+              mlflow.log_metrics({"accuracy": acc, "f1": f1})
+              mlflow.sklearn.log_model(model, "model", registered_model_name="churn")
+
+              os.makedirs("models", exist_ok=True)
+              joblib.dump(model, "models/model.pkl")
+              json.dump({"accuracy": acc, "f1": f1}, open("metrics.json", "w"))
+              print(f"accuracy={acc:.4f} f1={f1:.4f}")
+        /home/student/churn/params.yaml: &params |
+          train:
+            C: 1.0
+            max_iter: 200
+        /home/student/churn/drift.py: &drift |
+          import json
+          import sys
+
+          import pandas as pd
+          from scipy.stats import ks_2samp
+
+          reference = pd.read_csv(sys.argv[1]).drop(columns=["customer_id", "churned"])
+          current = pd.read_csv(sys.argv[2]).drop(columns=["customer_id", "churned"])
+
+          report = {}
+          drifted = 0
+          total = len(reference.columns)
+          for col in reference.columns:
+              stat, p = ks_2samp(reference[col], current[col])
+              status = "DRIFT" if p < 0.05 else "ok"
+              drifted += status == "DRIFT"
+              report[col] = {"ks": stat, "p_value": p, "drift": bool(p < 0.05)}
+              print(f"{col:<16} KS={stat:.3f} p={p:.4f} {status}")
+
+          print(f"{drifted} of {total} features drifted")
+          json.dump(report, open("drift_report.json", "w"), indent=2)
+          sys.exit(1 if drifted else 0)
+      setup:
+        - "python3 train.py > /dev/null 2>&1"
+        - "mlflow models build-docker -m models:/churn/1 -n churn-model > /dev/null 2>&1"
+        - "docker run -d --name churn -p 5001:8080 churn-model > /dev/null"
+    hints:
+      - text: "`curl -s -H 'Content-Type: application/json' -d @production.json localhost:5001/invocations`, then `curl -s localhost:5001/metrics`."
+        cost: 5
+      - text: "Look at `model_feature_drift_zscore`: the feature far from 0 is the one that drifted."
+        cost: 5
+    validator:
+      checks:
+        - type: containerFile
+          name: churn
+          path: /var/lib/mlserver/stats.json
+          regex: '"requests":[1-9]'
+          message: Send the production batch to the model first.
+        - type: fileContains
+          path: /home/student/churn/drifted.txt
+          regex: "^monthly_charges\\s*$"
+          message: drifted.txt should name the feature that drifted.
+    xp: 50
+    par: 4
+    solution:
+      - "curl -s -H 'Content-Type: application/json' -d @production.json localhost:5001/invocations"
+      - curl -s localhost:5001/metrics
+      - curl -s localhost:5001/metrics | grep drift_zscore
+      - echo monthly_charges > drifted.txt
+    explain: |
+      The server answered every request with HTTP 200 — no error anywhere. Only the comparison with
+      the training data (`model_feature_reference_mean`) shows that customers now pay about 40 more per
+      month than in the data the model learnt from.
+
+  - id: drift-report
+    title: A drift report
+    type: guided
+    prompt: |
+      `drift.py` compares two CSVs feature by feature with a KS test, writes `drift_report.json` and
+      exits with 1 when something drifted (so a pipeline can stop on it).
+
+      **Compare the training data `data/churn.csv` with `data/production.csv` and produce the report.**
+    initialState:
+      cwd: /home/student/churn
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+        - { path: /home/student/churn/data/production.csv, rows: 120, seed: 7, drift: 40, json: /home/student/churn/production.json }
+      files:
+        /home/student/churn/train.py: *train
+        /home/student/churn/params.yaml: *params
+        /home/student/churn/drift.py: *drift
+    hints:
+      - text: "`python3 drift.py data/churn.csv data/production.csv` — the reference first, the current data second."
+        cost: 5
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/churn/drift_report.json
+          regex: '"monthly_charges": \{[^}]*"drift": true'
+          message: drift_report.json should show the drift of monthly_charges.
+    xp: 50
+    par: 3
+    solution:
+      - cat drift.py
+      - python3 drift.py data/churn.csv data/production.csv || true
+      - cat drift_report.json
+    explain: |
+      Exit status 1 is the point: a CI job or a cron wrapper can act on it (alert, retrain) without
+      parsing the output. The KS test also flags small samples less readily, so the batch size matters.
+
+  - id: drift-nightly
+    title: Check every night
+    type: free
+    prompt: |
+      Nobody will remember to run the drift check by hand.
+
+      **Schedule `drift.py data/churn.csv data/production.csv` to run every night at 02:00 from
+      `~/churn` with cron, appending its output to `~/churn/drift.log`.** Let a night pass to see it work.
+    initialState:
+      cwd: /home/student/churn
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+        - { path: /home/student/churn/data/production.csv, rows: 120, seed: 7, drift: 40, json: /home/student/churn/production.json }
+      files:
+        /home/student/churn/train.py: *train
+        /home/student/churn/params.yaml: *params
+        /home/student/churn/drift.py: *drift
+    hints: []
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/churn/drift.log
+          text: features drifted
+          message: drift.log should hold the output of a nightly run (let simulated time pass with sleep).
+    xp: 70
+    par: 4
+    solution:
+      - "echo '0 2 * * * cd /home/student/churn && python3 drift.py data/churn.csv data/production.csv >> drift.log 2>&1' | crontab -"
+      - crontab -l
+      - sleep 64800
+      - tail -n 5 drift.log
+    explain: |
+      Cron jobs run with a minimal environment and from your home directory: the `cd` and the
+      `>> drift.log 2>&1` are what make the job's result visible the next morning.
+
+  - id: drift-check
+    title: "Knowledge check: model monitoring"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: The model server returns HTTP 200 for every request, but conversions dropped. What is most likely?
+        options:
+          - The server is down
+          - The inputs drifted away from the training data, so the predictions got worse
+          - Prometheus is misconfigured
+          - The model file is corrupted
+        answer: 1
+      - kind: single
+        prompt: A KS test on `monthly_charges` gives p = 0.0001. What does it suggest?
+        options:
+          - The model is accurate
+          - Training and production values are unlikely to come from the same distribution
+          - The feature should be deleted
+          - The sample is too large
+        answer: 1
+      - kind: multi
+        prompt: Which belong in a model's serving metrics?
+        options:
+          - Requests and errors
+          - Predictions per class
+          - Feature statistics next to their training values
+          - The training code's line count
+        answers: [0, 1, 2]
+      - kind: order
+        prompt: Answer drift in production.
+        items:
+          - Retrain on recent, labelled data
+          - Compare the new run with the current champion
+          - Move the champion alias and redeploy
+          - Check the drift metrics on live traffic
+
+  - id: boss-drift
+    title: "Boss: the customers changed"
+    type: boss
+    prompt: |
+      🚨 Since the price change, the churn model (container `churn`, port 5001, built from
+      `models:/churn@champion` on `http://mlflow.internal:5000`) sees customers it never trained on.
+      The labels for the production period have arrived: `data/production.csv` has the `churned` column.
+
+      **Retrain on the training data plus the production rows, make the new version the champion,
+      redeploy `churn` from it and show on live traffic that `monthly_charges` no longer drifts (|z| ≤ 1).**
+    initialState:
+      cwd: /home/student/churn
+      env: { MLFLOW_TRACKING_URI: "http://mlflow.internal:5000" }
+      mlflow: { servers: [mlflow.internal:5000] }
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+        - { path: /home/student/churn/data/production.csv, rows: 120, seed: 7, drift: 40, json: /home/student/churn/production.json }
+      files:
+        /home/student/churn/train.py: *train
+        /home/student/churn/params.yaml: *params
+        /home/student/churn/drift.py: *drift
+      setup:
+        - "python3 train.py > /dev/null 2>&1"
+        - "curl -s -X POST mlflow.internal:5000/api/2.0/mlflow/registered-models/alias -d '{\"name\":\"churn\",\"alias\":\"champion\",\"version\":\"1\"}' > /dev/null"
+        - mlflow models build-docker -m models:/churn@champion -n churn-model > /dev/null 2>&1
+        - docker run -d --name churn -p 5001:8080 churn-model > /dev/null
+        - "curl -s -H 'Content-Type: application/json' -d @production.json localhost:5001/invocations > /dev/null"
+    hints: []
+    validator:
+      checks:
+        - type: mlModel
+          store: mlflow.internal:5000
+          name: churn
+          alias: champion
+          version: 2
+          message: A retrained version 2 should be the champion.
+        - type: modelDrift
+          url: http://localhost:5001/metrics
+          feature: monthly_charges
+          max: 1
+          message: The redeployed model should not see monthly_charges as drifted (replay the traffic).
+        - type: containerRunning
+          name: churn
+    xp: 160
+    par: 10
+    solution:
+      - curl -s localhost:5001/metrics | grep drift_zscore
+      - tail -n +2 data/production.csv >> data/churn.csv
+      - python3 train.py
+      - "curl -s -X POST mlflow.internal:5000/api/2.0/mlflow/registered-models/alias -d '{\"name\":\"churn\",\"alias\":\"champion\",\"version\":\"2\"}'"
+      - mlflow models build-docker -m models:/churn@champion -n churn-model
+      - docker rm -f churn
+      - docker run -d --name churn -p 5001:8080 churn-model
+      - "curl -s -H 'Content-Type: application/json' -d @production.json localhost:5001/invocations"
+      - curl -s localhost:5001/metrics | grep drift_zscore
+    explain: |
+      The new model's training data includes the new price range, so production traffic sits inside
+      what it knows. Promoting through the alias and rebuilding from `@champion` keeps the registry,
+      the image and the running container telling the same story.

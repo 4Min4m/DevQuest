@@ -102,6 +102,15 @@ export function evaluateMl(check: MlCheck, state: SimState): boolean {
       const same = (path: string, md5?: string) => hashPath(p, abs(p, path))?.md5 === md5;
       return stage.deps.every((d) => same(d, lock.deps?.find((x) => x.path === d)?.md5)) && stage.outs.every((o) => same(o.path, lock.outs?.find((x) => x.path === o.path)?.md5));
     }
+    case 'modelDrift': {
+      const req = parseUrl(check.url);
+      if (!req) return false;
+      const r = httpRequest(state, req, { silent: true });
+      if (r.kind !== 'response' || r.res.status !== 200) return false;
+      const rows = Number(/^model_rows_scored_total (\S+)$/m.exec(r.res.body)?.[1] ?? 0);
+      const z = Number(new RegExp(`^model_feature_drift_zscore\\{feature="${check.feature}"\\} (\\S+)$`, 'm').exec(r.res.body)?.[1]);
+      return rows > 0 && Number.isFinite(z) && Math.abs(z) <= check.max;
+    }
     case 'modelPredicts': {
       const req = parseUrl(check.url, 'POST');
       if (!req) return false;
@@ -129,6 +138,8 @@ export function describeMl(check: MlCheck): string {
       return `\`${check.path}\` should be tracked by DVC${check.remote ? ' and pushed to the remote' : ''}${check.committed ? ', with its pointer committed in Git' : ''}`;
     case 'dvcStage':
       return `stage \`${check.stage}\` in ${check.dir}/dvc.yaml${check.upToDate === false ? ' should exist' : ' should be up to date (dvc repro)'}`;
+    case 'modelDrift':
+      return `after scoring traffic, \`${check.feature}\` should not drift (|z| ≤ ${check.max} on ${check.url})`;
     case 'modelPredicts':
       return `the model server at ${check.url} should answer predictions${check.expect ? ` ${JSON.stringify(check.expect)}` : ''}`;
   }

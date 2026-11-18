@@ -5,6 +5,7 @@
 import { parsePyYaml as parseYaml } from './pyyaml';
 import type { CommandContext, CommandDef } from '../shell/types';
 import { dirname } from '../vfs/path';
+import { isDriftScript, planDrift, runDrift } from './drift';
 import { logToMlflow } from './log';
 import { isTrainingScript, planScript, PyError, renderPrints, serializeModel, train } from './trainer';
 
@@ -16,12 +17,13 @@ function readOrNull(ctx: CommandContext, path: string): string | null {
   }
 }
 
-function runScript(ctx: CommandContext, file: string): number {
+function runScript(ctx: CommandContext, file: string, argv: string[] = []): number {
   const src = readOrNull(ctx, file);
   if (src === null) {
     ctx.err(`${ctx.name}: can't open file '${ctx.resolve(file)}': [Errno 2] No such file or directory\n`);
     return 2;
   }
+  if (isDriftScript(src)) return driftScript(ctx, file, src, argv);
   if (!isTrainingScript(src)) {
     ctx.err(`devquest: ${ctx.name} runs simulated scikit-learn training scripts only; write other Python in a notebook mission\n`);
     return 2;
@@ -84,6 +86,30 @@ function runScript(ctx: CommandContext, file: string): number {
   return 0;
 }
 
+function driftScript(ctx: CommandContext, file: string, src: string, argv: string[]): number {
+  const plan = planDrift(src);
+  let run;
+  try {
+    run = runDrift(plan, file, argv, (p) => readOrNull(ctx, p));
+  } catch (e) {
+    if (e instanceof PyError) {
+      ctx.err(e.traceback());
+      return 1;
+    }
+    throw e;
+  }
+  ctx.out(run.out);
+  if (plan.reportOut) {
+    const abs = ctx.resolve(plan.reportOut);
+    if (!ctx.vfs.isDir(dirname(abs))) {
+      ctx.err(new PyError('FileNotFoundError', `[Errno 2] No such file or directory: '${plan.reportOut}'`, file).traceback());
+      return 1;
+    }
+    ctx.vfs.writeFile(abs, JSON.stringify(run.report, null, 2));
+  }
+  return plan.exitOnDrift && run.drifted ? 1 : 0;
+}
+
 export const python: CommandDef = {
   name: 'python3',
   summary: 'run a (simulated) Python training script',
@@ -105,7 +131,7 @@ export const python: CommandDef = {
       ctx.err(`devquest: ${ctx.name} ${first} is not simulated; open a notebook mission for real Python\n`);
       return 2;
     }
-    return runScript(ctx, first);
+    return runScript(ctx, first, rest);
   },
 };
 

@@ -170,6 +170,8 @@ export type Check = CheckBase &
     | { type: 'dvcStage'; dir: string; stage: string; upToDate?: boolean }
     /** POST JSON `body` to a model server's /invocations `url`: status 200 and, if given, these predictions. */
     | { type: 'modelPredicts'; url: string; body: string; expect?: number[] }
+    /** The model server's /metrics at `url` shows scored traffic and |drift z-score| of `feature` ≤ `max`. */
+    | { type: 'modelDrift'; url: string; feature: string; max: number }
     | { type: 'not'; check: Check }
     // ---- Docker
     /** A running container, matched by name and/or image reference. */

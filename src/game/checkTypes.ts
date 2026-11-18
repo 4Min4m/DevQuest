@@ -27,7 +27,7 @@ export const INFRA_CHECK_TYPES = ['packageInstalled', 'ansibleRun', 'awsResource
 
 export const OPS_CHECK_TYPES = ['promqlMatches', 'alertState', 'ruleLoaded', 'trivyClean', 'configClean', 'secretsClean', 'awsKey', 'reachable', 'sshdSetting', 'certFile'] as const;
 
-export const ML_CHECK_TYPES = ['mlRun', 'mlModel', 'dvcTracked', 'dvcStage', 'modelPredicts'] as const;
+export const ML_CHECK_TYPES = ['mlRun', 'mlModel', 'dvcTracked', 'dvcStage', 'modelPredicts', 'modelDrift'] as const;
 
 /** Which pack evaluates which check types (CI lives in the kube pack, servers/AWS/Terraform in cloud). */
 export const PACK_CHECK_TYPES: Record<PackId, readonly string[]> = {

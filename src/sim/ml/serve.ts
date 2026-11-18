@@ -1,12 +1,56 @@
 /** Scoring a model: the `/invocations` API of `mlflow models serve` (also used by `mlflow models predict`). */
 import type { HttpResult } from '../net';
 import type { Program } from '../docker/programs';
-import { readFile } from '../docker/programs';
+import { readFile, writeFile } from '../docker/programs';
 import { deserializeModel, predictRow } from './trainer';
 import type { FittedModel } from './types';
 import { MLFLOW_VERSION } from './tracking';
 
 export type Prediction = { predictions: number[] } | { error: string };
+
+/** What a model server has seen: kept in the container so /metrics reflects real traffic. */
+export interface ServingStats {
+  requests: number;
+  rows: number;
+  predictions: Record<string, number>;
+  /** Sum of each feature over the rows scored. */
+  sums: Record<string, number>;
+}
+
+export interface StatsStore {
+  read(): ServingStats | null;
+  write(s: ServingStats): void;
+}
+
+export const STATS_PATH = '/var/lib/mlserver/stats.json';
+
+/** Prometheus exposition of a model server: traffic, predictions and drift against the training data. */
+export function metricsText(model: FittedModel, s: ServingStats | null): string {
+  const st = s ?? { requests: 0, rows: 0, predictions: {}, sums: {} };
+  const lines = [
+    '# HELP model_requests_total Scoring requests answered.',
+    '# TYPE model_requests_total counter',
+    `model_requests_total ${st.requests}`,
+    '# HELP model_rows_scored_total Rows scored.',
+    '# TYPE model_rows_scored_total counter',
+    `model_rows_scored_total ${st.rows}`,
+    '# HELP model_predictions_total Predictions by class.',
+    '# TYPE model_predictions_total counter',
+    ...['0', '1'].map((c) => `model_predictions_total{class="${c}"} ${st.predictions[c] ?? 0}`),
+    '# HELP model_feature_reference_mean Mean of each feature in the training data.',
+    '# TYPE model_feature_reference_mean gauge',
+    ...model.features.map((f, j) => `model_feature_reference_mean{feature="${f}"} ${round(model.mu[j])}`),
+    '# HELP model_feature_serving_mean Mean of each feature in the rows scored.',
+    '# TYPE model_feature_serving_mean gauge',
+    ...model.features.map((f) => `model_feature_serving_mean{feature="${f}"} ${st.rows ? round((st.sums[f] ?? 0) / st.rows) : 'NaN'}`),
+    '# HELP model_feature_drift_zscore (serving mean - training mean) / training standard deviation.',
+    '# TYPE model_feature_drift_zscore gauge',
+    ...model.features.map((f, j) => `model_feature_drift_zscore{feature="${f}"} ${st.rows ? round(((st.sums[f] ?? 0) / st.rows - model.mu[j]) / model.sd[j]) : 'NaN'}`),
+  ];
+  return lines.join('\n') + '\n';
+}
+
+const round = (x: number) => Math.round(x * 1000) / 1000;
 
 /** Rows from the JSON formats MLflow accepts: dataframe_split, dataframe_records, inputs/instances. */
 export function rowsOf(body: unknown, model: FittedModel): Record<string, unknown>[] | { error: string } {
@@ -45,9 +89,10 @@ export function predict(model: FittedModel, body: unknown): Prediction {
 const json = (status: number, body: unknown): HttpResult => ({ kind: 'response', res: { status, body: JSON.stringify(body), headers: { Server: 'uvicorn', 'Content-Type': 'application/json' } } });
 
 /** Answer a request to a model server whose model file has this content. */
-export function scoreHttp(modelFile: string | null, path: string, method: string, headers: Record<string, string>, body: string | undefined): HttpResult {
+export function scoreHttp(modelFile: string | null, path: string, method: string, headers: Record<string, string>, body: string | undefined, stats?: StatsStore): HttpResult {
   const model = deserializeModel(modelFile);
   if (path === '/ping' || path === '/health') return model ? { kind: 'response', res: { status: 200, body: '\n', headers: { Server: 'uvicorn' } } } : json(503, { error: 'model not loaded' });
+  if (path === '/metrics' && model) return { kind: 'response', res: { status: 200, body: metricsText(model, stats?.read() ?? null), headers: { Server: 'uvicorn', 'Content-Type': 'text/plain; version=0.0.4' } } };
   if (path === '/version') return { kind: 'response', res: { status: 200, body: MLFLOW_VERSION, headers: { Server: 'uvicorn' } } };
   if (path !== '/invocations') return json(404, { detail: 'Not Found' });
   if (method !== 'POST') return json(405, { detail: 'Method Not Allowed' });
@@ -62,6 +107,15 @@ export function scoreHttp(modelFile: string | null, path: string, method: string
     return json(400, { error_code: 'BAD_REQUEST', message: `Invalid input. Ensure that input is a valid JSON formatted string. Error: '${(e as Error).message}'` });
   }
   const r = predict(model!, parsed);
+  if (!('error' in r) && stats) {
+    const rows = rowsOf(parsed, model!) as Record<string, unknown>[];
+    const s = stats.read() ?? { requests: 0, rows: 0, predictions: {}, sums: {} };
+    s.requests++;
+    s.rows += rows.length;
+    for (const p of r.predictions) s.predictions[p] = (s.predictions[p] ?? 0) + 1;
+    for (const row of rows) for (const f of model!.features) s.sums[f] = (s.sums[f] ?? 0) + (Number(row[f]) || 0);
+    stats.write(s);
+  }
   return 'error' in r ? json(400, { error_code: 'BAD_REQUEST', message: r.error }) : json(200, r);
 }
 
@@ -90,7 +144,14 @@ export function modelServerProgram(args: string[]): Program {
       return { kind: 'running', listen: [port] };
     },
     http(ctx, path, _port, req) {
-      const res = scoreHttp(readFile(ctx.container, `${modelDir}/model.pkl`), path, req?.method ?? 'GET', req?.headers ?? {}, req?.body);
+      const store: StatsStore = {
+        read: () => {
+          const t = readFile(ctx.container, STATS_PATH);
+          return t ? (JSON.parse(t) as ServingStats) : null;
+        },
+        write: (s) => writeFile(ctx.container, STATS_PATH, JSON.stringify(s)),
+      };
+      const res = scoreHttp(readFile(ctx.container, `${modelDir}/model.pkl`), path, req?.method ?? 'GET', req?.headers ?? {}, req?.body, store);
       if (res.kind === 'response') ctx.log('stdout', `INFO:     172.17.0.1:51234 - "${req?.method ?? 'GET'} ${path} HTTP/1.1" ${res.res.status}\n`);
       return res;
     },

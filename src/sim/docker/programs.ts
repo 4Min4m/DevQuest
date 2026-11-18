@@ -56,7 +56,7 @@ function lookup(c: Container, path: string): FsNode | null {
   }
 }
 
-function writeFile(c: Container, path: string, content: string): void {
+export function writeFile(c: Container, path: string, content: string): void {
   const v = rootVfs(c);
   const abs = normalize(path);
   v.mkdir(abs.replace(/\/[^/]+$/, '') || '/', { parents: true });

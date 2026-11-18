@@ -46,7 +46,8 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
      gitleaks, ufw, sshd.
    - `ml/` training scripts (`trainer.ts` reads a scikit-learn script and fits a real small model to the
      CSV), MLflow tracking stores + registry + REST API (`server.ts`), `mlflow` CLI, model server program
-     (`serve.ts`, via docker's `extraPrograms`) · `dvc/` DVC (md5 cache, remotes, `dvc.yaml`/`dvc.lock`).
+     (`serve.ts`, via docker's `extraPrograms`; `/metrics` with drift z-scores), drift scripts (`drift.ts`,
+     real KS test) · `dvc/` DVC (md5 cache, remotes, `dvc.yaml`/`dvc.lock`).
    - **Views:** `views.ts` (registry + plain view models); each simulator has a `view.ts` builder
      (docker, kube, aws topologies; obs PromQL chart) registered by its pack; `src/ui/views/` only draws.
    - **Packs:** `src/sim/core.ts` is the always-loaded core (`createShell`); `registry.ts` lists the packs
@@ -115,7 +116,7 @@ checks and broken guards cost one); badges; daily mission; spaced-review recall 
 Interview Mode; practice exams (LFCS, CKA, Terraform, AWS style).
 
 ## Current content
-44 DevOps lessons (one per branch) + 3 sample ML Engineer lessons (notebooks, MLflow, DVC; placeholders until the owner's notes): 118 guided/free missions, 35 boss fights, 50 knowledge checks, built
+44 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 118 guided/free missions, 35 boss fights, 50 knowledge checks, built
 from the owner's Obsidian vault (14 chapters: foundations → SRE); 1 capstone project; 4 practice exams.
 
 ## Working rules (the owner's)

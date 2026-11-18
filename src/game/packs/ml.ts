@@ -2,7 +2,7 @@
 import './docker';
 import './git';
 import '../../sim/packs/ml';
-import { generateChurn } from '../../sim/ml/data';
+import { generateChurn, requestJson } from '../../sim/ml/data';
 import { emptyStore, mlState } from '../../sim/ml/tracking';
 import { dirname } from '../../sim/vfs/path';
 import { Vfs } from '../../sim/vfs/vfs';
@@ -20,7 +20,12 @@ registerSeeder('ml', {
     const owner = new Vfs(state.fs, { name: state.user, groups: [state.user] });
     for (const d of spec.datasets ?? []) {
       owner.mkdir(dirname(d.path), { parents: true });
-      owner.writeFile(d.path, generateChurn(d));
+      const csv = generateChurn(d);
+      owner.writeFile(d.path, csv);
+      if (d.json) {
+        owner.mkdir(dirname(d.json), { parents: true });
+        owner.writeFile(d.json, requestJson(csv));
+      }
     }
     const servers = spec.mlflow?.servers ?? [];
     servers.forEach((key, i) => {

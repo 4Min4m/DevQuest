@@ -40,3 +40,28 @@ export const PARAMS_YAML = `train:
   C: 1.0
   max_iter: 200
 `;
+
+/** A drift check, as teams run it on a schedule: KS test per feature, training data vs production. */
+export const DRIFT_PY = `import json
+import sys
+
+import pandas as pd
+from scipy.stats import ks_2samp
+
+reference = pd.read_csv(sys.argv[1]).drop(columns=["customer_id", "churned"])
+current = pd.read_csv(sys.argv[2]).drop(columns=["customer_id", "churned"])
+
+report = {}
+drifted = 0
+total = len(reference.columns)
+for col in reference.columns:
+    stat, p = ks_2samp(reference[col], current[col])
+    status = "DRIFT" if p < 0.05 else "ok"
+    drifted += status == "DRIFT"
+    report[col] = {"ks": stat, "p_value": p, "drift": bool(p < 0.05)}
+    print(f"{col:<16} KS={stat:.3f} p={p:.4f} {status}")
+
+print(f"{drifted} of {total} features drifted")
+json.dump(report, open("drift_report.json", "w"), indent=2)
+sys.exit(1 if drifted else 0)
+`;

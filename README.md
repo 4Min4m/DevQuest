@@ -224,6 +224,14 @@ knowledge checks, plus a capstone project and four practice exams — built from
   with 6 missions, 2 knowledge checks and 2 boss fights (the bad model is live, the new data broke
   training), as placeholders until the owner's notes.
 
+- **Model monitoring (second roadmap, step 14, part 3):** model servers export Prometheus-style
+  `/metrics` from the traffic they really scored (requests, predictions per class, each feature's
+  serving mean next to its training mean, a drift z-score); `python3 drift.py ref.csv cur.csv` runs a
+  real two-sample KS test per feature, writes a JSON report and exits 1 on drift. A sample lesson
+  *Monitoring models and data drift* (find the drifting feature, a drift report, a nightly cron check,
+  and a boss: retrain on recent data, promote, redeploy, prove the drift is gone). The Docker builder's
+  cache now covers the contents of copied directories.
+
 - **Content pipeline (second roadmap, step 15):** `npm run draft:lesson -- note.md --roadmap devops
   --branch <id> --id <lesson-id> [--prereq <id>]` drafts a lesson from vault notes with Claude **at
   authoring time only** (needs `ANTHROPIC_API_KEY` or `ant auth login`; the app itself never calls an
