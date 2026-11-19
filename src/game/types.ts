@@ -286,6 +286,14 @@ export type Check = CheckBase &
      * Every ready endpoint of `service` answers HTTP (`path`) below 400, and at least `min` (default 1) are
      * ready; `chaos`: while the PodChaos of that name is injecting.
      */
+    /**
+     * 100 requests from a ready pod matching `from` (in `fromNamespace`, default the service's) to `service`
+     * through the mesh: for each key of `expect`, the share of answers containing it is that percentage
+     * (± `tolerance`, default 0). `headers` are sent with every request.
+     */
+    | { type: 'meshSplit'; service: string; namespace?: string; from: string; fromNamespace?: string; port?: number; path?: string; headers?: Record<string, string>; expect: Record<string, number>; tolerance?: number }
+    /** Every pod matching `selector` runs the Istio sidecar and is ready (at least one pod). */
+    | { type: 'meshSidecars'; selector: string; namespace?: string }
     | { type: 'kubeAvailability'; service: string; namespace?: string; path?: string; min?: number; chaos?: string }
     /** A request through a Service (as from another pod) succeeds. */
     | {
@@ -414,6 +422,8 @@ export interface InitialStateSpec {
   };
   /** Install Argo CD into the cluster (namespace argocd, Application CRDs). */
   argocd?: boolean;
+  /** Install Istio into the cluster (`true` = the default profile, or a profile name such as `demo`). */
+  istio?: boolean | string;
   /** Install Chaos Mesh into the cluster (namespace chaos-mesh, the PodChaos CRD). */
   chaosMesh?: boolean;
   /** Argo CD Applications to create once it is installed (YAML). */

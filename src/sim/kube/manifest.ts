@@ -1,5 +1,6 @@
 /** Admission: validate manifests (strict fields, required values, types) and apply API-server defaults. */
 import { validatePodChaos } from './chaos';
+import { injectSidecar, MESH_KINDS, MESH_VERSIONS, validateMesh } from './mesh';
 import { allocateClusterIP, allocateNodePort, qosClass, templateHash } from './controllers';
 import { getObj, infoOf, iso, listObjs, newMeta, nextSeq, uid } from './cluster';
 import { parseCron } from './cron';
@@ -37,6 +38,9 @@ export const KINDS: Record<string, string> = {
   AppProject: 'argoproj.io/v1alpha1',
   PodDisruptionBudget: 'policy/v1',
   PodChaos: 'chaos-mesh.org/v1alpha1',
+  VirtualService: 'networking.istio.io/v1',
+  DestinationRule: 'networking.istio.io/v1',
+  PeerAuthentication: 'security.istio.io/v1',
 };
 
 /** Real kinds DevOps Quest doesn't simulate. */
@@ -160,6 +164,9 @@ const SCHEMAS: Record<string, Schema> = {
   Application: { apiVersion: ANY, kind: ANY, metadata: META, spec: ANY, status: ANY, operation: ANY },
   AppProject: { apiVersion: ANY, kind: ANY, metadata: META, spec: ANY, status: ANY },
   PodDisruptionBudget: TOP({ minAvailable: ANY, maxUnavailable: ANY, selector: SELECTOR, unhealthyPodEvictionPolicy: ANY }),
+  VirtualService: { apiVersion: ANY, kind: ANY, metadata: META, spec: ANY },
+  DestinationRule: { apiVersion: ANY, kind: ANY, metadata: META, spec: ANY },
+  PeerAuthentication: { apiVersion: ANY, kind: ANY, metadata: META, spec: ANY },
   PodChaos: TOP({ action: ANY, mode: ANY, value: ANY, selector: ANY, duration: ANY, gracePeriod: ANY, containerNames: ANY, remoteCluster: ANY }),
 };
 
@@ -585,6 +592,11 @@ function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
       out.spec = o.spec ?? {};
       out.status = existing?.status ?? {};
       break;
+    case 'VirtualService':
+    case 'DestinationRule':
+    case 'PeerAuthentication':
+      out.spec = o.spec ?? {};
+      break;
     case 'Application':
     case 'AppProject':
       out.spec = o.spec ?? {};
@@ -624,7 +636,7 @@ function parseManifest(doc: J, source: string): void {
   if (!want) {
     throw new AdmissionError(`error: resource mapping not found for name: "${doc.metadata?.name ?? ''}" namespace: "${doc.metadata?.namespace ?? ''}" from "${source}": no matches for kind "${doc.kind}" in version "${doc.apiVersion}"\nensure CRDs are installed first`);
   }
-  if (doc.apiVersion !== want) {
+  if (doc.apiVersion !== want && !(MESH_VERSIONS[doc.kind] ?? []).includes(doc.apiVersion)) {
     throw new AdmissionError(`error: resource mapping not found for name: "${doc.metadata?.name ?? ''}" namespace: "${doc.metadata?.namespace ?? ''}" from "${source}": no matches for kind "${doc.kind}" in version "${doc.apiVersion}"\nensure CRDs are installed first`);
   }
 }
@@ -661,6 +673,10 @@ export function admit(ks: KubeState, doc: J, now: number, opts: { source: string
     if (!getObj(ks, 'Namespace', undefined, o.metadata.namespace)) {
       throw new AdmissionError(`Error from server (NotFound): error when creating "${opts.source}": namespaces "${o.metadata.namespace}" not found`);
     }
+  }
+  if (MESH_KINDS.includes(kind)) {
+    const bad = validateMesh(o);
+    if (bad.length) throw new AdmissionError(`Error from server: error when creating "${opts.source}": admission webhook "validation.istio.io" denied the request: configuration is invalid: ${bad.join(', ')}`);
   }
   const errs = validate(o);
   if (errs.length) {
@@ -703,6 +719,7 @@ export function admit(ks: KubeState, doc: J, now: number, opts: { source: string
     return { obj: existing, action: 'configured' };
   }
   const created = withDefaults(ks, o, now);
+  if (kind === 'Pod') injectSidecar(ks, created);
   return { obj: created, action: 'created' };
 }
 

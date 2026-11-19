@@ -23,13 +23,13 @@ describe('lesson catalog', () => {
       'observability', 'security', 'incident-response',
       'bash-scripting', 'users-sudo', 'cron-logs',
       'web-servers', 'firewalls', 'dns-servers',
-      'secrets-vault', 'database-ops', 'kafka', 'finops', 'packer', 'chaos',
+      'secrets-vault', 'database-ops', 'kafka', 'finops', 'packer', 'chaos', 'service-mesh',
       // ML Engineer roadmap (sample lesson until the owner's notes arrive)
       'python-basics', 'experiment-tracking', 'data-versioning', 'model-monitoring',
     ]);
     const missions = lessons.flatMap((l) => l.missions);
-    expect(missions.filter((m) => m.type === 'guided' || m.type === 'free')).toHaveLength(150); // 3 chaos + 3 Packer + 4 FinOps + 3 Kafka + 3 PostgreSQL + 3 Vault + 4 ML notebook missions + 9 MLOps (MLflow, DVC) + 9 web servers, firewalls & DNS + 9 Linux scripting, users & cron + 8 Linux + 8 Docker + 7 services/network/performance + 13 Git + 25 Kubernetes + 12 CI/CD + 16 Cloud & IaC + 11 Observability, Security & Incidents
-    expect(missions.filter((m) => m.type === 'boss')).toHaveLength(44);
+    expect(missions.filter((m) => m.type === 'guided' || m.type === 'free')).toHaveLength(154); // 4 mesh + 3 chaos + 3 Packer + 4 FinOps + 3 Kafka + 3 PostgreSQL + 3 Vault + 4 ML notebook missions + 9 MLOps (MLflow, DVC) + 9 web servers, firewalls & DNS + 9 Linux scripting, users & cron + 8 Linux + 8 Docker + 7 services/network/performance + 13 Git + 25 Kubernetes + 12 CI/CD + 16 Cloud & IaC + 11 Observability, Security & Incidents
+    expect(missions.filter((m) => m.type === 'boss')).toHaveLength(45);
     expect(missions.filter((m) => m.type === 'quiz').length).toBeGreaterThanOrEqual(20);
   });
 

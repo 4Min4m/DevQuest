@@ -45,6 +45,9 @@ export const RESOURCES: ResourceInfo[] = [
   { kind: 'ClusterRoleBinding', plural: 'clusterrolebindings', singular: 'clusterrolebinding', short: [], apiVersion: 'rbac.authorization.k8s.io/v1', namespaced: false },
   { kind: 'Application', plural: 'applications', singular: 'application', short: ['app', 'apps'], apiVersion: 'argoproj.io/v1alpha1', namespaced: true, crd: 'applications.argoproj.io' },
   { kind: 'AppProject', plural: 'appprojects', singular: 'appproject', short: ['appproj', 'appprojs'], apiVersion: 'argoproj.io/v1alpha1', namespaced: true, crd: 'appprojects.argoproj.io' },
+  { kind: 'VirtualService', plural: 'virtualservices', singular: 'virtualservice', short: ['vs'], apiVersion: 'networking.istio.io/v1', namespaced: true, crd: 'virtualservices.networking.istio.io' },
+  { kind: 'DestinationRule', plural: 'destinationrules', singular: 'destinationrule', short: ['dr'], apiVersion: 'networking.istio.io/v1', namespaced: true, crd: 'destinationrules.networking.istio.io' },
+  { kind: 'PeerAuthentication', plural: 'peerauthentications', singular: 'peerauthentication', short: ['pa'], apiVersion: 'security.istio.io/v1', namespaced: true, crd: 'peerauthentications.security.istio.io' },
   { kind: 'PodChaos', plural: 'podchaos', singular: 'podchaos', short: [], apiVersion: 'chaos-mesh.org/v1alpha1', namespaced: true, crd: 'podchaos.chaos-mesh.org' },
 ];
 

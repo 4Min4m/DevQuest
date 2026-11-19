@@ -271,6 +271,18 @@ knowledge checks, plus a capstone project and four practice exams — built from
   lesson *Cloud costs (FinOps)* (4 missions, a knowledge check, and a boss: a forgotten load-test
   environment tripled the bill).
 
+- **Service mesh (step 16, part 7):** an Istio-style mesh on the simulated cluster. `istioctl install -y
+  --set profile=demo|default|minimal`, `version`, `proxy-status`, and `analyze` (IST0101 bad host/subset,
+  IST0102 namespace not injected, IST0103 pod missing its proxy, IST0173 subset selects no pods; exit
+  79 on errors). Namespaces labelled `istio-injection=enabled` get an `istio-proxy` sidecar in new pods.
+  The client's sidecar routes by VirtualService (header/URI matches in order, weights, subsets from
+  DestinationRules, default and custom retries, abort/delay faults, timeouts) with Envoy's answers
+  (`no healthy upstream`, `fault filter abort`, `upstream request timeout`); the validation webhook
+  rejects weights that don't add up to 100. PeerAuthentication STRICT resets plaintext clients. New
+  checks `meshSplit` and `meshSidecars`, `istio` initial state, `kubectl rollout restart` with several
+  resources. A new lesson *Service mesh with Istio* (4 missions, a knowledge check, and a boss), placeholder
+  theory until the owner's notes.
+
 - **Chaos engineering (step 16, part 6):** PodDisruptionBudgets (`kubectl create pdb`, `get`/`describe`
   with live status) and `kubectl drain` going through the eviction API: evictions a budget forbids are
   retried every 5s with kubectl's error until `--timeout` (`--disable-eviction` bypasses it). Chaos Mesh

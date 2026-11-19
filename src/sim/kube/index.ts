@@ -9,6 +9,7 @@ import { kubectlDescribe, kubectlGet } from './cli/get';
 import { kubectlApiResources, kubectlClusterInfo, kubectlConfig, kubectlExec, kubectlLogs, kubectlPortForward, kubectlTop, kubectlVersion } from './cli/pods';
 import { kubectlApply, kubectlCreate, kubectlDelete, kubectlEdit, kubectlExpose, kubectlLabel, kubectlRollout, kubectlRun, kubectlScale, kubectlSet } from './cli/workloads';
 import './net';
+import { istioctl } from './istioctl';
 
 export type * from './types';
 export { reconcile, advance } from './controllers';
@@ -167,4 +168,4 @@ function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
       return 1;
 }
 
-export const kubeCommands = [kubectl];
+export const kubeCommands = [kubectl, istioctl];

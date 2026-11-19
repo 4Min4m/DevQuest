@@ -6,6 +6,7 @@
 import type { SimState } from '../state';
 import { argoController } from './argocd';
 import { chaosController, pdbController, underChaos } from './chaos';
+import { injectSidecar } from './mesh';
 import { joinPath, normalize } from '../vfs/path';
 import type { DirNode } from '../vfs/types';
 import { makeDir, Vfs } from '../vfs/vfs';
@@ -97,7 +98,10 @@ export function podFromTemplate(ks: KubeState, now: number, owner: KObj, templat
     { effect: 'NoExecute', key: 'node.kubernetes.io/not-ready', operator: 'Exists', tolerationSeconds: 300 },
     { effect: 'NoExecute', key: 'node.kubernetes.io/unreachable', operator: 'Exists', tolerationSeconds: 300 },
   ];
-  return { apiVersion: 'v1', kind: 'Pod', metadata: meta, spec, status: { phase: 'Pending', qosClass: qosClass(spec) } };
+  const pod: KObj = { apiVersion: 'v1', kind: 'Pod', metadata: meta, spec, status: { phase: 'Pending' } };
+  injectSidecar(ks, pod);
+  pod.status.qosClass = qosClass(pod.spec);
+  return pod;
 }
 
 export function qosClass(spec: J): string {

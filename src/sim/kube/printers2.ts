@@ -4,6 +4,7 @@ import { eventsSection, kv, multiline, podTemplate, rfc1123 } from './printers';
 import { humanDuration } from './quantity';
 import type { J, KObj, KubeState } from './types';
 import { describeCustom, describePdb, pdbColumns } from './chaos';
+import { meshColumns } from './mesh';
 
 type Row = { obj: KObj; cells: string[] };
 
@@ -87,6 +88,10 @@ export function columns2(kind: string, objs: KObj[], now: number, wide: boolean)
       };
     case 'PodDisruptionBudget':
       return pdbColumns(objs, (o) => age(o, now));
+    case 'VirtualService':
+    case 'DestinationRule':
+    case 'PeerAuthentication':
+      return meshColumns(kind, objs, (o) => age(o, now))!;
     case 'Application':
       return { head: ['NAME', 'SYNC STATUS', 'HEALTH STATUS'], rows: objs.map((o) => r(o, [o.status?.sync?.status ?? '', o.status?.health?.status ?? ''])) };
     case 'ServiceAccount':
@@ -126,6 +131,9 @@ export function describe2(ks: KubeState, o: KObj, now: number): string {
     case 'PodDisruptionBudget':
       return describePdb(o, sel(o.spec.selector), eventsSection(ks, o, now));
     case 'PodChaos':
+    case 'VirtualService':
+    case 'DestinationRule':
+    case 'PeerAuthentication':
       return describeCustom(o, eventsSection(ks, o, now));
     case 'PersistentVolumeClaim': {
       const users = listObjs(ks, 'Pod', m.namespace).filter((p) => (p.spec.volumes ?? []).some((v: J) => v.persistentVolumeClaim?.claimName === m.name)).map((p) => p.metadata.name);

@@ -34,7 +34,7 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
      `appStart` in `systemd/hooks.ts`; machines reach neighbours through `worldOf(m)` (hidden link).
    - `docker/` engine, catalog (offline images), Dockerfile builder, compose · `git/` real SHA-1 objects,
      porcelain · `kube/` time-stepped cluster (controllers, storage, HPA, ingress, netpol, RBAC, Argo CD
-     controller; `chaos.ts` = PodDisruptionBudgets + Chaos Mesh PodChaos) · `helm/` · `forge/` + `ci/` GitHub Actions & GitLab CI on runner machines, registry,
+     controller; `chaos.ts` = PodDisruptionBudgets + Chaos Mesh PodChaos; `mesh.ts` + `istioctl.ts` = Istio sidecars, routing, mTLS) · `helm/` · `forge/` + `ci/` GitHub Actions & GitLab CI on runner machines, registry,
      gh/glab/npm · `argocd/`.
    - `machines/` other servers (`state.machines`), `apt` package catalog, `ssh` · `ansible/` (inventory,
      Jinja subset, modules, playbook runner) · `aws/` mock account (`api.ts` is the single API used by
@@ -61,7 +61,7 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
    - **Views:** `views.ts` (registry + plain view models); each simulator has a `view.ts` builder
      (docker, kube, aws topologies; obs PromQL chart) registered by its pack; `src/ui/views/` only draws.
    - **Packs:** `src/sim/core.ts` is the always-loaded core (`createShell`); `registry.ts` lists the packs
-     (`git`, `docker`, `kube` = kubectl/Helm/Argo CD/CI, `cloud` = AWS/Terraform/Ansible/Packer, `ops` =
+     (`git`, `docker`, `kube` = kubectl/istioctl/Helm/Argo CD/CI, `cloud` = AWS/Terraform/Ansible/Packer, `ops` =
      observability/security, `ml` = python3 training/MLflow/DVC, `platform` = Vault, PostgreSQL, Kafka and later platform tools), what they require and their command names; `packs/*.ts` register them.
      `src/sim/index.ts` = core + every pack (tests and tools). App code imports `core`, never `index`.
 2. `src/game/` — mission engine: `packs.ts` (loads packs on demand; `packsForMission` derives them from
@@ -126,7 +126,7 @@ checks and broken guards cost one); badges; daily mission; spaced-review recall 
 Interview Mode; practice exams (LFCS, CKA, Terraform, AWS style).
 
 ## Current content
-50 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 118 guided/free missions, 35 boss fights, 50 knowledge checks, built
+51 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 118 guided/free missions, 35 boss fights, 50 knowledge checks, built
 from the owner's Obsidian vault (14 chapters: foundations → SRE); 1 capstone project; 4 practice exams.
 
 ## Working rules (the owner's)

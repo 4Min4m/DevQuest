@@ -1,0 +1,854 @@
+id: service-mesh
+title: Service mesh with Istio
+branch: service-mesh
+prerequisites: [k8s-ingress-netpol]
+sources:
+  - 06-Kubernetes/09-Service-Mesh
+theory: |
+  Placeholder theory until the owner's notes for this chapter are in.
+
+  A **service mesh** moves networking concerns — traffic splitting, retries, timeouts, mutual TLS,
+  telemetry — out of application code into a proxy next to every pod. **Istio** injects an **Envoy
+  sidecar** (`istio-proxy`) into each pod; **istiod** (the control plane) programs all the sidecars.
+
+  - `istioctl install -y --set profile=demo` installs istiod (+ gateways). Label a namespace with
+    `istio-injection=enabled`: **new** pods get the sidecar (READY `2/2`). Existing pods need a restart
+    (`kubectl rollout restart`). `istioctl analyze` reports what is wrong; `istioctl proxy-status` lists
+    the proxies.
+  - Routing happens in the **client's** sidecar. A **DestinationRule** names **subsets** of a service by
+    pod labels; a **VirtualService** decides where requests go:
+
+  ```yaml
+  apiVersion: networking.istio.io/v1
+  kind: VirtualService
+  metadata:
+    name: reviews
+  spec:
+    hosts: [reviews]
+    http:
+    - match:                       # routes are tried in order
+      - headers:
+          end-user: { exact: tester }
+      route:
+      - destination: { host: reviews, subset: v2 }
+    - route:                       # everyone else: a weighted canary
+      - destination: { host: reviews, subset: v1 }
+        weight: 90
+      - destination: { host: reviews, subset: v2 }
+        weight: 10
+  ```
+
+  - A route to a subset no DestinationRule defines (or that selects no pods) answers
+    `503 no healthy upstream`. Weights must add up to 100.
+  - Envoy retries failed connections (twice by default; `retries:` changes it), and `fault:` injects
+    aborts or delays to test resilience; `timeout:` bounds a route.
+  - **mTLS**: sidecars encrypt pod-to-pod traffic automatically. A **PeerAuthentication** with
+    `mode: STRICT` makes the workloads *refuse* plaintext — clients without a sidecar get
+    `Connection reset by peer`. `PERMISSIVE` (the default) accepts both.
+missions:
+  - id: mesh-inject
+    title: Join the mesh
+    type: guided
+    prompt: |
+      Istio is installed, but nothing in namespace `shop` is part of the mesh yet: the `reviews` pods
+      (v1 and v2) and the `sleep` client run without sidecars.
+
+      **Put every workload in `shop` into the mesh** (each pod running the Istio sidecar).
+    initialState:
+      istio: true
+      kubeImages:
+        ghcr.io/acme/reviews:1.0:
+          listen: [9080]
+          logs: ["reviews 1.0 listening on :9080"]
+          http: { "/": { body: "reviews v1\n" } }
+        ghcr.io/acme/reviews:2.0:
+          listen: [9080]
+          logs: ["reviews 2.0 listening on :9080"]
+          http: { "/": { body: "reviews v2 ★★★★★\n" } }
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: shop
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: reviews-v1
+          namespace: shop
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: reviews, version: v1 }
+          template:
+            metadata:
+              labels: { app: reviews, version: v1 }
+            spec:
+              containers:
+              - name: reviews
+                image: ghcr.io/acme/reviews:1.0
+                ports:
+                - containerPort: 9080
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: reviews-v2
+          namespace: shop
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: reviews, version: v2 }
+          template:
+            metadata:
+              labels: { app: reviews, version: v2 }
+            spec:
+              containers:
+              - name: reviews
+                image: ghcr.io/acme/reviews:2.0
+                ports:
+                - containerPort: 9080
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: reviews
+          namespace: shop
+        spec:
+          selector: { app: reviews }
+          ports:
+          - name: http
+            port: 9080
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: sleep
+          namespace: shop
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: sleep }
+          template:
+            metadata:
+              labels: { app: sleep }
+            spec:
+              containers:
+              - name: sleep
+                image: curlimages/curl
+                command: ["sleep", "infinity"]
+    hints:
+      - text: "`istioctl analyze -n shop` tells you what's missing."
+        cost: 5
+      - text: "Label the namespace (`kubectl label namespace shop istio-injection=enabled`), then restart the Deployments so new pods get injected."
+        cost: 10
+    validator:
+      checks:
+        - type: meshSidecars
+          selector: app=reviews
+          namespace: shop
+          message: The reviews pods don't run the sidecar yet.
+        - type: meshSidecars
+          selector: app=sleep
+          namespace: shop
+          message: The sleep pod doesn't run the sidecar yet.
+    xp: 50
+    par: 5
+    solution:
+      - istioctl analyze -n shop
+      - kubectl label namespace shop istio-injection=enabled
+      - kubectl rollout restart -n shop deploy/reviews-v1 deploy/reviews-v2 deploy/sleep
+      - kubectl rollout status -n shop deploy/sleep
+      - kubectl get pods -n shop
+    explain: |
+      Injection is done by a mutating webhook when a pod is *created*, so labelling the namespace alone
+      changes nothing for running pods. After the restart every pod shows `2/2`: the app plus
+      `istio-proxy`.
+
+  - id: mesh-canary
+    title: A 90/10 canary
+    type: guided
+    prompt: |
+      `reviews` v2 is ready for a canary. Right now the Service spreads requests evenly over v1 and v2.
+
+      **Send 90% of the traffic to v1 and 10% to v2** with a DestinationRule (subsets `v1` and `v2`, by
+      the `version` label) and a VirtualService named `reviews`.
+    initialState:
+      istio: true
+      cwd: /home/student
+      kubeImages:
+        ghcr.io/acme/reviews:1.0:
+          listen: [9080]
+          logs: ["reviews 1.0 listening on :9080"]
+          http: { "/": { body: "reviews v1\n" } }
+        ghcr.io/acme/reviews:2.0:
+          listen: [9080]
+          logs: ["reviews 2.0 listening on :9080"]
+          http: { "/": { body: "reviews v2 ★★★★★\n" } }
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: shop
+          labels:
+            istio-injection: enabled
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: reviews-v1
+          namespace: shop
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: reviews, version: v1 }
+          template:
+            metadata:
+              labels: { app: reviews, version: v1 }
+            spec:
+              containers:
+              - name: reviews
+                image: ghcr.io/acme/reviews:1.0
+                ports:
+                - containerPort: 9080
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: reviews-v2
+          namespace: shop
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: reviews, version: v2 }
+          template:
+            metadata:
+              labels: { app: reviews, version: v2 }
+            spec:
+              containers:
+              - name: reviews
+                image: ghcr.io/acme/reviews:2.0
+                ports:
+                - containerPort: 9080
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: reviews
+          namespace: shop
+        spec:
+          selector: { app: reviews }
+          ports:
+          - name: http
+            port: 9080
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: sleep
+          namespace: shop
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: sleep }
+          template:
+            metadata:
+              labels: { app: sleep }
+            spec:
+              containers:
+              - name: sleep
+                image: curlimages/curl
+                command: ["sleep", "infinity"]
+    hints:
+      - text: "The DestinationRule's subsets: `- name: v1` with `labels: { version: v1 }`, and the same for v2."
+        cost: 5
+      - text: "The VirtualService has one http route with two destinations: `{ host: reviews, subset: v1 }` weight 90 and subset v2 weight 10."
+        cost: 10
+    validator:
+      checks:
+        - type: meshSplit
+          service: reviews
+          namespace: shop
+          from: app=sleep
+          expect: { "reviews v1": 90, "reviews v2": 10 }
+          message: Traffic from sleep isn't split 90/10 yet.
+    xp: 60
+    par: 5
+    solution:
+      - kubectl exec -n shop deploy/sleep -- sh -c 'for i in $(seq 10); do curl -s http://reviews:9080/; done'
+      - |
+        cat > dr.yaml <<'EOF'
+        apiVersion: networking.istio.io/v1
+        kind: DestinationRule
+        metadata:
+          name: reviews
+          namespace: shop
+        spec:
+          host: reviews
+          subsets:
+          - name: v1
+            labels: { version: v1 }
+          - name: v2
+            labels: { version: "v2" }
+        EOF
+      - |
+        cat > vs.yaml <<'EOF'
+        apiVersion: networking.istio.io/v1
+        kind: VirtualService
+        metadata:
+          name: reviews
+          namespace: shop
+        spec:
+          hosts: [reviews]
+          http:
+          - route:
+            - destination: { host: reviews, subset: v1 }
+              weight: 90
+            - destination: { host: reviews, subset: v2 }
+              weight: 10
+        EOF
+      - kubectl apply -f dr.yaml -f vs.yaml
+      - kubectl exec -n shop deploy/sleep -- sh -c 'for i in $(seq 10); do curl -s http://reviews:9080/; done'
+    explain: |
+      The client's sidecar picks a subset by weight for each request; Kubernetes Services alone can
+      only split by replica count. To move the canary forward you change two numbers — no scaling.
+
+  - id: mesh-header
+    title: Testers see v2
+    type: guided
+    prompt: |
+      Product wants the testers to see v2 all the time, while every customer stays on v1. The test
+      client sends the header `end-user: tester`.
+
+      **Route requests with `end-user: tester` to subset v2 and everything else to v1** (edit the
+      VirtualService `reviews` in `~/vs.yaml`).
+    initialState:
+      istio: true
+      cwd: /home/student
+      kubeImages:
+        ghcr.io/acme/reviews:1.0:
+          listen: [9080]
+          logs: ["reviews 1.0 listening on :9080"]
+          http: { "/": { body: "reviews v1\n" } }
+        ghcr.io/acme/reviews:2.0:
+          listen: [9080]
+          logs: ["reviews 2.0 listening on :9080"]
+          http: { "/": { body: "reviews v2 ★★★★★\n" } }
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: shop
+          labels:
+            istio-injection: enabled
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: reviews-v1
+          namespace: shop
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: reviews, version: v1 }
+          template:
+            metadata:
+              labels: { app: reviews, version: v1 }
+            spec:
+              containers:
+              - name: reviews
+                image: ghcr.io/acme/reviews:1.0
+                ports:
+                - containerPort: 9080
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: reviews-v2
+          namespace: shop
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: reviews, version: v2 }
+          template:
+            metadata:
+              labels: { app: reviews, version: v2 }
+            spec:
+              containers:
+              - name: reviews
+                image: ghcr.io/acme/reviews:2.0
+                ports:
+                - containerPort: 9080
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: reviews
+          namespace: shop
+        spec:
+          selector: { app: reviews }
+          ports:
+          - name: http
+            port: 9080
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: sleep
+          namespace: shop
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: sleep }
+          template:
+            metadata:
+              labels: { app: sleep }
+            spec:
+              containers:
+              - name: sleep
+                image: curlimages/curl
+                command: ["sleep", "infinity"]
+        ---
+        apiVersion: networking.istio.io/v1
+        kind: DestinationRule
+        metadata:
+          name: reviews
+          namespace: shop
+        spec:
+          host: reviews
+          subsets:
+          - name: v1
+            labels: { version: v1 }
+          - name: v2
+            labels: { version: "v2" }
+        ---
+        apiVersion: networking.istio.io/v1
+        kind: VirtualService
+        metadata:
+          name: reviews
+          namespace: shop
+        spec:
+          hosts: [reviews]
+          http:
+          - route:
+            - destination: { host: reviews, subset: v1 }
+      files:
+        /home/student/vs.yaml: |
+          apiVersion: networking.istio.io/v1
+          kind: VirtualService
+          metadata:
+            name: reviews
+            namespace: shop
+          spec:
+            hosts: [reviews]
+            http:
+            - route:
+              - destination: { host: reviews, subset: v1 }
+    hints:
+      - text: "Add a first route with `match: [{ headers: { end-user: { exact: tester } } }]` that goes to subset v2. Routes are tried in order."
+        cost: 10
+    validator:
+      checks:
+        - type: meshSplit
+          service: reviews
+          namespace: shop
+          from: app=sleep
+          headers: { end-user: tester }
+          expect: { "reviews v2": 100 }
+          message: Requests with end-user tester don't all reach v2.
+        - type: meshSplit
+          service: reviews
+          namespace: shop
+          from: app=sleep
+          expect: { "reviews v1": 100 }
+          message: Customers (no header) must all stay on v1.
+    xp: 60
+    par: 4
+    solution:
+      - |
+        cat > vs.yaml <<'EOF'
+        apiVersion: networking.istio.io/v1
+        kind: VirtualService
+        metadata:
+          name: reviews
+          namespace: shop
+        spec:
+          hosts: [reviews]
+          http:
+          - match:
+            - headers:
+                end-user: { exact: tester }
+            route:
+            - destination: { host: reviews, subset: v2 }
+          - route:
+            - destination: { host: reviews, subset: v1 }
+        EOF
+      - kubectl apply -f vs.yaml
+      - |
+        kubectl exec -n shop deploy/sleep -- sh -c 'for i in $(seq 5); do curl -s -H "end-user: tester" http://reviews:9080/; done'
+      - kubectl exec -n shop deploy/sleep -- sh -c 'for i in $(seq 10); do curl -s http://reviews:9080/; done'
+    explain: |
+      The match route must come first: Envoy uses the first route that matches, and a route without
+      `match` matches everything. Header routing is how teams dark-launch features to internal users.
+
+  - id: mesh-mtls
+    title: Strict mutual TLS
+    type: guided
+    prompt: |
+      Security wants all traffic to `shop` encrypted and authenticated. A forgotten client in namespace
+      `legacy` (no sidecar) still calls `reviews` in plaintext.
+
+      **Make every workload in `shop` refuse plaintext**, so the legacy client is rejected while the
+      meshed `sleep` client keeps working.
+    initialState:
+      istio: true
+      cwd: /home/student
+      kubeImages:
+        ghcr.io/acme/reviews:1.0:
+          listen: [9080]
+          logs: ["reviews 1.0 listening on :9080"]
+          http: { "/": { body: "reviews v1\n" } }
+        ghcr.io/acme/reviews:2.0:
+          listen: [9080]
+          logs: ["reviews 2.0 listening on :9080"]
+          http: { "/": { body: "reviews v2 ★★★★★\n" } }
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: shop
+          labels:
+            istio-injection: enabled
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: reviews-v1
+          namespace: shop
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: reviews, version: v1 }
+          template:
+            metadata:
+              labels: { app: reviews, version: v1 }
+            spec:
+              containers:
+              - name: reviews
+                image: ghcr.io/acme/reviews:1.0
+                ports:
+                - containerPort: 9080
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: reviews-v2
+          namespace: shop
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: reviews, version: v2 }
+          template:
+            metadata:
+              labels: { app: reviews, version: v2 }
+            spec:
+              containers:
+              - name: reviews
+                image: ghcr.io/acme/reviews:2.0
+                ports:
+                - containerPort: 9080
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: reviews
+          namespace: shop
+        spec:
+          selector: { app: reviews }
+          ports:
+          - name: http
+            port: 9080
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: sleep
+          namespace: shop
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: sleep }
+          template:
+            metadata:
+              labels: { app: sleep }
+            spec:
+              containers:
+              - name: sleep
+                image: curlimages/curl
+                command: ["sleep", "infinity"]
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: legacy
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: legacy
+          namespace: legacy
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: legacy }
+          template:
+            metadata:
+              labels: { app: legacy }
+            spec:
+              containers:
+              - name: legacy
+                image: curlimages/curl
+                command: ["sleep", "infinity"]
+    hints:
+      - text: "A PeerAuthentication in namespace shop with `mtls: { mode: STRICT }` (no selector: the whole namespace)."
+        cost: 10
+    validator:
+      checks:
+        - type: kubeHttp
+          service: reviews
+          namespace: shop
+          fromSelector: app=legacy
+          fromNamespace: legacy
+          blocked: true
+          message: The legacy (plaintext) client can still reach reviews.
+        - type: kubeHttp
+          service: reviews
+          namespace: shop
+          fromSelector: app=sleep
+          message: The meshed sleep client must still reach reviews.
+    xp: 60
+    par: 4
+    solution:
+      - kubectl exec -n legacy deploy/legacy -- curl -s http://reviews.shop:9080/
+      - |
+        cat > strict.yaml <<'EOF'
+        apiVersion: security.istio.io/v1
+        kind: PeerAuthentication
+        metadata:
+          name: default
+          namespace: shop
+        spec:
+          mtls:
+            mode: STRICT
+        EOF
+      - kubectl apply -f strict.yaml
+      - kubectl exec -n legacy deploy/legacy -- curl -sS http://reviews.shop:9080/ || true
+    explain: |
+      With STRICT the sidecars only accept mTLS connections, so the legacy client's plaintext request is
+      reset. The fix for legacy is to join the mesh (label its namespace and restart), not to weaken the
+      policy. Roll out STRICT namespace by namespace, after PERMISSIVE showed all clients use mTLS.
+
+  - id: mesh-check
+    title: "Knowledge check: service mesh"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: You labelled a namespace with istio-injection=enabled, but its pods still show 1/1. Why?
+        options:
+          - Istio only injects into the default namespace
+          - Injection happens when pods are created; the running pods need a restart
+          - The label must be on every Deployment
+          - Istio needs a reboot of the nodes
+        answer: 1
+      - kind: single
+        prompt: Where are VirtualService routing rules applied?
+        options:
+          - In kube-proxy on every node
+          - In the client's sidecar (Envoy)
+          - In the destination pod's application
+          - In the Kubernetes API server
+        answer: 1
+      - kind: single
+        prompt: Every request through a new VirtualService answers "503 no healthy upstream". What is the likely cause?
+        options:
+          - The weights add up to 100
+          - The route names a subset that no DestinationRule defines, or whose labels match no pod
+          - mTLS is PERMISSIVE
+          - The client has a sidecar
+        answer: 1
+      - kind: multi
+        prompt: Which can a mesh add without changing application code?
+        options:
+          - Retries and timeouts
+          - Weighted traffic splitting
+          - Mutual TLS between workloads
+          - Fixing a bug in the application logic
+        answers: [0, 1, 2]
+
+  - id: boss-mesh
+    title: "Boss: the canary that broke checkout"
+    type: boss
+    prompt: |
+      🚨 Ten minutes after a colleague started the reviews v2 canary, nearly every request to `reviews`
+      from inside the mesh fails. The intent was simple: **90% to v1, 10% to v2**.
+
+      **Make the canary work as intended** for clients in the mesh (such as `sleep` in `shop`).
+    initialState:
+      istio: true
+      cwd: /home/student
+      kubeImages:
+        ghcr.io/acme/reviews:1.0:
+          listen: [9080]
+          logs: ["reviews 1.0 listening on :9080"]
+          http: { "/": { body: "reviews v1\n" } }
+        ghcr.io/acme/reviews:2.0:
+          listen: [9080]
+          logs: ["reviews 2.0 listening on :9080"]
+          http: { "/": { body: "reviews v2 ★★★★★\n" } }
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: shop
+          labels:
+            istio-injection: enabled
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: reviews-v1
+          namespace: shop
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: reviews, version: v1 }
+          template:
+            metadata:
+              labels: { app: reviews, version: v1 }
+            spec:
+              containers:
+              - name: reviews
+                image: ghcr.io/acme/reviews:1.0
+                ports:
+                - containerPort: 9080
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: reviews-v2
+          namespace: shop
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: reviews, version: v2.0 }
+          template:
+            metadata:
+              labels: { app: reviews, version: v2.0 }
+            spec:
+              containers:
+              - name: reviews
+                image: ghcr.io/acme/reviews:2.0
+                ports:
+                - containerPort: 9080
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: reviews
+          namespace: shop
+        spec:
+          selector: { app: reviews }
+          ports:
+          - name: http
+            port: 9080
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: sleep
+          namespace: shop
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: sleep }
+          template:
+            metadata:
+              labels: { app: sleep }
+            spec:
+              containers:
+              - name: sleep
+                image: curlimages/curl
+                command: ["sleep", "infinity"]
+        ---
+        apiVersion: networking.istio.io/v1
+        kind: DestinationRule
+        metadata:
+          name: reviews
+          namespace: shop
+        spec:
+          host: reviews
+          subsets:
+          - name: v1
+            labels: { version: v1 }
+          - name: v2
+            labels: { version: "v2" }
+        ---
+        apiVersion: networking.istio.io/v1
+        kind: VirtualService
+        metadata:
+          name: reviews
+          namespace: shop
+        spec:
+          hosts: [reviews]
+          http:
+          - route:
+            - destination: { host: reviews, subset: stable }
+              weight: 90
+            - destination: { host: reviews, subset: v2 }
+              weight: 10
+    hints: []
+    validator:
+      checks:
+        - type: meshSplit
+          service: reviews
+          namespace: shop
+          from: app=sleep
+          expect: { "reviews v1": 90, "reviews v2": 10 }
+          message: Traffic from sleep isn't a working 90/10 split yet.
+      guards:
+        - type: kubePods
+          selector: app=reviews
+          namespace: shop
+          ready: 2
+          message: Both reviews versions must keep running. Reset the mission.
+    xp: 180
+    par: 7
+    solution:
+      - kubectl exec -n shop deploy/sleep -- sh -c 'for i in $(seq 10); do curl -s http://reviews:9080/; done'
+      - istioctl analyze -n shop || true
+      - kubectl get pods -n shop --show-labels
+      - kubectl get dr reviews -n shop -o yaml
+      - |
+        cat > dr.yaml <<'EOF'
+        apiVersion: networking.istio.io/v1
+        kind: DestinationRule
+        metadata:
+          name: reviews
+          namespace: shop
+        spec:
+          host: reviews
+          subsets:
+          - name: stable
+            labels: { version: v1 }
+          - name: v2
+            labels: { version: "v2.0" }
+        EOF
+      - kubectl apply -f dr.yaml
+      - kubectl exec -n shop deploy/sleep -- sh -c 'for i in $(seq 10); do curl -s http://reviews:9080/; done'
+    explain: |
+      Two mistakes: the VirtualService sends 90% to a subset `stable` that the DestinationRule never
+      defined, and the DestinationRule's `v2` subset selects `version: v2` while the pods are labelled
+      `version: v2.0` — so both routes had no endpoints. `istioctl analyze` reports both (IST0101 and
+      IST0173). Fixing the DestinationRule (or the VirtualService) makes names and labels line up.

@@ -287,7 +287,7 @@ export function describeCustom(o: KObj, events: string): string {
     }
   };
   let out = `${pad('Name', 14)}${m.name}\n${pad('Namespace', 14)}${m.namespace}\n${pad('Labels', 14)}${Object.entries(m.labels ?? {}).map(([k, v]) => `${k}=${v}`).join('\n              ') || '<none>'}\n${pad('Annotations', 14)}<none>\n${pad('API Version', 14)}${o.apiVersion}\n${pad('Kind', 14)}${o.kind}\n`;
-  walk({ spec: o.spec, status: o.status }, 0);
+  walk(Object.fromEntries(Object.entries({ spec: o.spec, status: o.status }).filter(([, v]) => v !== undefined && !(typeof v === 'object' && v && !Object.keys(v).length))), 0);
   out += lines.join('\n') + '\n';
   return out + events;
 }

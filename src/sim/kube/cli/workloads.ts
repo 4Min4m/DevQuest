@@ -740,6 +740,14 @@ export function kubectlRollout(k: KCtx, argv: string[]): number {
   const [sub, ...rest] = argv;
   const f = parseFlags(`rollout ${sub}`, rest, { bool: ['w', 'watch'], value: ['to-revision', 'revision', 'timeout'], alias: { w: 'watch' } });
   const ns = namespaceOf(k, f);
+  const all = targets(f.args).flatMap((x) => x.names.map((n) => `${x.res.plural}/${n}`));
+  if (all.length > 1) {
+    // Several resources: one rollout command each, like kubectl.
+    const flags = rest.filter((a) => !f.args.includes(a));
+    let code = 0;
+    for (const one of all) code = kubectlRollout(k, [sub, one, ...flags]) || code;
+    return code;
+  }
   const t = targets(f.args)[0];
   if (!t?.names.length) throw new KubectlError(`error: required resource not specified\nSee 'kubectl rollout ${sub} -h' for help and examples`);
   if (t.res.kind !== 'Deployment' && t.res.kind !== 'DaemonSet' && t.res.kind !== 'StatefulSet') throw new KubectlError(`error: no rollout${sub === 'history' ? ' history' : ''} support for ${t.res.kind.toLowerCase()}s`);

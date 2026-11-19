@@ -11,6 +11,7 @@ import { containerPort, isPodReady, podHttp, reconcile } from './controllers';
 import { isNginxClass } from './extra';
 import { connectionAllowed, dnsAllowed, Source } from './netpol';
 import type { J, KObj, KubeState } from './types';
+import { hasSidecar, istioInstalled, meshRequest, meshSeq, mtlsRejects, RESET } from './mesh';
 
 let rr = 0;
 
@@ -22,7 +23,11 @@ function answer(r: ReturnType<typeof podHttp>): HttpResult {
 const timedOut = (host: string, port: number): HttpResult => ({ kind: 'error', code: 28, message: `Failed to connect to ${host} port ${port} after 130000 ms: Connection timed out` });
 
 /** Route through a Service to one of its ready endpoints (round robin, like kube-proxy). */
-export function viaService(ks: KubeState, svc: KObj, port: number, path: string, now: number, silent: boolean, src: Source = { ip: '10.244.0.1' }): HttpResult {
+export function viaService(ks: KubeState, svc: KObj, port: number, path: string, now: number, silent: boolean, src: Source = { ip: '10.244.0.1' }, headers: Record<string, string> = {}, seq?: number): HttpResult {
+  // A client with a sidecar: its Envoy routes the request (VirtualServices, subsets, retries, mTLS).
+  if ('pod' in src && hasSidecar(src.pod) && istioInstalled(ks) && (svc.spec.ports ?? []).some((p: J) => p.port === port)) {
+    return meshRequest(ks, svc, port, path, now, src, { headers, seq: seq ?? (silent ? 0 : meshSeq(ks)), silent });
+  }
   const sp = (svc.spec.ports ?? []).find((p: { port: number; nodePort?: number }) => p.port === port || p.nodePort === port);
   const host = svc.metadata.name;
   if (!sp) return timedOut(host, port);
@@ -30,6 +35,7 @@ export function viaService(ks: KubeState, svc: KObj, port: number, path: string,
   if (!pod) return { kind: 'error', code: 7, message: `Failed to connect to ${host} port ${port} after 1 ms: Couldn't connect to server` };
   const target = containerPort(pod, sp.targetPort ?? sp.port) ?? port;
   if (!connectionAllowed(ks, src, pod, target)) return timedOut(host, port);
+  if (mtlsRejects(ks, src, pod)) return RESET;
   return answer(podHttp(ks, pod, target, path, now, { log: silent ? undefined : 'pod' in src ? src.pod.status?.podIP : src.ip }));
 }
 
@@ -174,6 +180,7 @@ function viaIngress(ks: KubeState, req: Request, now: number, silent: boolean): 
   if (!pod) return nginxPage(503, 'Service Temporarily Unavailable');
   const target = containerPort(pod, sp.targetPort ?? sp.port) ?? sp.port;
   if (!connectionAllowed(ks, { pod: ctrl }, pod, target)) return nginxPage(504, 'Gateway Time-out');
+  if (mtlsRejects(ks, { pod: ctrl }, pod)) return nginxPage(502, 'Bad Gateway');
   const r = podHttp(ks, pod, target, route.upstreamPath, now, { log: silent ? undefined : ctrl.status?.podIP });
   if (r.error) return nginxPage(502, 'Bad Gateway');
   return answer(r);
@@ -228,10 +235,11 @@ registerHttpProvider((state, req, opts) => {
   const isIp = /^\d+\.\d+\.\d+\.\d+$/.test(req.host);
   if (!isIp && !LOCAL_HOSTS.has(req.host) && self && !dnsAllowed(ks, self)) return { kind: 'error', code: 6, message: `Could not resolve host: ${req.host}` };
   const svc = lookupService(ks, req.host, pod.namespace) ?? listObjs(ks, 'Service').find((s) => s.spec.clusterIP === req.host);
-  if (svc) return viaService(ks, svc, req.port, req.path, host.clock, !!opts.silent, src);
+  if (svc) return viaService(ks, svc, req.port, req.path, host.clock, !!opts.silent, src, req.headers ?? {});
   const target = listObjs(ks, 'Pod').find((p) => p.status?.podIP === req.host);
   if (target) {
     if (!connectionAllowed(ks, src, target, req.port)) return timedOut(req.host, req.port);
+    if (mtlsRejects(ks, src, target)) return RESET;
     return answer(podHttp(ks, target, req.port, req.path, host.clock, { log: opts.silent ? undefined : self?.status?.podIP ?? '10.244.0.1' }));
   }
   if (LOCAL_HOSTS.has(req.host)) {

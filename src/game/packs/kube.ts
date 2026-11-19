@@ -4,6 +4,7 @@ import '../../sim/packs/kube';
 import { parseAllDocuments } from 'yaml';
 import { installArgo } from '../../sim/kube/argocd';
 import { installChaosMesh } from '../../sim/kube/chaos';
+import { installIstio } from '../../sim/kube/mesh';
 import { clusterOf, putObj } from '../../sim/kube/cluster';
 import { reconcile } from '../../sim/kube/controllers';
 import { admit } from '../../sim/kube/manifest';
@@ -25,11 +26,12 @@ registerSeeder('kube', {
   keys: SEED_KEYS.kube,
   before(state, spec) {
     if (spec.projects) state.projects = { ...(state.projects ?? {}), ...spec.projects };
-    if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd || spec.chaosMesh) {
+    if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd || spec.chaosMesh || spec.istio) {
       const ks = clusterOf(state);
       Object.assign(ks.images, spec.kubeImages ?? {});
       if (spec.argocd) installArgo(ks, state.clock);
       if (spec.chaosMesh) installChaosMesh(ks, state.clock);
+      if (spec.istio) installIstio(ks, state.clock, typeof spec.istio === 'string' ? spec.istio : 'default');
       if (spec.kubeLoad) ks.load = { ...(ks.load ?? {}), ...spec.kubeLoad };
       reconcile(state);
       for (const doc of parseAllDocuments(spec.kubeManifests ?? '').map((d) => d.toJS()).filter(Boolean)) {
@@ -49,7 +51,7 @@ registerSeeder('kube', {
         reconcile(state);
       }
       // Without setup commands the cluster still runs for `setupAge` before the learner arrives.
-      if ((spec.kubeManifests || spec.argocd || spec.chaosMesh) && !spec.setup?.length) {
+      if ((spec.kubeManifests || spec.argocd || spec.chaosMesh || spec.istio) && !spec.setup?.length) {
         state.clock += (spec.setupAge ?? 300) * 1000;
         reconcile(state);
       }

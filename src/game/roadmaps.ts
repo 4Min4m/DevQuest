@@ -78,6 +78,7 @@ const DEVOPS: Roadmap = {
     { id: 'k8s-scheduling', title: 'Scheduling & Autoscaling', icon: '📈', track: 'kubernetes' },
     { id: 'k8s-traffic', title: 'Ingress & Network Policies', icon: '🚦', track: 'kubernetes' },
     { id: 'k8s-rbac-helm', title: 'RBAC & Helm', icon: '⎈', track: 'kubernetes' },
+    { id: 'service-mesh', title: 'Service Mesh (Istio)', icon: '🕸️', track: 'kubernetes' },
     { id: 'cicd', title: 'CI with GitHub Actions', icon: '🚀', track: 'delivery' },
     { id: 'cicd-gitlab', title: 'Pipeline Design & GitLab CI', icon: '🦊', track: 'delivery' },
     { id: 'deploy-strategies', title: 'Deployment Strategies', icon: '🐤', track: 'delivery' },
