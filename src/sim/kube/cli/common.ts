@@ -1,3 +1,4 @@
+import { syncKinds } from '../extensions';
 import type { CommandContext } from '../../shell/types';
 import { getObj, infoOf, listObjs, resourceFor, ResourceInfo } from '../cluster';
 import { reconcile } from '../controllers';
@@ -97,6 +98,7 @@ let installedCrds: string[] = [];
 
 export function kctx(ctx: CommandContext, id: Identity = ADMIN): KCtx {
   const ks = reconcile(ctx.state);
+  syncKinds(ks);
   installedCrds = ks.crds ?? [];
   return { ctx, ks, now: ctx.state.clock, out: ctx.out, err: ctx.err, note: ctx.note, id };
 }

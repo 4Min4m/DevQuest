@@ -7,6 +7,7 @@ import type { SimState } from '../state';
 import { argoController } from './argocd';
 import { chaosController, pdbController, underChaos } from './chaos';
 import { injectSidecar } from './mesh';
+import { runExtensions } from './extensions';
 import { joinPath, normalize } from '../vfs/path';
 import type { DirNode } from '../vfs/types';
 import { makeDir, Vfs } from '../vfs/vfs';
@@ -1186,6 +1187,7 @@ function garbageCollect(ks: KubeState, now: number): void {
       if (!owner || owner.kind === 'Node') continue;
       if (!alive.has(owner.uid)) {
         if (kind === 'Pod') deletePod(ks, now, o);
+        else if (o.metadata.finalizers?.length) o.metadata.deletionTimestamp ??= iso(now);
         else removeObj(ks, o);
       }
     }
@@ -1222,6 +1224,7 @@ function tick(host: SimState, ks: KubeState, now: number): void {
   endpointsController(ks, now);
   pdbController(ks, now);
   argoController(host, ks, now);
+  runExtensions(host, ks, now);
 }
 
 /** Catch the cluster up to the simulation clock. */

@@ -25,7 +25,7 @@ export const CI_CHECK_TYPES = ['ciRun', 'registryImage'] as const;
 
 export const INFRA_CHECK_TYPES = ['packageInstalled', 'ansibleRun', 'awsResource', 'awsHttp', 'tfState', 'tfNoChanges', 'awsRunRate', 'awsBudget', 'awsTagged', 'awsImage'] as const;
 
-export const OPS_CHECK_TYPES = ['promqlMatches', 'alertState', 'ruleLoaded', 'trivyClean', 'configClean', 'secretsClean', 'awsKey', 'reachable', 'sshdSetting', 'certFile'] as const;
+export const OPS_CHECK_TYPES = ['promqlMatches', 'alertState', 'ruleLoaded', 'trivyClean', 'configClean', 'secretsClean', 'awsKey', 'reachable', 'sshdSetting', 'certFile', 'crossplaneReady'] as const;
 
 export const ML_CHECK_TYPES = ['mlRun', 'mlModel', 'dvcTracked', 'dvcStage', 'modelPredicts', 'modelDrift'] as const;
 

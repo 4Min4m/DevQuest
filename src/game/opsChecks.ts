@@ -13,8 +13,11 @@ import { OPS_CHECK_TYPES } from './checkTypes';
 
 export { OPS_CHECK_TYPES };
 import { hostState } from './hosts';
+import { getObj, resourceFor } from '../sim/kube/cluster';
+import { reconcile } from '../sim/kube/controllers';
+import { syncKinds } from '../sim/kube/extensions';
 
-export type OpsCheck = Extract<Check, { type: 'promqlMatches' | 'alertState' | 'ruleLoaded' | 'trivyClean' | 'configClean' | 'secretsClean' | 'awsKey' | 'reachable' | 'sshdSetting' | 'certFile' }>;
+export type OpsCheck = Extract<Check, { type: 'promqlMatches' | 'alertState' | 'ruleLoaded' | 'trivyClean' | 'configClean' | 'secretsClean' | 'awsKey' | 'reachable' | 'sshdSetting' | 'certFile' | 'crossplaneReady' }>;
 
 
 const rootVfs = (s: SimState) => new Vfs(s.fs, { name: 'root', groups: ['root'] });
@@ -39,6 +42,18 @@ function vectorOf(state: SimState, q: string): Map<string, number> | null {
 
 export function evaluateOps(check: OpsCheck, state: SimState): boolean {
   switch (check.type) {
+    case 'crossplaneReady': {
+      if (!state.kube) return false;
+      const ks = reconcile(state);
+      syncKinds(ks);
+      const res = resourceFor(check.kind);
+      if (!res) return false;
+      const o = getObj(ks, res.kind, res.namespaced ? (check.namespace ?? 'default') : undefined, check.name);
+      if (!o) return false;
+      const ready = (o.status?.conditions ?? []).some((c: { type: string; status: string }) => c.type === 'Ready' && c.status === 'True');
+      const synced = (o.status?.conditions ?? []).some((c: { type: string; status: string }) => c.type === 'Synced' && c.status === 'True');
+      return check.ready === false ? !ready : ready && synced;
+    }
     case 'promqlMatches': {
       const text = read(state, check.file);
       if (text === null) return false;
@@ -124,6 +139,8 @@ export function evaluateOps(check: OpsCheck, state: SimState): boolean {
 
 export function describeOps(check: OpsCheck): string {
   switch (check.type) {
+    case 'crossplaneReady':
+      return `${check.kind} \`${check.name}\` should be ${check.ready === false ? 'not ready' : 'Synced and Ready'}`;
     case 'promqlMatches':
       return `the query in \`${check.file}\` should return the right series and values`;
     case 'alertState':

@@ -5,6 +5,7 @@ import { humanDuration } from './quantity';
 import type { J, KObj, KubeState } from './types';
 import { describeCustom, describePdb, pdbColumns } from './chaos';
 import { meshColumns } from './mesh';
+import { extKind } from './extensions';
 
 type Row = { obj: KObj; cells: string[] };
 
@@ -108,6 +109,8 @@ export function columns2(kind: string, objs: KObj[], now: number, wide: boolean)
       };
     }
   }
+  const ext = extKind(kind)?.columns;
+  if (ext) return ext(objs, (o) => age(o, now), wide);
   return { head: ['NAME', 'AGE'], rows: objs.map((o) => r(o, [age(o, now)])) };
 }
 
@@ -292,5 +295,6 @@ export function describe2(ks: KubeState, o: KObj, now: number): string {
       return out + 'Events:                <none>\n';
     }
   }
+  if (extKind(o.kind)) return describeCustom(o, eventsSection(ks, o, now));
   return kv([['Name', m.name]]);
 }

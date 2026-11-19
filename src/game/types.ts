@@ -294,6 +294,8 @@ export type Check = CheckBase &
     | { type: 'meshSplit'; service: string; namespace?: string; from: string; fromNamespace?: string; port?: number; path?: string; headers?: Record<string, string>; expect: Record<string, number>; tolerance?: number }
     /** Every pod matching `selector` runs the Istio sidecar and is ready (at least one pod). */
     | { type: 'meshSidecars'; selector: string; namespace?: string }
+    /** A Crossplane resource (claim, XR, managed resource, package…) is Synced and Ready (`ready: false`: exists but not Ready). */
+    | { type: 'crossplaneReady'; kind: string; name: string; namespace?: string; ready?: boolean }
     | { type: 'kubeAvailability'; service: string; namespace?: string; path?: string; min?: number; chaos?: string }
     /** A request through a Service (as from another pod) succeeds. */
     | {
@@ -424,6 +426,11 @@ export interface InitialStateSpec {
   argocd?: boolean;
   /** Install Istio into the cluster (`true` = the default profile, or a profile name such as `demo`). */
   istio?: boolean | string;
+  /**
+   * Install Crossplane (crossplane-system). `provider`: also provider-aws-s3, function-patch-and-transform and
+   * the `aws-secret` credentials (but no ProviderConfig unless `providerConfig`); `manifests`: applied after.
+   */
+  crossplane?: boolean | { provider?: boolean; providerConfig?: boolean; manifests?: string };
   /** Install Chaos Mesh into the cluster (namespace chaos-mesh, the PodChaos CRD). */
   chaosMesh?: boolean;
   /** Argo CD Applications to create once it is installed (YAML). */

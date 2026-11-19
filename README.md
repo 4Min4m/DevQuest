@@ -271,6 +271,20 @@ knowledge checks, plus a capstone project and four practice exams — built from
   lesson *Cloud costs (FinOps)* (4 missions, a knowledge check, and a boss: a forgotten load-test
   environment tripled the bill).
 
+- **Internal developer platform with Crossplane (step 16, part 8):** Crossplane on the simulated
+  cluster, provisioning into the mock AWS account. Providers and Functions (pulled, installed, healthy;
+  dependencies; unknown packages fail to unpack), ProviderConfig + credentials Secret, managed
+  resources `Bucket` and `BucketVersioning` (references and selectors, tags, drift repair, deletion
+  policies, upjet-style errors), XRDs that define a composite and a namespaced claim kind with schema
+  validation (enum, required, defaults, strict fields), Compositions (function-patch-and-transform
+  pipelines or `mode: Resources`; From/ToCompositeFieldPath, CombineFromComposite, PatchSets, string /
+  map / convert transforms), claim → XR → composed resources, cascading deletes, and
+  `crossplane beta trace`. The kube core gained extension points (`kube/extensions.ts`: extra kinds
+  with printers and validation, kinds from objects, extra controllers); `kubectl apply` keeps fields
+  controllers added; `aws s3api get-bucket-tagging`. New check `crossplaneReady`, `crossplane` initial
+  state. A new lesson *An internal developer platform with Crossplane* (3 missions, a knowledge check,
+  and a boss), placeholder theory until the owner's notes.
+
 - **Service mesh (step 16, part 7):** an Istio-style mesh on the simulated cluster. `istioctl install -y
   --set profile=demo|default|minimal`, `version`, `proxy-status`, and `analyze` (IST0101 bad host/subset,
   IST0102 namespace not injected, IST0103 pod missing its proxy, IST0173 subset selects no pods; exit

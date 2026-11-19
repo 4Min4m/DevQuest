@@ -7,7 +7,7 @@ export const SEED_KEYS: Record<PackId, (keyof InitialStateSpec)[]> = {
   docker: ['forge', 'registryImages'],
   kube: ['projects', 'kubeImages', 'kubeManifests', 'kubeLoad', 'argocd', 'argoApps', 'chaosMesh', 'istio'],
   cloud: ['aws'],
-  ops: ['observability'],
+  ops: ['observability', 'crossplane'],
   ml: ['mlflow', 'datasets'],
   platform: ['vault', 'postgres', 'kafka'],
 };

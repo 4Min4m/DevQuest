@@ -1,5 +1,6 @@
 /** Admission: validate manifests (strict fields, required values, types) and apply API-server defaults. */
 import { validatePodChaos } from './chaos';
+import { extKind, syncKinds } from './extensions';
 import { injectSidecar, MESH_KINDS, MESH_VERSIONS, validateMesh } from './mesh';
 import { allocateClusterIP, allocateNodePort, qosClass, templateHash } from './controllers';
 import { getObj, infoOf, iso, listObjs, newMeta, nextSeq, uid } from './cluster';
@@ -438,6 +439,18 @@ function sortKeys(v: J): J {
 }
 
 /** Fill in what the API server would (defaults, ids, cluster IPs). */
+function keepControllerFields(current: unknown, next: unknown, prev: unknown): unknown {
+  const obj = (x: unknown): x is J => !!x && typeof x === 'object' && !Array.isArray(x);
+  if (!obj(current) || !obj(next)) return next;
+  const out: J = { ...next };
+  for (const [k, v] of Object.entries(current)) {
+    if (!(k in next)) {
+      if (!(obj(prev) && k in prev)) out[k] = v;
+    } else out[k] = keepControllerFields(v, next[k], obj(prev) ? prev[k] : undefined);
+  }
+  return out;
+}
+
 function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
   const kind = o.kind;
   const namespaced = infoOf(kind).namespaced;
@@ -613,6 +626,23 @@ function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
       if (kind === 'Role' || kind === 'ClusterRole') out.rules ??= [];
       break;
   }
+  if (extKind(kind)) {
+    // Like kubectl's three-way merge: fields controllers added (not in the previous apply) survive.
+    let prev: J | undefined;
+    try {
+      prev = JSON.parse(existing?.metadata.annotations?.['kubectl.kubernetes.io/last-applied-configuration'] ?? 'null') ?? undefined;
+    } catch {
+      prev = undefined;
+    }
+    for (const [k, v] of Object.entries(o)) if (!['apiVersion', 'kind', 'metadata', 'status'].includes(k)) out[k] = existing ? keepControllerFields(existing[k], v, prev?.[k]) : v;
+    if (existing) {
+      for (const [k, v] of Object.entries(existing.metadata.annotations ?? {})) {
+        if (k.startsWith('crossplane.io/') && !(k in (meta.annotations ?? {}))) meta.annotations = { ...(meta.annotations ?? {}), [k]: v };
+      }
+    }
+    out.status = existing?.status ?? {};
+    if (o.metadata.finalizers) meta.finalizers = o.metadata.finalizers;
+  }
   if (['Deployment', 'ReplicaSet', 'DaemonSet', 'Job', 'StatefulSet', 'CronJob', 'HorizontalPodAutoscaler'].includes(kind)) {
     const changed = !existing || JSON.stringify(sortKeys(existing.spec)) !== JSON.stringify(sortKeys(out.spec));
     meta.generation = existing ? (existing.metadata.generation ?? 1) + (changed ? 1 : 0) : 1;
@@ -632,11 +662,11 @@ function parseManifest(doc: J, source: string): void {
   if (!doc.apiVersion) throw new AdmissionError(`error: error validating "${source}": error validating data: apiVersion not set; if you choose to ignore these errors, turn validation off with --validate=false`);
   if (!doc.kind) throw new AdmissionError(`error: error validating "${source}": error validating data: kind not set; if you choose to ignore these errors, turn validation off with --validate=false`);
   if (LATER[doc.kind]) throw new AdmissionError(`devquest: ${doc.kind} objects are not simulated yet (they arrive in the next Kubernetes step)`);
-  const want = KINDS[doc.kind];
+  const want = KINDS[doc.kind] ?? extKind(doc.kind)?.info.apiVersion;
   if (!want) {
     throw new AdmissionError(`error: resource mapping not found for name: "${doc.metadata?.name ?? ''}" namespace: "${doc.metadata?.namespace ?? ''}" from "${source}": no matches for kind "${doc.kind}" in version "${doc.apiVersion}"\nensure CRDs are installed first`);
   }
-  if (doc.apiVersion !== want && !(MESH_VERSIONS[doc.kind] ?? []).includes(doc.apiVersion)) {
+  if (doc.apiVersion !== want && !(MESH_VERSIONS[doc.kind] ?? extKind(doc.kind)?.altVersions ?? []).includes(doc.apiVersion)) {
     throw new AdmissionError(`error: resource mapping not found for name: "${doc.metadata?.name ?? ''}" namespace: "${doc.metadata?.namespace ?? ''}" from "${source}": no matches for kind "${doc.kind}" in version "${doc.apiVersion}"\nensure CRDs are installed first`);
   }
 }
@@ -646,6 +676,7 @@ function parseManifest(doc: J, source: string): void {
  * Throws AdmissionError with kubectl's message.
  */
 export function admit(ks: KubeState, doc: J, now: number, opts: { source: string; mode: 'apply' | 'create' | 'replace'; namespace?: string; lastApplied?: boolean }): Admitted {
+  syncKinds(ks);
   parseManifest(doc, opts.source);
   const kind = doc.kind;
   const crd = infoOf(kind).crd;
@@ -654,7 +685,8 @@ export function admit(ks: KubeState, doc: J, now: number, opts: { source: string
   }
   const verb = opts.mode === 'create' ? 'creating' : 'applying patch';
   const unknown: string[] = [];
-  unknownFields(doc, SCHEMAS[kind], '', unknown);
+  unknownFields(doc, SCHEMAS[kind] ?? true, '', unknown);
+  unknown.push(...(extKind(kind)?.unknown?.(doc, ks) ?? []));
   if (unknown.length) {
     throw new AdmissionError(
       `Error from server (BadRequest): error when ${opts.mode === 'create' ? 'creating' : 'creating'} "${opts.source}": ${kind} in version "${doc.apiVersion.split('/').pop()}" cannot be handled as a ${kind}: strict decoding error: ${unknown.map((u) => `unknown field "${u}"`).join(', ')}`,
@@ -678,7 +710,7 @@ export function admit(ks: KubeState, doc: J, now: number, opts: { source: string
     const bad = validateMesh(o);
     if (bad.length) throw new AdmissionError(`Error from server: error when creating "${opts.source}": admission webhook "validation.istio.io" denied the request: configuration is invalid: ${bad.join(', ')}`);
   }
-  const errs = validate(o);
+  const errs = [...validate(o), ...(extKind(kind)?.validate?.(o, ks) ?? [])];
   if (errs.length) {
     const head = `The ${kind} "${o.metadata.name ?? ''}" is invalid: `;
     throw new AdmissionError(errs.length === 1 ? head + errs[0] : head + '\n' + errs.map((e) => `* ${e}`).join('\n'));

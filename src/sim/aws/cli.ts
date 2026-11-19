@@ -606,6 +606,12 @@ function s3api(x: Ctx): unknown {
       const b = api.bucketOf(c, bucket(), T);
       return b.versioning ? { Status: b.versioning } : undefined;
     }
+    case 'get-bucket-tagging': {
+      api.authorize(c, 's3:GetBucketTagging', T);
+      const b = api.bucketOf(c, bucket(), T);
+      if (!Object.keys(b.tags ?? {}).length) throw new AwsError('NoSuchTagSet', 'The TagSet does not exist', T);
+      return { TagSet: Object.entries(b.tags!).map(([Key, Value]) => ({ Key, Value })) };
+    }
     case 'put-public-access-block': {
       api.authorize(c, 's3:PutBucketPublicAccessBlock', T);
       const b = api.bucketOf(c, bucket(), T);

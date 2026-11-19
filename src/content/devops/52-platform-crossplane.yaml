@@ -1,0 +1,651 @@
+id: platform-crossplane
+title: An internal developer platform with Crossplane
+branch: platform-crossplane
+prerequisites: [gitops-argocd]
+sources:
+  - 13-Platform-Engineering/02-Internal-Developer-Platforms
+theory: |
+  Placeholder theory until the owner's notes for this chapter are in.
+
+  An **internal developer platform (IDP)** lets application teams get what they need — a database, a
+  bucket, a queue, a namespace — **self-service**, on a **golden path** the platform team designed:
+  secure defaults, tags, backups, all included. Developers ask for *what* they need; the platform
+  decides *how*.
+
+  **Crossplane** builds such a platform on Kubernetes: cloud resources become Kubernetes objects,
+  reconciled continuously (delete a bucket by hand and Crossplane puts it back).
+
+  - **Providers** (`kind: Provider`, e.g. `provider-aws-s3`) add **managed resources** such as
+    `Bucket`; a **ProviderConfig** tells them which credentials to use (a Secret).
+  - The platform team defines its own API with a **CompositeResourceDefinition (XRD)**: a composite
+    kind (`XBucket`, cluster-wide) and a namespaced **claim** kind (`BucketClaim`) with an OpenAPI
+    schema — required fields, enums, defaults are the guardrails.
+  - A **Composition** says how to build an XR: a pipeline step running `function-patch-and-transform`
+    renders managed resources and **patches** fields from the XR into them (`FromCompositeFieldPath`)
+    and status back (`ToCompositeFieldPath`).
+
+  ```text
+  BucketClaim (team namespace)  →  XBucket  →  Bucket + BucketVersioning  →  S3
+  ```
+
+  - `kubectl get managed`-style views per kind (`kubectl get buckets`), and
+    `crossplane beta trace bucketclaim NAME -n NS` shows the whole tree with each resource's status —
+    the first thing to run when a claim isn't Ready.
+missions:
+  - id: xp-connect
+    title: Connect Crossplane to AWS
+    type: guided
+    prompt: |
+      Crossplane and `provider-aws-s3` are installed, but the provider has no credentials yet.
+      `~/platform/bucket.yaml` describes the CI artifacts bucket.
+
+      **Give the provider your AWS credentials** (a Secret `aws-secret` in `crossplane-system` with key
+      `credentials`, from `~/.aws/credentials`, and the `default` ProviderConfig), then **create the
+      bucket with Crossplane**.
+    initialState:
+      cwd: /home/student/platform
+      aws: {}
+      crossplane:
+        provider: true
+      files:
+        /home/student/platform/bucket.yaml: |
+          apiVersion: s3.aws.upbound.io/v1beta1
+          kind: Bucket
+          metadata:
+            name: acme-ci-artifacts
+          spec:
+            forProvider:
+              region: us-east-1
+              tags:
+                team: platform
+      setup:
+        - kubectl delete secret aws-secret -n crossplane-system > /dev/null
+    hints:
+      - text: "`kubectl create secret generic aws-secret -n crossplane-system --from-file=credentials=$HOME/.aws/credentials`"
+        cost: 5
+      - text: "The ProviderConfig (apiVersion aws.upbound.io/v1beta1) has `spec.credentials: { source: Secret, secretRef: { namespace: crossplane-system, name: aws-secret, key: credentials } }`."
+        cost: 10
+    validator:
+      checks:
+        - type: crossplaneReady
+          kind: Bucket
+          name: acme-ci-artifacts
+          message: The Bucket isn't Synced and Ready yet.
+        - type: awsResource
+          kind: bucket
+          where: { name: acme-ci-artifacts }
+          message: There's no acme-ci-artifacts bucket in AWS yet.
+    xp: 50
+    par: 6
+    solution:
+      - kubectl get providers
+      - kubectl create secret generic aws-secret -n crossplane-system --from-file=credentials=/home/student/.aws/credentials
+      - |
+        cat > providerconfig.yaml <<'EOF'
+        apiVersion: aws.upbound.io/v1beta1
+        kind: ProviderConfig
+        metadata:
+          name: default
+        spec:
+          credentials:
+            source: Secret
+            secretRef:
+              namespace: crossplane-system
+              name: aws-secret
+              key: credentials
+        EOF
+      - kubectl apply -f providerconfig.yaml -f bucket.yaml
+      - sleep 5
+      - kubectl get buckets
+    explain: |
+      The provider authenticates with the ProviderConfig's Secret and creates the bucket; the Bucket
+      object now shows SYNCED and READY with the external name. From here on Crossplane *owns* the
+      bucket: changes go through Kubernetes, and drift is reverted.
+
+  - id: xp-api
+    title: A self-service API for teams
+    type: guided
+    prompt: |
+      The platform team wants app teams to request buckets from their own namespaces. `~/platform/`
+      holds an XRD and its Composition, not applied yet. As written, the XRD only offers a
+      cluster-wide `XBucket` (teams have no access to that), and any region would be accepted.
+
+      **Fix the XRD** — offer a namespaced claim kind `BucketClaim` (plural `bucketclaims`) and allow
+      only the regions `us-east-1` and `eu-west-1` — **apply both files, and create the claim in
+      `~/platform/claim.yaml`** for team-a.
+    initialState:
+      cwd: /home/student/platform
+      aws: {}
+      crossplane:
+        provider: true
+        providerConfig: true
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: team-a
+      files:
+        /home/student/platform/xrd.yaml: |
+          apiVersion: apiextensions.crossplane.io/v1
+          kind: CompositeResourceDefinition
+          metadata:
+            name: xbuckets.platform.acme.io
+          spec:
+            group: platform.acme.io
+            names: { kind: XBucket, plural: xbuckets }
+            versions:
+            - name: v1alpha1
+              served: true
+              referenceable: true
+              schema:
+                openAPIV3Schema:
+                  type: object
+                  properties:
+                    spec:
+                      type: object
+                      properties:
+                        team: { type: string }
+                        region: { type: string, default: us-east-1 }
+                      required: [team]
+                    status:
+                      type: object
+                      properties:
+                        bucketName: { type: string }
+        /home/student/platform/composition.yaml: |
+          apiVersion: apiextensions.crossplane.io/v1
+          kind: Composition
+          metadata:
+            name: xbuckets-aws
+          spec:
+            compositeTypeRef: { apiVersion: platform.acme.io/v1alpha1, kind: XBucket }
+            mode: Pipeline
+            pipeline:
+            - step: patch-and-transform
+              functionRef: { name: function-patch-and-transform }
+              input:
+                apiVersion: pt.fn.crossplane.io/v1beta1
+                kind: Resources
+                resources:
+                - name: bucket
+                  base:
+                    apiVersion: s3.aws.upbound.io/v1beta1
+                    kind: Bucket
+                    spec:
+                      forProvider: { region: us-east-1 }
+                  patches:
+                  - fromFieldPath: spec.region
+                    toFieldPath: spec.forProvider.region
+                  - fromFieldPath: spec.team
+                    toFieldPath: spec.forProvider.tags.team
+                  - fromFieldPath: spec.claimRef.name
+                    toFieldPath: metadata.annotations[crossplane.io/external-name]
+                    transforms:
+                    - type: string
+                      string: { type: Format, fmt: "acme-%s" }
+                  - type: ToCompositeFieldPath
+                    fromFieldPath: status.atProvider.id
+                    toFieldPath: status.bucketName
+                - name: versioning
+                  base:
+                    apiVersion: s3.aws.upbound.io/v1beta1
+                    kind: BucketVersioning
+                    spec:
+                      forProvider:
+                        region: us-east-1
+                        bucketSelector: { matchControllerRef: true }
+                        versioningConfiguration: [{ status: Enabled }]
+        /home/student/platform/claim.yaml: |
+          apiVersion: platform.acme.io/v1alpha1
+          kind: BucketClaim
+          metadata:
+            name: ci-cache
+            namespace: team-a
+          spec:
+            team: team-a
+    hints:
+      - text: "Under `spec:` of the XRD add `claimNames: { kind: BucketClaim, plural: bucketclaims }`."
+        cost: 5
+      - text: "Give the region property an `enum: [us-east-1, eu-west-1]`. Apply the XRD before the claim: the claim kind exists once the XRD is Offered."
+        cost: 10
+    validator:
+      checks:
+        - type: kubeResource
+          kind: CompositeResourceDefinition
+          name: xbuckets.platform.acme.io
+          path: spec.versions.0.schema.openAPIV3Schema.properties.spec.properties.region.enum
+          equals: '["us-east-1","eu-west-1"]'
+          message: The XRD should only allow us-east-1 and eu-west-1.
+        - type: crossplaneReady
+          kind: BucketClaim
+          name: ci-cache
+          namespace: team-a
+          message: The ci-cache claim in team-a isn't Ready yet.
+    xp: 70
+    par: 6
+    solution:
+      - |
+        cat > xrd.yaml <<'EOF'
+        apiVersion: apiextensions.crossplane.io/v1
+        kind: CompositeResourceDefinition
+        metadata:
+          name: xbuckets.platform.acme.io
+        spec:
+          group: platform.acme.io
+          names: { kind: XBucket, plural: xbuckets }
+          claimNames: { kind: BucketClaim, plural: bucketclaims }
+          versions:
+          - name: v1alpha1
+            served: true
+            referenceable: true
+            schema:
+              openAPIV3Schema:
+                type: object
+                properties:
+                  spec:
+                    type: object
+                    properties:
+                      team: { type: string }
+                      region: { type: string, enum: [us-east-1, eu-west-1], default: us-east-1 }
+                    required: [team]
+                  status:
+                    type: object
+                    properties:
+                      bucketName: { type: string }
+        EOF
+      - kubectl apply -f xrd.yaml -f composition.yaml
+      - kubectl get xrd
+      - kubectl apply -f claim.yaml
+      - sleep 5
+      - crossplane beta trace bucketclaim ci-cache -n team-a
+    explain: |
+      The claim is the developer-facing API: namespaced (so RBAC per team works), small (team, region),
+      validated by the schema. The XR and the managed resources it composes are the platform's
+      business. A claim with `region: mars-1` is now rejected at `kubectl apply`.
+
+  - id: xp-status
+    title: Tell developers what they got
+    type: guided
+    prompt: |
+      Team-b's claim `reports` works, but developers can't see the bucket's name: `status.bucketName`
+      (defined in the XRD) stays empty.
+
+      **Make the Composition write the bucket's id back to the XR's `status.bucketName`**
+      (`~/platform/composition.yaml`), so it shows on the claim.
+    initialState:
+      cwd: /home/student/platform
+      aws: {}
+      crossplane:
+        provider: true
+        providerConfig: true
+        manifests: |
+          apiVersion: apiextensions.crossplane.io/v1
+          kind: CompositeResourceDefinition
+          metadata:
+            name: xbuckets.platform.acme.io
+          spec:
+            group: platform.acme.io
+            names: { kind: XBucket, plural: xbuckets }
+            claimNames: { kind: BucketClaim, plural: bucketclaims }
+            versions:
+            - name: v1alpha1
+              served: true
+              referenceable: true
+              schema:
+                openAPIV3Schema:
+                  type: object
+                  properties:
+                    spec:
+                      type: object
+                      properties:
+                        team: { type: string }
+                        region: { type: string, enum: [us-east-1, eu-west-1], default: us-east-1 }
+                      required: [team]
+                    status:
+                      type: object
+                      properties:
+                        bucketName: { type: string }
+          ---
+          apiVersion: apiextensions.crossplane.io/v1
+          kind: Composition
+          metadata:
+            name: xbuckets-aws
+          spec:
+            compositeTypeRef: { apiVersion: platform.acme.io/v1alpha1, kind: XBucket }
+            mode: Pipeline
+            pipeline:
+            - step: patch-and-transform
+              functionRef: { name: function-patch-and-transform }
+              input:
+                apiVersion: pt.fn.crossplane.io/v1beta1
+                kind: Resources
+                resources:
+                - name: bucket
+                  base:
+                    apiVersion: s3.aws.upbound.io/v1beta1
+                    kind: Bucket
+                    spec:
+                      forProvider: { region: us-east-1 }
+                  patches:
+                  - fromFieldPath: spec.region
+                    toFieldPath: spec.forProvider.region
+                  - fromFieldPath: spec.team
+                    toFieldPath: spec.forProvider.tags.team
+                  - fromFieldPath: spec.claimRef.name
+                    toFieldPath: metadata.annotations[crossplane.io/external-name]
+                    transforms:
+                    - type: string
+                      string: { type: Format, fmt: "acme-%s" }
+                - name: versioning
+                  base:
+                    apiVersion: s3.aws.upbound.io/v1beta1
+                    kind: BucketVersioning
+                    spec:
+                      forProvider:
+                        region: us-east-1
+                        bucketSelector: { matchControllerRef: true }
+                        versioningConfiguration: [{ status: Enabled }]
+          ---
+          apiVersion: platform.acme.io/v1alpha1
+          kind: BucketClaim
+          metadata:
+            name: reports
+            namespace: team-b
+          spec:
+            team: team-b
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: team-b
+      files:
+        /home/student/platform/composition.yaml: |
+          apiVersion: apiextensions.crossplane.io/v1
+          kind: Composition
+          metadata:
+            name: xbuckets-aws
+          spec:
+            compositeTypeRef: { apiVersion: platform.acme.io/v1alpha1, kind: XBucket }
+            mode: Pipeline
+            pipeline:
+            - step: patch-and-transform
+              functionRef: { name: function-patch-and-transform }
+              input:
+                apiVersion: pt.fn.crossplane.io/v1beta1
+                kind: Resources
+                resources:
+                - name: bucket
+                  base:
+                    apiVersion: s3.aws.upbound.io/v1beta1
+                    kind: Bucket
+                    spec:
+                      forProvider: { region: us-east-1 }
+                  patches:
+                  - fromFieldPath: spec.region
+                    toFieldPath: spec.forProvider.region
+                  - fromFieldPath: spec.team
+                    toFieldPath: spec.forProvider.tags.team
+                  - fromFieldPath: spec.claimRef.name
+                    toFieldPath: metadata.annotations[crossplane.io/external-name]
+                    transforms:
+                    - type: string
+                      string: { type: Format, fmt: "acme-%s" }
+                - name: versioning
+                  base:
+                    apiVersion: s3.aws.upbound.io/v1beta1
+                    kind: BucketVersioning
+                    spec:
+                      forProvider:
+                        region: us-east-1
+                        bucketSelector: { matchControllerRef: true }
+                        versioningConfiguration: [{ status: Enabled }]
+    hints:
+      - text: "A patch with `type: ToCompositeFieldPath` copies from the composed resource to the XR: `fromFieldPath: status.atProvider.id`, `toFieldPath: status.bucketName`."
+        cost: 10
+    validator:
+      checks:
+        - type: kubeResource
+          kind: BucketClaim
+          name: reports
+          namespace: team-b
+          path: status.bucketName
+          equals: acme-reports
+          message: The claim's status.bucketName isn't acme-reports yet.
+    xp: 60
+    par: 5
+    solution:
+      - kubectl get bucketclaim reports -n team-b -o yaml
+      - |
+        cat > composition.yaml <<'EOF'
+        apiVersion: apiextensions.crossplane.io/v1
+        kind: Composition
+        metadata:
+          name: xbuckets-aws
+        spec:
+          compositeTypeRef: { apiVersion: platform.acme.io/v1alpha1, kind: XBucket }
+          mode: Pipeline
+          pipeline:
+          - step: patch-and-transform
+            functionRef: { name: function-patch-and-transform }
+            input:
+              apiVersion: pt.fn.crossplane.io/v1beta1
+              kind: Resources
+              resources:
+              - name: bucket
+                base:
+                  apiVersion: s3.aws.upbound.io/v1beta1
+                  kind: Bucket
+                  spec:
+                    forProvider: { region: us-east-1 }
+                patches:
+                - fromFieldPath: spec.region
+                  toFieldPath: spec.forProvider.region
+                - fromFieldPath: spec.team
+                  toFieldPath: spec.forProvider.tags.team
+                - fromFieldPath: spec.claimRef.name
+                  toFieldPath: metadata.annotations[crossplane.io/external-name]
+                  transforms:
+                  - type: string
+                    string: { type: Format, fmt: "acme-%s" }
+                - type: ToCompositeFieldPath
+                  fromFieldPath: status.atProvider.id
+                  toFieldPath: status.bucketName
+              - name: versioning
+                base:
+                  apiVersion: s3.aws.upbound.io/v1beta1
+                  kind: BucketVersioning
+                  spec:
+                    forProvider:
+                      region: us-east-1
+                      bucketSelector: { matchControllerRef: true }
+                      versioningConfiguration: [{ status: Enabled }]
+        EOF
+      - kubectl apply -f composition.yaml
+      - sleep 3
+      - kubectl get bucketclaim reports -n team-b -o jsonpath='{.status.bucketName}'
+    explain: |
+      Status flows the other way: managed resource → XR (by the patch) → claim (Crossplane copies the
+      XR's status). Developers read connection details and names from their claim without ever seeing
+      the AWS objects.
+
+  - id: xp-check
+    title: "Knowledge check: platforms and Crossplane"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: What is the main goal of an internal developer platform?
+        options:
+          - Replace the cloud provider
+          - Let teams self-serve infrastructure on golden paths with the platform's defaults built in
+          - Give every developer admin access to AWS
+          - Remove the need for Kubernetes
+        answer: 1
+      - kind: single
+        prompt: Someone deletes a Crossplane-managed bucket in the AWS console. What happens?
+        options:
+          - Nothing; Crossplane only acts on kubectl apply
+          - The managed resource is deleted too
+          - Crossplane notices on its next reconcile and recreates the bucket
+          - The provider crashes
+        answer: 2
+      - kind: single
+        prompt: Why do teams create claims (BucketClaim) rather than XRs or managed resources?
+        options:
+          - Claims are namespaced, so teams get access to their own namespace only, through a small API
+          - Claims are faster to create
+          - Managed resources cannot be created by kubectl
+          - XRs only work in AWS
+        answer: 0
+      - kind: multi
+        prompt: A claim isn't Ready. Which help you find out why?
+        options:
+          - crossplane beta trace on the claim
+          - kubectl describe on the composed managed resources (events, conditions)
+          - kubectl get providers (installed and healthy?)
+          - Deleting the XRD
+        answers: [0, 1, 2]
+
+  - id: boss-xp
+    title: "Boss: self-service is down"
+    type: boss
+    prompt: |
+      🚨 Team-b asked for an invoices bucket an hour ago (claim `invoices` in namespace `team-b`) and
+      it still isn't Ready. Other teams report the same.
+
+      **Get the `invoices` claim Ready, with its bucket `acme-invoices` (versioned) in AWS.** Don't
+      delete the claim.
+    initialState:
+      aws: {}
+      crossplane:
+        provider: true
+        manifests: |
+          apiVersion: apiextensions.crossplane.io/v1
+          kind: CompositeResourceDefinition
+          metadata:
+            name: xbuckets.platform.acme.io
+          spec:
+            group: platform.acme.io
+            names: { kind: XBucket, plural: xbuckets }
+            claimNames: { kind: BucketClaim, plural: bucketclaims }
+            versions:
+            - name: v1alpha1
+              served: true
+              referenceable: true
+              schema:
+                openAPIV3Schema:
+                  type: object
+                  properties:
+                    spec:
+                      type: object
+                      properties:
+                        team: { type: string }
+                        region: { type: string, enum: [us-east-1, eu-west-1], default: us-east-1 }
+                      required: [team]
+                    status:
+                      type: object
+                      properties:
+                        bucketName: { type: string }
+          ---
+          apiVersion: apiextensions.crossplane.io/v1
+          kind: Composition
+          metadata:
+            name: xbuckets-aws
+          spec:
+            compositeTypeRef: { apiVersion: platform.acme.io/v1alpha1, kind: XBucket }
+            mode: Pipeline
+            pipeline:
+            - step: patch-and-transform
+              functionRef: { name: function-patch-and-transfrom }
+              input:
+                apiVersion: pt.fn.crossplane.io/v1beta1
+                kind: Resources
+                resources:
+                - name: bucket
+                  base:
+                    apiVersion: s3.aws.upbound.io/v1beta1
+                    kind: Bucket
+                    spec:
+                      forProvider: { region: us-east-1 }
+                  patches:
+                  - fromFieldPath: spec.region
+                    toFieldPath: spec.forProvider.region
+                  - fromFieldPath: spec.team
+                    toFieldPath: spec.forProvider.tags.team
+                  - fromFieldPath: spec.claimRef.name
+                    toFieldPath: metadata.annotations[crossplane.io/external-name]
+                    transforms:
+                    - type: string
+                      string: { type: Format, fmt: "acme-%s" }
+                  - type: ToCompositeFieldPath
+                    fromFieldPath: status.atProvider.id
+                    toFieldPath: status.bucketName
+                - name: versioning
+                  base:
+                    apiVersion: s3.aws.upbound.io/v1beta1
+                    kind: BucketVersioning
+                    spec:
+                      forProvider:
+                        region: us-east-1
+                        bucketSelector: { matchControllerRef: true }
+                        versioningConfiguration: [{ status: Enabled }]
+          ---
+          apiVersion: aws.upbound.io/v1beta1
+          kind: ProviderConfig
+          metadata:
+            name: default
+          spec:
+            credentials:
+              source: Secret
+              secretRef:
+                namespace: crossplane-system
+                name: aws-secret
+                key: creds
+          ---
+          apiVersion: platform.acme.io/v1alpha1
+          kind: BucketClaim
+          metadata:
+            name: invoices
+            namespace: team-b
+          spec:
+            team: team-b
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: team-b
+    hints: []
+    validator:
+      checks:
+        - type: crossplaneReady
+          kind: BucketClaim
+          name: invoices
+          namespace: team-b
+          message: The invoices claim isn't Ready yet.
+        - type: awsResource
+          kind: bucket
+          where: { name: acme-invoices, versioning: Enabled }
+          message: There's no versioned acme-invoices bucket in AWS yet.
+      guards:
+        - type: kubeResource
+          kind: BucketClaim
+          name: invoices
+          namespace: team-b
+          message: The team's claim was deleted. Reset the mission.
+    xp: 180
+    par: 9
+    solution:
+      - crossplane beta trace bucketclaim invoices -n team-b
+      - kubectl get functions
+      - "kubectl patch composition xbuckets-aws --type=json -p '[{\"op\":\"replace\",\"path\":\"/spec/pipeline/0/functionRef/name\",\"value\":\"function-patch-and-transform\"}]'"
+      - sleep 3
+      - crossplane beta trace bucketclaim invoices -n team-b
+      - kubectl describe secret aws-secret -n crossplane-system
+      - "kubectl patch providerconfig default --type=merge -p '{\"spec\":{\"credentials\":{\"secretRef\":{\"key\":\"credentials\"}}}}'"
+      - sleep 5
+      - crossplane beta trace bucketclaim invoices -n team-b
+    explain: |
+      Two layers were broken: the Composition referenced a misspelled Function (the XR couldn't render
+      anything), and the ProviderConfig pointed at a Secret key that doesn't exist (every managed
+      resource failed to connect). `crossplane beta trace` shows the first error at each level — fix
+      top-down and trace again.
