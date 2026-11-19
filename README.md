@@ -7,8 +7,14 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** 44 lessons (one per skill-tree branch) — 118 hands-on missions, 35 boss fights and 50
-knowledge checks, plus a capstone project and four practice exams — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
+**Content:** 53 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 160
+hands-on missions, 47 boss fights and 63 knowledge checks, plus a capstone project and four practice
+exams — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
+
+**Continuing the project?** [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
+the last merge; [docs/ROADMAP.md](docs/ROADMAP.md) shows where the project stands and the must-have /
+could-have / nice-to-have next steps; [docs/NEXT_SESSION_PROMPT.md](docs/NEXT_SESSION_PROMPT.md) starts a
+new working session.
 
 ## Status
 
@@ -396,6 +402,8 @@ src/game/                   mission engine: initial-state builder, validators, M
                             store.ts (Zustand store persisted to localStorage)
 src/content/<roadmap>/*.yaml  lesson content (theory, missions, hints, checks, reference solutions)
 docs/TUTORIAL.md            how to use the app and write lessons
+docs/ROADMAP.md             state of the project, gaps and next steps
+docs/AFTER_MERGE.md         the owner's to-do list after merging
 src/ui/terminal/            line editor (history, Ctrl keys, Tab) + xterm.js pane
 src/ui/lesson/              lesson list + mission pane
 src/ui/tree/, src/ui/profile/  skill tree and profile (export / import / reset) screens
