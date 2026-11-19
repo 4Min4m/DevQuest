@@ -29,7 +29,7 @@ export const OPS_CHECK_TYPES = ['promqlMatches', 'alertState', 'ruleLoaded', 'tr
 
 export const ML_CHECK_TYPES = ['mlRun', 'mlModel', 'dvcTracked', 'dvcStage', 'modelPredicts', 'modelDrift'] as const;
 
-export const PLATFORM_CHECK_TYPES = ['vaultStatus', 'vaultSecret', 'vaultCan', 'vaultAppRole', 'pgQuery', 'pgConnect'] as const;
+export const PLATFORM_CHECK_TYPES = ['vaultStatus', 'vaultSecret', 'vaultCan', 'vaultAppRole', 'pgQuery', 'pgConnect', 'kafkaTopic', 'kafkaGroup', 'kafkaHealthy', 'kafkaMessages'] as const;
 
 /** Which pack evaluates which check types (CI lives in the kube pack, servers/AWS/Terraform in cloud). */
 export const PACK_CHECK_TYPES: Record<PackId, readonly string[]> = {

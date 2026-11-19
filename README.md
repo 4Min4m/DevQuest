@@ -251,6 +251,16 @@ knowledge checks, plus a capstone project and four practice exams — built from
   now create system accounts (`postgres`). A new lesson *Running PostgreSQL* (3 missions, a knowledge
   check, and a boss: restore one dropped table from last night's dump without losing today's rows).
 
+- **Event streaming with Kafka (second roadmap, step 16, part 3):** a KRaft Kafka cluster whose brokers
+  are systemd services on machines (`/opt/kafka`, `server.properties`, `meta.properties`):
+  `kafka-topics.sh` (create/list/describe/alter/delete, under-replicated and unavailable partitions),
+  `kafka-console-producer.sh` (keys hashed with Kafka's murmur2, `acks=all` and `min.insync.replicas`),
+  `kafka-console-consumer.sh` (groups, offsets, print properties), `kafka-consumer-groups.sh` (lag,
+  reset with dry-run/execute) and `kafka-configs.sh` (retention applied to the logs). Leaders and ISRs
+  follow which brokers are running; a broker whose node.id doesn't match its data refuses to start. A new
+  lesson *Event streaming with Apache Kafka* (3 missions, a knowledge check, and a boss: payments rejected
+  with NotEnoughReplicas).
+
 - **Content pipeline (second roadmap, step 15):** `npm run draft:lesson -- note.md --roadmap devops
   --branch <id> --id <lesson-id> [--prereq <id>]` drafts a lesson from vault notes with Claude **at
   authoring time only** (needs `ANTHROPIC_API_KEY` or `ant auth login`; the app itself never calls an

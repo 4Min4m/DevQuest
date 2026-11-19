@@ -89,6 +89,7 @@ const DEVOPS: Roadmap = {
     { id: 'observability', title: 'Observability', icon: '📊', track: 'operations' },
     { id: 'security', title: 'Security', icon: '🛡️', track: 'operations' },
     { id: 'secrets-vault', title: 'Secrets Management (Vault)', icon: '🔑', track: 'operations' },
+    { id: 'kafka', title: 'Event Streaming (Kafka)', icon: '📨', track: 'operations' },
     { id: 'incident-response', title: 'Incident Response', icon: '🚨', track: 'operations' },
   ],
 };

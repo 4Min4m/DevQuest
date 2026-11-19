@@ -3,6 +3,7 @@ import { capabilitiesOf, allowed } from '../sim/vault/policy';
 import { findMachine } from '../sim/machines';
 import { connect } from '../sim/pg/server';
 import { superSql } from '../sim/pg/seed';
+import { applyRetention, brokerUp, endOffset, isr, leader } from '../sim/kafka/cluster';
 import type { SimState } from '../sim/state';
 import { Vfs } from '../sim/vfs/vfs';
 import type { Check } from './types';
@@ -32,7 +33,8 @@ export function evaluatePlatform(check: PlatformCheck, state: SimState): boolean
     const r = connect(client, { host: check.host, user: check.user, db: check.db, password: check.password, osUser: client.user });
     return r.ok === (check.allowed ?? true);
   }
-  const s = state.vault?.servers[check.server];
+  if (check.type.startsWith('kafka')) return evaluateKafka(check as KafkaCheck, state);
+  const s = state.vault?.servers[(check as { server: string }).server];
   if (!s) return false;
   switch (check.type) {
     case 'vaultStatus':
@@ -62,10 +64,53 @@ export function evaluatePlatform(check: PlatformCheck, state: SimState): boolean
       return !!r && (check.policies ?? []).every((p) => r.policies.includes(p));
     }
   }
+  return false;
+}
+
+type KafkaCheck = Extract<PlatformCheck, { type: 'kafkaTopic' | 'kafkaGroup' | 'kafkaHealthy' | 'kafkaMessages' }>;
+
+function evaluateKafka(check: KafkaCheck, state: SimState): boolean {
+  const c = state.kafka?.clusters[0];
+  if (!c) return false;
+  switch (check.type) {
+    case 'kafkaHealthy':
+      return c.brokers.every((b) => brokerUp(state, b)) && Object.values(c.topics).every((t) => t.partitions.every((p) => leader(state, c, p) !== null && isr(state, c, p).length === p.replicas.length));
+    case 'kafkaTopic': {
+      const t = c.topics[check.topic];
+      if (!t) return false;
+      if (check.partitions !== undefined && t.partitions.length !== check.partitions) return false;
+      if (check.replication !== undefined && t.partitions.some((p) => p.replicas.length !== check.replication)) return false;
+      return Object.entries(check.config ?? {}).every(([k, v]) => t.config[k] === v);
+    }
+    case 'kafkaMessages': {
+      const t = c.topics[check.topic];
+      if (!t) return false;
+      applyRetention(t, state.clock);
+      const all = t.partitions.flatMap((p) => p.log);
+      return all.length >= (check.min ?? 1) && (!check.contains || all.some((r) => r.value.includes(check.contains!)));
+    }
+    case 'kafkaGroup': {
+      const t = c.topics[check.topic];
+      const offsets = c.groups[check.group]?.[check.topic];
+      if (!t || !offsets) return false;
+      const lag = t.partitions.reduce((sum, p, i) => sum + endOffset(p) - (offsets[i] ?? 0), 0);
+      if (check.lag !== undefined && lag !== check.lag) return false;
+      if (check.minLag !== undefined && lag < check.minLag) return false;
+      return check.maxLag === undefined || lag <= check.maxLag;
+    }
+  }
 }
 
 export function describePlatform(check: PlatformCheck): string {
   switch (check.type) {
+    case 'kafkaHealthy':
+      return 'every Kafka broker should be up with all partitions fully replicated';
+    case 'kafkaTopic':
+      return `topic \`${check.topic}\` should exist${check.partitions ? ` with ${check.partitions} partitions` : ''}${check.replication ? `, replication factor ${check.replication}` : ''}`;
+    case 'kafkaMessages':
+      return `topic \`${check.topic}\` should hold ${check.min ?? 1}+ records${check.contains ? ` (one containing "${check.contains}")` : ''}`;
+    case 'kafkaGroup':
+      return `consumer group \`${check.group}\` on \`${check.topic}\` should have lag ${check.lag ?? `${check.minLag ?? 0}..${check.maxLag ?? '∞'}`}`;
     case 'vaultStatus':
       return `Vault at ${check.server} should be ${check.sealed === false ? 'unsealed' : check.sealed ? 'sealed' : check.initialized ? 'initialized' : 'in the right state'}`;
     case 'vaultSecret':

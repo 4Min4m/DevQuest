@@ -184,6 +184,15 @@ export type Check = CheckBase &
     | { type: 'pgQuery'; host: string; db: string; sql: string; expect: string }
     /** A client (the workstation, or machine `from`) can (or, with allowed: false, cannot) connect as `user` (with `password`) to `db` on `host`. */
     | { type: 'pgConnect'; host: string; db: string; user: string; password?: string; from?: string; allowed?: boolean }
+    // ---- Kafka (platform pack)
+    /** Topic exists, optionally with this many partitions, replication factor and configs. */
+    | { type: 'kafkaTopic'; topic: string; partitions?: number; replication?: number; config?: Record<string, string> }
+    /** Consumer group `group` has committed offsets on `topic`, with total lag within min/max (or exactly `lag`). */
+    | { type: 'kafkaGroup'; group: string; topic: string; lag?: number; minLag?: number; maxLag?: number }
+    /** Every broker is up and no partition is under-replicated or without a leader. */
+    | { type: 'kafkaHealthy' }
+    /** `topic` holds at least `min` records (default 1), one of them with value containing `contains`. */
+    | { type: 'kafkaMessages'; topic: string; min?: number; contains?: string }
     /** The model server's /metrics at `url` shows scored traffic and |drift z-score| of `feature` ≤ `max`. */
     | { type: 'modelDrift'; url: string; feature: string; max: number }
     | { type: 'not'; check: Check }
@@ -395,6 +404,15 @@ export interface InitialStateSpec {
    * unsealed, kv-v2 at secret/. `env` exports VAULT_ADDR (true) or VAULT_ADDR + the root token
    * ("token"); `keysFile` writes the unseal keys and root token like `vault operator init` printed them.
    */
+  /**
+   * An Apache Kafka cluster (KRaft) on these machines (node ids 1..n), with topics (records as "value"
+   * or "key:value" when keyed) and consumer groups positioned at the start, the end or given offsets.
+   */
+  kafka?: {
+    brokers: string[];
+    topics?: { name: string; partitions: number; replication: number; config?: Record<string, string>; keyed?: boolean; messages?: string[] }[];
+    groups?: { name: string; topic: string; at: 'start' | 'end' | number[] }[];
+  };
   /** SQL run as the postgres superuser on a machine running PostgreSQL (after machines are created, before setup). */
   postgres?: { host: string; db?: string; sql: string }[];
   vault?: { servers: { addr: string; dev?: boolean; sealed?: boolean; initialized?: boolean; shares?: number; threshold?: number; tls?: boolean; ip?: string; env?: boolean | 'token'; keysFile?: string }[] };

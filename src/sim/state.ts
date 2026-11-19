@@ -79,6 +79,8 @@ export interface SimState {
   machines?: Record<string, SimState>;
   /** MLflow tracking stores (local ./mlruns and servers on the network). */
   ml?: import('./ml/types').MlState;
+  /** Apache Kafka clusters whose brokers run on the machines. */
+  kafka?: import('./kafka/cluster').KafkaState;
   /** PostgreSQL cluster on this machine (created when the server first starts). */
   pg?: import('./pg/types').PgCluster;
   /** HashiCorp Vault servers on the network (the vault CLI and curl talk to them). */

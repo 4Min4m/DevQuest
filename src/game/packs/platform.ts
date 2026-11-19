@@ -3,6 +3,9 @@ import '../../sim/packs/platform';
 import { newServer, rootToken, vaultState } from '../../sim/vault/api';
 import { findMachine } from '../../sim/machines';
 import { seedSql } from '../../sim/pg/seed';
+import { endOffset, newTopic, partitionFor } from '../../sim/kafka/cluster';
+import { installBroker } from '../../sim/kafka/install';
+import { md5 } from '../../sim/ml/md5';
 import { dirname } from '../../sim/vfs/path';
 import { Vfs } from '../../sim/vfs/vfs';
 import { registerSeeder } from '../initialState';
@@ -40,6 +43,31 @@ registerSeeder('platform', {
       const m = findMachine(state, p.host);
       if (!m) throw new Error(`postgres seed: no machine "${p.host}"`);
       seedSql(m, p.db ?? 'postgres', p.sql);
+    }
+    if (spec.kafka) {
+      const k = spec.kafka;
+      const id = btoa(md5('kafka-' + k.brokers.join()).slice(0, 16)).replace(/=+$/, '').slice(0, 22);
+      const voters = k.brokers.map((h, i) => `${i + 1}@${h}:9093`).join(',');
+      const cluster = { id, brokers: k.brokers.map((host, i) => ({ id: i + 1, host, port: 9092 })), topics: {}, groups: {} };
+      (state.kafka ??= { clusters: [] }).clusters.push(cluster);
+      k.brokers.forEach((h, i) => {
+        const m = state.machines?.[h];
+        if (!m) throw new Error(`kafka seed: no machine "${h}"`);
+        installBroker(m, i + 1, voters, id);
+      });
+      for (const t of k.topics ?? []) {
+        const topic = newTopic(cluster, state, t.name, t.partitions, t.replication, t.config);
+        (t.messages ?? []).forEach((msg, n) => {
+          const i = msg.indexOf(':');
+          const key = t.keyed && i > 0 ? msg.slice(0, i) : null;
+          const value = key === null ? msg : msg.slice(i + 1);
+          topic.partitions[partitionFor(topic, key)].log.push({ key, value, ts: state.clock - (t.messages!.length - n) * 60000 });
+        });
+      }
+      for (const g of k.groups ?? []) {
+        const topic = cluster.topics[g.topic as never] as unknown as import('../../sim/kafka/cluster').Topic;
+        (cluster.groups as Record<string, Record<string, number[]>>)[g.name] = { [g.topic]: g.at === 'start' ? topic.partitions.map((p) => p.start) : g.at === 'end' ? topic.partitions.map(endOffset) : g.at };
+      }
     }
   },
 });
