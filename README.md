@@ -271,6 +271,15 @@ knowledge checks, plus a capstone project and four practice exams — built from
   lesson *Cloud costs (FinOps)* (4 missions, a knowledge check, and a boss: a forgotten load-test
   environment tripled the bill).
 
+- **Chaos engineering (step 16, part 6):** PodDisruptionBudgets (`kubectl create pdb`, `get`/`describe`
+  with live status) and `kubectl drain` going through the eviction API: evictions a budget forbids are
+  retried every 5s with kubectl's error until `--timeout` (`--disable-eviction` bypasses it). Chaos Mesh
+  (`chaosMesh: true`) with `PodChaos` experiments: `pod-kill` and `pod-failure`, modes
+  one/all/fixed/fixed-percent, `duration`, recovery on time-up or delete, status records and events. A
+  failed pod refuses connections, so readiness probes take it out of the Service — or, without one, a
+  share of requests fail. New check `kubeAvailability`. A new lesson *Chaos engineering* (3 missions, a
+  knowledge check, and a GameDay boss), placeholder theory until the owner's notes.
+
 - **Golden images with Packer (second roadmap, step 16, part 5):** `packer init | validate | fmt | build`
   for HCL2 templates (variables, `-var`/`-var-file`/`PKR_VAR_*`, locals with `timestamp()`,
   `regex_replace()`, `formatdate()`, `source "amazon-ebs"` with `source_ami_filter`, `shell` and `file`

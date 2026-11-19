@@ -93,6 +93,7 @@ const DEVOPS: Roadmap = {
     { id: 'secrets-vault', title: 'Secrets Management (Vault)', icon: '🔑', track: 'operations' },
     { id: 'kafka', title: 'Event Streaming (Kafka)', icon: '📨', track: 'operations' },
     { id: 'incident-response', title: 'Incident Response', icon: '🚨', track: 'operations' },
+    { id: 'chaos', title: 'Chaos Engineering', icon: '🐒', track: 'operations' },
   ],
 };
 

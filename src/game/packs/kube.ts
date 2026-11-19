@@ -3,6 +3,7 @@ import './docker';
 import '../../sim/packs/kube';
 import { parseAllDocuments } from 'yaml';
 import { installArgo } from '../../sim/kube/argocd';
+import { installChaosMesh } from '../../sim/kube/chaos';
 import { clusterOf, putObj } from '../../sim/kube/cluster';
 import { reconcile } from '../../sim/kube/controllers';
 import { admit } from '../../sim/kube/manifest';
@@ -24,10 +25,11 @@ registerSeeder('kube', {
   keys: SEED_KEYS.kube,
   before(state, spec) {
     if (spec.projects) state.projects = { ...(state.projects ?? {}), ...spec.projects };
-    if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd) {
+    if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd || spec.chaosMesh) {
       const ks = clusterOf(state);
       Object.assign(ks.images, spec.kubeImages ?? {});
       if (spec.argocd) installArgo(ks, state.clock);
+      if (spec.chaosMesh) installChaosMesh(ks, state.clock);
       if (spec.kubeLoad) ks.load = { ...(ks.load ?? {}), ...spec.kubeLoad };
       reconcile(state);
       for (const doc of parseAllDocuments(spec.kubeManifests ?? '').map((d) => d.toJS()).filter(Boolean)) {
@@ -47,7 +49,7 @@ registerSeeder('kube', {
         reconcile(state);
       }
       // Without setup commands the cluster still runs for `setupAge` before the learner arrives.
-      if ((spec.kubeManifests || spec.argocd) && !spec.setup?.length) {
+      if ((spec.kubeManifests || spec.argocd || spec.chaosMesh) && !spec.setup?.length) {
         state.clock += (spec.setupAge ?? 300) * 1000;
         reconcile(state);
       }

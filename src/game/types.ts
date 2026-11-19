@@ -282,6 +282,11 @@ export type Check = CheckBase &
     /** A Deployment is fully rolled out (all replicas updated and available), optionally with this image. */
     | { type: 'kubeRollout'; name: string; namespace?: string; image?: string; replicas?: number }
     | { type: 'kubeEndpoints'; service: string; namespace?: string; min?: number }
+    /**
+     * Every ready endpoint of `service` answers HTTP (`path`) below 400, and at least `min` (default 1) are
+     * ready; `chaos`: while the PodChaos of that name is injecting.
+     */
+    | { type: 'kubeAvailability'; service: string; namespace?: string; path?: string; min?: number; chaos?: string }
     /** A request through a Service (as from another pod) succeeds. */
     | {
         type: 'kubeHttp';
@@ -409,6 +414,8 @@ export interface InitialStateSpec {
   };
   /** Install Argo CD into the cluster (namespace argocd, Application CRDs). */
   argocd?: boolean;
+  /** Install Chaos Mesh into the cluster (namespace chaos-mesh, the PodChaos CRD). */
+  chaosMesh?: boolean;
   /** Argo CD Applications to create once it is installed (YAML). */
   argoApps?: string;
   /** Mission-defined container images in the cluster registry, by reference. */

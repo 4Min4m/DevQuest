@@ -5,6 +5,7 @@
  */
 import type { SimState } from '../state';
 import { argoController } from './argocd';
+import { chaosController, pdbController, underChaos } from './chaos';
 import { joinPath, normalize } from '../vfs/path';
 import type { DirNode } from '../vfs/types';
 import { makeDir, Vfs } from '../vfs/vfs';
@@ -774,6 +775,7 @@ export function podHttp(ks: KubeState, pod: KObj, port: number, path: string, no
   for (const c of pod.spec.containers ?? []) {
     const cs = rt?.containers[c.name];
     if (!cs || cs.state !== 'running' || !cs.listen.includes(port)) continue;
+    if (underChaos(ks, pod, now)) break;
     if (now < cs.answersFrom) break;
     const img = resolveImage(ks, c.image);
     if (!img.ok) break;
@@ -827,7 +829,7 @@ function runProbe(ks: KubeState, pod: KObj, _c: J, cs: ContainerRuntime, probe: 
   }
   if (probe.tcpSocket) {
     const port = containerPort(pod, probe.tcpSocket.port);
-    const ok = port !== null && cs.listen.includes(port) && now >= cs.answersFrom;
+    const ok = port !== null && cs.listen.includes(port) && now >= cs.answersFrom && !underChaos(ks, pod, now);
     return { ok, message: `dial tcp ${ip}:${port}: connect: connection refused` };
   }
   if (probe.exec) {
@@ -1204,6 +1206,7 @@ function tick(host: SimState, ks: KubeState, now: number): void {
   jobController(ks, now);
   statefulSetController(ks, now);
   storageController(ks, now);
+  chaosController(ks, now);
   taintEviction(ks, now);
   scheduler(ks, now);
   for (const pod of listObjs(ks, 'Pod')) {
@@ -1213,6 +1216,7 @@ function tick(host: SimState, ks: KubeState, now: number): void {
   replicaSetStatus(ks);
   deploymentStatus(ks, now);
   endpointsController(ks, now);
+  pdbController(ks, now);
   argoController(host, ks, now);
 }
 

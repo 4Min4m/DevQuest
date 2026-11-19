@@ -120,6 +120,8 @@ export interface PodRuntime {
   fs?: DirNode;
   lastMountWarn?: number;
   lastConfigWarn?: number;
+  /** Chaos Mesh pod-failure: the container runs pause instead of the app until `until` (null: until the experiment is deleted). */
+  chaos?: { experiment: string; until: number | null };
 }
 
 export interface KEvent {

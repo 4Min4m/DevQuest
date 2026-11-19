@@ -1,6 +1,7 @@
 /** Node maintenance (cordon/drain/taint), autoscale, auth, and the RBAC/cronjob/ingress `create` generators. */
 import { getObj, infoOf, listObjs, qualified, resourceFor } from '../cluster';
-import { advance, deletePod, isTerminating } from '../controllers';
+import { advance, deletePod, isTerminating, settle } from '../controllers';
+import { blockingPdbs, goDuration } from '../chaos';
 import { table } from '../printers';
 import { groupOf, impersonate, rulesFor } from '../rbac';
 import type { J, KObj } from '../types';
@@ -71,10 +72,32 @@ export function kubectlDrain(k: KCtx, argv: string[]): number {
     if (bare.length) warnings.push(`deleting Pods that declare no controller: ${bare.map(ref).join(', ')}`);
     if (warnings.length) k.err(`Warning: ${warnings.join('; ')}\n`);
     const victims = pods.filter((p) => !ds.includes(p));
+    const timeout = f.flags.timeout ? goDuration(String(f.flags.timeout)) : null;
+    const start = k.ctx.state.clock;
+    let timedOut: KObj | undefined;
     for (const p of victims) {
       authorize(k, 'create', infoOf('Pod'), p.metadata.namespace, p.metadata.name, 'eviction');
       k.out(`evicting pod ${ref(p)}\n`);
-      deletePod(k.ks, k.now, p);
+      // The eviction API refuses while a PodDisruptionBudget has no disruptions left; kubectl retries every 5s.
+      while (!f.flags['disable-eviction'] && blockingPdbs(k.ks, p).length) {
+        if (k.ctx.state.clock - start >= (timeout ?? DRAIN_LIMIT)) {
+          timedOut = p;
+          break;
+        }
+        k.err(`error when evicting pods/"${p.metadata.name}" -n "${p.metadata.namespace}" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.\n`);
+        advance(k.ctx.state, 5000);
+        k.out(`evicting pod ${ref(p)}\n`);
+      }
+      if (timedOut) break;
+      deletePod(k.ks, k.ctx.state.clock, p);
+      settle(k.ctx.state);
+    }
+    if (timedOut) {
+      const limit = timeout ?? DRAIN_LIMIT;
+      k.err(`error: unable to drain node "${name}" due to error: [error when evicting pods/"${timedOut.metadata.name}" -n "${timedOut.metadata.namespace}": global timeout reached: ${goString(limit)}], continuing command...\nThere are pending nodes to be drained:\n ${name}\nerror when evicting pods/"${timedOut.metadata.name}" -n "${timedOut.metadata.namespace}": global timeout reached: ${goString(limit)}\n`);
+      if (timeout === null) k.err(`devquest: kubectl drain without --timeout retries until interrupted; the simulation stops after ${goString(DRAIN_LIMIT)}\n`);
+      code = 1;
+      continue;
     }
     // Wait for the evicted pods to be gone.
     for (let i = 0; i < 60 && victims.some((p) => getObj(k.ks, 'Pod', p.metadata.namespace, p.metadata.name)?.metadata.uid === p.metadata.uid); i++) advance(k.ctx.state, 1000);
@@ -83,6 +106,9 @@ export function kubectlDrain(k: KCtx, argv: string[]): number {
   }
   return code;
 }
+
+const DRAIN_LIMIT = 120_000;
+const goString = (ms: number) => (ms % 60_000 === 0 ? `${ms / 60_000}m0s` : ms >= 60_000 ? `${Math.floor(ms / 60_000)}m${(ms % 60_000) / 1000}s` : `${ms / 1000}s`);
 
 const EFFECTS = ['NoSchedule', 'PreferNoSchedule', 'NoExecute'];
 
@@ -292,7 +318,7 @@ function subjectsFromFlags(f: Flags): J[] {
   return subs;
 }
 
-export const CREATE_EXTRA_FLAGS = ['verb', 'resource', 'resource-name', 'non-resource-url', 'role', 'clusterrole', 'user', 'group', 'serviceaccount', 'class', 'rule', 'default-backend', 'annotation'];
+export const CREATE_EXTRA_FLAGS = ['verb', 'resource', 'resource-name', 'non-resource-url', 'role', 'clusterrole', 'user', 'group', 'serviceaccount', 'class', 'rule', 'default-backend', 'annotation', 'min-available', 'max-unavailable', 'selector'];
 
 /** `kubectl create role|rolebinding|clusterrole|clusterrolebinding|serviceaccount|cronjob|ingress`; null when `what` is not one of them. */
 export function createExtra(f: Flags, what: string, name: string | undefined): J | null {
@@ -325,6 +351,24 @@ export function createExtra(f: Flags, what: string, name: string | undefined): J
     case 'sa':
       need();
       return { apiVersion: 'v1', kind: 'ServiceAccount', metadata: { creationTimestamp: null, name, ...ns } };
+    case 'poddisruptionbudget':
+    case 'pdb': {
+      need();
+      const min = f.flags['min-available'] as string | undefined;
+      const max = f.flags['max-unavailable'] as string | undefined;
+      if (min === undefined && max === undefined) throw new KubectlError('error: one of min-available or max-unavailable must be specified');
+      if (min !== undefined && max !== undefined) throw new KubectlError('error: min-available and max-unavailable cannot be both specified');
+      if (!f.flags.selector) throw new KubectlError('error: a selector must be specified');
+      const matchLabels = Object.fromEntries(String(f.flags.selector).split(',').map((kv) => [kv.split('=')[0], kv.split('=').slice(1).join('=')]));
+      const intstr = (v: string) => (/^\d+$/.test(v) ? Number(v) : v);
+      return {
+        apiVersion: 'policy/v1',
+        kind: 'PodDisruptionBudget',
+        metadata: { creationTimestamp: null, name, ...ns },
+        spec: { ...(min !== undefined ? { minAvailable: intstr(min) } : { maxUnavailable: intstr(max!) }), selector: { matchLabels } },
+        status: { currentHealthy: 0, desiredHealthy: 0, disruptionsAllowed: 0, expectedPods: 0 },
+      };
+    }
     case 'cronjob':
     case 'cj': {
       need();

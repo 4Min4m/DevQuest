@@ -1,4 +1,5 @@
 /** Admission: validate manifests (strict fields, required values, types) and apply API-server defaults. */
+import { validatePodChaos } from './chaos';
 import { allocateClusterIP, allocateNodePort, qosClass, templateHash } from './controllers';
 import { getObj, infoOf, iso, listObjs, newMeta, nextSeq, uid } from './cluster';
 import { parseCron } from './cron';
@@ -34,13 +35,14 @@ export const KINDS: Record<string, string> = {
   ClusterRoleBinding: 'rbac.authorization.k8s.io/v1',
   Application: 'argoproj.io/v1alpha1',
   AppProject: 'argoproj.io/v1alpha1',
+  PodDisruptionBudget: 'policy/v1',
+  PodChaos: 'chaos-mesh.org/v1alpha1',
 };
 
 /** Real kinds DevOps Quest doesn't simulate. */
 const LATER: Record<string, string> = {
   ResourceQuota: 'v1',
   LimitRange: 'v1',
-  PodDisruptionBudget: 'policy/v1',
   VerticalPodAutoscaler: 'autoscaling.k8s.io/v1',
   CustomResourceDefinition: 'apiextensions.k8s.io/v1',
 };
@@ -157,6 +159,8 @@ const SCHEMAS: Record<string, Schema> = {
   ClusterRoleBinding: { apiVersion: ANY, kind: ANY, metadata: META, subjects: ANY, roleRef: ANY },
   Application: { apiVersion: ANY, kind: ANY, metadata: META, spec: ANY, status: ANY, operation: ANY },
   AppProject: { apiVersion: ANY, kind: ANY, metadata: META, spec: ANY, status: ANY },
+  PodDisruptionBudget: TOP({ minAvailable: ANY, maxUnavailable: ANY, selector: SELECTOR, unhealthyPodEvictionPolicy: ANY }),
+  PodChaos: TOP({ action: ANY, mode: ANY, value: ANY, selector: ANY, duration: ANY, gracePeriod: ANY, containerNames: ANY, remoteCluster: ANY }),
 };
 
 function unknownFields(v: J, schema: Schema | true, path: string, out: string[]): void {
@@ -343,6 +347,12 @@ function validate(o: J): string[] {
       if (!o.spec?.project) errs.push('spec.project: Required value');
       if (!o.spec?.destination) errs.push('spec.destination: Required value');
       if (!o.spec?.source && !o.spec?.sources) errs.push('spec.source: Required value');
+      break;
+    case 'PodDisruptionBudget':
+      if (o.spec?.minAvailable !== undefined && o.spec?.maxUnavailable !== undefined) errs.push('spec: Invalid value: policy.PodDisruptionBudgetSpec{...}: minAvailable and maxUnavailable cannot be both set');
+      break;
+    case 'PodChaos':
+      errs.push(...validatePodChaos(o));
       break;
     case 'HorizontalPodAutoscaler':
       if (!o.spec?.scaleTargetRef?.name) errs.push('spec.scaleTargetRef.name: Required value');
@@ -566,6 +576,14 @@ function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
       break;
     case 'IngressClass':
       out.spec = o.spec ?? {};
+      break;
+    case 'PodDisruptionBudget':
+      out.spec = o.spec ?? {};
+      out.status = existing?.status ?? { currentHealthy: 0, desiredHealthy: 0, disruptionsAllowed: 0, expectedPods: 0 };
+      break;
+    case 'PodChaos':
+      out.spec = o.spec ?? {};
+      out.status = existing?.status ?? {};
       break;
     case 'Application':
     case 'AppProject':

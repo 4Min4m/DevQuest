@@ -3,6 +3,7 @@ import { getObj, listObjs, ownedBy, parseIso } from './cluster';
 import { eventsSection, kv, multiline, podTemplate, rfc1123 } from './printers';
 import { humanDuration } from './quantity';
 import type { J, KObj, KubeState } from './types';
+import { describeCustom, describePdb, pdbColumns } from './chaos';
 
 type Row = { obj: KObj; cells: string[] };
 
@@ -84,6 +85,8 @@ export function columns2(kind: string, objs: KObj[], now: number, wide: boolean)
         head: ['NAME', 'REFERENCE', 'TARGETS', 'MINPODS', 'MAXPODS', 'REPLICAS', 'AGE'],
         rows: objs.map((o) => r(o, [`${o.spec.scaleTargetRef.kind}/${o.spec.scaleTargetRef.name}`, hpaTargets(o), String(o.spec.minReplicas ?? 1), String(o.spec.maxReplicas), String(o.status?.currentReplicas ?? 0), age(o, now)])),
       };
+    case 'PodDisruptionBudget':
+      return pdbColumns(objs, (o) => age(o, now));
     case 'Application':
       return { head: ['NAME', 'SYNC STATUS', 'HEALTH STATUS'], rows: objs.map((o) => r(o, [o.status?.sync?.status ?? '', o.status?.health?.status ?? ''])) };
     case 'ServiceAccount':
@@ -120,6 +123,10 @@ export function describe2(ks: KubeState, o: KObj, now: number): string {
   const m = o.metadata;
   const head = (pairs: [string, string][], w: number) => kv(pairs, '', w - 1);
   switch (o.kind) {
+    case 'PodDisruptionBudget':
+      return describePdb(o, sel(o.spec.selector), eventsSection(ks, o, now));
+    case 'PodChaos':
+      return describeCustom(o, eventsSection(ks, o, now));
     case 'PersistentVolumeClaim': {
       const users = listObjs(ks, 'Pod', m.namespace).filter((p) => (p.spec.volumes ?? []).some((v: J) => v.persistentVolumeClaim?.claimName === m.name)).map((p) => p.metadata.name);
       let out = head([['Name', m.name], ['Namespace', m.namespace!], ['StorageClass', o.spec.storageClassName ?? ''], ['Status', m.deletionTimestamp ? 'Terminating' : o.status?.phase ?? 'Pending'], ['Volume', o.spec.volumeName ?? '']], 15);
