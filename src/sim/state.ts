@@ -145,6 +145,8 @@ export interface Process {
   unit?: string;
   /** Certificate (PEM) a TLS server loaded at start. */
   tls?: string;
+  /** TLS per port (nginx `listen ... ssl`): port → server name ('' = default) → certificate PEM. */
+  tlsPorts?: Record<string, Record<string, string>>;
 }
 
 export interface PerfState {

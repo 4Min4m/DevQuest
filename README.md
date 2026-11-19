@@ -271,6 +271,13 @@ knowledge checks, plus a capstone project and four practice exams — built from
   lesson *Cloud costs (FinOps)* (4 missions, a knowledge check, and a boss: a forgotten load-test
   environment tripled the bill).
 
+- **HTTPS with nginx (step 16, last part):** nginx serves TLS per server block: `listen 443 ssl`,
+  `ssl_certificate` / `ssl_certificate_key` (also inherited from `http`), loaded at start and reload with
+  nginx's errors (missing certificate, unreadable file, `key values mismatch`), certificate chosen by
+  SNI, `400 The plain HTTP request was sent to HTTPS port`; curl verifies it like any TLS service.
+  `curl -L` now follows redirects (up to 50; `-I`/`-i` show each hop). `httpResponds` can check
+  response headers. A new lesson *HTTPS with nginx* (3 missions, a knowledge check, and a boss).
+
 - **Internal developer platform with Crossplane (step 16, part 8):** Crossplane on the simulated
   cluster, provisioning into the mock AWS account. Providers and Functions (pulled, installed, healthy;
   dependencies; unknown packages fail to unpack), ProviderConfig + credentials Secret, managed

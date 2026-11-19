@@ -125,3 +125,59 @@ describe('nginx', () => {
     expect(r.out).toContain('Location: http://shop.internal/cart');
   });
 });
+
+describe('nginx TLS (listen ... ssl)', () => {
+  function tlsBox() {
+    const state = buildInitialState({
+      pki: {
+        caCert: '/etc/ssl/acme-ca/ca.pem',
+        caKey: '/etc/ssl/acme-ca/ca.key',
+        certs: {
+          '/etc/ssl/shop/shop.crt': { cn: 'shop.local', sans: ['shop.local'], daysLeft: 80, key: '/etc/ssl/shop/shop.key' },
+          '/etc/ssl/shop/api.crt': { cn: 'api.shop.local', sans: ['api.shop.local'], daysLeft: 80, key: '/etc/ssl/shop/api.key' },
+        },
+      },
+      files: { '/var/www/shop/index.html': 'Acme shop\n', '/var/www/api/index.html': 'Acme API\n' },
+      setup: ['sudo apt-get update -qq', 'sudo apt-get install -y -qq nginx > /dev/null', "echo '127.0.0.1 shop.local api.shop.local' | sudo tee -a /etc/hosts > /dev/null"],
+    });
+    const t = makeShell(state);
+    const conf = (text: string) => new Vfs(t.state.fs, { name: 'root', groups: ['root'] }).writeFile('/etc/nginx/sites-enabled/shop', text);
+    return { t, conf };
+  }
+  const server = (name: string, root: string, cert: string, key = cert) => `server {\n    listen 443 ssl;\n    server_name ${name};\n    ssl_certificate /etc/ssl/shop/${cert}.crt;\n    ssl_certificate_key /etc/ssl/shop/${key}.key;\n    root /var/www/${root};\n}\n`;
+
+  it('serves HTTPS with the configured certificate, chosen by SNI', () => {
+    const { t, conf } = tlsBox();
+    conf(server('shop.local', 'shop', 'shop') + server('api.shop.local', 'api', 'api'));
+    t.setup('sudo nginx -t', 'sudo systemctl reload nginx');
+    expect(t.run('curl -s https://shop.local').out).toBe('Acme shop\n');
+    expect(t.run('curl -s https://api.shop.local').out).toBe('Acme API\n');
+    expect(t.run('curl -s http://shop.local:443').out).toContain('<center>The plain HTTP request was sent to HTTPS port</center>');
+    expect(t.run('curl -sS https://localhost').err).toMatch(/no alternative certificate subject name matches target host name 'localhost'/);
+    expect(t.run('curl -sk https://localhost').out).toBe('Acme shop\n');
+  });
+
+  it('nginx -t reports missing certificates, keys and mismatches; reload keeps the old config', () => {
+    const { t, conf } = tlsBox();
+    conf('server {\n    listen 443 ssl;\n    server_name shop.local;\n    root /var/www/shop;\n}\n');
+    expect(t.run('sudo nginx -t').err).toBe('nginx: [emerg] no "ssl_certificate" is defined for the "listen ... ssl" directive in /etc/nginx/sites-enabled/shop:2\nnginx: configuration file /etc/nginx/nginx.conf test failed\n');
+    conf(server('shop.local', 'shop', 'nope', 'shop'));
+    expect(t.run('sudo nginx -t').err).toMatch(/^nginx: \[emerg\] cannot load certificate "\/etc\/ssl\/shop\/nope\.crt": BIO_new_file\(\) failed/);
+    conf(server('shop.local', 'shop', 'shop', 'api'));
+    expect(t.run('sudo nginx -t').err).toMatch(/^nginx: \[emerg\] SSL_CTX_use_PrivateKey\("\/etc\/ssl\/shop\/api\.key"\) failed \(SSL: error:05800074:x509 certificate routines::key values mismatch\)/);
+    expect(t.run('curl -s https://shop.local').code).not.toBe(0);
+    t.run('sudo systemctl restart nginx');
+    expect(t.run('systemctl is-active nginx').out).toBe('failed\n');
+  });
+
+  it('redirects to HTTPS and sends HSTS', () => {
+    const { t, conf } = tlsBox();
+    conf("server {\n    listen 80;\n    server_name shop.local;\n    return 301 https://$host$request_uri;\n}\n" + server('shop.local', 'shop', 'shop').replace('    root', '    add_header Strict-Transport-Security "max-age=31536000" always;\n    root'));
+    t.setup('sudo systemctl reload nginx');
+    const head = t.run('curl -sI http://shop.local/cart').out;
+    expect(head).toMatch(/^HTTP\/1\.1 301 Moved Permanently/);
+    expect(head).toMatch(/Location: https:\/\/shop\.local\/cart/);
+    expect(t.run('curl -sL http://shop.local').out).toBe('Acme shop\n');
+    expect(t.run('curl -sI https://shop.local').out).toMatch(/Strict-Transport-Security: max-age=31536000/);
+  });
+});

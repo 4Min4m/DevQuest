@@ -183,6 +183,10 @@ function evaluate(check: Check, ctx: ValidationContext): boolean {
       const r = httpRequest(state, req, { silent: true });
       if (r.kind !== 'response') return false;
       if (check.status !== undefined ? r.res.status !== check.status : r.res.status >= 400) return false;
+      for (const [name, want] of Object.entries(check.headers ?? {})) {
+        const v = Object.entries(r.res.headers ?? {}).find(([k]) => k.toLowerCase() === name.toLowerCase())?.[1];
+        if (v === undefined || !String(v).includes(want)) return false;
+      }
       return check.contains === undefined || r.res.body.includes(check.contains);
     }
     case 'portState': {

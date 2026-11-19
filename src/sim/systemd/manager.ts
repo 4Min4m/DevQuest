@@ -220,6 +220,7 @@ export class Systemd {
       ports = own.ports;
       port = ports[0];
     }
+    const tlsPorts = own && 'tlsPorts' in own && own.tlsPorts && Object.keys(own.tlsPorts).length ? own.tlsPorts : undefined;
     for (const p of ports) {
       const owner = this.portOwner(p);
       if (owner) return fail(1, spec.app === 'nginx' ? `[emerg] bind() to 0.0.0.0:${p} failed (98: Address already in use)` : `Error: listen tcp :${p}: bind: address already in use`);
@@ -242,6 +243,7 @@ export class Systemd {
       unit: u.name,
       files: cfg.workingDirectory ? [cfg.workingDirectory] : undefined,
       ...(tlsCert ? { tls: tlsCert } : {}),
+      ...(tlsPorts ? { tlsPorts } : {}),
     };
     this.state.processes.push(proc);
     for (const l of spec.startLog ?? []) lines.push({ ident, msg: l.replace('{port}', String(port)), prio: 6 });

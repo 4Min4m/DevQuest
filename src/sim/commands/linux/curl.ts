@@ -33,6 +33,7 @@ export const curl: CommandDef = {
     let headOnly = false;
     let fail = false;
     let verbose = false;
+    let follow = false;
     let writeOut: string | undefined;
     let timeout: number | undefined;
     let outFile: string | undefined;
@@ -65,9 +66,8 @@ export const curl: CommandDef = {
           return 2;
         }
         timeout = timeout === undefined ? n : Math.min(timeout, n);
-      } else if (a === '-L' || a === '--location') {
-        /* accepted; no visible effect in the simulator */
-      } else if (a === '-o' || a === '--output') outFile = args[++i];
+      } else if (a === '-L' || a === '--location') follow = true;
+       else if (a === '-o' || a === '--output') outFile = args[++i];
       else if (a === '-H' || a === '--header') {
         const h = args[++i] ?? '';
         const colon = h.indexOf(':');
@@ -102,7 +102,9 @@ export const curl: CommandDef = {
     }
     const quietErrors = silent && !showErrors;
     let code = 0;
-    for (const raw of urls) {
+    const todo = urls.map((u) => ({ raw: u, hops: 0 }));
+    for (let qi = 0; qi < todo.length; qi++) {
+      const { raw, hops } = todo[qi];
       const url = parseUrl(getData && body !== undefined ? raw + (raw.includes('?') ? '&' : '?') + body : raw, method ?? (body !== undefined && !getData ? 'POST' : 'GET'));
       if (url) {
         if (body !== undefined && !getData) (url as typeof url & { body?: string }).body = body;
@@ -157,6 +159,18 @@ export const curl: CommandDef = {
       const headers = { 'Content-Length': String(new TextEncoder().encode(res.body).length), ...(res.headers ?? {}) };
       for (const [k, v] of Object.entries(headers)) headerText += `${k}: ${v}\n`;
       headerText += '\n';
+      // -L: follow the Location header (curl prints only the headers of the hops, with -i / -I).
+      const location = Object.entries(res.headers ?? {}).find(([k]) => k.toLowerCase() === 'location')?.[1];
+      if (follow && [301, 302, 303, 307, 308].includes(res.status) && location) {
+        if (hops >= 50) {
+          if (!quietErrors) ctx.err('curl: (47) Maximum (50) redirects followed\n');
+          code = 47;
+          continue;
+        }
+        if (headOnly || include) ctx.out(headerText);
+        todo.splice(qi + 1, 0, { raw: new URL(String(location), raw.includes('://') ? raw : `http://${raw}`).toString(), hops: hops + 1 });
+        continue;
+      }
       const output = headOnly ? headerText : (include ? headerText : '') + res.body;
       if (outFile === '/dev/null') {
         /* discarded */

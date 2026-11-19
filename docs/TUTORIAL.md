@@ -126,14 +126,16 @@ Kubernetes pods: `kubectl exec -it POD -- sh`. Containers: `docker exec -it NAME
 
 | Area | Tools in the simulator |
 |---|---|
-| Linux | files, permissions, users, processes, text processing (grep, sed, sort, uniq, wc, find…), systemd (`systemctl`, `journalctl`, unit files), networking (`ss`, `ip`, `dig`, `ping`, `curl`), disks and performance (`df`, `du`, `lsof`, `top`, `free`), `apt` |
+| Linux | files, permissions, users and sudo, processes, text processing (grep, sed, awk, sort, uniq, wc, find, xargs…), bash scripting, cron and logrotate, systemd (`systemctl`, `journalctl`, unit files), networking (`ss`, `ip`, `dig`, `ping`, `curl`), nginx (reverse proxy, load balancing, HTTPS/TLS with SNI and redirects), iptables/ufw, BIND DNS servers, disks and performance (`df`, `du`, `lsof`, `top`, `free`), `apt`, PostgreSQL (`psql`, `pg_dump`/`pg_restore`, pg_hba.conf) |
 | Containers | `docker` run/ps/logs/exec/build/volumes/networks/ports, Dockerfiles, `docker compose` |
 | Git | the full local workflow, branches, merges and conflicts, rebase, stash, remotes with push/pull/PRs |
-| Kubernetes | a 3-node cluster: Deployments, Services, ConfigMaps/Secrets, probes, storage, StatefulSets, Jobs, HPA, Ingress, NetworkPolicies, RBAC, Helm |
+| Kubernetes | a 3-node cluster: Deployments, Services, ConfigMaps/Secrets, probes, storage, StatefulSets, Jobs, HPA, Ingress, NetworkPolicies, RBAC, Helm, PodDisruptionBudgets and `kubectl drain`, Chaos Mesh experiments, an Istio service mesh (`istioctl`, VirtualServices, DestinationRules, mTLS) |
 | Delivery | GitHub Actions and GitLab CI pipelines (`gh`, `glab`), a container registry, deployment strategies, Argo CD |
-| Cloud & IaC | a mock AWS account (`aws` CLI: IAM, S3, EC2/VPC), Terraform (init/plan/apply, modules, remote state), Ansible (inventories, playbooks, roles) |
+| Cloud & IaC | a mock AWS account (`aws` CLI: IAM, S3, EC2/VPC, Cost Explorer, Budgets, tagging) that bills every resource, Terraform (init/plan/apply, modules, remote state), Ansible (inventories, playbooks, roles), Packer golden images, Crossplane (providers, XRDs, Compositions, claims — an internal developer platform) |
 | Observability | Prometheus/PromQL (`promtool`), alert rules, Alertmanager (`amtool`), Loki logs (`logcli`) |
-| Security | `trivy` (images, IaC, secrets), `gitleaks`, `openssl` and TLS, `ufw`, `sshd`, key rotation |
+| Security | `trivy` (images, IaC, secrets), `gitleaks`, `openssl` and TLS, `ufw`, `sshd`, key rotation, HashiCorp Vault (KV, policies, AppRole, seal/unseal) |
+| Data & streaming | PostgreSQL operations, Kafka (topics, partitions, consumer groups, brokers) |
+| ML Engineer (sample roadmap) | Python notebooks (Pyodide), training scripts, MLflow tracking and registry, DVC, model serving and drift monitoring |
 
 The output is modelled on the real tools (messages, tables, exit codes), so what you learn transfers.
 Credentials and keys in missions are fake.
@@ -157,6 +159,8 @@ Clearing site data for the page also erases progress, so export now and then.
 5. Kubernetes (seven lessons), then CI/CD, deployment strategies and GitOps.
 6. AWS → Terraform basics → Terraform patterns → Ansible.
 7. Observability → Security → Incident Response.
+8. Platform topics, in any order: Vault, PostgreSQL, Kafka, FinOps, Packer, Crossplane, chaos
+   engineering, service mesh, HTTPS with nginx.
 
 Do the theory knowledge checks alongside (they're short), take the daily mission, and run an Interview
 Mode session once a week. Aim for "no hints, within par" on the second pass.

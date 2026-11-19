@@ -226,7 +226,8 @@ export type Check = CheckBase &
     | { type: 'volumeExists'; name: string }
     | { type: 'networkExists'; name: string }
     /** A request from the host (like curl) succeeds, optionally containing text / with a status. */
-    | { type: 'httpResponds'; url: string; contains?: string; status?: number }
+    /** `headers`: response headers that must be present (name → text the value contains; '' = any value). */
+    | { type: 'httpResponds'; url: string; contains?: string; status?: number; headers?: Record<string, string> }
     // ---- systemd / host
     /** A connection to `port` on a managed machine (from the workstation, or from machine `from`) succeeds (`ok`), times out (DROP) or is refused (REJECT, nothing listening). */
     | { type: 'portState'; host: string; port: number; state: 'ok' | 'timeout' | 'refused'; from?: string; proto?: 'tcp' | 'udp' }

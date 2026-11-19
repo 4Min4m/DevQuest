@@ -49,6 +49,11 @@ export interface Server {
   headers: Record<string, string>;
   /** `file:line` of each `listen ... default_server`, for the duplicate check. */
   defaultAt?: string;
+  /** Ports listened with `ssl`, and where (`file:line`), for nginx's TLS errors. */
+  ssl: number[];
+  sslAt?: string;
+  sslCertificate?: string;
+  sslCertificateKey?: string;
 }
 
 export interface NginxConfig {
@@ -225,7 +230,7 @@ export function loadNginxConfig(vfs: Vfs, main = MAIN_CONF): NginxConfig {
     return loc;
   };
   const walkServer = (d: Directive): Server => {
-    const srv: Server = { listen: [], defaultServer: false, names: [], locations: [], headers: {} };
+    const srv: Server = { listen: [], defaultServer: false, names: [], locations: [], headers: {}, ssl: [] };
     for (const c of d.block ?? []) {
       unknown(c);
       if (c.name === 'listen') {
@@ -233,6 +238,10 @@ export function loadNginxConfig(vfs: Vfs, main = MAIN_CONF): NginxConfig {
         const port = parsePort(c.args[0]);
         if (port === null || port < 1 || port > 65535) throw emerg(`invalid port in "${c.args[0]}" of the "listen" directive`, c.file, c.line);
         if (!c.args[0].startsWith('[')) srv.listen.push(port);
+        if (c.args.includes('ssl') && !srv.ssl.includes(port)) {
+          srv.ssl.push(port);
+          srv.sslAt ??= `${c.file}:${c.line}`;
+        }
         if (c.args.includes('default_server')) {
           srv.defaultServer = true;
           srv.defaultAt = `${c.file}:${c.line}`;
@@ -245,7 +254,13 @@ export function loadNginxConfig(vfs: Vfs, main = MAIN_CONF): NginxConfig {
       else if (c.name === 'return') srv.ret = parseReturn(c);
       else if (c.name === 'location') srv.locations.push(walkLocation(c, srv));
       else if (c.name === 'add_header') srv.headers[c.args[0]] = c.args[1];
-      else if (c.name === 'proxy_pass') throw emerg('"proxy_pass" directive is not allowed here', c.file, c.line);
+      else if (c.name === 'ssl_certificate') {
+        check(c, 1);
+        srv.sslCertificate = c.args[0];
+      } else if (c.name === 'ssl_certificate_key') {
+        check(c, 1);
+        srv.sslCertificateKey = c.args[0];
+      } else if (c.name === 'proxy_pass') throw emerg('"proxy_pass" directive is not allowed here', c.file, c.line);
       else if (['upstream', 'http', 'events'].includes(c.name)) throw emerg(`"${c.name}" directive is not allowed here`, c.file, c.line);
     }
     if (!srv.listen.length) srv.listen.push(80);
@@ -277,11 +292,17 @@ export function loadNginxConfig(vfs: Vfs, main = MAIN_CONF): NginxConfig {
     return up;
   };
   const walkHttp = (list: Directive[]) => {
+    // ssl_certificate(_key) at http level are inherited by servers that don't set their own.
+    const httpCert = list.find((d) => d.name === 'ssl_certificate')?.args[0];
+    const httpKey = list.find((d) => d.name === 'ssl_certificate_key')?.args[0];
     for (const d of list) {
       unknown(d);
       if (d.name === 'server') {
         if (!d.block) throw emerg('directive "server" has no opening "{"', d.file, d.line);
-        cfg.servers.push(walkServer(d));
+        const srv = walkServer(d);
+        srv.sslCertificate ??= httpCert;
+        srv.sslCertificateKey ??= httpKey;
+        cfg.servers.push(srv);
       } else if (d.name === 'upstream') {
         if (!d.block) throw emerg('directive "upstream" has no opening "{"', d.file, d.line);
         const up = walkUpstream(d);

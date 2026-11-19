@@ -13,7 +13,7 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
 ## Stack
 - Vite + React + TypeScript (strict), xterm.js terminal, Zustand store persisted to localStorage
   (export/import progress as JSON), `yaml` for content and manifests.
-- Vitest: ~910 tests. The simulators **and every lesson's reference solution** are tested.
+- Vitest: ~1360 tests. The simulators **and every lesson's reference solution** are tested.
 - Static hosting: `.github/workflows/deploy.yml` publishes `main` to GitHub Pages; `ci.yml` runs tests.
 - Scripts: `npm run dev | test | typecheck | build | preview | check:bundle` (first-load budget, also in CI), `npm run sim -- 'cmd' 'cmd'` (drive the
   simulator from a real terminal), `npm run draft:lesson -- note.md --branch x --id y` (authoring-time
@@ -29,7 +29,7 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
      `appHandlers` for programs with their own HTTP API) · `netsim/` (DNS, /etc/hosts, remotes, dig/ss/ip)
      · `net.ts` (HTTP for curl: providers register by priority) · `disk.ts` · `users/` (accounts,
      sudoers, visudo) · `cron/` (schedules, crontab, the cron daemon via `registerTick`, date, logrotate)
-     · `web/` (nginx config parser + reverse proxy/load balancer) · `fw/` (iptables) · `dns/` (BIND zones,
+     · `web/` (nginx config parser + reverse proxy/load balancer + TLS per server block) · `fw/` (iptables) · `dns/` (BIND zones,
      named, rndc; `dig @server` via `registerDnsServer`). Programs that read their own config at start use
      `appStart` in `systemd/hooks.ts`; machines reach neighbours through `worldOf(m)` (hidden link).
    - `docker/` engine, catalog (offline images), Dockerfile builder, compose · `git/` real SHA-1 objects,
@@ -129,8 +129,9 @@ checks and broken guards cost one); badges; daily mission; spaced-review recall 
 Interview Mode; practice exams (LFCS, CKA, Terraform, AWS style).
 
 ## Current content
-52 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 118 guided/free missions, 35 boss fights, 50 knowledge checks, built
-from the owner's Obsidian vault (14 chapters: foundations → SRE); 1 capstone project; 4 practice exams.
+53 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 160 guided/free missions, 47 boss fights, 63 knowledge checks, built
+from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–53 have placeholder theory; 1 capstone project; 4 practice exams.
+Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
 
 ## Working rules (the owner's)
 - Plan first, then implement step by step; **run tests (and typecheck) after each step**.

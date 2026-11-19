@@ -10,6 +10,7 @@ import { resolveHost } from '../netsim/resolve';
 import type { CommandDef } from '../shell/types';
 import type { SimState } from '../state';
 import { appHandlers, appStart, reloadHooks } from '../systemd/hooks';
+import { unpem, type Cert } from '../security/tls';
 import { joinPath, normalize } from '../vfs/path';
 import { Vfs } from '../vfs/vfs';
 import { listenPorts, loadNginxConfig, Location, MAIN_CONF, NginxConfError, NginxConfig, Server, UpstreamServer } from './nginxconf';
@@ -63,12 +64,65 @@ function checkHosts(state: SimState, cfg: NginxConfig): string | null {
   return null;
 }
 
+/** Port → server name ('' = the port's default server) → certificate PEM. */
+export type TlsPorts = Record<string, Record<string, string>>;
+
+const sslError = (path: string) => `BIO_new_file() failed (SSL: error:80000002:system library::No such file or directory:calling fopen(${path}, r) error:10000080:BIO routines::no such file)`;
+
+/** Load every `listen ... ssl` server's certificate and key, as nginx does at start (and -t). */
+function loadTls(state: SimState, cfg: NginxConfig): { tls: TlsPorts } | { error: string } {
+  const vfs = rootVfs(state);
+  const read = (p: string) => {
+    try {
+      return vfs.readFile(p);
+    } catch {
+      return null;
+    }
+  };
+  const tls: TlsPorts = {};
+  for (const srv of cfg.servers) {
+    if (!srv.ssl.length) continue;
+    if (!srv.sslCertificate) return { error: `[emerg] no "ssl_certificate" is defined for the "listen ... ssl" directive in ${srv.sslAt}` };
+    const certText = read(srv.sslCertificate);
+    if (certText === null) return { error: `[emerg] cannot load certificate "${srv.sslCertificate}": ${sslError(srv.sslCertificate)}` };
+    const [cert] = (() => {
+      try {
+        return unpem<Cert>('cert', certText);
+      } catch {
+        return [];
+      }
+    })();
+    if (!cert) return { error: `[emerg] cannot load certificate "${srv.sslCertificate}": PEM_read_bio_X509_AUX() failed (SSL: error:0480006C:PEM routines::no start line:Expecting: TRUSTED CERTIFICATE)` };
+    if (!srv.sslCertificateKey) return { error: `[emerg] no "ssl_certificate_key" is defined for certificate "${srv.sslCertificate}"` };
+    const keyText = read(srv.sslCertificateKey);
+    if (keyText === null) return { error: `[emerg] cannot load certificate key "${srv.sslCertificateKey}": ${sslError(srv.sslCertificateKey)}` };
+    const [key] = (() => {
+      try {
+        return unpem<{ keyId: string }>('key', keyText);
+      } catch {
+        return [];
+      }
+    })();
+    if (!key) return { error: `[emerg] cannot load certificate key "${srv.sslCertificateKey}": PEM_read_bio_PrivateKey() failed (SSL: error:1E08010C:DECODER routines::unsupported:No supported data to decode.)` };
+    if (key.keyId !== cert.keyId) return { error: `[emerg] SSL_CTX_use_PrivateKey("${srv.sslCertificateKey}") failed (SSL: error:05800074:x509 certificate routines::key values mismatch)` };
+    for (const port of srv.ssl) {
+      const byName = (tls[String(port)] ??= {});
+      for (const n of srv.names) byName[n] ??= certText;
+      const isDefault = srv.defaultServer || !cfg.servers.some((o) => o !== srv && o.ssl.includes(port) && (o.defaultServer || cfg.servers.indexOf(o) < cfg.servers.indexOf(srv)));
+      if (isDefault) byName[''] = certText;
+    }
+  }
+  return { tls };
+}
+
 /** Load and check the configuration: the model, or nginx's error line. */
-export function testConfig(state: SimState): { cfg: NginxConfig } | { error: string } {
+export function testConfig(state: SimState): { cfg: NginxConfig; tls: TlsPorts } | { error: string } {
   try {
     const cfg = loadNginxConfig(rootVfs(state));
     const hosts = checkHosts(state, cfg);
-    return hosts ? { error: hosts } : { cfg };
+    if (hosts) return { error: hosts };
+    const t = loadTls(state, cfg);
+    return 'error' in t ? t : { cfg, tls: t.tls };
   } catch (e) {
     if (e instanceof NginxConfError) return { error: e.message };
     throw e;
@@ -80,7 +134,7 @@ appStart.nginx = (state) => {
   if ('error' in r) return { error: [`nginx: ${r.error}`] };
   state.nginxLoaded = r.cfg;
   state.nginxRR = {};
-  return { ports: listenPorts(r.cfg) };
+  return { ports: listenPorts(r.cfg), tlsPorts: r.tls };
 };
 
 /** `nginx -s reload` / `systemctl reload nginx`: a good file is applied, a bad one is refused and the old one keeps running. */
@@ -90,7 +144,11 @@ function reload(state: SimState): { msg: string; prio: number }[] {
   state.nginxLoaded = r.cfg;
   state.nginxRR = {};
   const proc = state.processes.find((p) => p.command.startsWith('/usr/sbin/nginx'));
-  if (proc) proc.ports = listenPorts(r.cfg);
+  if (proc) {
+    proc.ports = listenPorts(r.cfg);
+    if (Object.keys(r.tls).length) proc.tlsPorts = r.tls;
+    else delete proc.tlsPorts;
+  }
   return [{ msg: 'signal process started', prio: 6 }];
 }
 

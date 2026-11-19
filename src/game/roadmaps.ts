@@ -60,6 +60,7 @@ const DEVOPS: Roadmap = {
     { id: 'users-sudo', title: 'Users & sudo', icon: '👥', track: 'linux' },
     { id: 'cron-logs', title: 'Cron & Log Rotation', icon: '⏰', track: 'linux' },
     { id: 'web-servers', title: 'Reverse Proxies & Load Balancing', icon: '🔀', track: 'linux' },
+    { id: 'https-nginx', title: 'HTTPS & TLS (nginx)', icon: '🔒', track: 'linux' },
     { id: 'firewalls', title: 'Firewalls (iptables)', icon: '🧱', track: 'linux' },
     { id: 'dns-servers', title: 'Running a DNS Server', icon: '📇', track: 'linux' },
     { id: 'database-ops', title: 'Database Operations (PostgreSQL)', icon: '🐘', track: 'linux' },
