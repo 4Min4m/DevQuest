@@ -170,6 +170,15 @@ export type Check = CheckBase &
     | { type: 'dvcStage'; dir: string; stage: string; upToDate?: boolean }
     /** POST JSON `body` to a model server's /invocations `url`: status 200 and, if given, these predictions. */
     | { type: 'modelPredicts'; url: string; body: string; expect?: number[] }
+    // ---- Vault (platform pack)
+    /** The Vault server at `server` ("host:port") is (un)sealed / initialized. */
+    | { type: 'vaultStatus'; server: string; sealed?: boolean; initialized?: boolean }
+    /** The KV secret at `path` (CLI style, e.g. "secret/shop/db") has `key` (= `value`), with at least `minVersions` versions. */
+    | { type: 'vaultSecret'; server: string; path: string; key: string; value?: string; minVersions?: number }
+    /** A token (literal, read from `tokenFile`, or one with `policies`) has (`allowed`, default true) `capability` on the API `path`. */
+    | { type: 'vaultCan'; server: string; path: string; capability: string; token?: string; tokenFile?: string; policies?: string[]; allowed?: boolean }
+    /** AppRole `role` exists (at auth/`mount`, default approle) and grants at least these `policies`. */
+    | { type: 'vaultAppRole'; server: string; role: string; policies?: string[] }
     /** The model server's /metrics at `url` shows scored traffic and |drift z-score| of `feature` ≤ `max`. */
     | { type: 'modelDrift'; url: string; feature: string; max: number }
     | { type: 'not'; check: Check }
@@ -376,6 +385,12 @@ export interface InitialStateSpec {
   mlflow?: { servers: string[] };
   /** Generated CSV datasets (a customer-churn table): path, rows, seed, rows with a missing value, drift. */
   datasets?: import('../sim/ml/data').DatasetSpec[];
+  /**
+   * HashiCorp Vault servers ("host:port"; 127.0.0.1 for one on the workstation). `dev` = initialized,
+   * unsealed, kv-v2 at secret/. `env` exports VAULT_ADDR (true) or VAULT_ADDR + the root token
+   * ("token"); `keysFile` writes the unseal keys and root token like `vault operator init` printed them.
+   */
+  vault?: { servers: { addr: string; dev?: boolean; sealed?: boolean; initialized?: boolean; shares?: number; threshold?: number; tls?: boolean; ip?: string; env?: boolean | 'token'; keysFile?: string }[] };
   /** Simulated seconds that pass after setup (so containers look "Up 5 minutes"). Default 300. */
   setupAge?: number;
 }

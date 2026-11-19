@@ -232,6 +232,15 @@ knowledge checks, plus a capstone project and four practice exams — built from
   and a boss: retrain on recent data, promote, redeploy, prove the drift is gone). The Docker builder's
   cache now covers the contents of copied directories.
 
+- **Secrets management with Vault (second roadmap, step 16, part 1):** a new `platform` pack with a
+  HashiCorp **Vault** simulator: one HTTP API used by both the `vault` CLI and `curl -H "X-Vault-Token"`.
+  KV v1/v2 (versions, delete/undelete/destroy, metadata, `-field`, `-format=json`), ACL policies (globs,
+  `+` segments, most-specific rule, deny), tokens with TTLs that expire in simulated time, AppRole and
+  userpass logins, `vault login` and `~/.vault-token`, secrets/auth engines, and Shamir init/unseal/seal
+  with `vault status` exit codes. A new lesson *Secrets management with HashiCorp Vault* (3 missions, a
+  knowledge check, and a boss: a sealed Vault plus a policy written for the CLI path instead of the
+  KV v2 API path).
+
 - **Content pipeline (second roadmap, step 15):** `npm run draft:lesson -- note.md --roadmap devops
   --branch <id> --id <lesson-id> [--prereq <id>]` drafts a lesson from vault notes with Claude **at
   authoring time only** (needs `ANTHROPIC_API_KEY` or `ant auth login`; the app itself never calls an

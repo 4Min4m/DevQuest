@@ -6,9 +6,9 @@
 import type { CommandDef, ShellLike } from './shell/types';
 import type { SimState } from './state';
 
-export type PackId = 'git' | 'docker' | 'kube' | 'cloud' | 'ops' | 'ml';
+export type PackId = 'git' | 'docker' | 'kube' | 'cloud' | 'ops' | 'ml' | 'platform';
 
-export const PACK_IDS: PackId[] = ['git', 'docker', 'kube', 'cloud', 'ops', 'ml'];
+export const PACK_IDS: PackId[] = ['git', 'docker', 'kube', 'cloud', 'ops', 'ml', 'platform'];
 
 /** Packs a pack needs (its simulators call into theirs). */
 export const PACK_REQUIRES: Record<PackId, PackId[]> = {
@@ -18,6 +18,7 @@ export const PACK_REQUIRES: Record<PackId, PackId[]> = {
   cloud: ['git'],
   ops: ['kube', 'docker', 'git', 'cloud'],
   ml: ['docker', 'git'],
+  platform: [],
 };
 
 /** The commands each pack provides: known before the pack is loaded, so typing one can load it. */
@@ -27,6 +28,7 @@ export const PACK_COMMANDS: Record<PackId, string[]> = {
   kube: ['kubectl', 'helm', 'gh', 'glab', 'npm', 'node', 'argocd'],
   cloud: ['ansible', 'ansible-playbook', 'ansible-inventory', 'aws', 'terraform'],
   ml: ['python3', 'mlflow', 'dvc'],
+  platform: ['vault'],
   ops: ['promtool', 'amtool', 'logcli', 'openssl', 'update-ca-certificates', 'trivy', 'gitleaks', 'ufw', 'sshd'],
 };
 

@@ -29,6 +29,8 @@ export const OPS_CHECK_TYPES = ['promqlMatches', 'alertState', 'ruleLoaded', 'tr
 
 export const ML_CHECK_TYPES = ['mlRun', 'mlModel', 'dvcTracked', 'dvcStage', 'modelPredicts', 'modelDrift'] as const;
 
+export const PLATFORM_CHECK_TYPES = ['vaultStatus', 'vaultSecret', 'vaultCan', 'vaultAppRole'] as const;
+
 /** Which pack evaluates which check types (CI lives in the kube pack, servers/AWS/Terraform in cloud). */
 export const PACK_CHECK_TYPES: Record<PackId, readonly string[]> = {
   git: GIT_CHECK_TYPES,
@@ -37,6 +39,7 @@ export const PACK_CHECK_TYPES: Record<PackId, readonly string[]> = {
   cloud: INFRA_CHECK_TYPES,
   ops: OPS_CHECK_TYPES,
   ml: ML_CHECK_TYPES,
+  platform: PLATFORM_CHECK_TYPES,
 };
 
 export function packOfCheck(type: string): PackId | undefined {
@@ -44,5 +47,5 @@ export function packOfCheck(type: string): PackId | undefined {
 }
 
 export const ALL_CHECK_TYPES = [
-  ...CORE_CHECK_TYPES, ...DOCKER_CHECK_TYPES, ...GIT_CHECK_TYPES, ...KUBE_CHECK_TYPES, ...CI_CHECK_TYPES, ...INFRA_CHECK_TYPES, ...OPS_CHECK_TYPES, ...ML_CHECK_TYPES,
+  ...CORE_CHECK_TYPES, ...DOCKER_CHECK_TYPES, ...GIT_CHECK_TYPES, ...KUBE_CHECK_TYPES, ...CI_CHECK_TYPES, ...INFRA_CHECK_TYPES, ...OPS_CHECK_TYPES, ...ML_CHECK_TYPES, ...PLATFORM_CHECK_TYPES,
 ] as readonly Check['type'][];

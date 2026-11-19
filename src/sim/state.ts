@@ -79,6 +79,8 @@ export interface SimState {
   machines?: Record<string, SimState>;
   /** MLflow tracking stores (local ./mlruns and servers on the network). */
   ml?: import('./ml/types').MlState;
+  /** HashiCorp Vault servers on the network (the vault CLI and curl talk to them). */
+  vault?: import('./vault/types').VaultState;
   /** Set on a managed machine: what reaches it and how. */
   machine?: { ip: string; publicIp?: string; up: boolean; sshUsers: string[]; ec2?: string; keyFile?: string };
   /** Set when this state is a container's view of the world (docker exec). */

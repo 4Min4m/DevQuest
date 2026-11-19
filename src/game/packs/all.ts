@@ -5,3 +5,4 @@ import './kube';
 import './cloud';
 import './ops';
 import './ml';
+import './platform';

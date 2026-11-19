@@ -8,5 +8,6 @@ import './packs/kube';
 import './packs/cloud';
 import './packs/ops';
 import './packs/ml';
+import './packs/platform';
 
 export * from './core';

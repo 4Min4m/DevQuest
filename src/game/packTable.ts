@@ -9,4 +9,5 @@ export const SEED_KEYS: Record<PackId, (keyof InitialStateSpec)[]> = {
   cloud: ['aws'],
   ops: ['observability'],
   ml: ['mlflow', 'datasets'],
+  platform: ['vault'],
 };
