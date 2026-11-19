@@ -26,7 +26,7 @@ export const PACK_COMMANDS: Record<PackId, string[]> = {
   git: ['git'],
   docker: ['docker'],
   kube: ['kubectl', 'helm', 'gh', 'glab', 'npm', 'node', 'argocd'],
-  cloud: ['ansible', 'ansible-playbook', 'ansible-inventory', 'aws', 'terraform'],
+  cloud: ['ansible', 'ansible-playbook', 'ansible-inventory', 'aws', 'terraform', 'packer'],
   ml: ['python3', 'mlflow', 'dvc'],
   platform: ['vault', 'psql', 'pg_dump', 'pg_restore', 'createdb', 'dropdb', 'createuser', 'pg_lsclusters', 'kafka-topics.sh', 'kafka-console-producer.sh', 'kafka-console-consumer.sh', 'kafka-consumer-groups.sh', 'kafka-configs.sh'],
   ops: ['promtool', 'amtool', 'logcli', 'openssl', 'update-ca-certificates', 'trivy', 'gitleaks', 'ufw', 'sshd'],

@@ -13,7 +13,7 @@ import { INFRA_CHECK_TYPES } from './checkTypes';
 
 export { INFRA_CHECK_TYPES };
 
-export type InfraCheck = Extract<Check, { type: 'packageInstalled' | 'ansibleRun' | 'awsResource' | 'awsHttp' | 'tfState' | 'tfNoChanges' | 'awsRunRate' | 'awsBudget' | 'awsTagged' }>;
+export type InfraCheck = Extract<Check, { type: 'packageInstalled' | 'ansibleRun' | 'awsResource' | 'awsHttp' | 'tfState' | 'tfNoChanges' | 'awsRunRate' | 'awsBudget' | 'awsTagged' | 'awsImage' }>;
 
 
 function get(o: unknown, path: string): unknown {
@@ -103,6 +103,28 @@ export function evaluateInfra(check: InfraCheck, state: SimState): boolean {
       const b = state.aws?.budgets?.find((x) => x.name === check.name);
       return !!b && (check.limit === undefined || b.limit === check.limit) && (check.maxLimit === undefined || b.limit <= check.maxLimit);
     }
+    case 'awsImage': {
+      const images = (state.aws?.images ?? []).filter((img) => {
+        if (check.namePrefix && !img.name.startsWith(check.namePrefix)) return false;
+        if (!Object.entries(check.tags ?? {}).every(([k, v]) => img.tags[k] === v)) return false;
+        if (check.packages && !check.packages.every((p) => img.snapshot.packages && p in img.snapshot.packages)) return false;
+        if (check.file) {
+          let text: string | null = null;
+          try {
+            text = new Vfs(img.snapshot.fs, { name: 'root', groups: ['root'] }).readFile(check.file.path);
+          } catch {
+            text = null;
+          }
+          if (text === null || (check.file.contains !== undefined && !text.includes(check.file.contains))) return false;
+        }
+        if (check.runningAs) {
+          const inst = state.aws?.instances.find((i) => i.tags.Name === check.runningAs && i.state !== 'terminated' && i.state !== 'shutting-down');
+          if (!inst || inst.ami !== img.id) return false;
+        }
+        return true;
+      });
+      return check.count !== undefined ? images.length === check.count : images.length > 0;
+    }
     case 'awsTagged': {
       const live = (state.aws?.instances ?? []).filter((i) => i.state !== 'terminated' && i.state !== 'shutting-down');
       return live.length > 0 && live.every((i) => check.key in i.tags && (!check.values || check.values.includes(i.tags[check.key])));
@@ -164,6 +186,8 @@ export function describeInfra(check: InfraCheck): string {
       return 'the AWS account should cost ' + (check.min !== undefined ? 'between USD ' + check.min + ' and ' : 'at most ') + 'USD ' + check.max + ' per month at its current run rate';
     case 'awsBudget':
       return 'an AWS budget `' + check.name + '` should exist' + (check.limit !== undefined ? ' with a limit of USD ' + check.limit : '');
+    case 'awsImage':
+      return 'a custom AMI' + (check.namePrefix ? ' named ' + check.namePrefix + '...' : '') + (check.packages ? ' with ' + check.packages.join(', ') + ' installed' : '') + (check.runningAs ? ', running as ' + check.runningAs : '') + ' should exist';
     case 'awsTagged':
       return 'every EC2 instance should have the tag `' + check.key + '`' + (check.values ? ' (' + check.values.join(' or ') + ')' : '');
     case 'awsResource': {

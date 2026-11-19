@@ -271,6 +271,16 @@ knowledge checks, plus a capstone project and four practice exams — built from
   lesson *Cloud costs (FinOps)* (4 missions, a knowledge check, and a boss: a forgotten load-test
   environment tripled the bill).
 
+- **Golden images with Packer (second roadmap, step 16, part 5):** `packer init | validate | fmt | build`
+  for HCL2 templates (variables, `-var`/`-var-file`/`PKR_VAR_*`, locals with `timestamp()`,
+  `regex_replace()`, `formatdate()`, `source "amazon-ebs"` with `source_ami_filter`, `shell` and `file`
+  provisioners, the `manifest` post-processor). A build launches a temporary instance in the mock AWS
+  account, provisions it over "SSH" (as the SSH user: `sudo` and `apt-get update` matter), snapshots it
+  into an AMI and terminates it, with Packer's log; duplicate AMI names fail. Instances launched from a
+  custom AMI boot from its snapshot with its services running; `describe-images --owners self` and
+  `deregister-image`. A new lesson *Golden images with Packer* (3 missions, a knowledge check, and a boss:
+  the release pipeline fails on a fixed AMI name and the rollback image must survive).
+
 - **Content pipeline (second roadmap, step 15):** `npm run draft:lesson -- note.md --roadmap devops
   --branch <id> --id <lesson-id> [--prereq <id>]` drafts a lesson from vault notes with Claude **at
   authoring time only** (needs `ANTHROPIC_API_KEY` or `ant auth login`; the app itself never calls an

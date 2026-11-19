@@ -15,6 +15,7 @@ export const AMIS: Record<string, { name: string; description: string; user: str
 
 export { INSTANCE_TYPES } from './prices';
 import { closeAddress, closeInstance, closeVolume } from './costs';
+import { applySnapshot, imageInfo } from './images';
 import { INSTANCE_TYPES } from './prices';
 
 export const REGIONS = ['us-east-1', 'us-east-2', 'us-west-2', 'eu-west-1', 'eu-central-1', 'ap-southeast-1'];
@@ -496,8 +497,8 @@ function setDns(state: SimState, ip: string | undefined, add: boolean) {
 export function runInstances(c: Caller, o: RunOptions): Instance[] {
   const op = 'RunInstances';
   authorize(c, 'ec2:RunInstances', op);
-  const ami = AMIS[o.ami];
-  if (!ami) throw new AwsError('InvalidAMIID.NotFound', `The image id '[${o.ami}]' does not exist`, op);
+  const ami = imageInfo(c.aws, o.ami, AMIS);
+  if (!ami || (ami.custom && ami.custom.region !== c.region)) throw new AwsError('InvalidAMIID.NotFound', `The image id '[${o.ami}]' does not exist`, op);
   if (!INSTANCE_TYPES[o.type]) throw new AwsError('InvalidParameterValue', `Invalid value '${o.type}' for InstanceType.`, op);
   if (o.keyName && !c.aws.keyPairs.some((k) => k.name === o.keyName && k.region === c.region)) throw new AwsError('InvalidKeyPair.NotFound', `The key pair '${o.keyName}' does not exist`, op);
   const subnet = o.subnetId ? subnetOf(c, o.subnetId, op) : c.aws.subnets.find((s) => s.region === c.region && c.aws.vpcs.some((v) => v.id === s.vpcId && v.isDefault));
@@ -523,6 +524,7 @@ export function runInstances(c: Caller, o: RunOptions): Instance[] {
     const key = o.keyName ? c.aws.keyPairs.find((k) => k.name === o.keyName && k.region === c.region)! : undefined;
     const m = createMachine({ hostname: host, ip: privateIp, publicIp: pub, user: ami.user, keyFile: key ? key.id : '__no_key__', ec2: id }, c.state.clock);
     m.perf = { ...m.perf!, cpus: INSTANCE_TYPES[o.type].vcpu, memTotalKb: INSTANCE_TYPES[o.type].memMb * 1024 };
+    if (ami.custom) applySnapshot(m, ami.custom.snapshot);
     (c.state.machines ??= {})[id] = m;
     const inst: Instance = { id, ami: o.ami, type: o.type, state: 'pending', launched: c.state.clock, subnetId: subnet.id, vpcId: subnet.vpcId, privateIp, publicIp: pub, keyName: o.keyName, sgIds: sgs, tags: { ...(o.tags ?? {}) }, region: c.region, az: subnet.az, machine: id, rootVolume: volId, userData: o.userData, since: c.state.clock, autoPublicIp: !!pub };
     c.aws.instances.push(inst);

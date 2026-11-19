@@ -23,7 +23,7 @@ export const KUBE_CHECK_TYPES = ['kubeResource', 'kubePods', 'kubeRollout', 'kub
 
 export const CI_CHECK_TYPES = ['ciRun', 'registryImage'] as const;
 
-export const INFRA_CHECK_TYPES = ['packageInstalled', 'ansibleRun', 'awsResource', 'awsHttp', 'tfState', 'tfNoChanges', 'awsRunRate', 'awsBudget', 'awsTagged'] as const;
+export const INFRA_CHECK_TYPES = ['packageInstalled', 'ansibleRun', 'awsResource', 'awsHttp', 'tfState', 'tfNoChanges', 'awsRunRate', 'awsBudget', 'awsTagged', 'awsImage'] as const;
 
 export const OPS_CHECK_TYPES = ['promqlMatches', 'alertState', 'ruleLoaded', 'trivyClean', 'configClean', 'secretsClean', 'awsKey', 'reachable', 'sshdSetting', 'certFile'] as const;
 

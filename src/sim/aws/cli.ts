@@ -1,4 +1,5 @@
 /** The aws CLI (v2): credentials, global options, output formats and the supported services. */
+import { customImages, imageInfo, type ImageInfo } from './images';
 import { budgets, ce, tagging, type FinCtx } from './finops';
 import type { CommandContext, CommandDef } from '../shell/types';
 import type { SimState } from '../state';
@@ -263,7 +264,7 @@ const FILTERS: Record<string, Record<string, Getter>> = {
   rtb: { 'vpc-id': (r: { vpcId: string }) => r.vpcId, 'association.subnet-id': (r: { subnets: string[] }) => r.subnets, 'association.main': (r: { main: boolean }) => String(r.main), 'route-table-id': (r: { id: string }) => r.id },
   address: { 'public-ip': (a: { publicIp: string }) => a.publicIp, 'instance-id': (a: { instanceId?: string }) => a.instanceId, 'allocation-id': (a: { allocationId: string }) => a.allocationId, domain: () => 'vpc' },
   keypair: { 'key-name': (k: { name: string }) => k.name },
-  image: { name: (id: string) => api.AMIS[id].name, 'image-id': (id: string) => id, 'owner-id': () => '099720109477', architecture: () => 'x86_64', state: () => 'available' },
+  image: { name: (i: ImageInfo) => i.name, 'image-id': (i: ImageInfo) => i.id, 'owner-id': (i: ImageInfo) => i.ownerId, architecture: () => 'x86_64', state: () => 'available', 'tag-key': (i: ImageInfo) => Object.keys(i.tags) },
 };
 
 function applyFilters<T>(kind: string, items: T[], filters: string[] | undefined): T[] {
@@ -521,9 +522,21 @@ const ec2 = (x: Ctx): unknown => {
     case 'describe-images': {
       api.authorize(c, 'ec2:DescribeImages', T);
       const ids = many(x, 'image-ids');
-      for (const id of ids) if (!api.AMIS[id]) throw new AwsError('InvalidAMIID.NotFound', `The image id '[${id}]' does not exist`, T);
-      const list = applyFilters('image', Object.keys(api.AMIS), many(x, 'filters')).filter((id) => !ids.length || ids.includes(id));
-      return { Images: list.map(shapes.image) };
+      const all = [...Object.keys(api.AMIS), ...customImages(aws).filter((i) => i.region === c.region).map((i) => i.id)].map((id) => imageInfo(aws, id, api.AMIS)!);
+      for (const id of ids) if (!all.some((i) => i.id === id)) throw new AwsError('InvalidAMIID.NotFound', `The image id '[${id}]' does not exist`, T);
+      const owners = many(x, 'owners');
+      const owned = (i: ImageInfo) => !owners.length || owners.some((o) => (o === 'self' ? !i.public : o === 'amazon' || o === '099720109477' ? i.public : o === i.ownerId));
+      const list = applyFilters('image', all, many(x, 'filters')).filter((i) => (!ids.length || ids.includes(i.id)) && owned(i));
+      return { Images: list.map(shapes.imageOf) };
+    }
+    case 'deregister-image': {
+      dry(x, 'ec2:DeregisterImage');
+      api.authorize(c, 'ec2:DeregisterImage', T);
+      const id = need(x, 'image-id');
+      if (api.AMIS[id]) throw new AwsError('AuthFailure', `Not authorized for image:${id}`, T);
+      if (!customImages(aws).some((i) => i.id === id)) throw new AwsError('InvalidAMIID.NotFound', `The image id '[${id}]' does not exist`, T);
+      aws.images = customImages(aws).filter((i) => i.id !== id);
+      return undefined;
     }
     case 'create-tags':
     case 'delete-tags': {

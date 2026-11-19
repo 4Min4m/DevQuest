@@ -137,6 +137,11 @@ export type Check = CheckBase &
     | { type: 'awsRunRate'; max: number; min?: number }
     /** An AWS budget named `name` exists (with exactly `limit`, or at most `maxLimit` USD). */
     | { type: 'awsBudget'; name: string; limit?: number; maxLimit?: number }
+    /**
+     * A custom AMI in the account (name starting with `namePrefix`, with these `tags`) whose disk has these
+     * apt `packages` and a `file` containing text; `runningAs`: an instance with that Name tag runs from it.
+     */
+    | { type: 'awsImage'; namePrefix?: string; tags?: Record<string, string>; packages?: string[]; file?: { path: string; contains?: string }; runningAs?: string; count?: number }
     /** Every live EC2 instance has tag `key` (with one of `values`). */
     | { type: 'awsTagged'; key: string; values?: string[] }
     /** An EC2 instance (by Name tag) answers HTTP from the internet (route + security group + a listening service). */

@@ -85,6 +85,8 @@ export interface AwsState {
   ledger?: import('./costs').Charge[];
   /** AWS Budgets. */
   budgets?: Budget[];
+  /** AMIs created in this account (Packer, create-image). */
+  images?: import('./images').CustomImage[];
   /** Counter for deterministic ids. */
   seq: number;
   /** API calls made (service:Operation), for validators. */

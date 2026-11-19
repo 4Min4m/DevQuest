@@ -39,7 +39,8 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
    - `machines/` other servers (`state.machines`), `apt` package catalog, `ssh` · `ansible/` (inventory,
      Jinja subset, modules, playbook runner) · `aws/` mock account (`api.ts` is the single API used by
      both the `aws` CLI and Terraform; `prices.ts` + `costs.ts` bill every resource hourly with a ledger,
-     `finops.ts` = Cost Explorer, Budgets, tagging API) · `terraform/` (HCL parser/evaluator, engine, plan renderer,
+     `finops.ts` = Cost Explorer, Budgets, tagging API; `images.ts` = custom AMIs as machine snapshots) ·
+     `packer/` (templates on the Terraform HCL parser, amazon-ebs builds into the mock account) · `terraform/` (HCL parser/evaluator, engine, plan renderer,
      providers, state/backends, fmt).
    - `obs/` metric **models** (computed on demand; phases can depend on live state via predicates so
      fixes show in metrics), PromQL engine, Prometheus rules/alerts/HTTP API, promtool, amtool, Loki +
@@ -60,7 +61,7 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
    - **Views:** `views.ts` (registry + plain view models); each simulator has a `view.ts` builder
      (docker, kube, aws topologies; obs PromQL chart) registered by its pack; `src/ui/views/` only draws.
    - **Packs:** `src/sim/core.ts` is the always-loaded core (`createShell`); `registry.ts` lists the packs
-     (`git`, `docker`, `kube` = kubectl/Helm/Argo CD/CI, `cloud` = AWS/Terraform/Ansible, `ops` =
+     (`git`, `docker`, `kube` = kubectl/Helm/Argo CD/CI, `cloud` = AWS/Terraform/Ansible/Packer, `ops` =
      observability/security, `ml` = python3 training/MLflow/DVC, `platform` = Vault, PostgreSQL, Kafka and later platform tools), what they require and their command names; `packs/*.ts` register them.
      `src/sim/index.ts` = core + every pack (tests and tools). App code imports `core`, never `index`.
 2. `src/game/` — mission engine: `packs.ts` (loads packs on demand; `packsForMission` derives them from
@@ -125,7 +126,7 @@ checks and broken guards cost one); badges; daily mission; spaced-review recall 
 Interview Mode; practice exams (LFCS, CKA, Terraform, AWS style).
 
 ## Current content
-48 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 118 guided/free missions, 35 boss fights, 50 knowledge checks, built
+49 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 118 guided/free missions, 35 boss fights, 50 knowledge checks, built
 from the owner's Obsidian vault (14 chapters: foundations → SRE); 1 capstone project; 4 practice exams.
 
 ## Working rules (the owner's)

@@ -87,6 +87,7 @@ const DEVOPS: Roadmap = {
     { id: 'iac-patterns', title: 'Terraform Patterns & State', icon: '🗂️', track: 'cloud' },
     { id: 'config-mgmt', title: 'Ansible', icon: '📜', track: 'cloud' },
     { id: 'finops', title: 'Cloud Costs (FinOps)', icon: '💸', track: 'cloud' },
+    { id: 'packer', title: 'Machine Images (Packer)', icon: '📀', track: 'cloud' },
     { id: 'observability', title: 'Observability', icon: '📊', track: 'operations' },
     { id: 'security', title: 'Security', icon: '🛡️', track: 'operations' },
     { id: 'secrets-vault', title: 'Secrets Management (Vault)', icon: '🔑', track: 'operations' },
