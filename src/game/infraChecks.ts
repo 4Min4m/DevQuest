@@ -1,3 +1,4 @@
+import { monthlyRunRate } from '../sim/aws/costs';
 /** Validator checks for servers, Ansible, AWS and Terraform missions. */
 import { createShell } from '../sim/core';
 import { publicRead, WORKSTATION_PUBLIC_IP } from '../sim/aws/api';
@@ -12,7 +13,7 @@ import { INFRA_CHECK_TYPES } from './checkTypes';
 
 export { INFRA_CHECK_TYPES };
 
-export type InfraCheck = Extract<Check, { type: 'packageInstalled' | 'ansibleRun' | 'awsResource' | 'awsHttp' | 'tfState' | 'tfNoChanges' }>;
+export type InfraCheck = Extract<Check, { type: 'packageInstalled' | 'ansibleRun' | 'awsResource' | 'awsHttp' | 'tfState' | 'tfNoChanges' | 'awsRunRate' | 'awsBudget' | 'awsTagged' }>;
 
 
 function get(o: unknown, path: string): unknown {
@@ -93,6 +94,19 @@ export function evaluateInfra(check: InfraCheck, state: SimState): boolean {
       if (check.hosts && hosts.length < check.hosts.length) return false;
       return hosts.every(([, c]) => c.failed === 0 && c.unreachable === 0 && (check.changed === undefined || c.changed === check.changed) && (check.minChanged === undefined || c.changed >= check.minChanged));
     }
+    case 'awsRunRate': {
+      if (!state.aws) return false;
+      const usd = monthlyRunRate(state.aws, state.clock);
+      return usd <= check.max && usd >= (check.min ?? 0);
+    }
+    case 'awsBudget': {
+      const b = state.aws?.budgets?.find((x) => x.name === check.name);
+      return !!b && (check.limit === undefined || b.limit === check.limit) && (check.maxLimit === undefined || b.limit <= check.maxLimit);
+    }
+    case 'awsTagged': {
+      const live = (state.aws?.instances ?? []).filter((i) => i.state !== 'terminated' && i.state !== 'shutting-down');
+      return live.length > 0 && live.every((i) => check.key in i.tags && (!check.values || check.values.includes(i.tags[check.key])));
+    }
     case 'awsResource': {
       const list = awsObjects(state, check.kind).filter((o) => Object.entries(check.where ?? {}).every(([k, want]) => {
         const v = get(o, k);
@@ -146,6 +160,12 @@ export function describeInfra(check: InfraCheck): string {
       return `package \`${check.package}\` should ${check.installed === false ? 'not ' : ''}be installed`;
     case 'ansibleRun':
       return `\`ansible-playbook ${check.playbook ?? ''}\` should ${check.check ? 'dry-run (--check) ' : ''}complete with no failed or unreachable hosts${check.changed === 0 ? ' and nothing changed (idempotent)' : ''}`;
+    case 'awsRunRate':
+      return 'the AWS account should cost ' + (check.min !== undefined ? 'between USD ' + check.min + ' and ' : 'at most ') + 'USD ' + check.max + ' per month at its current run rate';
+    case 'awsBudget':
+      return 'an AWS budget `' + check.name + '` should exist' + (check.limit !== undefined ? ' with a limit of USD ' + check.limit : '');
+    case 'awsTagged':
+      return 'every EC2 instance should have the tag `' + check.key + '`' + (check.values ? ' (' + check.values.join(' or ') + ')' : '');
     case 'awsResource': {
       const w = Object.entries(check.where ?? {}).map(([k, v]) => `${k} = ${v}`).join(', ');
       const n = check.count !== undefined ? `exactly ${check.count}` : check.exists === false ? 'no' : 'a';

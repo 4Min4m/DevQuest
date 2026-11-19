@@ -38,7 +38,8 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
      gh/glab/npm · `argocd/`.
    - `machines/` other servers (`state.machines`), `apt` package catalog, `ssh` · `ansible/` (inventory,
      Jinja subset, modules, playbook runner) · `aws/` mock account (`api.ts` is the single API used by
-     both the `aws` CLI and Terraform) · `terraform/` (HCL parser/evaluator, engine, plan renderer,
+     both the `aws` CLI and Terraform; `prices.ts` + `costs.ts` bill every resource hourly with a ledger,
+     `finops.ts` = Cost Explorer, Budgets, tagging API) · `terraform/` (HCL parser/evaluator, engine, plan renderer,
      providers, state/backends, fmt).
    - `obs/` metric **models** (computed on demand; phases can depend on live state via predicates so
      fixes show in metrics), PromQL engine, Prometheus rules/alerts/HTTP API, promtool, amtool, Loki +
@@ -124,7 +125,7 @@ checks and broken guards cost one); badges; daily mission; spaced-review recall 
 Interview Mode; practice exams (LFCS, CKA, Terraform, AWS style).
 
 ## Current content
-47 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 118 guided/free missions, 35 boss fights, 50 knowledge checks, built
+48 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 118 guided/free missions, 35 boss fights, 50 knowledge checks, built
 from the owner's Obsidian vault (14 chapters: foundations → SRE); 1 capstone project; 4 practice exams.
 
 ## Working rules (the owner's)

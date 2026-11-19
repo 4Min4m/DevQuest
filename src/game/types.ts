@@ -133,6 +133,12 @@ export type Check = CheckBase &
     | { type: 'ansibleRun'; playbook?: string; check?: boolean; changed?: number; minChanged?: number; minRuns?: number; hosts?: string[] }
     /** Objects in the mock AWS account matching `where` (dotted paths, tags.Name...): exists / count / min. */
     | { type: 'awsResource'; kind: 'bucket' | 'object' | 'instance' | 'volume' | 'address' | 'securityGroup' | 'vpc' | 'subnet' | 'keyPair' | 'igw' | 'routeTable'; where?: Record<string, string | number | boolean>; count?: number; min?: number; exists?: boolean }
+    /** The account's monthly cost at its current hourly run rate (USD) is at most `max` (and at least `min`). */
+    | { type: 'awsRunRate'; max: number; min?: number }
+    /** An AWS budget named `name` exists (with exactly `limit`, or at most `maxLimit` USD). */
+    | { type: 'awsBudget'; name: string; limit?: number; maxLimit?: number }
+    /** Every live EC2 instance has tag `key` (with one of `values`). */
+    | { type: 'awsTagged'; key: string; values?: string[] }
     /** An EC2 instance (by Name tag) answers HTTP from the internet (route + security group + a listening service). */
     | { type: 'awsHttp'; name: string; port?: number; path?: string; contains?: string }
     /** Terraform state in `dir`: a resource address (and attribute), an output value, or a resource count. */
@@ -384,7 +390,18 @@ export interface InitialStateSpec {
   /** Servers on the network for ssh / Ansible (added to /etc/hosts unless hosts: false). */
   machines?: { hostname: string; ip: string; user?: string; sshUsers?: string[]; keyFile?: string; packages?: string[]; files?: Record<string, string>; up?: boolean; hosts?: boolean; aptUpdated?: boolean }[];
   /** A mock AWS account; `configured` (default true) writes ~/.aws credentials for the first IAM user. */
-  aws?: { configured?: boolean; region?: string; users?: Record<string, string[]>; keys?: Record<string, { secret: string; user: string }> };
+  aws?: {
+    configured?: boolean;
+    region?: string;
+    users?: Record<string, string[]>;
+    keys?: Record<string, { secret: string; user: string }>;
+    /** Instances (Name tag = name) launched `daysAgo` days ago, optionally stopped `stoppedDaysAgo` days ago. */
+    instances?: { name: string; type: string; daysAgo: number; tags?: Record<string, string>; state?: 'running' | 'stopped'; stoppedDaysAgo?: number; publicIp?: boolean; disk?: number }[];
+    /** Unattached EBS volumes created `daysAgo` days ago. */
+    volumes?: { size: number; type?: string; daysAgo: number; tags?: Record<string, string> }[];
+    /** Elastic IPs allocated `daysAgo` days ago, optionally associated with an instance (by name). */
+    addresses?: { daysAgo: number; tags?: Record<string, string>; attachTo?: string }[];
+  };
   /** Install Argo CD into the cluster (namespace argocd, Application CRDs). */
   argocd?: boolean;
   /** Argo CD Applications to create once it is installed (YAML). */

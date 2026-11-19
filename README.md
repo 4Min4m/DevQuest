@@ -261,6 +261,16 @@ knowledge checks, plus a capstone project and four practice exams — built from
   lesson *Event streaming with Apache Kafka* (3 missions, a knowledge check, and a boss: payments rejected
   with NotEnoughReplicas).
 
+- **Cloud costs / FinOps (second roadmap, step 16, part 4):** the mock AWS account now bills: real
+  us-east-1 on-demand prices for instances, EBS, public IPv4 and S3, hourly from when each resource
+  started, with a ledger that keeps the usage of stopped or deleted resources. `aws ce
+  get-cost-and-usage` (by service, usage type or tag; filters; daily/monthly) and `get-cost-forecast`,
+  `aws budgets` (create/describe/delete with actual and forecasted spend), `aws
+  resourcegroupstaggingapi get-resources`, and rightsizing with `aws ec2 modify-instance-attribute`
+  (stopped instances only). Missions can start with backdated instances, volumes and Elastic IPs. A new
+  lesson *Cloud costs (FinOps)* (4 missions, a knowledge check, and a boss: a forgotten load-test
+  environment tripled the bill).
+
 - **Content pipeline (second roadmap, step 15):** `npm run draft:lesson -- note.md --roadmap devops
   --branch <id> --id <lesson-id> [--prereq <id>]` drafts a lesson from vault notes with Claude **at
   authoring time only** (needs `ANTHROPIC_API_KEY` or `ant auth login`; the app itself never calls an

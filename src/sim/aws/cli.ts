@@ -1,4 +1,5 @@
 /** The aws CLI (v2): credentials, global options, output formats and the supported services. */
+import { budgets, ce, tagging, type FinCtx } from './finops';
 import type { CommandContext, CommandDef } from '../shell/types';
 import type { SimState } from '../state';
 import { joinPath } from '../vfs/path';
@@ -95,7 +96,7 @@ type Args = Record<string, string[] | true>;
 const BOOL_FLAGS = new Set(['dry-run', 'no-dry-run', 'recursive', 'force', 'delete', 'map-public-ip-on-launch', 'no-map-public-ip-on-launch', 'associate-public-ip-address', 'no-associate-public-ip-address', 'no-cli-pager', 'human-readable', 'summarize', 'debug', 'include-all-instances', 'enable-dns-hostnames', 'no-paginate']);
 
 /** Options that take several values (`--instance-ids i-1 i-2`). */
-const LIST_OPTS = new Set(['instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners']);
+const LIST_OPTS = new Set(['metrics', 'group-by', 'tag-filters', 'resource-type-filters', 'instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners']);
 
 function parseArgs(raw: string[]): { pos: string[]; args: Args; g: Globals } {
   const pos: string[] = [];
@@ -480,6 +481,20 @@ const ec2 = (x: Ctx): unknown => {
     case 'delete-key-pair':
       api.deleteKeyPair(c, need(x, 'key-name'));
       return { Return: true };
+    case 'modify-instance-attribute': {
+      dry(x, 'ec2:ModifyInstanceAttribute');
+      api.authorize(c, 'ec2:ModifyInstanceAttribute', T);
+      const id = need(x, 'instance-id');
+      const i = aws.instances.find((y) => y.id === id && y.region === c.region);
+      if (!i) throw new AwsError('InvalidInstanceID.NotFound', `The instance ID '${id}' does not exist`, T);
+      const raw = one(x, 'instance-type');
+      if (raw === undefined) throw new CliError('\ndevquest: aws ec2 modify-instance-attribute supports --instance-type only\n', 252);
+      const type = raw.trim().startsWith('{') ? String((JSON.parse(raw) as { Value: string }).Value) : raw.replace(/^Value=/, '');
+      if (!api.INSTANCE_TYPES[type]) throw new AwsError('InvalidParameterValue', `Invalid value '${type}' for InstanceType.`, T);
+      if (i.state !== 'stopped') throw new AwsError('IncorrectInstanceState', `The instance '${id}' is not in the 'stopped' state.`, T);
+      i.type = type;
+      return undefined;
+    }
     case 'describe-volumes': {
       api.authorize(c, 'ec2:DescribeVolumes', T);
       const ids = many(x, 'volume-ids');
@@ -966,7 +981,7 @@ function configure(ctx: CommandContext, pos: string[], g: Globals): number {
 
 // ------------------------------------------------------------------ entry
 
-const SERVICES = new Set(['s3', 's3api', 'ec2', 'sts', 'iam', 'configure']);
+const SERVICES = new Set(['s3', 's3api', 'ec2', 'sts', 'iam', 'ce', 'budgets', 'resourcegroupstaggingapi', 'configure']);
 const NEEDS_REGION = new Set(['ec2']);
 
 export function callerFor(ctx: CommandContext, g: Globals, svc: string, opName: string): Caller {
@@ -1039,7 +1054,8 @@ export const awsCommand: CommandDef = {
         api.settle(c);
         return 0;
       }
-      const result = svc === 'ec2' ? ec2(x) : svc === 's3api' ? s3api(x) : svc === 'sts' ? sts(x) : iam(x);
+      const fin: FinCtx = { c, op, one: (k) => one(x, k), many: (k) => many(x, k), need: (k) => need(x, k), shorthand };
+      const result = svc === 'ec2' ? ec2(x) : svc === 's3api' ? s3api(x) : svc === 'sts' ? sts(x) : svc === 'ce' ? ce(fin) : svc === 'budgets' ? budgets(fin, (v) => readArg(ctx, v)) : svc === 'resourcegroupstaggingapi' ? tagging(fin) : iam(x);
       if (result === undefined) return 0;
       let v: unknown = result;
       if (g.query) v = jmes(g.query, v);

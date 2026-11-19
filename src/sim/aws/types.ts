@@ -23,6 +23,8 @@ export interface Bucket {
   /** Older versions when versioning is on: key → newest first. */
   versions?: Record<string, S3Object[]>;
   tags?: Tags;
+  /** Billed size when the objects are only notional (seeded big buckets). */
+  storedBytes?: number;
 }
 
 export interface Vpc { id: string; cidr: string; isDefault: boolean; tags: Tags; region: string; dnsHostnames?: boolean }
@@ -55,10 +57,12 @@ export interface Instance {
   userData?: string;
   /** Last time it moved to running / stopped (cost reports). */
   since: number;
+  /** Launched with an auto-assigned public IP (it gets a new one on every start). */
+  autoPublicIp?: boolean;
 }
 
 export interface Volume { id: string; size: number; type: string; az: string; state: 'available' | 'in-use'; attachedTo?: string; device?: string; tags: Tags; region: string; created: number; deleteOnTermination?: boolean }
-export interface Address { allocationId: string; publicIp: string; instanceId?: string; associationId?: string; tags: Tags; region: string }
+export interface Address { allocationId: string; publicIp: string; instanceId?: string; associationId?: string; tags: Tags; region: string; /** When it started billing. */ allocated?: number }
 
 export interface IamUser { name: string; id: string; arn: string; created: number; /** Allowed actions, e.g. "s3:*", "ec2:Describe*", "*". */ allow: string[]; policies: string[] }
 
@@ -77,8 +81,21 @@ export interface AwsState {
   instances: Instance[];
   volumes: Volume[];
   addresses: Address[];
+  /** Usage of resources that stopped or were deleted (Cost Explorer still reports it). */
+  ledger?: import('./costs').Charge[];
+  /** AWS Budgets. */
+  budgets?: Budget[];
   /** Counter for deterministic ids. */
   seq: number;
   /** API calls made (service:Operation), for validators. */
   calls: string[];
+}
+
+export interface Budget {
+  name: string;
+  limit: number;
+  unit: string;
+  timeUnit: 'MONTHLY' | 'QUARTERLY' | 'ANNUALLY' | 'DAILY';
+  created: number;
+  notifications: { threshold: number; type: string; email?: string }[];
 }

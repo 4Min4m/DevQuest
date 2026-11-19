@@ -1,0 +1,283 @@
+id: finops
+title: Cloud costs (FinOps)
+branch: finops
+prerequisites: [aws-fundamentals]
+sources:
+  - 07-Cloud/05-Cost-Management
+theory: |
+  In the cloud every resource has a price per hour, and the bill is the sum of everything that exists —
+  used or not. FinOps is the habit of making that cost **visible**, **owned** and **optimised**.
+
+  - **Visible:** Cost Explorer (`aws ce get-cost-and-usage`) splits the bill by service, usage type or
+    **tag**. `get-cost-forecast` projects the month. Prices here are the real us-east-1 on-demand ones:
+    a `t3.medium` costs $0.0416/hour (~$30/month), an `m5.2xlarge` $0.384/hour (~$280/month), gp3
+    storage $0.08 per GB-month, and every public IPv4 address $0.005/hour.
+  - **Owned:** tag every resource (`team`, `env`) so each team sees its own costs (showback). Set an
+    **AWS Budget** with alerts so nobody learns about overspending from the invoice.
+  - **Optimised:** delete what nobody uses (unattached EBS volumes, idle Elastic IPs, forgotten dev
+    machines), **rightsize** oversized instances (stop → change the type → start), stop non-production
+    environments outside working hours, and commit (Savings Plans) only to what stays.
+
+  ```bash
+  aws ce get-cost-and-usage --time-period Start=2026-11-01,End=2026-11-04 --granularity MONTHLY \
+    --metrics UnblendedCost --group-by Type=DIMENSION,Key=SERVICE
+  aws ec2 describe-volumes --filters Name=status,Values=available     # nobody is using these
+  aws ec2 describe-addresses --query 'Addresses[?AssociationId==null]'
+  aws ec2 stop-instances --instance-ids i-...                          # then
+  aws ec2 modify-instance-attribute --instance-id i-... --instance-type t3.large
+  ```
+
+  (The simulated date is 3 November: "this month" runs from 2026-11-01 to 2026-11-04, end exclusive.)
+missions:
+  - id: finops-showback
+    title: Who spends what?
+    type: guided
+    prompt: |
+      Finance asks how this month's AWS bill splits between teams. Every instance carries a `team` tag
+      (well, nearly every one).
+
+      **Save this month's cost grouped by the `team` tag, as Cost Explorer's JSON, to `~/costs-by-team.json`.**
+    initialState:
+      aws:
+        instances:
+          - { name: web-1, type: t3.medium, daysAgo: 60, tags: { team: shop, env: prod } }
+          - { name: web-2, type: t3.medium, daysAgo: 60, tags: { team: shop, env: prod } }
+          - { name: batch, type: m5.2xlarge, daysAgo: 25, tags: { team: data, env: prod } }
+          - { name: tooling, type: t3.small, daysAgo: 40, tags: { env: prod } }
+    hints:
+      - text: "`aws ce get-cost-and-usage --time-period Start=2026-11-01,End=2026-11-04 --granularity MONTHLY --metrics UnblendedCost --group-by Type=TAG,Key=team > ~/costs-by-team.json`"
+        cost: 10
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/costs-by-team.json
+          text: "team$data"
+          message: costs-by-team.json should hold the cost grouped by the team tag.
+        - type: fileContains
+          path: /home/student/costs-by-team.json
+          text: "team$shop"
+    xp: 50
+    par: 3
+    solution:
+      - aws ce get-cost-and-usage --time-period Start=2026-11-01,End=2026-11-04 --granularity MONTHLY --metrics UnblendedCost --group-by Type=DIMENSION,Key=SERVICE
+      - aws ce get-cost-and-usage --time-period Start=2026-11-01,End=2026-11-04 --granularity MONTHLY --metrics UnblendedCost --group-by Type=TAG,Key=team > ~/costs-by-team.json
+      - cat ~/costs-by-team.json
+    explain: |
+      The group `team$` is everything without a team tag — the `tooling` instance. Untagged spend is
+      spend nobody owns; finding it is the first step of every FinOps review.
+
+  - id: finops-waste
+    title: Pay for nothing no more
+    type: guided
+    prompt: |
+      Old volumes from deleted instances and an Elastic IP from a decommissioned server are still in the
+      account. Nobody uses them; everyone pays for them.
+
+      **Delete every unattached EBS volume and release every unassociated Elastic IP.** Don't touch
+      anything in use.
+    initialState:
+      aws:
+        instances:
+          - { name: web-1, type: t3.medium, daysAgo: 60, tags: { team: shop, env: prod } }
+          - { name: web-2, type: t3.medium, daysAgo: 60, tags: { team: shop, env: prod } }
+          - { name: batch, type: m5.2xlarge, daysAgo: 25, tags: { team: data, env: prod } }
+          - { name: tooling, type: t3.small, daysAgo: 40, tags: { env: prod } }
+        volumes:
+          - { size: 500, type: gp2, daysAgo: 80 }
+          - { size: 200, daysAgo: 30, tags: { team: data } }
+        addresses:
+          - { daysAgo: 50 }
+    hints:
+      - text: "`aws ec2 describe-volumes --filters Name=status,Values=available --query 'Volumes[].VolumeId' --output text`, then `aws ec2 delete-volume --volume-id ...`."
+        cost: 5
+      - text: "`aws ec2 describe-addresses` — an address without an AssociationId is idle: `aws ec2 release-address --allocation-id ...`."
+        cost: 5
+    validator:
+      checks:
+        - type: awsResource
+          kind: volume
+          where: { state: available }
+          exists: false
+          message: Unattached volumes are still there.
+        - type: awsResource
+          kind: address
+          exists: false
+          message: The idle Elastic IP is still allocated.
+      guards:
+        - type: awsResource
+          kind: instance
+          where: { state: running }
+          count: 4
+          message: You stopped or deleted an instance that was in use. Reset the mission.
+    xp: 60
+    par: 6
+    solution:
+      - aws ec2 describe-volumes --filters Name=status,Values=available --query 'Volumes[].VolumeId' --output text
+      - for v in $(aws ec2 describe-volumes --filters Name=status,Values=available --query 'Volumes[].VolumeId' --output text); do aws ec2 delete-volume --volume-id $v; done
+      - aws ec2 describe-addresses --query 'Addresses[].AllocationId' --output text
+      - aws ec2 release-address --allocation-id $(aws ec2 describe-addresses --query 'Addresses[0].AllocationId' --output text)
+    explain: |
+      700 GB of forgotten disks was about $66 a month, the idle address another $3.65. Real accounts
+      collect hundreds of these; a weekly script (or AWS Config rule) that lists them pays for itself.
+
+  - id: finops-rightsize
+    title: Rightsize the batch server
+    type: guided
+    prompt: |
+      The `batch` server is an `m5.2xlarge` (8 vCPU, 32 GB, ~$280/month). Its monitoring shows it never
+      uses more than 15% CPU and 5 GB of memory.
+
+      **Change `batch` to a `t3.large` and leave it running.**
+    initialState:
+      aws:
+        instances:
+          - { name: web-1, type: t3.medium, daysAgo: 60, tags: { team: shop, env: prod } }
+          - { name: web-2, type: t3.medium, daysAgo: 60, tags: { team: shop, env: prod } }
+          - { name: batch, type: m5.2xlarge, daysAgo: 25, tags: { team: data, env: prod } }
+          - { name: tooling, type: t3.small, daysAgo: 40, tags: { env: prod } }
+    hints:
+      - text: "The type can only change while the instance is stopped: stop, wait, modify, start."
+        cost: 5
+      - text: "`aws ec2 modify-instance-attribute --instance-id $ID --instance-type t3.large`"
+        cost: 5
+    validator:
+      checks:
+        - type: awsResource
+          kind: instance
+          where: { tags.Name: batch, type: t3.large, state: running }
+          message: batch should be a running t3.large.
+    xp: 60
+    par: 7
+    solution:
+      - ID=$(aws ec2 describe-instances --filters Name=tag:Name,Values=batch --query 'Reservations[0].Instances[0].InstanceId' --output text)
+      - aws ec2 stop-instances --instance-ids $ID
+      - aws ec2 wait instance-stopped --instance-ids $ID
+      - aws ec2 modify-instance-attribute --instance-id $ID --instance-type t3.large
+      - aws ec2 start-instances --instance-ids $ID
+      - aws ec2 describe-instances --instance-ids $ID --query 'Reservations[0].Instances[0].[InstanceType,State.Name]' --output text
+    explain: |
+      $0.384 → $0.0832 an hour: about $220 a month saved for a few minutes of downtime. Schedule it in a
+      maintenance window, and watch the new size's metrics for a week.
+
+  - id: finops-budget
+    title: Ownership and a budget
+    type: free
+    prompt: |
+      **Give the untagged instance the tag `team=platform`, then create a monthly cost budget named
+      `monthly` with a limit of $400.**
+    initialState:
+      aws:
+        instances:
+          - { name: web-1, type: t3.medium, daysAgo: 60, tags: { team: shop, env: prod } }
+          - { name: web-2, type: t3.medium, daysAgo: 60, tags: { team: shop, env: prod } }
+          - { name: batch, type: m5.2xlarge, daysAgo: 25, tags: { team: data, env: prod } }
+          - { name: tooling, type: t3.small, daysAgo: 40, tags: { env: prod } }
+    hints: []
+    validator:
+      checks:
+        - type: awsTagged
+          key: team
+          message: Every instance should carry a team tag.
+        - type: awsBudget
+          name: monthly
+          limit: 400
+          message: A budget named monthly with a $400 limit should exist.
+    xp: 70
+    par: 5
+    solution:
+      - aws ec2 describe-instances --query 'Reservations[].Instances[].[InstanceId,Tags[?Key==`team`].Value|[0]]' --output text
+      - aws ec2 create-tags --resources $(aws ec2 describe-instances --filters Name=tag:Name,Values=tooling --query 'Reservations[0].Instances[0].InstanceId' --output text) --tags Key=team,Value=platform
+      - "echo '{\"BudgetName\": \"monthly\", \"BudgetLimit\": {\"Amount\": \"400\", \"Unit\": \"USD\"}, \"TimeUnit\": \"MONTHLY\", \"BudgetType\": \"COST\"}' > budget.json"
+      - aws budgets create-budget --account-id $(aws sts get-caller-identity --query Account --output text) --budget file://budget.json
+      - aws budgets describe-budgets --account-id $(aws sts get-caller-identity --query Account --output text) --query 'Budgets[0].CalculatedSpend'
+    explain: |
+      In a real account you would also activate `team` as a cost allocation tag in the Billing console so
+      Cost Explorer can group by it, and add `--notifications-with-subscribers` so the budget emails
+      someone at 80% and 100%.
+
+  - id: finops-check
+    title: "Knowledge check: FinOps"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: An instance has been stopped for a month. What does it still cost?
+        options:
+          - Nothing at all
+          - Its EBS volumes (and an Elastic IP, if one is allocated) — compute hours stop
+          - The same as running
+          - Only the data transfer
+        answer: 1
+      - kind: single
+        prompt: Why does changing an instance type require stopping it first?
+        options:
+          - AWS charges a fee for running changes
+          - The instance moves to different hardware, which happens on start
+          - Tags must be removed first
+          - It doesn't; it can change while running
+        answer: 1
+      - kind: multi
+        prompt: Which are typical waste in an AWS account?
+        options:
+          - Unattached EBS volumes
+          - Elastic IPs that are not associated
+          - Dev environments running nights and weekends
+          - Instances sized for their measured peak
+        answers: [0, 1, 2]
+      - kind: single
+        prompt: Cost Explorer shows a group `team$`. What is it?
+        options:
+          - The team called "$"
+          - Cost of resources without a team tag
+          - Taxes
+          - Support charges
+        answer: 1
+
+  - id: boss-finops
+    title: "Boss: the bill tripled"
+    type: boss
+    prompt: |
+      🚨 Finance: "The AWS forecast for November is three times October's!" The shop's production runs on
+      two `t3.medium` instances (`env=prod`). Someone set up a load-test environment two weeks ago.
+
+      **Bring the account's run rate under $150 a month without touching production.**
+    initialState:
+      aws:
+        instances:
+          - { name: web-1, type: t3.medium, daysAgo: 90, tags: { team: shop, env: prod } }
+          - { name: web-2, type: t3.medium, daysAgo: 90, tags: { team: shop, env: prod } }
+          - { name: loadtest-1, type: m5.2xlarge, daysAgo: 14, tags: { team: shop, env: loadtest } }
+          - { name: loadtest-2, type: m5.2xlarge, daysAgo: 14, tags: { team: shop, env: loadtest } }
+          - { name: loadtest-3, type: m5.2xlarge, daysAgo: 14, tags: { team: shop, env: loadtest } }
+        volumes:
+          - { size: 1000, type: gp2, daysAgo: 14, tags: { env: loadtest } }
+          - { size: 1000, type: gp2, daysAgo: 14, tags: { env: loadtest } }
+        addresses:
+          - { daysAgo: 14, tags: { env: loadtest } }
+          - { daysAgo: 14, tags: { env: loadtest } }
+    hints: []
+    validator:
+      checks:
+        - type: awsRunRate
+          max: 150
+          message: The account still costs more than $150/month at its current run rate.
+      guards:
+        - type: awsResource
+          kind: instance
+          where: { tags.env: prod, state: running }
+          count: 2
+          message: Production must keep running.
+    xp: 160
+    par: 9
+    solution:
+      - aws ce get-cost-forecast --time-period Start=2026-11-03,End=2026-12-01 --metric UNBLENDED_COST --granularity MONTHLY
+      - aws ce get-cost-and-usage --time-period Start=2026-11-01,End=2026-11-04 --granularity MONTHLY --metrics UnblendedCost --group-by Type=TAG,Key=env
+      - aws ec2 terminate-instances --instance-ids $(aws ec2 describe-instances --filters Name=tag:env,Values=loadtest --query 'Reservations[].Instances[].InstanceId' --output text)
+      - for v in $(aws ec2 describe-volumes --filters Name=status,Values=available --query 'Volumes[].VolumeId' --output text); do aws ec2 delete-volume --volume-id $v; done
+      - for a in $(aws ec2 describe-addresses --query 'Addresses[].AllocationId' --output text); do aws ec2 release-address --allocation-id $a; done
+      - aws ce get-cost-forecast --time-period Start=2026-11-03,End=2026-12-01 --metric UNBLENDED_COST --granularity MONTHLY
+    explain: |
+      Three m5.2xlarge were ~$840/month, the two 1 TB gp2 volumes $200, the addresses $7. Stopping the
+      instances alone would have left the volumes billing. A tag on everything (`env=loadtest`) is what
+      made the cleanup a three-command job — and an expiry tag plus a nightly script would have prevented it.
