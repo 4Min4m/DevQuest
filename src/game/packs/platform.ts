@@ -1,6 +1,8 @@
 /** Platform pack: HashiCorp Vault (and later other platform tools); checks and starting state. */
 import '../../sim/packs/platform';
 import { newServer, rootToken, vaultState } from '../../sim/vault/api';
+import { findMachine } from '../../sim/machines';
+import { seedSql } from '../../sim/pg/seed';
 import { dirname } from '../../sim/vfs/path';
 import { Vfs } from '../../sim/vfs/vfs';
 import { registerSeeder } from '../initialState';
@@ -34,5 +36,10 @@ registerSeeder('platform', {
         owner.chmod(v.keysFile, 0o600);
       }
     });
+    for (const p of spec.postgres ?? []) {
+      const m = findMachine(state, p.host);
+      if (!m) throw new Error(`postgres seed: no machine "${p.host}"`);
+      seedSql(m, p.db ?? 'postgres', p.sql);
+    }
   },
 });

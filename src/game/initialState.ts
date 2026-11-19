@@ -131,7 +131,7 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
 
   Object.assign(state.network, spec.network ?? {});
 
-  seed('before', PACK_IDS.filter((id) => id !== 'ops'), state, spec);
+  seed('before', PACK_IDS.filter((id) => id !== 'ops' && id !== 'platform'), state, spec);
 
   if (spec.binaries && state.systemd) Object.assign(state.systemd.binaries, spec.binaries);
   if (spec.dns && state.net) state.net.records.push(...spec.dns);
@@ -177,7 +177,8 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
     else state.disks.push({ filesystem: d.filesystem ?? `/dev/sdb1`, size: d.size ?? 10485760, used: d.used ?? 0, ...d });
   }
 
-  seed('before', ['ops'], state, spec);
+  // These packs seed things that live on the machines created above.
+  seed('before', ['ops', 'platform'], state, spec);
 
   if (spec.setup?.length) {
     // When the starting directory is created by setup (e.g. a clone), setup itself starts in $HOME.

@@ -12,6 +12,8 @@ export interface PackageSpec {
   units?: Record<string, string>;
   /** Started and enabled on install, like Debian's postinst does. */
   start?: string[];
+  /** System accounts the package creates (adduser --system in postinst). */
+  users?: import('../users/db').NewUser[];
   summary: string;
 }
 
@@ -95,9 +97,10 @@ export const PACKAGES: Record<string, PackageSpec> = {
     version: '16+257build1.1',
     size: 4,
     summary: 'object-relational SQL database (supported version)',
-    binaries: { '/usr/lib/postgresql/16/bin/postgres': { name: 'postgres', listen: 5432, startLog: ['database system is ready to accept connections'] } },
-    units: { 'postgresql.service': unit('PostgreSQL RDBMS', '/usr/lib/postgresql/16/bin/postgres') },
+    binaries: { '/usr/lib/postgresql/16/bin/postgres': { name: 'postgres', app: 'postgres', listen: 5432, startLog: ['database system is ready to accept connections'] } },
+    units: { 'postgresql.service': unit('PostgreSQL RDBMS', '/usr/lib/postgresql/16/bin/postgres -D /var/lib/postgresql/16/main -c config_file=/etc/postgresql/16/main/postgresql.conf', 'User=postgres\nExecReload=/bin/kill -HUP $MAINPID\n') },
     start: ['postgresql.service'],
+    users: [{ name: 'postgres', system: true, home: '/var/lib/postgresql', shell: '/bin/bash', comment: 'PostgreSQL administrator,,,', createHome: true }],
   },
   'prometheus-node-exporter': {
     version: '1.7.0-1ubuntu0.2',

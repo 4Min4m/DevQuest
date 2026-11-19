@@ -241,6 +241,16 @@ knowledge checks, plus a capstone project and four practice exams — built from
   knowledge check, and a boss: a sealed Vault plus a policy written for the CLI path instead of the
   KV v2 API path).
 
+- **PostgreSQL operations (second roadmap, step 16, part 2):** `apt install postgresql` now gives a
+  real-feeling cluster: a SQL subset (DDL, DML, aggregates, roles, GRANT/REVOKE, CONNECT, the PG15+
+  `public` schema rule) with psql's table output and PostgreSQL's error texts; `psql` (`-c`, `-f`,
+  here-documents, `-tA`, `-v ON_ERROR_STOP=1`, `\l \dt \du \d \c \conninfo`, PG* variables, URIs,
+  `~/.pgpass` with its 0600 rule); peer/scram authentication through `pg_hba.conf` (reload) and
+  `listen_addresses` (restart only), with libpq's connection errors; `pg_dump` plain and `-Fc` (with
+  `-t`), `pg_restore` (`-l`, `-c`, `-C`), `createdb`/`dropdb`/`createuser`, `pg_lsclusters`. Packages can
+  now create system accounts (`postgres`). A new lesson *Running PostgreSQL* (3 missions, a knowledge
+  check, and a boss: restore one dropped table from last night's dump without losing today's rows).
+
 - **Content pipeline (second roadmap, step 15):** `npm run draft:lesson -- note.md --roadmap devops
   --branch <id> --id <lesson-id> [--prereq <id>]` drafts a lesson from vault notes with Claude **at
   authoring time only** (needs `ANTHROPIC_API_KEY` or `ant auth login`; the app itself never calls an

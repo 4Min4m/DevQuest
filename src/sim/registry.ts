@@ -28,7 +28,7 @@ export const PACK_COMMANDS: Record<PackId, string[]> = {
   kube: ['kubectl', 'helm', 'gh', 'glab', 'npm', 'node', 'argocd'],
   cloud: ['ansible', 'ansible-playbook', 'ansible-inventory', 'aws', 'terraform'],
   ml: ['python3', 'mlflow', 'dvc'],
-  platform: ['vault'],
+  platform: ['vault', 'psql', 'pg_dump', 'pg_restore', 'createdb', 'dropdb', 'createuser', 'pg_lsclusters'],
   ops: ['promtool', 'amtool', 'logcli', 'openssl', 'update-ca-certificates', 'trivy', 'gitleaks', 'ufw', 'sshd'],
 };
 

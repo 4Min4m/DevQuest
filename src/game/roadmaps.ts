@@ -62,6 +62,7 @@ const DEVOPS: Roadmap = {
     { id: 'web-servers', title: 'Reverse Proxies & Load Balancing', icon: '🔀', track: 'linux' },
     { id: 'firewalls', title: 'Firewalls (iptables)', icon: '🧱', track: 'linux' },
     { id: 'dns-servers', title: 'Running a DNS Server', icon: '📇', track: 'linux' },
+    { id: 'database-ops', title: 'Database Operations (PostgreSQL)', icon: '🐘', track: 'linux' },
     { id: 'docker-basics', title: 'Docker Basics', icon: '🐳', track: 'containers' },
     { id: 'images-dockerfile', title: 'Images & Dockerfile', icon: '📦', track: 'containers' },
     { id: 'volumes-networks', title: 'Volumes & Networks', icon: '🔌', track: 'containers' },

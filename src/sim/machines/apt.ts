@@ -1,3 +1,4 @@
+import { addUser } from '../users/db';
 /** apt / apt-get: install and remove packages from the catalog, starting their services. */
 import type { CommandContext, CommandDef } from '../shell/types';
 import type { SimState } from '../state';
@@ -26,6 +27,7 @@ function unpack(state: SimState, name: string, log: string[]): void {
     if (!vfs.exists(path)) vfs.writeFile(path, content);
     if (mode !== undefined) vfs.chmod(path, mode);
   };
+  for (const u of spec.users ?? []) if (!state.users.some((x) => x.name === u.name)) addUser(state, u);
   for (const [path, content] of Object.entries(spec.files ?? {})) write(path, content);
   for (const [path, bin] of Object.entries(spec.binaries ?? {})) {
     write(path, `\x7fELF ${name} binary\n`, 0o755);

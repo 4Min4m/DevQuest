@@ -179,6 +179,11 @@ export type Check = CheckBase &
     | { type: 'vaultCan'; server: string; path: string; capability: string; token?: string; tokenFile?: string; policies?: string[]; allowed?: boolean }
     /** AppRole `role` exists (at auth/`mount`, default approle) and grants at least these `policies`. */
     | { type: 'vaultAppRole'; server: string; role: string; policies?: string[] }
+    // ---- PostgreSQL (platform pack)
+    /** `sql` run as superuser in database `db` on machine `host` prints `expect` (psql -tA output, trimmed). */
+    | { type: 'pgQuery'; host: string; db: string; sql: string; expect: string }
+    /** A client (the workstation, or machine `from`) can (or, with allowed: false, cannot) connect as `user` (with `password`) to `db` on `host`. */
+    | { type: 'pgConnect'; host: string; db: string; user: string; password?: string; from?: string; allowed?: boolean }
     /** The model server's /metrics at `url` shows scored traffic and |drift z-score| of `feature` ≤ `max`. */
     | { type: 'modelDrift'; url: string; feature: string; max: number }
     | { type: 'not'; check: Check }
@@ -390,6 +395,8 @@ export interface InitialStateSpec {
    * unsealed, kv-v2 at secret/. `env` exports VAULT_ADDR (true) or VAULT_ADDR + the root token
    * ("token"); `keysFile` writes the unseal keys and root token like `vault operator init` printed them.
    */
+  /** SQL run as the postgres superuser on a machine running PostgreSQL (after machines are created, before setup). */
+  postgres?: { host: string; db?: string; sql: string }[];
   vault?: { servers: { addr: string; dev?: boolean; sealed?: boolean; initialized?: boolean; shares?: number; threshold?: number; tls?: boolean; ip?: string; env?: boolean | 'token'; keysFile?: string }[] };
   /** Simulated seconds that pass after setup (so containers look "Up 5 minutes"). Default 300. */
   setupAge?: number;
