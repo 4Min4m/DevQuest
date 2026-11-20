@@ -2,10 +2,12 @@
 import { fullImageRef, jobState, registryHas, runState } from '../sim/forge';
 import type { SimState } from '../sim/state';
 import type { Check } from './types';
+import { CI_CHECK_TYPES } from './checkTypes';
+
+export { CI_CHECK_TYPES };
 
 export type CiCheck = Extract<Check, { type: 'ciRun' | 'registryImage' }>;
 
-export const CI_CHECK_TYPES = ['ciRun', 'registryImage'] as const;
 
 function headOf(state: SimState, repo: string, branch: string): string | undefined {
   return state.git?.remotes[repo]?.heads[branch];

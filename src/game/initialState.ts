@@ -1,22 +1,40 @@
-import { createShell } from '../sim';
-import { createAwsState, DEFAULT_KEY } from '../sim/aws/api';
+import { createShell } from '../sim/core';
 import { createMachine } from '../sim/machines';
-import { backdateRules, installStack } from '../sim/obs/install';
+import { isPackLoaded, PACK_IDS, PackId } from '../sim/registry';
 import { keyPem, makeCert, pem } from '../sim/security/tls';
-import { installArgo } from '../sim/kube/argocd';
-import { forgeRepo, registryPush } from '../sim/forge';
-import { blobSha, treeFromFlat, writeBlob, writeCommit } from '../sim/git/objects';
-import type { Repo } from '../sim/git/types';
-import { newRepo } from '../sim/git';
-import { parseAllDocuments } from 'yaml';
-import { clusterOf, putObj } from '../sim/kube/cluster';
-import { reconcile } from '../sim/kube/controllers';
-import { admit } from '../sim/kube/manifest';
+import { blobSha } from '../sim/git/objects';
 import { identityOf } from '../sim/shell/identity';
 import { createInitialState, Process, refreshProc, SimState } from '../sim/state';
 import { dirname, isWithin, normalize, splitPath } from '../sim/vfs/path';
 import { makeDir, Vfs } from '../sim/vfs/vfs';
+import { SEED_KEYS } from './packTable';
 import type { FileSpec, InitialStateSpec } from './types';
+
+/** How a pack prepares its part of a mission's starting state. */
+export interface Seeder {
+  /** The `initialState` fields this pack reads: a mission using one needs the pack. */
+  keys: (keyof InitialStateSpec)[];
+  /** Runs before the mission's setup commands. */
+  before?(state: SimState, spec: InitialStateSpec): void;
+  /** Runs after the setup commands. */
+  after?(state: SimState, spec: InitialStateSpec): void;
+}
+
+const seeders = new Map<PackId, Seeder>();
+
+/** Called by a pack when it loads (see `src/game/packs/`). */
+export function registerSeeder(pack: PackId, seeder: Seeder): void {
+  seeders.set(pack, seeder);
+}
+
+/** Run the loaded packs' seeders; a mission that needs a pack which is not loaded is a bug in the loader. */
+function seed(phase: 'before' | 'after', packs: PackId[], state: SimState, spec: InitialStateSpec): void {
+  for (const id of packs) {
+    const seeder = seeders.get(id);
+    if (seeder && isPackLoaded(id)) seeder[phase]?.(state, spec);
+    else if (SEED_KEYS[id].some((k) => spec[k] !== undefined)) throw new Error(`initialState: this mission needs the '${id}' pack, which is not loaded`);
+  }
+}
 
 function defaultOwner(state: SimState, path: string): { owner: string; group: string } {
   for (const u of state.users) {
@@ -113,51 +131,7 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
 
   Object.assign(state.network, spec.network ?? {});
 
-  for (const h of spec.gitHosted ?? []) {
-    const remote = newRepo(h.url, h.branch ?? 'main', true);
-    (state.git ??= { repos: {}, remotes: {} }).remotes[h.url] = remote;
-    if (h.files) seedRemote(remote, h.branch ?? 'main', h.files, h.message ?? 'Initial commit', state.clock);
-  }
-  if (spec.projects) state.projects = { ...(state.projects ?? {}), ...spec.projects };
-  for (const [url, f] of Object.entries(spec.forge ?? {})) {
-    const repo = forgeRepo(state, url);
-    for (const [k, v] of Object.entries(f.secrets ?? {})) repo.secrets[k] = { value: v, updatedAt: state.clock - 86400_000 };
-    for (const [k, v] of Object.entries(f.variables ?? {})) repo.variables[k] = typeof v === 'string' ? { value: v, updatedAt: state.clock - 86400_000 } : { ...v, updatedAt: state.clock - 86400_000 };
-    for (const [env, e] of Object.entries(f.environments ?? {})) {
-      repo.environments[env] = { secrets: Object.fromEntries(Object.entries(e.secrets ?? {}).map(([k, v]) => [k, { value: v, updatedAt: state.clock - 86400_000 }])) };
-    }
-    if (f.runnerTags) repo.runnerTags = [...f.runnerTags];
-  }
-  for (const ref of spec.registryImages ?? []) registryPush(state, ref, blobSha(ref) + blobSha(ref + '!').slice(0, 24));
-
-  if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd) {
-    const ks = clusterOf(state);
-    Object.assign(ks.images, spec.kubeImages ?? {});
-    if (spec.argocd) installArgo(ks, state.clock);
-    if (spec.kubeLoad) ks.load = { ...(ks.load ?? {}), ...spec.kubeLoad };
-    reconcile(state);
-    for (const doc of parseAllDocuments(spec.kubeManifests ?? '').map((d) => d.toJS()).filter(Boolean)) {
-      const r = admit(ks, doc, state.clock, { source: 'mission', mode: 'apply', lastApplied: true });
-      if (r.action === 'created') putObj(ks, r.obj);
-    }
-    if (spec.argoApps) {
-      // Let Argo CD come up first, then create the Applications.
-      state.clock += 60_000;
-      reconcile(state);
-      for (const doc of parseAllDocuments(spec.argoApps).map((d) => d.toJS()).filter(Boolean)) {
-        const r = admit(ks, doc, state.clock, { source: 'mission', mode: 'apply', lastApplied: true });
-        if (r.action === 'created') putObj(ks, r.obj);
-      }
-      // Let the Applications sync the starting state before setup changes anything in Git.
-      state.clock += 120_000;
-      reconcile(state);
-    }
-    // Without setup commands the cluster still runs for `setupAge` before the learner arrives.
-    if ((spec.kubeManifests || spec.argocd) && !spec.setup?.length) {
-      state.clock += (spec.setupAge ?? 300) * 1000;
-      reconcile(state);
-    }
-  }
+  seed('before', PACK_IDS.filter((id) => id !== 'ops' && id !== 'platform'), state, spec);
 
   if (spec.binaries && state.systemd) Object.assign(state.systemd.binaries, spec.binaries);
   if (spec.dns && state.net) state.net.records.push(...spec.dns);
@@ -170,19 +144,6 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
       if (m.hosts !== false) hosts.push(`${m.ip}\t${m.hostname}`);
     }
     if (hosts.length) vfs.writeFile('/etc/hosts', vfs.readFile('/etc/hosts') + hosts.join('\n') + '\n');
-  }
-  if (spec.aws) {
-    state.aws = createAwsState({ users: spec.aws.users });
-    const ownKeys = new Set(Object.values(spec.aws.keys ?? {}).map((k) => k.user));
-    for (const [id, k] of Object.entries(state.aws.keys)) if (ownKeys.has(k.user) && id !== DEFAULT_KEY.id) delete state.aws.keys[id];
-    for (const [id, k] of Object.entries(spec.aws.keys ?? {})) state.aws.keys[id] = { ...k, status: 'Active', created: state.clock - 200 * 86400000 };
-    if (spec.aws.configured !== false) {
-      const home = state.vars.HOME;
-      const learner = new Vfs(state.fs, identityOf(state), () => state.clock);
-      learner.mkdir(`${home}/.aws`, { parents: true });
-      learner.writeFile(`${home}/.aws/credentials`, `[default]\naws_access_key_id = ${DEFAULT_KEY.id}\naws_secret_access_key = ${DEFAULT_KEY.secret}\n`);
-      learner.writeFile(`${home}/.aws/config`, `[default]\nregion = ${spec.aws.region ?? 'us-east-1'}\noutput = json\n`);
-    }
   }
   if (spec.pki) {
     const day = 86400000;
@@ -216,7 +177,8 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
     else state.disks.push({ filesystem: d.filesystem ?? `/dev/sdb1`, size: d.size ?? 10485760, used: d.used ?? 0, ...d });
   }
 
-  if (spec.observability) installStack(state, spec.observability);
+  // These packs seed things that live on the machines created above.
+  seed('before', ['ops', 'platform'], state, spec);
 
   if (spec.setup?.length) {
     // When the starting directory is created by setup (e.g. a clone), setup itself starts in $HOME.
@@ -242,19 +204,7 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
     delete state.oldCwd;
   }
 
-  if (spec.observability) {
-    // The mission starts now: models are relative to this moment.
-    if (!state.obs) installStack(state, spec.observability);
-    state.obs!.epoch = state.clock;
-    state.obs!.predLog = {};
-    if (spec.observability.firingSince !== undefined) backdateRules(state, spec.observability.firingSince);
-  }
-
-  // Branch protection applies after setup, so setup itself can seed the protected branches.
-  for (const h of spec.gitHosted ?? []) {
-    const remote = state.git?.remotes[h.url];
-    if (remote && h.protected) remote.protectedBranches = [...h.protected];
-  }
+  seed('after', ['ops', 'git'], state, spec);
 
   // Sanity check: the learner must be able to stand in the starting directory.
   const learner = new Vfs(state.fs, identityOf(state));
@@ -267,13 +217,4 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
   }
   if (!cwdOk) throw new Error(`initialState: cwd '${state.cwd}' is not an accessible directory`);
   return state;
-}
-
-/** Give a hosted remote an initial commit with these files. */
-function seedRemote(remote: Repo, branch: string, files: Record<string, string>, message: string, clock: number): void {
-  const flat: Record<string, { sha: string; mode: '100644' | '100755' }> = {};
-  for (const [path, content] of Object.entries(files)) flat[path] = { sha: writeBlob(remote.objects, content), mode: path.endsWith('.sh') ? '100755' : '100644' };
-  const who = { name: 'Acme Dev', email: 'dev@acme.test', time: Math.floor(clock / 1000) - 86400 };
-  const sha = writeCommit(remote.objects, { tree: treeFromFlat(remote.objects, flat), parents: [], author: who, committer: who, message });
-  remote.heads[branch] = sha;
 }

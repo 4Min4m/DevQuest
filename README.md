@@ -7,8 +7,14 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** 38 lessons (one per skill-tree branch) — 100 hands-on missions, 29 boss fights and 44
-knowledge checks — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
+**Content:** 53 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 160
+hands-on missions, 47 boss fights and 63 knowledge checks, plus a capstone project and four practice
+exams — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
+
+**Continuing the project?** [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
+the last merge; [docs/ROADMAP.md](docs/ROADMAP.md) shows where the project stands and the must-have /
+could-have / nice-to-have next steps; [docs/NEXT_SESSION_PROMPT.md](docs/NEXT_SESSION_PROMPT.md) starts a
+new working session.
 
 ## Status
 
@@ -115,6 +121,221 @@ knowledge checks — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) 
   checks and 4 boss fights (a latency regression, an audit of privileged pods, payments down after a
   DNS clean-up, a canary burning the error budget), plus 3 new badges and the [tutorial](docs/TUTORIAL.md).
 
+- **Shell, part 1 (second roadmap, step 1):** command substitution (`$(...)`, backticks, nested), arithmetic
+  expansion (`$(( ))` with C-like operators, variables, assignment and bash's error messages),
+  here-documents (`<<`, `<<-`, quoted delimiters), here-strings (`<<<`), multi-line input and the `> `
+  continuation prompt in the terminal.
+
+- **Shell, part 2 (second roadmap, step 2):** `if`/`elif`/`else`, `case`, `for` (lists, globs, `{1..5}`,
+  C-style), `while`/`until` with `break`/`continue`, `[[ ]]` (patterns, `=~`, file and number tests),
+  `(( ))`, functions (`local`, `return`, `"$@"`, `shift`), `read` (also `while read` over files and
+  pipes), `${var%...}`-style parameter expansion, brace expansion, groups and subshells, and scripts:
+  `bash file`, `./file` with a shebang, `bash -c`, `source`, `set -e/-u/-x/-o pipefail`, `trap ... EXIT`,
+  `eval`, `type`, `command -v`, `which`.
+
+- **Text tools (second roadmap, step 3):** `awk` (an interpreter for the common language: patterns, ranges,
+  `BEGIN`/`END`, fields and `NF`/`NR`/`FS`/`OFS`, associative arrays, `if`/`for`/`while`, `printf`,
+  string functions, `-F`, `-v`, `-f`), `xargs` (`-n`, `-I`, `-L`, `-d`, `-0`, `-t`), `cut`, `tr`, `seq`,
+  `basename` and `dirname`. Lesson solutions that wrote multi-line files with `printf` now use
+  here-documents.
+
+- **Roadmaps (second roadmap, step 4):** a layer above tracks — *DevOps Engineer* and *ML Engineer*
+  (curriculum laid out, lessons to come) — with a selector in the header, content in
+  `src/content/<roadmap>/`, and XP, streak, hearts and badges kept per roadmap. Saves moved to format
+  version 3; older saves and export files load as the DevOps profile.
+
+- **Fast first load (second roadmap, step 5, part 1):** the app shell (skill tree, profile, progress) is a
+  202 kB chunk (64 kB gzipped) instead of 2.4 MB. It reads a light lesson index generated at build time
+  (`scripts/lesson-index.ts`); the terminal, the simulators and each lesson's YAML load when a lesson, the
+  Sandbox or Interview Mode is opened. CI fails if the first-load chunk passes 300 kB
+  (`npm run check:bundle`).
+
+- **Simulator packs (second roadmap, step 5, part 2):** the simulators are split into a core (shell, Linux,
+  systemd, networking, servers) and five packs loaded on demand — `git`, `docker`, `kube` (kubectl, Helm,
+  Argo CD, CI), `cloud` (AWS, Terraform, Ansible) and `ops` (Prometheus, Loki, security tools). A lesson
+  loads only the packs its missions need (a Linux lesson downloads about half of what it did; theory
+  quizzes and Linux need no pack at all), the Sandbox loads all of them, and typing a command of a pack
+  that is not loaded (`kubectl` in a Linux lesson) loads it first. Every mission is tested with only its
+  lesson's packs.
+
+- **Mobile (second roadmap, step 6):** a row of extra keys under the terminal on touch devices and small
+  screens (Tab, a one-shot Ctrl, Esc, arrows, `|`, `~`, `/`, `-`) that keeps the on-screen keyboard open,
+  and a tabbed lesson screen below 1000 px (Lessons / Task / Terminal, one pane at a time; the reward
+  brings you back to the task).
+
+- **Views (second roadmap, step 7):** a read-only panel above the terminal, shown when the machine has
+  something to draw: a **PromQL chart** (query box with suggestions, 15m/1h/6h, crosshair, legend, table)
+  and **topology diagrams** for Docker (ports → containers → networks and volumes), Kubernetes (per
+  namespace: ingresses → services → pods ← workloads, with health marks) and AWS (per VPC: internet →
+  gateway → subnets → instances, plus buckets). They are recomputed from the simulated state after every
+  command, in lessons, Interview Mode and the Sandbox.
+
+- **Recommendations (second roadmap, step 8):** every finished attempt records its hints, failed checks
+  and lost hearts per mission (locally, in the save). The skill tree shows a **Practise again** card with
+  the missions that gave the most trouble, the Profile lists the weakest branches, recall challenges for
+  those missions come first, and a shaky recall repeats its interval instead of lengthening it. Clean
+  recalls take a mission off the list.
+
+- **Practice exams (second roadmap, step 9):** an **Exams** page with four timed, scored exams modelled on
+  LFCS, CKA/CKAD, Terraform Associate and AWS: tasks are drawn from the missions of the exam's domains
+  (spread over them, different every sitting), each on its own machine that keeps your work while you
+  move between tasks; no hints or feedback; partial credit per requirement; a report with per-task and
+  per-domain scores and links to the lessons of the weak domains. Best scores are saved; XP is paid for
+  improving them.
+
+- **Capstone projects (second roadmap, step 10):** a **Projects** page with multi-stage scenarios on one
+  machine that keeps its state. The first one, *Ship the shop*, has six stages: build the image → publish
+  it from CI → Terraform a bucket → deploy with Argo CD → add an alert → roll back a bad release until
+  the alert resolves. The machine is saved in IndexedDB after every command (snapshots keep shared
+  references such as mounted volumes), so a project survives a reload; each stage pays XP once.
+  Projects are YAML in `src/content/<roadmap>/capstones/`, and their reference solutions are tested
+  stage by stage, including save and restore.
+
+- **Linux, deeper (second roadmap, step 11):** account management (`useradd`, `usermod -aG`, `userdel`,
+  `groupadd`, `gpasswd`, `getent`, `su`), **sudoers** (`/etc/sudoers.d`, group rules, run-as, NOPASSWD,
+  exact commands, `sudo -l`, `visudo -c` — a broken file breaks sudo, as in real life), **cron** (crontab,
+  `/etc/cron.d`, a daemon that catches up on due jobs as simulated time passes, minimal job PATH,
+  syslog lines), `date` and **logrotate**. Pipelines now run each command in a subshell, like bash.
+  Three new lessons — Bash scripting, Users groups & sudo, Scheduled jobs & log rotation — with 9
+  missions, 3 knowledge checks and 3 boss fights (a health check that always says OK, nobody can sudo,
+  the report that stopped arriving).
+
+- **Networking servers (second roadmap, step 11, part 2):** on managed servers, **nginx** as a reverse
+  proxy and load balancer (upstreams with weights, backups and failover, 502/504, Host routing,
+  redirects, `nginx -t` and a reload that refuses broken files), **iptables** (INPUT chain, policies,
+  DROP that times out vs REJECT that refuses, `-I/-D/-L --line-numbers`, save/restore) enforced on
+  every connection, and a **BIND DNS server** (zone files, `named-checkconf`, `named-checkzone`,
+  `rndc reload`, `dig @server` with authoritative answers, UDP/53 through firewalls). Three new lessons —
+  Reverse proxies & load balancing, Firewalls with iptables, Running a DNS server — with 9 missions, 3
+  knowledge checks and 3 boss fights (502 Bad Gateway, the site and metrics down after "hardening",
+  nobody can find anything).
+
+- **Real Python in the browser (second roadmap, step 12):** **Pyodide** (CPython compiled to
+  WebAssembly) with numpy, pandas, scikit-learn and matplotlib, **self-hosted** from `public/pyodide/`
+  (no CDN, no runtime network calls) and loaded only when a notebook mission opens. A new mission kind,
+  **notebook**: Jupyter-like cells (`In [n]`, Shift+Enter, the last expression's value, pandas tables,
+  matplotlib figures, trimmed tracebacks) checked by `pyCheck` expressions evaluated in the learner's
+  namespace. The **ML Engineer** roadmap has a sample lesson (*Python for data*) until the owner's notes
+  arrive. `npm run fetch:python` extracts the 19 needed packages (56 MB) from the Pyodide release
+  tarball at build time; CI caches it and runs every notebook solution in Node (`REQUIRE_PYODIDE=1`).
+
+- **MLOps simulators (second roadmap, step 14):** a new `ml` pack. `python3 train.py` runs typical
+  scikit-learn training scripts: it reads what the script does (CSV, `params.yaml`, estimator, outputs,
+  MLflow calls) and really fits a small classifier to the data, so hyperparameters move the score and
+  bad data fails like Python (`ValueError: Input X contains NaN`). **MLflow**: a local `./mlruns` file
+  store or a team tracking server, runs/params/metrics/artifacts, the model registry with aliases and its
+  REST API, the `mlflow` CLI, `mlflow models build-docker` and a container that serves
+  `POST /invocations`. **DVC**: init, add, remotes, push/pull/fetch/checkout, status, `stage add`,
+  `repro` with `dvc.lock`, metrics/params diff, dag. Two sample lessons (MLflow and the registry, DVC)
+  with 6 missions, 2 knowledge checks and 2 boss fights (the bad model is live, the new data broke
+  training), as placeholders until the owner's notes.
+
+- **Model monitoring (second roadmap, step 14, part 3):** model servers export Prometheus-style
+  `/metrics` from the traffic they really scored (requests, predictions per class, each feature's
+  serving mean next to its training mean, a drift z-score); `python3 drift.py ref.csv cur.csv` runs a
+  real two-sample KS test per feature, writes a JSON report and exits 1 on drift. A sample lesson
+  *Monitoring models and data drift* (find the drifting feature, a drift report, a nightly cron check,
+  and a boss: retrain on recent data, promote, redeploy, prove the drift is gone). The Docker builder's
+  cache now covers the contents of copied directories.
+
+- **Secrets management with Vault (second roadmap, step 16, part 1):** a new `platform` pack with a
+  HashiCorp **Vault** simulator: one HTTP API used by both the `vault` CLI and `curl -H "X-Vault-Token"`.
+  KV v1/v2 (versions, delete/undelete/destroy, metadata, `-field`, `-format=json`), ACL policies (globs,
+  `+` segments, most-specific rule, deny), tokens with TTLs that expire in simulated time, AppRole and
+  userpass logins, `vault login` and `~/.vault-token`, secrets/auth engines, and Shamir init/unseal/seal
+  with `vault status` exit codes. A new lesson *Secrets management with HashiCorp Vault* (3 missions, a
+  knowledge check, and a boss: a sealed Vault plus a policy written for the CLI path instead of the
+  KV v2 API path).
+
+- **PostgreSQL operations (second roadmap, step 16, part 2):** `apt install postgresql` now gives a
+  real-feeling cluster: a SQL subset (DDL, DML, aggregates, roles, GRANT/REVOKE, CONNECT, the PG15+
+  `public` schema rule) with psql's table output and PostgreSQL's error texts; `psql` (`-c`, `-f`,
+  here-documents, `-tA`, `-v ON_ERROR_STOP=1`, `\l \dt \du \d \c \conninfo`, PG* variables, URIs,
+  `~/.pgpass` with its 0600 rule); peer/scram authentication through `pg_hba.conf` (reload) and
+  `listen_addresses` (restart only), with libpq's connection errors; `pg_dump` plain and `-Fc` (with
+  `-t`), `pg_restore` (`-l`, `-c`, `-C`), `createdb`/`dropdb`/`createuser`, `pg_lsclusters`. Packages can
+  now create system accounts (`postgres`). A new lesson *Running PostgreSQL* (3 missions, a knowledge
+  check, and a boss: restore one dropped table from last night's dump without losing today's rows).
+
+- **Event streaming with Kafka (second roadmap, step 16, part 3):** a KRaft Kafka cluster whose brokers
+  are systemd services on machines (`/opt/kafka`, `server.properties`, `meta.properties`):
+  `kafka-topics.sh` (create/list/describe/alter/delete, under-replicated and unavailable partitions),
+  `kafka-console-producer.sh` (keys hashed with Kafka's murmur2, `acks=all` and `min.insync.replicas`),
+  `kafka-console-consumer.sh` (groups, offsets, print properties), `kafka-consumer-groups.sh` (lag,
+  reset with dry-run/execute) and `kafka-configs.sh` (retention applied to the logs). Leaders and ISRs
+  follow which brokers are running; a broker whose node.id doesn't match its data refuses to start. A new
+  lesson *Event streaming with Apache Kafka* (3 missions, a knowledge check, and a boss: payments rejected
+  with NotEnoughReplicas).
+
+- **Cloud costs / FinOps (second roadmap, step 16, part 4):** the mock AWS account now bills: real
+  us-east-1 on-demand prices for instances, EBS, public IPv4 and S3, hourly from when each resource
+  started, with a ledger that keeps the usage of stopped or deleted resources. `aws ce
+  get-cost-and-usage` (by service, usage type or tag; filters; daily/monthly) and `get-cost-forecast`,
+  `aws budgets` (create/describe/delete with actual and forecasted spend), `aws
+  resourcegroupstaggingapi get-resources`, and rightsizing with `aws ec2 modify-instance-attribute`
+  (stopped instances only). Missions can start with backdated instances, volumes and Elastic IPs. A new
+  lesson *Cloud costs (FinOps)* (4 missions, a knowledge check, and a boss: a forgotten load-test
+  environment tripled the bill).
+
+- **HTTPS with nginx (step 16, last part):** nginx serves TLS per server block: `listen 443 ssl`,
+  `ssl_certificate` / `ssl_certificate_key` (also inherited from `http`), loaded at start and reload with
+  nginx's errors (missing certificate, unreadable file, `key values mismatch`), certificate chosen by
+  SNI, `400 The plain HTTP request was sent to HTTPS port`; curl verifies it like any TLS service.
+  `curl -L` now follows redirects (up to 50; `-I`/`-i` show each hop). `httpResponds` can check
+  response headers. A new lesson *HTTPS with nginx* (3 missions, a knowledge check, and a boss).
+
+- **Internal developer platform with Crossplane (step 16, part 8):** Crossplane on the simulated
+  cluster, provisioning into the mock AWS account. Providers and Functions (pulled, installed, healthy;
+  dependencies; unknown packages fail to unpack), ProviderConfig + credentials Secret, managed
+  resources `Bucket` and `BucketVersioning` (references and selectors, tags, drift repair, deletion
+  policies, upjet-style errors), XRDs that define a composite and a namespaced claim kind with schema
+  validation (enum, required, defaults, strict fields), Compositions (function-patch-and-transform
+  pipelines or `mode: Resources`; From/ToCompositeFieldPath, CombineFromComposite, PatchSets, string /
+  map / convert transforms), claim → XR → composed resources, cascading deletes, and
+  `crossplane beta trace`. The kube core gained extension points (`kube/extensions.ts`: extra kinds
+  with printers and validation, kinds from objects, extra controllers); `kubectl apply` keeps fields
+  controllers added; `aws s3api get-bucket-tagging`. New check `crossplaneReady`, `crossplane` initial
+  state. A new lesson *An internal developer platform with Crossplane* (3 missions, a knowledge check,
+  and a boss), placeholder theory until the owner's notes.
+
+- **Service mesh (step 16, part 7):** an Istio-style mesh on the simulated cluster. `istioctl install -y
+  --set profile=demo|default|minimal`, `version`, `proxy-status`, and `analyze` (IST0101 bad host/subset,
+  IST0102 namespace not injected, IST0103 pod missing its proxy, IST0173 subset selects no pods; exit
+  79 on errors). Namespaces labelled `istio-injection=enabled` get an `istio-proxy` sidecar in new pods.
+  The client's sidecar routes by VirtualService (header/URI matches in order, weights, subsets from
+  DestinationRules, default and custom retries, abort/delay faults, timeouts) with Envoy's answers
+  (`no healthy upstream`, `fault filter abort`, `upstream request timeout`); the validation webhook
+  rejects weights that don't add up to 100. PeerAuthentication STRICT resets plaintext clients. New
+  checks `meshSplit` and `meshSidecars`, `istio` initial state, `kubectl rollout restart` with several
+  resources. A new lesson *Service mesh with Istio* (4 missions, a knowledge check, and a boss), placeholder
+  theory until the owner's notes.
+
+- **Chaos engineering (step 16, part 6):** PodDisruptionBudgets (`kubectl create pdb`, `get`/`describe`
+  with live status) and `kubectl drain` going through the eviction API: evictions a budget forbids are
+  retried every 5s with kubectl's error until `--timeout` (`--disable-eviction` bypasses it). Chaos Mesh
+  (`chaosMesh: true`) with `PodChaos` experiments: `pod-kill` and `pod-failure`, modes
+  one/all/fixed/fixed-percent, `duration`, recovery on time-up or delete, status records and events. A
+  failed pod refuses connections, so readiness probes take it out of the Service — or, without one, a
+  share of requests fail. New check `kubeAvailability`. A new lesson *Chaos engineering* (3 missions, a
+  knowledge check, and a GameDay boss), placeholder theory until the owner's notes.
+
+- **Golden images with Packer (second roadmap, step 16, part 5):** `packer init | validate | fmt | build`
+  for HCL2 templates (variables, `-var`/`-var-file`/`PKR_VAR_*`, locals with `timestamp()`,
+  `regex_replace()`, `formatdate()`, `source "amazon-ebs"` with `source_ami_filter`, `shell` and `file`
+  provisioners, the `manifest` post-processor). A build launches a temporary instance in the mock AWS
+  account, provisions it over "SSH" (as the SSH user: `sudo` and `apt-get update` matter), snapshots it
+  into an AMI and terminates it, with Packer's log; duplicate AMI names fail. Instances launched from a
+  custom AMI boot from its snapshot with its services running; `describe-images --owners self` and
+  `deregister-image`. A new lesson *Golden images with Packer* (3 missions, a knowledge check, and a boss:
+  the release pipeline fails on a fixed AMI name and the rollback image must survive).
+
+- **Content pipeline (second roadmap, step 15):** `npm run draft:lesson -- note.md --roadmap devops
+  --branch <id> --id <lesson-id> [--prereq <id>]` drafts a lesson from vault notes with Claude **at
+  authoring time only** (needs `ANTHROPIC_API_KEY` or `ant auth login`; the app itself never calls an
+  API). The draft is checked like a published lesson — schema, unique ids, and every reference solution
+  played in the simulator (`src/content/verify.ts`) — and the problems go back to Claude for up to
+  three rounds. The result lands in `drafts/<id>.yaml` for review before it moves into `src/content/`.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |
@@ -179,8 +400,10 @@ src/sim/security/           tls.ts (certificates, openssl, curl verification), t
 src/game/                   mission engine: initial-state builder, validators, MissionSession;
                             progress.ts (XP, levels, streak, hearts, unlocking, skill tree),
                             store.ts (Zustand store persisted to localStorage)
-src/content/lessons/*.yaml  lesson content (theory, missions, hints, checks, reference solutions)
+src/content/<roadmap>/*.yaml  lesson content (theory, missions, hints, checks, reference solutions)
 docs/TUTORIAL.md            how to use the app and write lessons
+docs/ROADMAP.md             state of the project, gaps and next steps
+docs/AFTER_MERGE.md         the owner's to-do list after merging
 src/ui/terminal/            line editor (history, Ctrl keys, Tab) + xterm.js pane
 src/ui/lesson/              lesson list + mission pane
 src/ui/tree/, src/ui/profile/  skill tree and profile (export / import / reset) screens
@@ -269,7 +492,7 @@ lesson pane. Content QA checks that every correct answer grades as correct and a
 
 ## Writing missions
 
-Lessons are YAML files in `src/content/lessons/`, validated at load time (`src/content/schema.ts`).
+Lessons are YAML files in `src/content/<roadmap>/` (`devops`, `ml-engineer`), validated at load time (`src/content/schema.ts`).
 A mission declares how its machine differs from the default one, the checks that define
 success, and optional **guards** (things that must stay true — breaking one is a
 "destructive mistake" and blocks success until Reset):

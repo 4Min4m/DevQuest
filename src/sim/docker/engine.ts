@@ -680,13 +680,13 @@ export class DockerEngine {
 
   // ------------------------------------------------------------ networking (curl)
 
-  private serve(c: Container, port: number, path: string): HttpResult {
+  private serve(c: Container, port: number, req: Request): HttpResult {
     if (c.status !== 'running' || !c.listening.includes(port)) {
       return { kind: 'error', code: 56, message: 'Recv failure: Connection reset by peer' };
     }
     const prog = this.program(c);
     if ('oci' in prog || !prog.http) return { kind: 'error', code: 52, message: 'Empty reply from server' };
-    const res = prog.http(this.programCtx(c), path || '/', port);
+    const res = prog.http(this.programCtx(c), req.path || '/', port, req);
     if (!this.hooks.silent) c.requests++;
     return res;
   }
@@ -699,7 +699,7 @@ export class DockerEngine {
       const self = this.d.containers.find((c) => c.id === ctx.containerId);
       if (!self) return undefined;
       if (LOCAL_HOSTS.has(req.host)) {
-        return self.listening.includes(req.port) ? this.serve(self, req.port, req.path) : { kind: 'error', code: 7, message: `Failed to connect to ${req.host} port ${req.port} after 0 ms: Couldn't connect to server` };
+        return self.listening.includes(req.port) ? this.serve(self, req.port, req) : { kind: 'error', code: 7, message: `Failed to connect to ${req.host} port ${req.port} after 0 ms: Couldn't connect to server` };
       }
       const shared = Object.keys(self.networks);
       // Name-based discovery only works on user-defined networks (not the default bridge).
@@ -713,7 +713,7 @@ export class DockerEngine {
       );
       if (!target) return undefined;
       return target.listening.includes(req.port)
-        ? this.serve(target, req.port, req.path)
+        ? this.serve(target, req.port, req)
         : { kind: 'error', code: 7, message: `Failed to connect to ${req.host} port ${req.port} after 0 ms: Couldn't connect to server` };
     }
     if (LOCAL_HOSTS.has(req.host)) {
@@ -721,17 +721,17 @@ export class DockerEngine {
       if (bound) {
         const b = bound.ports.find((p) => p.hostPort === req.port)!;
         // Docker's proxy accepts the connection even if nothing listens inside.
-        return this.serve(bound, b.containerPort, req.path);
+        return this.serve(bound, b.containerPort, req);
       }
       const hostNet = running.find((c) => 'host' in c.networks && c.listening.includes(req.port));
-      if (hostNet) return this.serve(hostNet, req.port, req.path);
+      if (hostNet) return this.serve(hostNet, req.port, req);
       return undefined;
     }
     // On Linux the host can reach container IPs directly.
     const byIp = running.find((c) => Object.values(c.networks).some((n) => n.ip === req.host));
     if (byIp) {
       return byIp.listening.includes(req.port)
-        ? this.serve(byIp, req.port, req.path)
+        ? this.serve(byIp, req.port, req)
         : { kind: 'error', code: 7, message: `Failed to connect to ${req.host} port ${req.port} after 0 ms: Couldn't connect to server` };
     }
     return undefined;

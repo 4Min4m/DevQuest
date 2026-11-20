@@ -1,13 +1,10 @@
+import type { Capstone } from '../game/capstone';
 import type { Check, Lesson } from '../game/types';
+import { findRoadmap, RoadmapId } from '../game/roadmaps';
 import { CHECK_TYPES } from '../game/validators';
+import pyConfig from '../../scripts/pyodide-packages.json';
 
-const BRANCHES = [
-  'foundations', 'networking', 'storage-databases', 'system-design', 'sre',
-  'linux-basics', 'files-permissions', 'processes', 'text-processing', 'docker-basics',
-  'images-dockerfile', 'volumes-networks', 'compose', 'troubleshooting',
-  'systemd', 'network-tools', 'performance',
-  'version-control', 'git-branching', 'git-remotes', 'kubernetes', 'k8s-networking', 'k8s-troubleshooting', 'k8s-storage', 'k8s-scheduling', 'k8s-traffic', 'k8s-rbac-helm', 'cicd', 'cicd-gitlab', 'deploy-strategies', 'gitops', 'cloud-aws', 'cloud-iac', 'iac-patterns', 'config-mgmt', 'observability', 'security', 'incident-response',
-];
+const PY_PACKAGES: readonly string[] = pyConfig.packages;
 
 /** Collects every problem in a lesson file, so authors see them all at once. */
 class Problems {
@@ -88,6 +85,27 @@ function checkCheck(c: unknown, where: string, p: Problems): void {
       break;
     case 'httpResponds':
       needs('url');
+      break;
+    case 'portState':
+      needs('host');
+      if (typeof c.port !== 'number') p.add(where, 'portState needs a numeric port');
+      if (!['ok', 'timeout', 'refused'].includes(String(c.state))) p.add(where, 'portState state must be ok, timeout or refused');
+      break;
+    case 'pyCheck':
+      needs('expr');
+      break;
+    case 'nginxUpstream':
+      needs('host');
+      needs('name');
+      if (!Array.isArray(c.servers)) p.add(where, 'nginxUpstream needs a servers list');
+      break;
+    case 'dnsAnswer':
+      needs('server');
+      needs('name');
+      break;
+    case 'sudoCan':
+      needs('user');
+      needs('command');
       break;
     case 'serviceActive':
     case 'serviceEnabled':
@@ -279,6 +297,22 @@ function checkMission(m: unknown, where: string, p: Problems): void {
     if (m.par === undefined && Array.isArray(m.questions)) m.par = m.questions.length;
     return;
   }
+  if (m.notebook !== undefined) {
+    const nb = m.notebook;
+    if (!isObj(nb)) p.add(where, "'notebook' must be an object");
+    else {
+      if (nb.packages !== undefined && (!Array.isArray(nb.packages) || !nb.packages.every((x) => typeof x === 'string' && (PY_PACKAGES as readonly string[]).includes(x)))) {
+        p.add(where, `notebook.packages must be a list of: ${PY_PACKAGES.join(', ')}`);
+      }
+      if (nb.files !== undefined && (!isObj(nb.files) || !Object.values(nb.files).every((v) => typeof v === 'string'))) p.add(where, 'notebook.files must map paths to text');
+      if (nb.cells !== undefined && (!Array.isArray(nb.cells) || !nb.cells.every((c) => typeof c === 'string'))) p.add(where, 'notebook.cells must be a list of code strings');
+    }
+    if (m.initialState !== undefined) p.add(where, "notebook missions don't take 'initialState'");
+    const checks = isObj(m.validator) && Array.isArray(m.validator.checks) ? m.validator.checks : [];
+    if (checks.some((c) => !isObj(c) || c.type !== 'pyCheck')) p.add(where, 'notebook missions are checked with pyCheck only');
+  } else if (isObj(m.validator) && Array.isArray(m.validator.checks) && m.validator.checks.some((c) => isObj(c) && c.type === 'pyCheck')) {
+    p.add(where, 'pyCheck only works in notebook missions');
+  }
   if (!Array.isArray(m.hints)) p.add(where, "missing 'hints' (use [] for none)");
   else {
     m.hints.forEach((h, i) => {
@@ -303,12 +337,12 @@ function checkMission(m: unknown, where: string, p: Problems): void {
   }
 }
 
-/** Validate an untrusted parsed lesson. Throws with every problem listed. */
-export function assertLesson(data: unknown, source: string): Lesson {
+/** Validate an untrusted parsed lesson of `roadmap`. Throws with every problem listed. */
+export function assertLesson(data: unknown, source: string, roadmap: RoadmapId = 'devops'): Lesson {
   const p = new Problems();
   if (!isObj(data)) throw new Error(`${source}: lesson must be an object`);
   for (const k of ['id', 'title', 'theory']) if (!isStr(data[k])) p.add(source, `missing '${k}'`);
-  if (!BRANCHES.includes(String(data.branch))) p.add(source, `unknown branch '${String(data.branch)}'`);
+  if (!findRoadmap(roadmap).branches.some((b) => b.id === data.branch)) p.add(source, `unknown branch '${String(data.branch)}'`);
   if (!Array.isArray(data.prerequisites)) p.add(source, "missing 'prerequisites' (use [] for none)");
   if (data.sources !== undefined && (!Array.isArray(data.sources) || !data.sources.every(isStr))) p.add(source, "'sources' must be a list of note paths");
   if (!Array.isArray(data.missions) || !data.missions.length) p.add(source, 'lesson needs missions');
@@ -322,7 +356,7 @@ export function assertLesson(data: unknown, source: string): Lesson {
     });
   }
   if (p.list.length) throw new Error('Invalid lesson content:\n  ' + p.list.join('\n  '));
-  return data as unknown as Lesson;
+  return { ...(data as unknown as Lesson), roadmap };
 }
 
 /** Cross-lesson checks: unique ids and prerequisites that exist. */
@@ -341,3 +375,34 @@ export function assertCatalog(lessons: Lesson[]): void {
   if (problems.length) throw new Error('Invalid lesson catalog:\n  ' + problems.join('\n  '));
 }
 
+
+/** Validate an untrusted parsed capstone project. Throws with every problem listed. */
+export function assertCapstone(data: unknown, source: string, roadmap: RoadmapId = 'devops'): Capstone {
+  const p = new Problems();
+  if (!isObj(data)) throw new Error(`${source}: capstone must be an object`);
+  for (const k of ['id', 'title', 'summary', 'intro']) if (!isStr(data[k])) p.add(source, `missing '${k}'`);
+  if (!isObj(data.initialState)) p.add(source, "missing 'initialState'");
+  if (!Array.isArray(data.stages) || data.stages.length < 2) p.add(source, 'a capstone needs at least two stages');
+  if (Array.isArray(data.stages)) {
+    const ids = new Set<string>();
+    data.stages.forEach((st, i) => {
+      const where = `${source} stages[${i}]`;
+      if (!isObj(st)) return p.add(where, 'stage must be an object');
+      for (const k of ['id', 'title', 'prompt']) if (!isStr(st[k])) p.add(where, `missing '${k}'`);
+      if (ids.has(String(st.id))) p.add(where, `duplicate stage id '${String(st.id)}'`);
+      ids.add(String(st.id));
+      if (!Array.isArray(st.hints) || !st.hints.every(isStr)) p.add(where, "'hints' must be a list of strings (use [] for none)");
+      if (typeof st.xp !== 'number' || st.xp <= 0) p.add(where, "'xp' must be a positive number");
+      if (st.setup !== undefined && (!Array.isArray(st.setup) || !st.setup.every(isStr))) p.add(where, "'setup' must be a list of command lines");
+      if (!Array.isArray(st.solution) || !st.solution.length || !st.solution.every((l) => typeof l === 'string')) p.add(where, "missing 'solution' (reference command lines)");
+      const v = st.validator;
+      if (!isObj(v) || !Array.isArray(v.checks) || !v.checks.length) p.add(where, 'validator needs at least one check');
+      else {
+        v.checks.forEach((c, k) => checkCheck(c, `${where}.validator.checks[${k}]`, p));
+        if (Array.isArray(v.guards)) v.guards.forEach((c, k) => checkCheck(c, `${where}.validator.guards[${k}]`, p));
+      }
+    });
+  }
+  if (p.list.length) throw new Error('Invalid capstone content:\n  ' + p.list.join('\n  '));
+  return { ...(data as unknown as Capstone), roadmap };
+}

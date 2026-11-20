@@ -1,8 +1,12 @@
-import { useCallback, useMemo, useReducer, useRef, useState } from 'react';
-import { lessons } from '../../content';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { catalog, findLessonMeta, lessonOfMission } from '../../content/catalog';
+import { loadLesson } from '../../content/load';
+import { loadPacks, packsForMissions } from '../../game/packs';
 import { heartsLeft, isLessonComplete, isMissionDone, isMissionUnlocked, levelInfo, MAX_HEARTS } from '../../game/progress';
 import { QuizSession } from '../../game/quiz';
+import { NotebookSession } from '../../game/notebook';
 import { MissionSession, SessionEvent } from '../../game/session';
+import { NotebookPane } from '../notebook/NotebookPane';
 import type { MissionReward, ReviewReward } from '../../game/store';
 import type { Lesson } from '../../game/types';
 import type { CheckResult } from '../../game/validators';
@@ -12,6 +16,7 @@ import { actions, progressStore, useProgress } from '../state';
 import { TerminalPane } from '../terminal/TerminalPane';
 import { LessonList } from './LessonList';
 import { MissionPane, RewardView } from './MissionPane';
+import { PaneTab, WorkspaceTabs } from './WorkspaceTabs';
 import { QuizRunner } from './QuizRunner';
 
 /** Strip markdown backticks for plain terminal output. */
@@ -34,18 +39,55 @@ function Locked({ text }: { text: string }) {
   );
 }
 
-export function LessonView({ lesson, missionIndex }: { lesson: Lesson; missionIndex: number }) {
+/** The full lesson, fetched the first time it is opened: undefined while loading, null when it failed. */
+function useLesson(id: string | undefined): Lesson | null | undefined {
+  // A lesson counts as loaded once the simulator packs its missions need are loaded too.
+  const [state, setState] = useState<{ id?: string; lesson: Lesson | null | undefined }>(() => ({ id, lesson: id ? undefined : null }));
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    loadLesson(id)
+      .then((lesson) => loadPacks(packsForMissions(lesson.missions)).then(() => lesson))
+      .then(
+      (lesson) => live && setState({ id, lesson }),
+      () => live && setState({ id, lesson: null }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  return state.id === id ? state.lesson : id ? undefined : null;
+}
+
+function Loading() {
+  return <div className="loading-screen">Loading the lesson…</div>;
+}
+
+export function LessonView({ lessonId, missionIndex }: { lessonId: string; missionIndex: number }) {
   const progress = useProgress();
-  if (!isMissionUnlocked(progress, lesson, missionIndex, lessons)) return <Locked text="Finish the earlier missions and lessons first." />;
+  const meta = findLessonMeta(lessonId);
+  const lesson = useLesson(meta?.id);
+  if (!meta || missionIndex >= meta.missions.length || lesson === null) {
+    return (
+      <div className="locked-screen">
+        <h2>Lesson not found</h2>
+        <a href="#/tree">Back to the skill tree</a>
+      </div>
+    );
+  }
+  if (!isMissionUnlocked(progress, meta, missionIndex, catalog)) return <Locked text="Finish the earlier missions and lessons first." />;
+  if (!lesson) return <Loading />;
   return <MissionScreen key={`${lesson.id}/${missionIndex}`} lesson={lesson} missionIndex={missionIndex} mode="lesson" />;
 }
 
 /** A recall challenge for a mission the learner already finished. */
 export function ReviewView({ missionId }: { missionId: string }) {
   const done = useProgress((p) => isMissionDone(p, missionId));
-  const lesson = lessons.find((l) => l.missions.some((m) => m.id === missionId));
-  if (!lesson) return <Locked text="This mission doesn't exist." />;
+  const meta = lessonOfMission(missionId);
+  const lesson = useLesson(meta?.id);
+  if (!meta || lesson === null) return <Locked text="This mission doesn't exist." />;
   if (!done) return <Locked text="Recall challenges are for missions you've already completed." />;
+  if (!lesson) return <Loading />;
   const index = lesson.missions.findIndex((m) => m.id === missionId);
   return <MissionScreen key={`review/${missionId}`} lesson={lesson} missionIndex={index} mode="review" />;
 }
@@ -90,16 +132,49 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
   const [feedback, setFeedback] = useState<CheckResult[] | null>(null);
   const [mistakes, setMistakes] = useState<string[]>([]);
   const [reward, setReward] = useState<RewardView | null>(null);
+  /** The pane a small screen shows; the reward appears in the task pane. */
+  const [tab, setTab] = useState<PaneTab>('task');
+  useEffect(() => {
+    if (reward) setTab('task');
+  }, [reward]);
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   const lastEvents = useRef<SessionEvent[]>([]);
 
   const isQuiz = mission.type === 'quiz';
+  const isNotebook = !!mission.notebook;
+  const startFailed = () => !review && heartsLeft(progressStore.getState().progress, lesson.id) === 0;
   // A fresh machine (or question set) for every attempt. Entering with no hearts left starts failed.
-  const session = useMemo(() => {
+  const syncSession = useMemo(() => {
+    if (isNotebook) return null;
     const s = isQuiz ? new QuizSession(mission, attempt + 1 + (review ? 7 : 0)) : new MissionSession(mission);
-    if (!review && heartsLeft(progressStore.getState().progress, lesson.id) === 0) s.fail();
+    if (startFailed()) s.fail();
     return s;
-  }, [mission, lesson.id, attempt, review, isQuiz]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mission, lesson.id, attempt, review, isQuiz, isNotebook]);
+  // Notebook missions start Python first (downloaded once, then cached by the browser).
+  const [notebook, setNotebook] = useState<{ attempt: number; session: NotebookSession } | null>(null);
+  const [pyStatus, setPyStatus] = useState<string>('Starting Python…');
+  const [pyError, setPyError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isNotebook) return;
+    let live = true;
+    setPyError(null);
+    NotebookSession.create(mission, (line) => live && setPyStatus(line)).then(
+      (s) => {
+        if (!live) return;
+        if (startFailed()) s.fail();
+        setNotebook({ attempt, session: s });
+      },
+      (e: Error) => live && setPyError(e.message),
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mission, attempt, isNotebook]);
+  const sessionOrNull: MissionSession | QuizSession | NotebookSession | null = isNotebook ? (notebook?.attempt === attempt ? notebook.session : null) : syncSession;
+  // Only read once a session exists (the screen below waits for it).
+  const session = sessionOrNull as MissionSession | QuizSession | NotebookSession;
 
   const restart = useCallback(() => {
     setAttempt((a) => a + 1);
@@ -173,12 +248,28 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
   const next = review ? null : nextTarget(lesson, missionIndex);
   const banner =
     `\x1b[1;36m${review ? '🔄 Recall challenge' : lesson.title}\x1b[0m — mission: \x1b[1m${mission.title}\x1b[0m\n` +
-    'Read the task on the left, then use this terminal. Type \x1b[1mhelp\x1b[0m for available commands.\n\n';
+    'Read the task, then use this terminal. Type \x1b[1mhelp\x1b[0m for available commands.\n\n';
+
+  if (!sessionOrNull) {
+    return (
+      <div className="loading-screen">
+        {pyError ? (
+          <>
+            <p>Python could not start: {pyError}</p>
+            <button onClick={() => setAttempt((a) => a + 1)}>Try again</button>
+          </>
+        ) : (
+          <p>🐍 {pyStatus}</p>
+        )}
+      </div>
+    );
+  }
 
   return (
-    <div className="workspace">
+    <div className="workspace" data-tab={tab}>
+      <WorkspaceTabs tab={tab} onChange={setTab} workLabel={session instanceof QuizSession ? 'Questions' : session instanceof NotebookSession ? 'Notebook' : 'Terminal'} />
       <LessonList
-        lessons={lessons}
+        lessons={catalog.filter((l) => l.roadmap === lesson.roadmap)}
         current={{ lessonId: review ? '' : lesson.id, mission: missionIndex }}
         onSelect={(lessonId, m) => navigate({ view: 'lesson', lessonId, mission: m })}
       />
@@ -218,7 +309,11 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
         onNext={next ? () => navigate({ view: 'lesson', ...next }) : () => navigate({ view: 'tree' })}
         nextLabel={next ? 'Next mission →' : review ? "Back to today's plan" : 'Lesson complete — back to the skill tree'}
       />
-      {session instanceof QuizSession ? (
+      {session instanceof NotebookSession ? (
+        <main className="notebook-area">
+          <NotebookPane key={`${mission.id}-${attempt}`} session={session} onEvents={handleEvents} />
+        </main>
+      ) : session instanceof QuizSession ? (
         <main className="quiz-area">
           <QuizRunner
             key={`${mission.id}-${attempt}`}

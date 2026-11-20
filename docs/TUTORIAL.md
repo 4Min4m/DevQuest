@@ -34,6 +34,11 @@ Other scripts: `npm test` (the simulator and every lesson's reference solution a
 `npm run build` (static site in `dist/`), `npm run preview` (serve the build),
 `npm run sim -- 'ls -la' 'docker ps'` (drive the simulator from your own terminal).
 
+Notebook missions (the ML Engineer roadmap) run real Python. Run `npm run fetch:python` once: it
+downloads the Pyodide release (about 390 MB, cached in `.cache/`) and copies the 56 MB that the site
+needs into `public/pyodide/`. Without it the terminal lessons still work and the notebook tests are
+skipped.
+
 ## 2. The screens
 
 The header has four tabs and your level, XP bar and streak 🔥.
@@ -121,14 +126,16 @@ Kubernetes pods: `kubectl exec -it POD -- sh`. Containers: `docker exec -it NAME
 
 | Area | Tools in the simulator |
 |---|---|
-| Linux | files, permissions, users, processes, text processing (grep, sed, sort, uniq, wc, find…), systemd (`systemctl`, `journalctl`, unit files), networking (`ss`, `ip`, `dig`, `ping`, `curl`), disks and performance (`df`, `du`, `lsof`, `top`, `free`), `apt` |
+| Linux | files, permissions, users and sudo, processes, text processing (grep, sed, awk, sort, uniq, wc, find, xargs…), bash scripting, cron and logrotate, systemd (`systemctl`, `journalctl`, unit files), networking (`ss`, `ip`, `dig`, `ping`, `curl`), nginx (reverse proxy, load balancing, HTTPS/TLS with SNI and redirects), iptables/ufw, BIND DNS servers, disks and performance (`df`, `du`, `lsof`, `top`, `free`), `apt`, PostgreSQL (`psql`, `pg_dump`/`pg_restore`, pg_hba.conf) |
 | Containers | `docker` run/ps/logs/exec/build/volumes/networks/ports, Dockerfiles, `docker compose` |
 | Git | the full local workflow, branches, merges and conflicts, rebase, stash, remotes with push/pull/PRs |
-| Kubernetes | a 3-node cluster: Deployments, Services, ConfigMaps/Secrets, probes, storage, StatefulSets, Jobs, HPA, Ingress, NetworkPolicies, RBAC, Helm |
+| Kubernetes | a 3-node cluster: Deployments, Services, ConfigMaps/Secrets, probes, storage, StatefulSets, Jobs, HPA, Ingress, NetworkPolicies, RBAC, Helm, PodDisruptionBudgets and `kubectl drain`, Chaos Mesh experiments, an Istio service mesh (`istioctl`, VirtualServices, DestinationRules, mTLS) |
 | Delivery | GitHub Actions and GitLab CI pipelines (`gh`, `glab`), a container registry, deployment strategies, Argo CD |
-| Cloud & IaC | a mock AWS account (`aws` CLI: IAM, S3, EC2/VPC), Terraform (init/plan/apply, modules, remote state), Ansible (inventories, playbooks, roles) |
+| Cloud & IaC | a mock AWS account (`aws` CLI: IAM, S3, EC2/VPC, Cost Explorer, Budgets, tagging) that bills every resource, Terraform (init/plan/apply, modules, remote state), Ansible (inventories, playbooks, roles), Packer golden images, Crossplane (providers, XRDs, Compositions, claims — an internal developer platform) |
 | Observability | Prometheus/PromQL (`promtool`), alert rules, Alertmanager (`amtool`), Loki logs (`logcli`) |
-| Security | `trivy` (images, IaC, secrets), `gitleaks`, `openssl` and TLS, `ufw`, `sshd`, key rotation |
+| Security | `trivy` (images, IaC, secrets), `gitleaks`, `openssl` and TLS, `ufw`, `sshd`, key rotation, HashiCorp Vault (KV, policies, AppRole, seal/unseal) |
+| Data & streaming | PostgreSQL operations, Kafka (topics, partitions, consumer groups, brokers) |
+| ML Engineer (sample roadmap) | Python notebooks (Pyodide), training scripts, MLflow tracking and registry, DVC, model serving and drift monitoring |
 
 The output is modelled on the real tools (messages, tables, exit codes), so what you learn transfers.
 Credentials and keys in missions are fake.
@@ -152,6 +159,8 @@ Clearing site data for the page also erases progress, so export now and then.
 5. Kubernetes (seven lessons), then CI/CD, deployment strategies and GitOps.
 6. AWS → Terraform basics → Terraform patterns → Ansible.
 7. Observability → Security → Incident Response.
+8. Platform topics, in any order: Vault, PostgreSQL, Kafka, FinOps, Packer, Crossplane, chaos
+   engineering, service mesh, HTTPS with nginx.
 
 Do the theory knowledge checks alongside (they're short), take the daily mission, and run an Interview
 Mode session once a week. Aim for "no hints, within par" on the second pass.
@@ -167,7 +176,7 @@ Mode session once a week. Aim for "no hints, within par" on the second pass.
 
 ## 10. Writing your own lessons
 
-Lessons are YAML files in `src/content/lessons/` (no code changes needed for most content):
+Lessons are YAML files in `src/content/<roadmap>/` (`devops`, `ml-engineer`) (no code changes needed for most content):
 
 ```yaml
 id: my-lesson
@@ -206,10 +215,78 @@ containers, Kubernetes objects, Git, CI runs, AWS resources, Terraform state, Pr
 certificates, firewall reachability…). `npm test` verifies that each mission starts unsolved, that its
 reference solution solves it within par, and that the solution prints no errors.
 
+### Drafting lessons from your notes
+
+`npm run draft:lesson -- notes/my-note.md --roadmap ml-engineer --branch numpy --id ml-numpy --prereq
+ml-python-basics` asks Claude to turn the note into a lesson, then plays the draft in the simulator
+and sends any problems back for a fix (up to `--rounds 3`). It needs an Anthropic API key
+(`ANTHROPIC_API_KEY`, or `ant auth login`) and costs a few cents per lesson; nothing in the app ever
+calls an API. Read and edit `drafts/<id>.yaml`, move it into `src/content/<roadmap>/`, add the branch
+to the expected list in `content.test.ts` and run `npm test`.
+
+### Capstone projects
+
+**Projects** in the header opens longer scenarios. A project runs on one machine through all its stages:
+what you build in one stage is what the next stage uses. Finish a stage (it completes by itself, or press
+**Check** to see what is missing), read the short debrief, then go to the next stage. Hints are free. The
+machine is saved in this browser after every command, so you can close the tab and continue later;
+**Restart the project** deletes the saved machine. Saved machines are not part of "Export progress".
+
+### Practice exams
+
+**Exams** in the header lists timed exams modelled on LFCS, CKA/CKAD, Terraform Associate and AWS. Each
+sitting draws different tasks from that exam's domains. Every task has its own machine; switch between
+tasks with the numbered buttons (your work is kept, the terminal screen is not), flag the ones you want
+to revisit, and press **Finish exam** when done or let the clock run out. There are no hints and no
+"mission complete" messages. The report shows what each task and domain scored and links to the lessons
+worth repeating.
+
+### Views above the terminal
+
+When there is something to look at, a **Views** bar appears above the terminal: 🐳 Docker, ☸ Kubernetes and
+☁ AWS draw what exists right now (boxes are marked ● healthy, ▲ starting, ✕ failing, ○ stopped; hover for
+details), and 📈 Chart plots a PromQL query in missions that have Prometheus. The views are read-only and
+refresh after each command.
+
+### MLOps missions
+
+The MLflow and DVC lessons use the terminal. `python3 train.py` runs the project's training script (the
+simulator follows the script's steps and fits a small model to the CSV, so changing `params.yaml`
+really changes the score). `export MLFLOW_TRACKING_URI=http://mlflow.internal:5000` sends runs to the
+team's tracking server; `curl` talks to its REST API (`/api/2.0/mlflow/...`). `mlflow models
+build-docker` turns a registered model into an image you can `docker run`; send it predictions with
+`curl -H 'Content-Type: application/json' -d @request.json localhost:5001/invocations`. `dvc` versions
+data and pipelines next to Git. `mlflow server` and `mlflow models serve` run in the foreground, which
+this terminal cannot do: the missions provide the server, and serving goes through Docker.
+
+### Notebook missions
+
+Some lessons (the ML Engineer roadmap) use a **notebook** instead of a terminal: real Python runs in your
+browser. Type code in a cell and press **Shift+Enter** (run and go to the next cell) or **Ctrl+Enter** (run
+and stay); Tab indents. Variables live on between cells, the value of a cell's last line is shown, pandas
+tables are drawn as tables and matplotlib figures as images. The first notebook takes a few seconds to
+start Python; packages (numpy, pandas, scikit-learn, matplotlib) load the first time a cell imports them.
+The mission checks your variables after every run.
+
+In YAML, a notebook mission has a `notebook` block (`packages`, `files` written before it starts, hidden
+`setup` code, starter `cells`) instead of `initialState`, `pyCheck` checks (`expr` is a Python
+expression evaluated in the learner's namespace, e.g. `"round(average, 2) == 42.5"`) and its
+`solution` is a list of cells.
+
+### On a phone
+
+Below 1000 px the lesson screen shows one pane at a time: use the **Lessons / Task / Terminal** tabs. Under
+the terminal there is a row of keys that phone keyboards lack: Tab (completion), Ctrl (applies to the
+next key, so Ctrl then `c` cancels), Esc, the arrows (history and cursor), `|`, `~`, `/` and `-`.
+
 ## 11. Known limits
 
-- The shell has no `$(...)` command substitution, here-documents or loops — use pipes, files and
-  `printf` / `echo` instead.
+- The shell is a subset of bash. It has command substitution, arithmetic, `${var}` forms, brace
+  expansion, here-documents, `if`/`case`/loops, `[[ ]]`, functions and scripts (`bash deploy.sh`,
+  `./deploy.sh`, `source`, `set -euo pipefail`, `bash -x`). Commands may continue over several lines: the
+  terminal shows a `> ` prompt until the command is complete (Ctrl+C cancels). It has no arrays or
+  background jobs, `read` cannot wait for typed input (pipe or redirect it), and a loop is stopped after
+  10 000 iterations.
 - Tools implement the commonly used subset of their commands and flags; anything else says it isn't
   simulated rather than failing silently.
 - Remote resources are offline: Docker images come from a built-in catalog, Terraform modules must be

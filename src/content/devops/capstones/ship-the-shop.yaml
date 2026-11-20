@@ -1,0 +1,404 @@
+id: ship-the-shop
+title: Ship the shop
+summary: >-
+  Take a small web shop from a folder of files to production: container image, CI pipeline and
+  registry, Terraform, GitOps deployment, an alert, and the incident that follows.
+intro: |
+  You have just joined **Acme** as the platform engineer for the web shop. Today there is a repository
+  with some static files and a half-finished pipeline. By the end of the project the shop runs in the
+  cluster, deployed from Git, watched by an alert that you wrote, and it has survived its first bad
+  release.
+
+  Everything happens on **one machine that keeps its state**: the image you build in stage 1 is the
+  one your pipeline publishes in stage 2 and the cluster runs in stage 4. You can leave and come back;
+  the project is saved in this browser.
+
+  - `~/shop` is a clone of **github.com/acme/shop** (the application).
+  - `~/gitops` is a clone of **github.com/acme/gitops** (what runs in the cluster).
+  - `~/infra` holds the Terraform configuration.
+initialState:
+  argocd: true
+  aws: {}
+  gitHosted:
+    - url: https://github.com/acme/shop.git
+      message: Shop
+      files:
+        package.json: |
+          {
+            "name": "shop",
+            "version": "1.0.0",
+            "scripts": { "test": "jest" }
+          }
+        package-lock.json: |
+          { "name": "shop", "lockfileVersion": 3 }
+        src/cart.js: |
+          export const total = (items) => items.reduce((sum, i) => sum + i.price * i.qty, 0);
+        site/index.html: |
+          <!doctype html>
+          <title>Acme shop</title>
+          <h1>Acme shop</h1>
+          <p>Fresh anvils, delivered.</p>
+        .github/workflows/release.yml: |
+          name: Release
+          on:
+            push:
+              branches: [main]
+          jobs:
+            test:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                - run: npm ci
+                - run: npm test
+    - url: https://github.com/acme/gitops.git
+      message: Add shop manifests
+      files:
+        README.md: |
+          # Acme GitOps — what runs in the cluster
+        apps/shop/deployment.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: shop
+            labels: { app: shop }
+          spec:
+            replicas: 2
+            selector:
+              matchLabels: { app: shop }
+            template:
+              metadata:
+                labels: { app: shop }
+              spec:
+                containers:
+                - name: shop
+                  image: ghcr.io/acme/shop:CHANGEME
+                  ports:
+                  - containerPort: 80
+        apps/shop/service.yaml: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: shop
+          spec:
+            selector: { app: shop }
+            ports:
+            - port: 80
+              targetPort: 80
+  forge:
+    https://github.com/acme/shop.git:
+      secrets:
+        REGISTRY_TOKEN: ghp_capstone0registry0token0placeholder
+  projects:
+    shop:
+      tests:
+        - { suite: src/cart.test.js, name: "cart › adds up the total", file: src/cart.js, regex: "reduce", failure: "" }
+  kubeImages:
+    "ghcr.io/acme/shop:*":
+      listen: [80]
+      http: { "/": { body: "Acme shop {tag}\n" } }
+  registryImages: [ghcr.io/acme/shop:2.0.0-rc1]
+  observability:
+    series:
+      - { name: up, labels: { job: apps, instance: "shop:80" }, type: gauge, value: 1 }
+      - { name: http_requests_total, labels: { service: shop, status: "200" }, type: counter, rate: 50 }
+      - name: http_requests_total
+        labels: { service: shop, status: "500" }
+        type: counter
+        rate: 0.2
+        phases:
+          - { rate: 18, when: { deploymentImage: { name: shop, namespace: shop, image: "ghcr.io/acme/shop:2.0.0-rc1" } } }
+      - { name: http_request_duration_seconds, labels: { service: shop }, type: histogram, rate: 50, latency: { p50: 0.04, p99: 0.3 } }
+  files:
+    /home/student/infra/main.tf: |
+      terraform {
+        required_providers {
+          aws = {
+            source  = "hashicorp/aws"
+            version = "~> 5.0"
+          }
+        }
+      }
+
+      provider "aws" {
+        region = "us-east-1"
+      }
+  setup:
+    - git clone -q https://github.com/acme/shop.git
+    - git clone -q https://github.com/acme/gitops.git
+  cwd: /home/student
+  setupAge: 600
+
+stages:
+  - id: image
+    title: Build the image
+    prompt: |
+      The shop is static files in `~/shop/site`. It needs a container image.
+
+      **In `~/shop`, write a `Dockerfile` that serves `site/` with `nginx:1.27-alpine`, build it as
+      `shop:dev`, and run it as a container named `shop-dev` published on port 8080.** Check it with
+      `curl localhost:8080`.
+    hints:
+      - "nginx serves `/usr/share/nginx/html`. Two lines are enough: `FROM nginx:1.27-alpine` and `COPY site/ /usr/share/nginx/html/`."
+      - "`docker build -t shop:dev .` then `docker run -d --name shop-dev -p 8080:80 shop:dev`."
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/shop/Dockerfile
+          text: nginx:1.27-alpine
+        - type: imageExists
+          ref: shop:dev
+        - type: containerRunning
+          name: shop-dev
+          image: shop:dev
+        - type: httpResponds
+          url: http://localhost:8080
+          contains: Acme shop
+    xp: 60
+    solution:
+      - cd ~/shop
+      - |
+        cat > Dockerfile <<'EOF'
+        FROM nginx:1.27-alpine
+        COPY site/ /usr/share/nginx/html/
+        EOF
+      - docker build -q -t shop:dev .
+      - docker run -d --name shop-dev -p 8080:80 shop:dev
+      - curl -s localhost:8080
+    explain: |
+      A small image with one job. The same Dockerfile is what the pipeline builds next, so what you
+      tested locally is what gets published.
+
+  - id: pipeline
+    title: Publish it from CI
+    prompt: |
+      `~/shop/.github/workflows/release.yml` only runs the tests. Images should never be pushed from a
+      laptop.
+
+      **Add a `publish` job that runs after `test`, logs in to `ghcr.io` with the repository secret
+      `REGISTRY_TOKEN`, and pushes `ghcr.io/acme/shop:<commit sha>`.** Commit it together with your
+      `Dockerfile`, push to `main`, and get a green run.
+    hints:
+      - "`needs: test` orders the jobs. The steps: `actions/checkout@v4`, `docker/login-action@v3` (with `registry`, `username: ${{ github.actor }}`, `password: ${{ secrets.REGISTRY_TOKEN }}`), `docker/build-push-action@v6` (with `context: .`, `push: true`, `tags: ghcr.io/acme/shop:${{ github.sha }}`)."
+      - "`git add -A && git commit -m \"Publish the image\" && git push`, then `gh run watch` and `gh run view` if it fails."
+    validator:
+      checks:
+        - type: ciRun
+          repo: https://github.com/acme/shop.git
+          workflow: Release
+          branch: main
+          status: success
+        - type: registryImage
+          ref: "ghcr.io/acme/shop:{sha}"
+          repo: https://github.com/acme/shop.git
+    xp: 100
+    solution:
+      - cd ~/shop
+      - |
+        cat >> .github/workflows/release.yml <<'EOF'
+          publish:
+            needs: test
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/checkout@v4
+              - uses: docker/login-action@v3
+                with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.REGISTRY_TOKEN }}
+              - uses: docker/build-push-action@v6
+                with:
+                  context: .
+                  push: true
+                  tags: ghcr.io/acme/shop:${{ github.sha }}
+        EOF
+      - git add -A
+      - git commit -qm "Publish the image from CI"
+      - git push -q
+      - gh run watch
+    explain: |
+      Tagging with the commit SHA makes every image traceable to the code it was built from, and it
+      is the tag the cluster will be told to run.
+
+  - id: infra
+    title: Terraform the infrastructure
+    prompt: |
+      Product images will live in S3. `~/infra/main.tf` has the provider and nothing else.
+
+      **Add an S3 bucket `acme-shop-assets` (resource name `assets`) tagged `Project = "shop"`, plus an
+      output `assets_bucket` with its name, and apply it.** A second `terraform plan` must report no
+      changes.
+    hints:
+      - "`resource \"aws_s3_bucket\" \"assets\" { bucket = \"acme-shop-assets\"  tags = { Project = \"shop\" } }` and `output \"assets_bucket\" { value = aws_s3_bucket.assets.bucket }`."
+      - "`terraform init`, `terraform plan`, `terraform apply` (it asks for `yes`, or use `-auto-approve`)."
+    validator:
+      checks:
+        - type: tfState
+          dir: /home/student/infra
+          address: aws_s3_bucket.assets
+        - type: awsResource
+          kind: bucket
+          where: { name: acme-shop-assets, tags.Project: shop }
+        - type: tfNoChanges
+          dir: /home/student/infra
+    xp: 80
+    solution:
+      - cd ~/infra
+      - |
+        cat >> main.tf <<'EOF'
+
+        resource "aws_s3_bucket" "assets" {
+          bucket = "acme-shop-assets"
+
+          tags = {
+            Project = "shop"
+          }
+        }
+
+        output "assets_bucket" {
+          value = aws_s3_bucket.assets.bucket
+        }
+        EOF
+      - terraform init
+      - terraform apply -auto-approve
+      - terraform plan
+    explain: |
+      The bucket now exists because a file says so. Anyone can read that file, review a change to it,
+      and rebuild the same thing in another account.
+
+  - id: deploy
+    title: Deploy with Argo CD
+    prompt: |
+      Argo CD is installed in the cluster. `~/gitops/apps/shop` has the manifests, but the image tag
+      is still `CHANGEME`.
+
+      **Set the image to the one your pipeline published (the commit SHA of `~/shop`), push it, and
+      create an Argo CD application `shop` that deploys `apps/shop` into the namespace `shop` with
+      automated sync.** It is done when the app is Synced and Healthy.
+    hints:
+      - "`git -C ~/shop rev-parse HEAD` prints the SHA. `sed -i \"s/CHANGEME/$(git -C ~/shop rev-parse HEAD)/\" apps/shop/deployment.yaml`, then commit and push."
+      - "`argocd app create shop --repo https://github.com/acme/gitops.git --path apps/shop --dest-server https://kubernetes.default.svc --dest-namespace shop --sync-option CreateNamespace=true --sync-policy automated`"
+      - "`argocd app sync shop` and `argocd app wait shop --health`. `ImagePullBackOff` means the tag in Git is not an image the pipeline pushed."
+    validator:
+      checks:
+        - type: argoApp
+          name: shop
+          sync: Synced
+          health: Healthy
+        - type: kubeRollout
+          name: shop
+          namespace: shop
+          replicas: 2
+    xp: 100
+    solution:
+      - cd ~/gitops
+      - sed -i "s/CHANGEME/$(git -C ~/shop rev-parse HEAD)/" apps/shop/deployment.yaml
+      - git commit -qam "Deploy the image built by CI"
+      - git push -q
+      - argocd app create shop --repo https://github.com/acme/gitops.git --path apps/shop --dest-server https://kubernetes.default.svc --dest-namespace shop --sync-option CreateNamespace=true --sync-policy automated
+      - argocd app sync shop
+      - argocd app wait shop --health --timeout 180
+    explain: |
+      From now on the cluster follows Git: a deployment is a commit, and a rollback is a revert.
+
+  - id: alert
+    title: Add an alert
+    prompt: |
+      The shop is live and nobody would know if it started failing. Prometheus already scrapes it
+      (`http_requests_total{service="shop"}`).
+
+      **Install an alerting rule `ShopErrorsHigh` in `/etc/prometheus/rules/shop.yml`: more than 5% of
+      the shop's requests answered with a 5xx status, `for: 2m`, label `severity: page`.** Validate it
+      with `promtool` and reload Prometheus. It should not be firing.
+    hints:
+      - "The ratio: `sum(rate(http_requests_total{service=\"shop\",status=~\"5..\"}[5m])) / sum(rate(http_requests_total{service=\"shop\"}[5m])) > 0.05`. Try it in the Chart view first."
+      - "A rule file is `groups:` → `- name:` → `rules:` → `- alert: ... expr: ... for: 2m labels: { severity: page }`. `promtool check rules shop.yml`."
+      - "`sudo cp shop.yml /etc/prometheus/rules/` and `sudo systemctl reload prometheus`; `curl -s localhost:9090/api/v1/rules` shows what is loaded."
+    validator:
+      checks:
+        - type: ruleLoaded
+          name: ShopErrorsHigh
+          for: 2m
+          labels: { severity: page }
+        - type: alertState
+          name: ShopErrorsHigh
+          state: inactive
+    xp: 80
+    solution:
+      - cd ~
+      - |
+        cat > shop.yml <<'EOF'
+        groups:
+          - name: shop
+            rules:
+              - alert: ShopErrorsHigh
+                expr: sum(rate(http_requests_total{service="shop",status=~"5.."}[5m])) / sum(rate(http_requests_total{service="shop"}[5m])) > 0.05
+                for: 2m
+                labels:
+                  severity: page
+                annotations:
+                  summary: "The shop is failing {{ $value | humanizePercentage }} of requests"
+        EOF
+      - promtool check rules shop.yml
+      - sudo cp shop.yml /etc/prometheus/rules/shop.yml
+      - sudo systemctl reload prometheus
+      - curl -s localhost:9090/api/v1/alerts
+    explain: |
+      An alert on a symptom the customers feel (failed requests), not on a cause. `for: 2m` keeps a
+      brief blip from paging anyone.
+
+  - id: incident
+    title: Survive the incident
+    prompt: |
+      📟 **ShopErrorsHigh is firing.** It started a few minutes after someone else's change went out.
+
+      **Find out what changed, roll it back the GitOps way (through `~/gitops`, not with `kubectl`),
+      and stay until the alert has resolved.** The rate windows need a few minutes to forget the
+      errors: `sleep 600` moves the clock.
+    setup:
+      - git clone -q https://github.com/acme/gitops.git /tmp/release-bot
+      - cd /tmp/release-bot
+      - git config user.name "Sam (release bot)"
+      - git config user.email sam@acme.test
+      - "sed -i 's#image: ghcr.io/acme/shop:.*#image: ghcr.io/acme/shop:2.0.0-rc1#' apps/shop/deployment.yaml"
+      - git commit -qam "Release 2.0.0-rc1"
+      - git push -q
+      - argocd app sync shop
+      - argocd app wait shop --health --timeout 180
+      - sleep 900
+      - curl -s -o /dev/null localhost:9090/api/v1/alerts
+    hints:
+      - "`curl -s localhost:9090/api/v1/alerts` (or the Chart view) shows the error ratio. `argocd app history shop` and, after `git pull` in `~/gitops`, `git log -3` show what was deployed last."
+      - "`git revert --no-edit HEAD` in `~/gitops`, `git push`, then `argocd app sync shop` and `argocd app wait shop --health`."
+      - "The alert stays active until the 5-minute rate window is clean again: `sleep 600`, then look at the alerts once more."
+    validator:
+      checks:
+        - type: argoApp
+          name: shop
+          sync: Synced
+          health: Healthy
+        - type: not
+          check: { type: kubeRollout, name: shop, namespace: shop, image: "ghcr.io/acme/shop:2.0.0-rc1" }
+          message: The cluster should no longer run `ghcr.io/acme/shop:2.0.0-rc1`.
+        - type: fileContains
+          path: /home/student/gitops/apps/shop/deployment.yaml
+          regex: "image: ghcr.io/acme/shop:[0-9a-f]{40}"
+          message: "`~/gitops` should deploy the image your pipeline built again (revert the bad release in Git)."
+        - type: alertState
+          name: ShopErrorsHigh
+          state: inactive
+          message: The alert should resolve — wait for the 5-minute windows to refresh (`sleep 600`) and look again.
+    xp: 150
+    solution:
+      - curl -s localhost:9090/api/v1/alerts
+      - cd ~/gitops
+      - git pull -q
+      - git log --oneline -3
+      - git revert --no-edit HEAD
+      - git push -q
+      - argocd app sync shop
+      - argocd app wait shop --health --timeout 180
+      - sleep 600
+      - curl -s localhost:9090/api/v1/alerts
+    explain: |
+      Detect, find the change, roll back through the same path it came in, and confirm with the
+      signal that paged you. The revert commit is also the first line of the postmortem's timeline.

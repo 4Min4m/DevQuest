@@ -1,19 +1,39 @@
-import { containerJson, imageJson } from '../sim/docker/cli/objects';
-import { DockerEngine } from '../sim/docker/engine';
-import type { Container } from '../sim/docker/types';
 import { httpRequest, parseUrl } from '../sim/net';
+import { isPackLoaded, PackId } from '../sim/registry';
 import type { SimState } from '../sim/state';
 import { diskUsage, mountFor } from '../sim/disk';
 import { unitName } from '../sim/systemd/unitfile';
+import { sudoDecision } from '../sim/users/sudoers';
+import { findMachine, reach } from '../sim/machines';
+import { askDnsServer, dnsLookup } from '../sim/netsim/resolve';
+import type { RecordType } from '../sim/netsim/types';
 import { normalize } from '../sim/vfs/path';
 import type { FsNode } from '../sim/vfs/types';
 import { Vfs } from '../sim/vfs/vfs';
+import { ALL_CHECK_TYPES, packOfCheck } from './checkTypes';
+import { hostState } from './hosts';
 import type { Check, Validator } from './types';
-import { describeGit, evaluateGit, GIT_CHECK_TYPES, GitCheck } from './gitChecks';
-import { describeKube, evaluateKube, KUBE_CHECK_TYPES, KubeCheck } from './kubeChecks';
-import { CI_CHECK_TYPES, CiCheck, describeCi, evaluateCi } from './ciChecks';
-import { describeInfra, evaluateInfra, hostState, INFRA_CHECK_TYPES, InfraCheck } from './infraChecks';
-import { describeOps, evaluateOps, OPS_CHECK_TYPES, OpsCheck } from './opsChecks';
+
+/** How a pack describes and evaluates its own check types. */
+export interface CheckHandler {
+  describe(check: Check): string;
+  evaluate(check: Check, state: SimState): boolean;
+}
+
+const handlers = new Map<PackId, CheckHandler>();
+
+/** Called by a pack when it loads (see `src/game/packs/`). */
+export function registerChecks(pack: PackId, handler: CheckHandler): void {
+  handlers.set(pack, handler);
+}
+
+/** The handler of a check type that belongs to a pack. */
+function handlerFor(check: Check): CheckHandler {
+  const pack = packOfCheck(check.type);
+  const handler = pack && isPackLoaded(pack) ? handlers.get(pack) : undefined;
+  if (!handler) throw new Error(`check '${check.type}' needs the '${pack ?? '?'}' pack, which is not loaded`);
+  return handler;
+}
 
 /** What a validator can look at: the final machine plus what the learner saw. */
 export interface ValidationContext {
@@ -78,32 +98,18 @@ export function describe(check: Check): string {
       return `not: ${describe(check.check)}`;
     case 'onHost':
       return `on \`${check.host}\`: ${describe(check.check)}`;
-    case 'containerRunning':
-      return `a container${check.name ? ` named \`${check.name}\`` : ''}${check.image ? ` from image \`${check.image}\`` : ''} should be running`;
-    case 'containerAbsent':
-      return `container \`${check.name}\` should be removed`;
-    case 'containerPort':
-      return `container \`${check.name}\` should publish port ${check.hostPort}${check.containerPort ? ` → ${check.containerPort}` : ''}`;
-    case 'containerEnv':
-      return `container \`${check.name}\` should have \`${check.env}\` in its environment`;
-    case 'containerMount':
-      return `container \`${check.name}\` should mount ${check.source ? `\`${check.source}\`` : 'something'} at \`${check.target}\``;
-    case 'containerNetwork':
-      return `container \`${check.name}\` should be on network \`${check.network}\``;
-    case 'containerInspect':
-      return `container \`${check.name}\`: ${check.path} should be \`${check.equals}\``;
-    case 'containerFile':
-      return `\`${check.path}\` inside container \`${check.name}\` should have the expected content`;
-    case 'imageExists':
-      return `image \`${check.ref}\` should exist`;
-    case 'imageInspect':
-      return `image \`${check.ref}\`: ${check.path} should be \`${check.equals}\``;
-    case 'volumeExists':
-      return `volume \`${check.name}\` should exist`;
-    case 'networkExists':
-      return `network \`${check.name}\` should exist`;
     case 'httpResponds':
       return `${check.url} should respond${check.contains ? ` with \`${check.contains}\`` : ''}`;
+    case 'portState':
+      return `${check.proto === 'udp' ? 'udp' : 'tcp'} port ${check.port} on \`${check.host}\`${check.from ? ` (from \`${check.from}\`)` : ''} should ${check.state === 'ok' ? 'be reachable' : check.state === 'timeout' ? 'be dropped (time out)' : 'be refused'}`;
+    case 'pyCheck':
+      return `\`${check.expr}\` should be true`;
+    case 'nginxUpstream':
+      return `nginx on \`${check.host}\` should have loaded upstream \`${check.name}\` with ${check.servers.join(', ')}${check.backup?.length ? ` (backup: ${check.backup.join(', ')})` : ''} — reload it after editing`;
+    case 'dnsAnswer':
+      return check.none ? `\`dig @${check.server} ${check.name}\` should find no ${check.recordType ?? 'A'} record` : `\`dig @${check.server} ${check.name} ${check.recordType ?? 'A'}\` should answer${check.value ? ` \`${check.value}\`` : ''}`;
+    case 'sudoCan':
+      return `\`${check.user}\` should ${check.allowed === false ? 'not ' : ''}be allowed to run \`sudo ${check.runAs ? `-u ${check.runAs} ` : ''}${check.command}\``;
     case 'serviceActive':
       return `\`${unitName(check.unit)}\` should be ${check.state ?? 'active'}`;
     case 'serviceEnabled':
@@ -113,40 +119,8 @@ export function describe(check: Check): string {
     case 'inodeUsageBelow':
       return `the filesystem holding \`${check.mount}\` should use under ${check.percent}% of its inodes`;
     default:
-      if ((CI_CHECK_TYPES as readonly string[]).includes(check.type)) return describeCi(check as CiCheck);
-      if ((INFRA_CHECK_TYPES as readonly string[]).includes(check.type)) return describeInfra(check as InfraCheck);
-      if ((OPS_CHECK_TYPES as readonly string[]).includes(check.type)) return describeOps(check as OpsCheck);
-      if ((KUBE_CHECK_TYPES as readonly string[]).includes(check.type)) return describeKube(check as KubeCheck);
-      return describeGit(check as GitCheck);
+      return handlerFor(check).describe(check);
   }
-}
-
-function engineOf(state: SimState): DockerEngine | null {
-  return state.docker ? new DockerEngine(state, { silent: true }) : null;
-}
-
-function container(state: SimState, name: string): Container | undefined {
-  try {
-    return engineOf(state)?.findContainer(name);
-  } catch {
-    return undefined;
-  }
-}
-
-/** Read a dotted path ("State.Status") out of inspect JSON. */
-function pathValue(obj: unknown, path: string): string {
-  let cur: unknown = obj;
-  for (const k of path.split('.')) {
-    if (cur === null || typeof cur !== 'object') return '';
-    cur = (cur as Record<string, unknown>)[k];
-  }
-  return typeof cur === 'object' ? JSON.stringify(cur) : String(cur ?? '');
-}
-
-function imageMatches(c: Container, ref: string): boolean {
-  const withTag = ref.includes(':') ? ref : `${ref}:latest`;
-  const img = c.image.includes(':') ? c.image : `${c.image}:latest`;
-  return img === withTag;
 }
 
 function evaluate(check: Check, ctx: ValidationContext): boolean {
@@ -203,69 +177,45 @@ function evaluate(check: Check, ctx: ValidationContext): boolean {
       const m = hostState(state, check.host);
       return !!m && evaluate(check.check, { ...ctx, state: m });
     }
-    case 'containerRunning':
-      return (state.docker?.containers ?? []).some(
-        (c) => c.status === 'running' && (!check.name || c.name === check.name) && (!check.image || imageMatches(c, check.image)),
-      );
-    case 'containerAbsent':
-      return !(state.docker?.containers ?? []).some((c) => c.name === check.name);
-    case 'containerPort': {
-      const c = container(state, check.name);
-      return (
-        !!c &&
-        c.status === 'running' &&
-        c.ports.some((p) => p.hostPort === check.hostPort && (check.containerPort === undefined || p.containerPort === check.containerPort))
-      );
-    }
-    case 'containerEnv': {
-      const c = container(state, check.name);
-      if (!c) return false;
-      return check.env.includes('=') ? c.env.includes(check.env) : c.env.some((e) => e.startsWith(check.env + '='));
-    }
-    case 'containerMount': {
-      const c = container(state, check.name);
-      return !!c?.mounts.some(
-        (m) => m.target === check.target && (!check.source || m.source === check.source) && (!check.mountType || m.type === check.mountType),
-      );
-    }
-    case 'containerNetwork': {
-      const c = container(state, check.name);
-      return !!c && check.network in c.networks;
-    }
-    case 'containerInspect': {
-      const e = engineOf(state);
-      const c = container(state, check.name);
-      return !!e && !!c && pathValue(containerJson(e, c), check.path) === check.equals;
-    }
-    case 'containerFile': {
-      const c = container(state, check.name);
-      if (!c) return false;
-      try {
-        const content = new Vfs(c.fs, { name: 'root', groups: ['root'] }).readFile(normalize(check.path));
-        if (check.text !== undefined && !content.includes(check.text)) return false;
-        if (check.regex !== undefined && !new RegExp(check.regex).test(content)) return false;
-        return true;
-      } catch {
-        return false;
-      }
-    }
-    case 'imageExists':
-      return !!engineOf(state)?.findImage(check.ref);
-    case 'imageInspect': {
-      const img = engineOf(state)?.findImage(check.ref);
-      return !!img && pathValue(imageJson(img), check.path) === check.equals;
-    }
-    case 'volumeExists':
-      return !!engineOf(state)?.findVolume(check.name);
-    case 'networkExists':
-      return !!engineOf(state)?.findNetwork(check.name);
     case 'httpResponds': {
       const req = parseUrl(check.url);
       if (!req) return false;
       const r = httpRequest(state, req, { silent: true });
       if (r.kind !== 'response') return false;
       if (check.status !== undefined ? r.res.status !== check.status : r.res.status >= 400) return false;
+      for (const [name, want] of Object.entries(check.headers ?? {})) {
+        const v = Object.entries(r.res.headers ?? {}).find(([k]) => k.toLowerCase() === name.toLowerCase())?.[1];
+        if (v === undefined || !String(v).includes(want)) return false;
+      }
       return check.contains === undefined || r.res.body.includes(check.contains);
+    }
+    case 'portState': {
+      const m = findMachine(state, check.host);
+      if (!m?.machine) return false;
+      const from = check.from ? findMachine(state, check.from)?.machine?.ip : undefined;
+      if (check.from && !from) return false;
+      return reach(state, m, m.machine.ip, check.port, from, check.proto ?? 'tcp') === check.state;
+    }
+    // Evaluated by NotebookSession against the Python namespace; there is no Python in a machine.
+    case 'pyCheck':
+      return false;
+    case 'nginxUpstream': {
+      const up = hostState(state, check.host)?.nginxLoaded?.upstreams[check.name];
+      if (!up) return false;
+      const names = (backup: boolean) => up.servers.filter((s) => s.backup === backup && !s.down).map((s) => s.host).sort().join(',');
+      return names(false) === [...check.servers].sort().join(',') && names(true) === [...(check.backup ?? [])].sort().join(',');
+    }
+    case 'dnsAnswer': {
+      const answer = askDnsServer(state, check.server);
+      if (!answer || answer.kind !== 'ok' || !answer.authoritative(check.name.replace(/\.$/, '').toLowerCase())) return false;
+      const r = dnsLookup(state, check.name, (check.recordType ?? 'A') as RecordType, answer.records);
+      const values = [...(r?.chain ?? []), ...(r?.answers ?? [])].filter((x) => x.type === (check.recordType ?? 'A')).map((x) => x.value);
+      if (check.none) return values.length === 0;
+      return check.value === undefined ? values.length > 0 : values.includes(check.value.replace(/\.$/, ''));
+    }
+    case 'sudoCan': {
+      if (!state.users.some((u) => u.name === check.user)) return false;
+      return sudoDecision(state, check.user, check.runAs ?? 'root', check.command.split(/\s+/)).allowed === (check.allowed ?? true);
     }
     case 'serviceActive': {
       const rt = state.systemd?.units[unitName(check.unit)];
@@ -284,11 +234,7 @@ function evaluate(check: Check, ctx: ValidationContext): boolean {
       return pct < check.percent;
     }
     default:
-      if ((CI_CHECK_TYPES as readonly string[]).includes(check.type)) return evaluateCi(check as CiCheck, state);
-      if ((INFRA_CHECK_TYPES as readonly string[]).includes(check.type)) return evaluateInfra(check as InfraCheck, state);
-      if ((OPS_CHECK_TYPES as readonly string[]).includes(check.type)) return evaluateOps(check as OpsCheck, state);
-      if ((KUBE_CHECK_TYPES as readonly string[]).includes(check.type)) return evaluateKube(check as KubeCheck, state);
-      return evaluateGit(check as GitCheck, state);
+      return handlerFor(check).evaluate(check, state);
   }
 }
 
@@ -306,10 +252,4 @@ export function brokenGuards(validator: Validator, ctx: ValidationContext): Chec
   return (validator.guards ?? []).map((c) => runCheck(c, ctx)).filter((r) => !r.passed);
 }
 
-export const CHECK_TYPES: readonly Check['type'][] = [
-  'fileExists', 'fileMissing', 'fileContains', 'fileMode', 'fileOwner', 'cwd', 'varEquals',
-  'processRunning', 'processAbsent', 'commandUsed', 'outputContains', 'anyOf', 'not',
-  'containerRunning', 'containerAbsent', 'containerPort', 'containerEnv', 'containerMount', 'containerNetwork',
-  'containerInspect', 'containerFile', 'imageExists', 'imageInspect', 'volumeExists', 'networkExists', 'httpResponds',
-  'serviceActive', 'serviceEnabled', 'diskUsageBelow', 'inodeUsageBelow', 'onHost', ...GIT_CHECK_TYPES, ...KUBE_CHECK_TYPES, ...CI_CHECK_TYPES, ...INFRA_CHECK_TYPES, ...OPS_CHECK_TYPES,
-];
+export const CHECK_TYPES: readonly Check['type'][] = ALL_CHECK_TYPES;

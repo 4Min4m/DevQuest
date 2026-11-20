@@ -5,6 +5,9 @@ import type { SimState } from '../sim/state';
 import { normalize } from '../sim/vfs/path';
 import { Vfs } from '../sim/vfs/vfs';
 import type { Check } from './types';
+import { GIT_CHECK_TYPES } from './checkTypes';
+
+export { GIT_CHECK_TYPES };
 
 export type GitCheck = Extract<
   Check,
@@ -135,4 +138,3 @@ export function describeGit(check: GitCheck): string {
   }
 }
 
-export const GIT_CHECK_TYPES = ['gitRepo', 'gitBranch', 'gitHead', 'gitClean', 'gitCommit', 'gitFile', 'gitHistory', 'gitTracked', 'gitRemote', 'gitStash'] as const;

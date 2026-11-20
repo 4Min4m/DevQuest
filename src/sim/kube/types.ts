@@ -120,6 +120,8 @@ export interface PodRuntime {
   fs?: DirNode;
   lastMountWarn?: number;
   lastConfigWarn?: number;
+  /** Chaos Mesh pod-failure: the container runs pause instead of the app until `until` (null: until the experiment is deleted). */
+  chaos?: { experiment: string; until: number | null };
 }
 
 export interface KEvent {
@@ -167,6 +169,8 @@ export interface KubeState {
   pushed?: string[];
   /** Installed CustomResourceDefinitions ("applications.argoproj.io"). */
   crds?: string[];
+  /** Requests routed by the mesh so far (weights and fault percentages). */
+  meshSeq?: number;
   /** Argo CD's controller cache per Application ("ns/name"). */
   argo?: Record<string, J>;
 }

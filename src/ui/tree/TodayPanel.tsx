@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
-import { lessons } from '../../content';
+import type { LessonMeta } from '../../game/types';
 import { DAILY_BONUS, dailyClaimedToday } from '../../game/daily';
 import { INTERVIEW_QUESTIONS, interviewPool } from '../../game/interview';
 import { isMissionDone } from '../../game/progress';
+import { recommend } from '../../game/recommend';
 import { reviewsDue } from '../../game/review';
 import { navigate } from '../router';
-import { actions, useProgress } from '../state';
+import { actions, useProgress, useRoadmap } from '../state';
 
-function findMission(id: string) {
+function findMission(lessons: LessonMeta[], id: string) {
   for (const lesson of lessons) {
     const index = lesson.missions.findIndex((m) => m.id === id);
     if (index >= 0) return { lesson, index, mission: lesson.missions[index] };
@@ -18,13 +19,15 @@ function findMission(id: string) {
 /** Daily mission, recall challenges due, and the way into Interview Mode. */
 export function TodayPanel() {
   const progress = useProgress();
-  useEffect(() => actions().ensureDaily(), []);
+  const { roadmap, lessons } = useRoadmap();
+  useEffect(() => actions().ensureDaily(), [roadmap.id]);
   const now = new Date();
   const pick = progress.daily.pick;
-  const daily = pick ? findMission(pick.missionId) : null;
+  const daily = pick ? findMission(lessons, pick.missionId) : null;
   const claimed = dailyClaimedToday(progress, now);
-  const due = reviewsDue(progress, now).map((d) => ({ ...d, found: findMission(d.missionId) })).filter((d) => d.found);
+  const due = reviewsDue(progress, now).map((d) => ({ ...d, found: findMission(lessons, d.missionId) })).filter((d) => d.found);
   const pool = interviewPool(progress, lessons);
+  const focus = recommend(progress, lessons);
 
   const openDaily = () => {
     if (!daily || !pick) return;
@@ -86,6 +89,22 @@ export function TodayPanel() {
           {pool.length < INTERVIEW_QUESTIONS ? `Unlocks after ${INTERVIEW_QUESTIONS} missions` : 'Start an interview'}
         </button>
       </div>
+      {focus.length > 0 && (
+        <div className="today-card focus">
+          <div className="today-label">🎯 Practise again</div>
+          <div className="muted">Picked from your own hints, failed checks and lost hearts.</div>
+          <ul className="due-list">
+            {focus.map((f) => (
+              <li key={f.missionId}>
+                <button onClick={() => navigate({ view: 'review', missionId: f.missionId })}>
+                  {f.missionTitle}
+                  <span className="muted"> · {f.reason}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

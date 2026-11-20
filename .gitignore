@@ -3,3 +3,7 @@ dist
 coverage
 *.log
 .DS_Store
+
+# Self-hosted Pyodide (scripts/fetch-pyodide.mjs) and its download cache
+/public/pyodide/
+/.cache/

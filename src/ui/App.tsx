@@ -1,30 +1,42 @@
-import { findLesson } from '../content';
+import { lazy, Suspense, useEffect } from 'react';
+import { findLessonMeta, lessonOfMission } from '../content/catalog';
+import { loadAllPacks } from '../game/packs';
+import { CapstoneList } from './capstone/CapstoneList';
+import { ExamList } from './exam/ExamList';
 import { Header } from './Header';
-import { InterviewView } from './interview/InterviewView';
-import { LessonView, ReviewView } from './lesson/LessonView';
 import { Profile } from './profile/Profile';
-import { Sandbox } from './sandbox/Sandbox';
 import { useRoute } from './router';
+import { actions } from './state';
 import { SkillTree } from './tree/SkillTree';
+
+// Everything that needs the terminal and the simulators loads when it is first opened,
+// so the skill tree appears quickly.
+const LessonView = lazy(() => import('./lesson/LessonView').then((m) => ({ default: m.LessonView })));
+const ReviewView = lazy(() => import('./lesson/LessonView').then((m) => ({ default: m.ReviewView })));
+// The Sandbox is for everything, so it waits for every simulator pack.
+const Sandbox = lazy(() => Promise.all([import('./sandbox/Sandbox'), loadAllPacks()]).then(([m]) => ({ default: m.Sandbox })));
+const CapstoneView = lazy(() => import('./capstone/CapstoneView').then((m) => ({ default: m.CapstoneView })));
+const ExamView = lazy(() => import('./exam/ExamView').then((m) => ({ default: m.ExamView })));
+const InterviewView = lazy(() => import('./interview/InterviewView').then((m) => ({ default: m.InterviewView })));
 
 export function App() {
   const route = useRoute();
+  // A link to a lesson of another roadmap switches to that roadmap, so its progress is the one shown.
+  const linked = route.view === 'lesson' ? findLessonMeta(route.lessonId) : route.view === 'review' ? lessonOfMission(route.missionId) : undefined;
+  useEffect(() => {
+    if (linked?.roadmap) actions().setRoadmap(linked.roadmap);
+  }, [linked]);
   let body;
   if (route.view === 'lesson') {
-    const lesson = findLesson(route.lessonId);
-    body =
-      lesson && route.mission < lesson.missions.length ? (
-        <LessonView lesson={lesson} missionIndex={route.mission} />
-      ) : (
-        <div className="locked-screen">
-          <h2>Lesson not found</h2>
-          <a href="#/tree">Back to the skill tree</a>
-        </div>
-      );
+    body = <LessonView lessonId={route.lessonId} missionIndex={route.mission} />;
   } else if (route.view === 'profile') {
     body = <Profile />;
   } else if (route.view === 'sandbox') {
     body = <Sandbox />;
+  } else if (route.view === 'projects') {
+    body = route.projectId ? <CapstoneView key={route.projectId} projectId={route.projectId} /> : <CapstoneList />;
+  } else if (route.view === 'exams') {
+    body = route.examId ? <ExamView key={route.examId} examId={route.examId} /> : <ExamList />;
   } else if (route.view === 'interview') {
     body = <InterviewView />;
   } else if (route.view === 'review') {
@@ -35,7 +47,7 @@ export function App() {
   return (
     <div className="app">
       <Header route={route} />
-      {body}
+      <Suspense fallback={<div className="loading-screen">Loading the terminal…</div>}>{body}</Suspense>
     </div>
   );
 }

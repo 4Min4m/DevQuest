@@ -1,0 +1,264 @@
+id: database-ops
+title: Running PostgreSQL
+branch: database-ops
+prerequisites: [firewalls]
+sources:
+  - 04-Storage-Databases/02-Relational-Databases
+theory: |
+  Most applications keep their state in a relational database, and keeping that database reachable,
+  locked down and backed up is ops work. On Ubuntu, `apt install postgresql` gives you a cluster
+  (`pg_lsclusters`) managed by systemd.
+
+  ```bash
+  sudo -u postgres psql                                    # the admin role, via peer authentication
+  sudo -u postgres psql -c "CREATE ROLE shop LOGIN PASSWORD '...'"
+  sudo -u postgres createdb -O shop shop                   # a database owned by the app's role
+  psql -h db1 -U shop -d shop -c 'SELECT count(*) FROM orders'   # PGPASSWORD or ~/.pgpass (0600)
+  sudo -u postgres pg_dump -Fc -f /var/backups/postgresql/shop.dump shop
+  sudo -u postgres pg_restore -d shop_restore /var/backups/postgresql/shop.dump
+  ```
+
+  - **Who may connect** is decided in two places. `postgresql.conf` → `listen_addresses` (default
+    `localhost`; changing it needs a **restart**). `pg_hba.conf` → the first matching line of
+    `TYPE DATABASE USER ADDRESS METHOD` (`host shop shop 10.0.2.0/24 scram-sha-256`; a **reload** is
+    enough). No matching line → `no pg_hba.conf entry for host ...`.
+  - `peer` (local socket) means "the Linux user must have the same name as the role" — that is why
+    admins use `sudo -u postgres psql`.
+  - **Privileges:** the owner of a table can do anything with it; others need `GRANT SELECT, INSERT ... ON
+    ... TO role`. Since PostgreSQL 15, only the database owner may create tables in schema `public`.
+  - **Backups:** `pg_dump` takes a consistent copy of one database: plain SQL (restore with `psql -f`) or
+    the custom format `-Fc` (restore with `pg_restore`, list with `pg_restore -l`). A backup you have never
+    restored is only a hope.
+missions:
+  - id: pg-app-db
+    title: A database for the app
+    type: guided
+    prompt: |
+      `db1` has a fresh PostgreSQL. The shop app needs its own login and database.
+
+      **On `db1`, create a role `shop` that can log in with the password `shop-pw`, and a database `shop`
+      owned by it.** Check that `shop` can connect over TCP on localhost.
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+    hints:
+      - text: "`ssh ubuntu@db1`, then `sudo -u postgres psql -c \"CREATE ROLE shop LOGIN PASSWORD 'shop-pw'\"`."
+        cost: 5
+      - text: "`sudo -u postgres createdb -O shop shop`, then `PGPASSWORD=shop-pw psql -h localhost -U shop -d shop -c 'select current_user'`."
+        cost: 5
+    validator:
+      checks:
+        - type: pgConnect
+          host: localhost
+          from: db1
+          db: shop
+          user: shop
+          password: shop-pw
+          message: "`shop` should be able to log in to the database `shop` with its password."
+    xp: 50
+    par: 6
+    solution:
+      - ssh ubuntu@db1
+      - sudo -u postgres psql -c "CREATE ROLE shop LOGIN PASSWORD 'shop-pw'"
+      - sudo -u postgres createdb -O shop shop
+      - PGPASSWORD=shop-pw psql -h localhost -U shop -d shop -c 'select current_user'
+      - exit
+    explain: |
+      The app now has a role that owns its database — and nothing else. It cannot read other teams'
+      databases, and it never needs the postgres superuser.
+
+  - id: pg-remote
+    title: Let the app server in
+    type: guided
+    prompt: |
+      The shop app runs on `app1` (10.0.2.11) and must reach PostgreSQL on `db1`. Today `db1` only
+      listens on localhost.
+
+      **Let the `shop` role connect to the `shop` database from the app subnet `10.0.2.0/24` only.**
+      Your workstation (10.0.1.15) must stay out.
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+        - { hostname: app1, ip: 10.0.2.11 }
+      postgres:
+        - host: db1
+          sql: "CREATE ROLE shop LOGIN PASSWORD 'shop-pw'; CREATE DATABASE shop OWNER shop;"
+        - host: db1
+          db: shop
+          sql: "CREATE TABLE customers (id serial PRIMARY KEY, name text NOT NULL); INSERT INTO customers (name) VALUES ('alice'), ('bob'), ('carol'); CREATE TABLE orders (id serial PRIMARY KEY, customer_id int NOT NULL, total numeric(10,2)); INSERT INTO orders (customer_id, total) VALUES (1, 12.5), (1, 30), (2, 7.25), (3, 99.9), (2, 15); ALTER TABLE customers OWNER TO shop; ALTER TABLE orders OWNER TO shop;"
+    hints:
+      - text: "Two files: `listen_addresses = '*'` in /etc/postgresql/16/main/postgresql.conf (then `sudo systemctl restart postgresql`), and a line in /etc/postgresql/16/main/pg_hba.conf."
+        cost: 5
+      - text: "`echo 'host shop shop 10.0.2.0/24 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf` — read pg_hba changes with `sudo systemctl reload postgresql`."
+        cost: 10
+    validator:
+      checks:
+        - type: pgConnect
+          host: db1
+          from: app1
+          db: shop
+          user: shop
+          password: shop-pw
+          message: app1 should be able to connect to shop on db1 as shop.
+        - type: pgConnect
+          host: db1
+          db: shop
+          user: shop
+          password: shop-pw
+          allowed: false
+          message: Only the app subnet should get in — not your workstation.
+    xp: 60
+    par: 7
+    solution:
+      - ssh ubuntu@db1
+      - sudo sed -i "s/^#listen_addresses = 'localhost'/listen_addresses = '*'/" /etc/postgresql/16/main/postgresql.conf
+      - echo 'host shop shop 10.0.2.0/24 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf
+      - sudo systemctl restart postgresql
+      - exit
+      - ssh ubuntu@app1 "PGPASSWORD=shop-pw psql -h db1 -U shop -d shop -c 'SELECT count(*) FROM orders'"
+    explain: |
+      `listen_addresses` decides which network interfaces PostgreSQL accepts connections on at all;
+      `pg_hba.conf` then decides who may log in from where, and how they prove it. Keep both tight, and
+      keep a firewall in front as well.
+
+  - id: pg-backup
+    title: A backup you can restore
+    type: free
+    prompt: |
+      There are no backups of the shop database yet.
+
+      **On `db1`, write a custom-format dump of `shop` to `/var/backups/postgresql/shop.dump`** (the
+      directory doesn't exist yet; the dump runs as `postgres`), and check that `pg_restore` can read it.
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+      postgres:
+        - host: db1
+          sql: "CREATE ROLE shop LOGIN PASSWORD 'shop-pw'; CREATE DATABASE shop OWNER shop;"
+        - host: db1
+          db: shop
+          sql: "CREATE TABLE customers (id serial PRIMARY KEY, name text NOT NULL); INSERT INTO customers (name) VALUES ('alice'), ('bob'), ('carol'); CREATE TABLE orders (id serial PRIMARY KEY, customer_id int NOT NULL, total numeric(10,2)); INSERT INTO orders (customer_id, total) VALUES (1, 12.5), (1, 30), (2, 7.25), (3, 99.9), (2, 15); ALTER TABLE customers OWNER TO shop; ALTER TABLE orders OWNER TO shop;"
+    hints: []
+    validator:
+      checks:
+        - type: onHost
+          host: db1
+          check: { type: fileContains, path: /var/backups/postgresql/shop.dump, regex: "^PGDMP" }
+          message: /var/backups/postgresql/shop.dump on db1 should be a custom-format dump (pg_dump -Fc).
+        - type: onHost
+          host: db1
+          check: { type: fileOwner, path: /var/backups/postgresql/shop.dump, owner: postgres }
+          message: The dump should be written by postgres.
+    xp: 70
+    par: 6
+    solution:
+      - ssh ubuntu@db1
+      - sudo mkdir -p /var/backups/postgresql
+      - sudo chown postgres:postgres /var/backups/postgresql
+      - sudo -u postgres pg_dump -Fc -f /var/backups/postgresql/shop.dump shop
+      - sudo -u postgres pg_restore -l /var/backups/postgresql/shop.dump
+      - exit
+    explain: |
+      `pg_dump` takes a consistent snapshot without stopping the app. The custom format is compressed
+      and lets `pg_restore` pick single tables. Schedule it (cron or a systemd timer), copy it off the
+      machine, and test restores regularly.
+
+  - id: pg-check
+    title: "Knowledge check: PostgreSQL"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: "A client gets `FATAL:  no pg_hba.conf entry for host \"10.0.1.15\", user \"shop\", database \"shop\"`. What is true?"
+        options:
+          - PostgreSQL is not running
+          - The server is reachable, but no pg_hba.conf line matches this client
+          - The password is wrong
+          - The database does not exist
+        answer: 1
+      - kind: single
+        prompt: You changed `listen_addresses` and ran `systemctl reload postgresql`. Remote clients still get "Connection refused". Why?
+        options:
+          - listen_addresses only changes on a restart
+          - The reload failed
+          - pg_hba.conf must be deleted
+          - The firewall reloaded too
+        answer: 0
+      - kind: single
+        prompt: Why does `psql` as the Linux user `ubuntu` fail with "Peer authentication failed for user postgres" when you add `-U postgres`?
+        options:
+          - The postgres password is wrong
+          - Peer authentication requires the Linux user name to equal the role name — use sudo -u postgres psql
+          - postgres cannot log in
+          - The socket is missing
+        answer: 1
+      - kind: multi
+        prompt: What makes a backup trustworthy?
+        options:
+          - It is restored regularly to check it works
+          - It is copied off the database server
+          - It runs on a schedule
+          - It is kept only in /tmp on the same machine
+        answers: [0, 1, 2]
+
+  - id: boss-pg-dropped
+    title: "Boss: who dropped the orders table?"
+    type: boss
+    prompt: |
+      🚨 A migration script ran against production instead of staging: the `orders` table in `shop` on
+      `db1` is gone. Last night's backup is in `/var/backups/postgresql/`. Since then, a new customer
+      signed up — the `customers` table must keep today's data.
+
+      **Bring `orders` back from the backup without losing anything newer in `customers`.**
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+      postgres:
+        - host: db1
+          sql: "CREATE ROLE shop LOGIN PASSWORD 'shop-pw'; CREATE DATABASE shop OWNER shop;"
+        - host: db1
+          db: shop
+          sql: "CREATE TABLE customers (id serial PRIMARY KEY, name text NOT NULL); INSERT INTO customers (name) VALUES ('alice'), ('bob'), ('carol'); CREATE TABLE orders (id serial PRIMARY KEY, customer_id int NOT NULL, total numeric(10,2)); INSERT INTO orders (customer_id, total) VALUES (1, 12.5), (1, 30), (2, 7.25), (3, 99.9), (2, 15); ALTER TABLE customers OWNER TO shop; ALTER TABLE orders OWNER TO shop;"
+      setup:
+        - ssh ubuntu@db1 "sudo mkdir -p /var/backups/postgresql && sudo chown postgres:postgres /var/backups/postgresql"
+        - ssh ubuntu@db1 "sudo -u postgres pg_dump -Fc -f /var/backups/postgresql/shop-nightly.dump shop"
+        - "ssh ubuntu@db1 \"sudo -u postgres psql -d shop -q -c \\\"INSERT INTO customers (name) VALUES ('dave')\\\"\""
+        - ssh ubuntu@db1 "sudo -u postgres psql -d shop -q -c 'DROP TABLE orders'"
+    hints: []
+    validator:
+      checks:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(*) FROM orders
+          expect: "5"
+          message: The orders table should be back with its 5 rows.
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: "SELECT name FROM customers WHERE id = 4"
+          expect: dave
+          message: Today's customer (dave) must still be there.
+      guards:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: "SELECT name FROM customers WHERE id = 4"
+          expect: dave
+          message: You overwrote today's customers with last night's backup. Reset the mission.
+    xp: 160
+    par: 9
+    solution:
+      - ssh ubuntu@db1
+      - ls /var/backups/postgresql
+      - sudo -u postgres createdb shop_restore
+      - sudo -u postgres pg_restore -d shop_restore /var/backups/postgresql/shop-nightly.dump
+      - sudo -u postgres pg_dump -t orders shop_restore | sudo -u postgres psql -q -d shop
+      - sudo -u postgres psql -d shop -c 'SELECT count(*) FROM orders'
+      - sudo -u postgres dropdb shop_restore
+      - exit
+    explain: |
+      Restoring the whole database over production would have deleted dave. Restoring into a scratch
+      database and copying just the lost table back (`pg_dump -t orders ... | psql`) recovers what was
+      lost and nothing else. The table comes back with its owner, sequence and primary key.

@@ -1,0 +1,279 @@
+id: firewalls
+title: Firewalls with iptables
+branch: firewalls
+prerequisites: [web-servers]
+sources:
+  - 10-Security/04-Network-Security
+  - 02-Networking/01-OSI-and-TCP-IP
+theory: |
+  A host firewall decides which connections may reach a server. On Linux it lives in the kernel
+  (netfilter); `iptables` (and its newer front ends `nft` and `ufw`) edits the rules.
+
+  - Incoming traffic goes through the **INPUT** chain. Rules are checked **top to bottom**; the first
+    rule that matches decides. If none matches, the chain's **policy** decides.
+  - **ACCEPT** lets it in. **DROP** silently discards it (the client waits and times out).
+    **REJECT** answers "no" at once (the client sees *connection refused*).
+  - The usual shape: allow loopback, allow replies to connections the server made, allow the services
+    it offers, then set the policy to DROP.
+
+  ```bash
+  sudo iptables -A INPUT -i lo -j ACCEPT
+  sudo iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+  sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT        # ssh FIRST, or you lock yourself out
+  sudo iptables -A INPUT -p tcp --dport 80 -j ACCEPT
+  sudo iptables -A INPUT -p tcp --dport 5432 -s 10.0.2.0/24 -j ACCEPT   # only from the app subnet
+  sudo iptables -P INPUT DROP
+  sudo iptables -L INPUT -n --line-numbers                   # read it back, with rule numbers
+  ```
+
+  - `-A` appends, `-I INPUT 1` inserts at the top, `-D INPUT 3` deletes rule 3, `-F` flushes all.
+  - Rules live in memory: they are gone after a reboot. `iptables-save > /etc/iptables/rules.v4`
+    stores them; `iptables-restore` (or the `iptables-persistent` package) loads them at boot.
+  - **Always allow ssh before setting the policy to DROP**, and keep a second session open while you
+    change a remote firewall.
+missions:
+  - id: fw-basic
+    title: Close everything but the web
+    type: guided
+    prompt: |
+      `web1` runs nginx (port 80) and, by accident, a PostgreSQL that answers anyone on port 5432.
+
+      **Give `web1` an INPUT chain that allows loopback, established traffic, ssh (22) and http (80),
+      and drops everything else.** Don't lock yourself out.
+    initialState:
+      machines:
+        - { hostname: web1, ip: 10.0.2.11, packages: [nginx, postgresql] }
+    hints:
+      - text: "Open a shell with `ssh ubuntu@web1`. Allow before you deny: the ACCEPT rules first, `sudo iptables -P INPUT DROP` last."
+        cost: 5
+      - text: "`sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT` (and 80). Loopback: `-i lo -j ACCEPT`. Replies: `-m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT`."
+        cost: 10
+    validator:
+      checks:
+        - type: portState
+          host: web1
+          port: 80
+          state: ok
+        - type: portState
+          host: web1
+          port: 5432
+          state: timeout
+          message: "PostgreSQL on 5432 should be dropped (policy DROP)."
+      guards:
+        - type: portState
+          host: web1
+          port: 22
+          state: ok
+          message: You locked yourself out of web1 — ssh (22) is blocked. Reset the mission.
+    xp: 50
+    par: 9
+    solution:
+      - ssh ubuntu@web1
+      - sudo iptables -A INPUT -i lo -j ACCEPT
+      - sudo iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+      - sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT
+      - sudo iptables -A INPUT -p tcp --dport 80 -j ACCEPT
+      - sudo iptables -P INPUT DROP
+      - sudo iptables -L INPUT -n --line-numbers
+      - exit
+    explain: |
+      Order is everything: with the policy set to DROP first, the next ssh packet would have been
+      dropped and you would need the cloud console to get back in.
+
+  - id: fw-db-subnet
+    title: The database talks to the app only
+    type: guided
+    prompt: |
+      `db1` runs PostgreSQL on 5432. Only the application servers in `10.0.2.0/24` (like `app1`) should
+      reach it; everyone else (your workstation is `10.0.1.15`) should be turned away **immediately**,
+      not left waiting.
+
+      **Add rules on `db1` that accept 5432 from `10.0.2.0/24` and reject it from everywhere else.**
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+        - { hostname: app1, ip: 10.0.2.11 }
+    hints:
+      - text: "Two rules, in this order: `-p tcp --dport 5432 -s 10.0.2.0/24 -j ACCEPT`, then `-p tcp --dport 5432 -j REJECT`."
+        cost: 10
+      - text: "REJECT makes clients fail at once (`connection refused`); DROP makes them hang until a timeout."
+        cost: 5
+    validator:
+      checks:
+        - type: portState
+          host: db1
+          port: 5432
+          from: app1
+          state: ok
+          message: "app1 (10.0.2.11) should still reach PostgreSQL on db1."
+        - type: portState
+          host: db1
+          port: 5432
+          state: refused
+          message: "Your workstation should be refused (REJECT) on 5432."
+      guards:
+        - type: portState
+          host: db1
+          port: 22
+          state: ok
+          message: You locked yourself out of db1 (ssh is blocked).
+    xp: 60
+    par: 5
+    solution:
+      - ssh ubuntu@db1
+      - sudo iptables -A INPUT -p tcp --dport 5432 -s 10.0.2.0/24 -j ACCEPT
+      - sudo iptables -A INPUT -p tcp --dport 5432 -j REJECT
+      - sudo iptables -L INPUT -n
+      - exit
+    explain: |
+      The ACCEPT for the subnet must come before the REJECT for everyone: the first match wins. If you
+      had appended them the other way round, app1 would be refused too.
+
+  - id: fw-persist
+    title: Survive the next reboot
+    type: free
+    prompt: |
+      `web1` has the right rules — in memory only. After the next reboot it will be wide open again.
+
+      **Save the current rules of `web1` to `/etc/iptables/rules.v4`** in the format `iptables-restore`
+      reads.
+    initialState:
+      machines:
+        - { hostname: web1, ip: 10.0.2.11, packages: [nginx] }
+      setup:
+        - ssh ubuntu@web1 sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT
+        - ssh ubuntu@web1 sudo iptables -A INPUT -p tcp --dport 80 -j ACCEPT
+        - ssh ubuntu@web1 sudo iptables -P INPUT DROP
+    hints: []
+    validator:
+      checks:
+        - type: onHost
+          host: web1
+          check: { type: fileContains, path: /etc/iptables/rules.v4, regex: "\\*filter\\n:INPUT DROP" }
+          message: "`/etc/iptables/rules.v4` on web1 should hold the saved filter table (policy DROP)."
+        - type: onHost
+          host: web1
+          check: { type: fileContains, path: /etc/iptables/rules.v4, text: "-A INPUT -p tcp -m tcp --dport 80 -j ACCEPT" }
+    xp: 70
+    par: 3
+    solution:
+      - ssh ubuntu@web1 sudo iptables -S
+      - ssh ubuntu@web1 "sudo mkdir -p /etc/iptables && sudo iptables-save | sudo tee /etc/iptables/rules.v4 > /dev/null"
+      - ssh ubuntu@web1 sudo cat /etc/iptables/rules.v4
+    explain: |
+      `sudo iptables-save > file` would fail: the redirection runs as you, not as root. Piping into
+      `sudo tee` writes as root. The `iptables-persistent` package restores this file at boot.
+
+  - id: fw-check
+    title: "Knowledge check: firewalls"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: A client connecting to a port gets "connection timed out". Which rule most likely matched?
+        options:
+          - ACCEPT
+          - DROP
+          - REJECT
+          - None — the service is not installed
+        answer: 1
+        explain: DROP discards the packet silently. REJECT (or nothing listening) gives "connection refused" immediately.
+      - kind: single
+        prompt: "INPUT has `1 DROP tcp dpt:80` and `2 ACCEPT tcp dpt:80 source 10.0.1.0/24`. Can 10.0.1.5 reach port 80?"
+        options:
+          - Yes, rule 2 is more specific
+          - No, rule 1 matches first
+          - Only if the policy is ACCEPT
+          - Only on IPv6
+        answer: 1
+        explain: iptables does not pick the most specific rule; the first match wins. Insert the ACCEPT above with `-I INPUT 1`.
+      - kind: order
+        prompt: Put these in a safe order for a remote server.
+        items:
+          - sudo iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+          - sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT
+          - sudo iptables -P INPUT DROP
+      - kind: single
+        prompt: Why does `sudo iptables-save > /etc/iptables/rules.v4` fail with "Permission denied"?
+        options:
+          - iptables-save needs a flag to write files
+          - The shell opens the file for the redirection as your user, before sudo runs
+          - /etc/iptables is a special file system
+          - The rules are empty
+        answer: 1
+      - kind: multi
+        prompt: Which commands show the current rules?
+        options:
+          - sudo iptables -L -n --line-numbers
+          - sudo iptables -S
+          - sudo iptables-save
+          - sudo iptables -F
+        answers: [0, 1, 2]
+        explain: -F flushes (deletes) them.
+
+  - id: boss-firewall
+    title: "Boss: the site is down, the metrics too"
+    type: boss
+    prompt: |
+      🚨 After a "hardening" change, `web1` stopped serving the shop, and the monitoring server `mon1`
+      can no longer scrape the node exporter on port 9100.
+
+      **Fix `web1`'s firewall: the shop on 80 for everyone, port 9100 only from `mon1` (`10.0.2.30`),
+      ssh still open, everything else dropped.**
+    initialState:
+      machines:
+        - { hostname: web1, ip: 10.0.2.11, packages: [nginx, prometheus-node-exporter] }
+        - { hostname: mon1, ip: 10.0.2.30 }
+        - { hostname: app1, ip: 10.0.2.12 }
+      setup:
+        - ssh ubuntu@web1 sudo iptables -A INPUT -i lo -j ACCEPT
+        - ssh ubuntu@web1 sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT
+        - ssh ubuntu@web1 sudo iptables -A INPUT -p tcp --dport 80 -j DROP
+        - ssh ubuntu@web1 sudo iptables -A INPUT -p tcp --dport 80 -j ACCEPT
+        - ssh ubuntu@web1 sudo iptables -P INPUT DROP
+    hints: []
+    validator:
+      checks:
+        - type: portState
+          host: web1
+          port: 80
+          state: ok
+          message: The shop on port 80 should be reachable.
+        - type: portState
+          host: web1
+          port: 9100
+          from: mon1
+          state: ok
+          message: mon1 should reach the node exporter on 9100.
+        - type: portState
+          host: web1
+          port: 9100
+          from: app1
+          state: timeout
+          message: Other machines (like app1) should not reach 9100.
+        - type: portState
+          host: web1
+          port: 9100
+          state: timeout
+          message: Your workstation should not reach 9100 either.
+      guards:
+        - type: portState
+          host: web1
+          port: 22
+          state: ok
+          message: You locked yourself out of web1 (ssh is blocked).
+    xp: 150
+    par: 7
+    solution:
+      - ssh ubuntu@web1
+      - sudo iptables -L INPUT -n --line-numbers
+      - sudo iptables -D INPUT 3
+      - sudo iptables -A INPUT -p tcp --dport 9100 -s 10.0.2.30 -j ACCEPT
+      - sudo iptables -L INPUT -n --line-numbers
+      - exit
+      - curl -s -o /dev/null -w '%{http_code}\n' web1
+    explain: |
+      Rule 3 dropped port 80 before rule 4 could accept it — first match wins. Deleting it by number
+      fixed the site; a source-restricted ACCEPT for 9100 let monitoring in while the DROP policy kept
+      everyone else out.

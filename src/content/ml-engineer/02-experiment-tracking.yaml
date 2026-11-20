@@ -1,0 +1,307 @@
+id: ml-experiment-tracking
+title: Experiment tracking and the model registry (MLflow)
+branch: experiment-tracking
+prerequisites: [ml-python-basics]
+sources:
+  - "ML-Engineer/TODO: your MLOps notes go here (sample lesson until then)"
+theory: |
+  > **Sample lesson.** It shows what the MLOps part of the roadmap can practise in the simulated
+  > terminal; it will be rewritten from your notes.
+
+  Training a model is an experiment: the same code with different data or hyperparameters gives a
+  different model. **MLflow** records every training run — its **parameters**, **metrics** and the
+  **model** it produced — so you can compare runs and know exactly what is running in production.
+
+  ```python
+  mlflow.set_experiment("churn")
+  with mlflow.start_run():
+      mlflow.log_params(params)                       # C=1.0, max_iter=200
+      mlflow.log_metrics({"accuracy": acc})
+      mlflow.sklearn.log_model(model, "model", registered_model_name="churn")
+  ```
+
+  - Without configuration MLflow writes to a local `./mlruns` folder. A team shares one **tracking
+    server**: `export MLFLOW_TRACKING_URI=http://mlflow.internal:5000`.
+  - `mlflow experiments search`, `mlflow runs list --experiment-id 1`, `mlflow runs describe --run-id …`
+  - The **model registry** gives each logged model a name and numbered **versions**. An **alias**
+    such as `champion` points at the version that should serve traffic; deploys load
+    `models:/churn@champion`, so promoting or rolling back is moving the alias.
+  - The registry has a REST API (`/api/2.0/mlflow/...`): `registered-models/get?name=churn`,
+    `POST registered-models/alias` with `{"name": "churn", "alias": "champion", "version": "2"}`,
+    `POST runs/search` with `{"experiment_ids": ["1"], "order_by": ["metrics.accuracy DESC"]}`.
+  - `mlflow models build-docker -m models:/churn@champion -n churn-model` packages a model as an
+    image whose server answers `POST /invocations` (JSON, `Content-Type: application/json`).
+
+  In this simulator `python3 train.py` runs the training script's steps for real on the CSV (a
+  small linear model), so different hyperparameters really give different scores.
+missions:
+  - id: mlflow-first-run
+    title: Log a run to the team's server
+    type: guided
+    prompt: |
+      The project in `~/churn` trains a churn model with `train.py`, which already calls MLflow. Run
+      it once and MLflow writes to a local `./mlruns` folder that nobody else can see.
+
+      **Log a training run to the team's tracking server `http://mlflow.internal:5000`.**
+    initialState:
+      cwd: /home/student/churn
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+      mlflow: { servers: [mlflow.internal:5000] }
+      files:
+        /home/student/churn/train.py: &train |
+          import json
+          import os
+
+          import joblib
+          import mlflow
+          import mlflow.sklearn
+          import pandas as pd
+          import yaml
+          from sklearn.linear_model import LogisticRegression
+          from sklearn.metrics import accuracy_score, f1_score
+          from sklearn.model_selection import train_test_split
+
+          params = yaml.safe_load(open("params.yaml"))["train"]
+
+          df = pd.read_csv("data/churn.csv")
+          X = df.drop(columns=["customer_id", "churned"])
+          y = df["churned"]
+          X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
+
+          mlflow.set_experiment("churn")
+          with mlflow.start_run():
+              model = LogisticRegression(C=params["C"], max_iter=params["max_iter"])
+              model.fit(X_train, y_train)
+              pred = model.predict(X_test)
+              acc = accuracy_score(y_test, pred)
+              f1 = f1_score(y_test, pred)
+
+              mlflow.log_params(params)
+              mlflow.log_metrics({"accuracy": acc, "f1": f1})
+              mlflow.sklearn.log_model(model, "model", registered_model_name="churn")
+
+              os.makedirs("models", exist_ok=True)
+              joblib.dump(model, "models/model.pkl")
+              json.dump({"accuracy": acc, "f1": f1}, open("metrics.json", "w"))
+              print(f"accuracy={acc:.4f} f1={f1:.4f}")
+        /home/student/churn/params.yaml: &params |
+          train:
+            C: 1.0
+            max_iter: 200
+    hints:
+      - text: "MLflow reads the server address from the `MLFLOW_TRACKING_URI` environment variable."
+        cost: 5
+      - text: "`export MLFLOW_TRACKING_URI=http://mlflow.internal:5000`, then `python3 train.py`."
+        cost: 10
+    validator:
+      checks:
+        - type: mlRun
+          store: mlflow.internal:5000
+          experiment: churn
+          message: No run of the `churn` experiment on mlflow.internal yet.
+    xp: 40
+    par: 4
+    solution:
+      - cat train.py
+      - export MLFLOW_TRACKING_URI=http://mlflow.internal:5000
+      - python3 train.py
+      - mlflow experiments search
+    explain: |
+      The script never names a server: MLflow takes it from `MLFLOW_TRACKING_URI`. The same code
+      logs locally on a laptop and to the shared server in CI, depending on the environment.
+
+  - id: mlflow-tune
+    title: Compare hyperparameters
+    type: guided
+    prompt: |
+      `params.yaml` sets the regularisation strength `C` of the logistic regression.
+
+      **Log three runs to the server, with `C` set to `0.01`, `0.1` and `1.0`**, then find the best
+      one with `mlflow runs list` / `mlflow runs describe` or the REST API.
+    initialState:
+      cwd: /home/student/churn
+      env: { MLFLOW_TRACKING_URI: "http://mlflow.internal:5000" }
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+      mlflow: { servers: [mlflow.internal:5000] }
+      files:
+        /home/student/churn/train.py: *train
+        /home/student/churn/params.yaml: *params
+    hints:
+      - text: "Edit `params.yaml` (nano, or `sed -i 's/C: 1.0/C: 0.01/' params.yaml`) and run `python3 train.py` after each change."
+        cost: 5
+      - text: "`curl -s -X POST mlflow.internal:5000/api/2.0/mlflow/runs/search -d '{\"experiment_ids\":[\"1\"],\"order_by\":[\"metrics.accuracy DESC\"]}'` lists the best run first."
+        cost: 5
+    validator:
+      checks:
+        - type: mlRun
+          store: mlflow.internal:5000
+          experiment: churn
+          params: { C: "0.01" }
+          message: No run with C=0.01 yet.
+        - type: mlRun
+          store: mlflow.internal:5000
+          experiment: churn
+          params: { C: "0.1" }
+          message: No run with C=0.1 yet.
+        - type: mlRun
+          store: mlflow.internal:5000
+          experiment: churn
+          params: { C: "1.0" }
+          message: No run with C=1.0 yet.
+    xp: 50
+    par: 8
+    solution:
+      - python3 train.py
+      - "sed -i 's/C: 1.0/C: 0.1/' params.yaml"
+      - python3 train.py
+      - "sed -i 's/C: 0.1/C: 0.01/' params.yaml"
+      - python3 train.py
+      - mlflow runs list --experiment-id 1
+      - "curl -s -X POST mlflow.internal:5000/api/2.0/mlflow/runs/search -d '{\"experiment_ids\":[\"1\"],\"order_by\":[\"metrics.accuracy DESC\"],\"max_results\":1}'"
+    explain: |
+      Small `C` means strong regularisation: the model is kept so simple that it underfits. Logging
+      every run with its parameters is what makes this comparison possible weeks later.
+
+  - id: mlflow-champion
+    title: Promote the champion
+    type: free
+    prompt: |
+      Three versions of the registered model `churn` exist on the tracking server, trained with
+      different settings. Deploys load `models:/churn@champion`, but nobody has set the alias.
+
+      **Point the `champion` alias of `churn` at the version with the best accuracy.**
+    initialState:
+      cwd: /home/student/churn
+      env: { MLFLOW_TRACKING_URI: "http://mlflow.internal:5000" }
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+      mlflow: { servers: [mlflow.internal:5000] }
+      files:
+        /home/student/churn/train.py: *train
+        /home/student/churn/params.yaml: *params
+      setup:
+        - "printf 'train:\n  C: 0.01\n  max_iter: 200\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 1.0\n  max_iter: 200\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 0.001\n  max_iter: 200\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 1.0\n  max_iter: 200\n' > params.yaml"
+    hints: []
+    validator:
+      checks:
+        - type: mlModel
+          store: mlflow.internal:5000
+          name: churn
+          alias: champion
+          version: 2
+          message: "`champion` should point at the best version of `churn`."
+    xp: 70
+    par: 4
+    solution:
+      - "curl -s mlflow.internal:5000/api/2.0/mlflow/registered-models/get?name=churn"
+      - "curl -s -X POST mlflow.internal:5000/api/2.0/mlflow/runs/search -d '{\"experiment_ids\":[\"1\"],\"order_by\":[\"metrics.accuracy DESC\"]}'"
+      - "curl -s \"mlflow.internal:5000/api/2.0/mlflow/model-versions/search?filter=name='churn'\""
+      - "curl -s -X POST mlflow.internal:5000/api/2.0/mlflow/registered-models/alias -d '{\"name\":\"churn\",\"alias\":\"champion\",\"version\":\"2\"}'"
+    explain: |
+      Runs know their metrics; model versions know their run (`run_id`). Joining the two tells you
+      which version is best. Aliases replaced the old "Staging/Production" stages in MLflow 2.9.
+
+  - id: mlflow-check
+    title: "Knowledge check: experiment tracking"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: A script calls `mlflow.log_metric` but never sets a server. Where does the run go?
+        options:
+          - Nowhere, MLflow needs a server
+          - To the address in MLFLOW_TRACKING_URI, or a local ./mlruns folder when it is unset
+          - To mlflow.org
+          - To the Git repository
+        answer: 1
+      - kind: single
+        prompt: Why do deploys load `models:/churn@champion` rather than `models:/churn/7`?
+        options:
+          - Aliases are faster to download
+          - Promoting or rolling back becomes moving the alias, without changing the deploy
+          - Version numbers can change
+          - Aliases encrypt the model
+        answer: 1
+      - kind: multi
+        prompt: What does a run record?
+        options:
+          - Parameters
+          - Metrics
+          - Artifacts such as the model
+          - The CPU temperature of the laptop
+        answers: [0, 1, 2]
+      - kind: single
+        prompt: "`curl -d '{...}' host:5001/invocations` gets HTTP 415 from a model server. Why?"
+        options:
+          - The model is not loaded
+          - "curl sent `application/x-www-form-urlencoded`; add `-H 'Content-Type: application/json'`"
+          - The port is wrong
+          - JSON is not supported
+        answer: 1
+
+  - id: boss-mlflow-serving
+    title: "Boss: the bad model is live"
+    type: boss
+    prompt: |
+      🚨 Support says the churn predictions are nonsense since this morning. Someone pointed the
+      `champion` alias at a quick experiment and redeployed. The serving container `churn` (port 5001)
+      runs an image built from `models:/churn@champion`.
+
+      **Make the best version of `churn` the champion again, rebuild the image `churn-model` from
+      the alias and serve it as container `churn` on port 5001.** A loyal customer
+      (`[24, 25.0, 0, 24]`) must be predicted 0, a risky one (`[2, 115.0, 7, 1]`) 1.
+    initialState:
+      cwd: /home/student/churn
+      env: { MLFLOW_TRACKING_URI: "http://mlflow.internal:5000" }
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+      mlflow: { servers: [mlflow.internal:5000] }
+      files:
+        /home/student/churn/train.py: *train
+        /home/student/churn/params.yaml: *params
+        /home/student/churn/request.json: |
+          {"dataframe_split": {"columns": ["tenure_months", "monthly_charges", "support_calls", "contract_months"], "data": [[24, 25.0, 0, 24], [2, 115.0, 7, 1]]}}
+      setup:
+        - "printf 'train:\n  C: 1.0\n  max_iter: 200\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 0.0001\n  max_iter: 200\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 1.0\n  max_iter: 200\n' > params.yaml"
+        - "curl -s -X POST mlflow.internal:5000/api/2.0/mlflow/registered-models/alias -d '{\"name\":\"churn\",\"alias\":\"champion\",\"version\":\"2\"}' > /dev/null"
+        - mlflow models build-docker -m models:/churn@champion -n churn-model > /dev/null 2>&1
+        - docker run -d --name churn -p 5001:8080 churn-model > /dev/null
+    hints: []
+    validator:
+      checks:
+        - type: mlModel
+          store: mlflow.internal:5000
+          name: churn
+          alias: champion
+          version: 1
+          message: "`champion` should point at the best version again."
+        - type: modelPredicts
+          url: http://localhost:5001/invocations
+          body: '{"dataframe_split": {"columns": ["tenure_months", "monthly_charges", "support_calls", "contract_months"], "data": [[24, 25.0, 0, 24], [2, 115.0, 7, 1]]}}'
+          expect: [0, 1]
+          message: The container on port 5001 should serve the champion's predictions.
+        - type: containerRunning
+          name: churn
+    xp: 160
+    par: 9
+    solution:
+      - "curl -s -H 'Content-Type: application/json' -d @request.json localhost:5001/invocations"
+      - "curl -s -X POST mlflow.internal:5000/api/2.0/mlflow/runs/search -d '{\"experiment_ids\":[\"1\"],\"order_by\":[\"metrics.accuracy DESC\"]}'"
+      - "curl -s \"mlflow.internal:5000/api/2.0/mlflow/model-versions/search?filter=name='churn'\""
+      - "curl -s -X POST mlflow.internal:5000/api/2.0/mlflow/registered-models/alias -d '{\"name\":\"churn\",\"alias\":\"champion\",\"version\":\"1\"}'"
+      - mlflow models build-docker -m models:/churn@champion -n churn-model
+      - docker rm -f churn
+      - docker run -d --name churn -p 5001:8080 churn-model
+      - "curl -s -H 'Content-Type: application/json' -d @request.json localhost:5001/invocations"
+    explain: |
+      Moving the alias alone was not enough: the running image was built from the old champion.
+      Rolling back a model is "registry, then image, then container" — which is why teams automate
+      it in CI so the alias change triggers the rebuild.

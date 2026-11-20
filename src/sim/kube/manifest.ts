@@ -1,4 +1,7 @@
 /** Admission: validate manifests (strict fields, required values, types) and apply API-server defaults. */
+import { validatePodChaos } from './chaos';
+import { extKind, syncKinds } from './extensions';
+import { injectSidecar, MESH_KINDS, MESH_VERSIONS, validateMesh } from './mesh';
 import { allocateClusterIP, allocateNodePort, qosClass, templateHash } from './controllers';
 import { getObj, infoOf, iso, listObjs, newMeta, nextSeq, uid } from './cluster';
 import { parseCron } from './cron';
@@ -34,13 +37,17 @@ export const KINDS: Record<string, string> = {
   ClusterRoleBinding: 'rbac.authorization.k8s.io/v1',
   Application: 'argoproj.io/v1alpha1',
   AppProject: 'argoproj.io/v1alpha1',
+  PodDisruptionBudget: 'policy/v1',
+  PodChaos: 'chaos-mesh.org/v1alpha1',
+  VirtualService: 'networking.istio.io/v1',
+  DestinationRule: 'networking.istio.io/v1',
+  PeerAuthentication: 'security.istio.io/v1',
 };
 
 /** Real kinds DevOps Quest doesn't simulate. */
 const LATER: Record<string, string> = {
   ResourceQuota: 'v1',
   LimitRange: 'v1',
-  PodDisruptionBudget: 'policy/v1',
   VerticalPodAutoscaler: 'autoscaling.k8s.io/v1',
   CustomResourceDefinition: 'apiextensions.k8s.io/v1',
 };
@@ -157,6 +164,11 @@ const SCHEMAS: Record<string, Schema> = {
   ClusterRoleBinding: { apiVersion: ANY, kind: ANY, metadata: META, subjects: ANY, roleRef: ANY },
   Application: { apiVersion: ANY, kind: ANY, metadata: META, spec: ANY, status: ANY, operation: ANY },
   AppProject: { apiVersion: ANY, kind: ANY, metadata: META, spec: ANY, status: ANY },
+  PodDisruptionBudget: TOP({ minAvailable: ANY, maxUnavailable: ANY, selector: SELECTOR, unhealthyPodEvictionPolicy: ANY }),
+  VirtualService: { apiVersion: ANY, kind: ANY, metadata: META, spec: ANY },
+  DestinationRule: { apiVersion: ANY, kind: ANY, metadata: META, spec: ANY },
+  PeerAuthentication: { apiVersion: ANY, kind: ANY, metadata: META, spec: ANY },
+  PodChaos: TOP({ action: ANY, mode: ANY, value: ANY, selector: ANY, duration: ANY, gracePeriod: ANY, containerNames: ANY, remoteCluster: ANY }),
 };
 
 function unknownFields(v: J, schema: Schema | true, path: string, out: string[]): void {
@@ -344,6 +356,12 @@ function validate(o: J): string[] {
       if (!o.spec?.destination) errs.push('spec.destination: Required value');
       if (!o.spec?.source && !o.spec?.sources) errs.push('spec.source: Required value');
       break;
+    case 'PodDisruptionBudget':
+      if (o.spec?.minAvailable !== undefined && o.spec?.maxUnavailable !== undefined) errs.push('spec: Invalid value: policy.PodDisruptionBudgetSpec{...}: minAvailable and maxUnavailable cannot be both set');
+      break;
+    case 'PodChaos':
+      errs.push(...validatePodChaos(o));
+      break;
     case 'HorizontalPodAutoscaler':
       if (!o.spec?.scaleTargetRef?.name) errs.push('spec.scaleTargetRef.name: Required value');
       if (!o.spec?.maxReplicas) errs.push('spec.maxReplicas: Invalid value: 0: must be greater than or equal to 1');
@@ -421,6 +439,18 @@ function sortKeys(v: J): J {
 }
 
 /** Fill in what the API server would (defaults, ids, cluster IPs). */
+function keepControllerFields(current: unknown, next: unknown, prev: unknown): unknown {
+  const obj = (x: unknown): x is J => !!x && typeof x === 'object' && !Array.isArray(x);
+  if (!obj(current) || !obj(next)) return next;
+  const out: J = { ...next };
+  for (const [k, v] of Object.entries(current)) {
+    if (!(k in next)) {
+      if (!(obj(prev) && k in prev)) out[k] = v;
+    } else out[k] = keepControllerFields(v, next[k], obj(prev) ? prev[k] : undefined);
+  }
+  return out;
+}
+
 function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
   const kind = o.kind;
   const namespaced = infoOf(kind).namespaced;
@@ -567,6 +597,19 @@ function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
     case 'IngressClass':
       out.spec = o.spec ?? {};
       break;
+    case 'PodDisruptionBudget':
+      out.spec = o.spec ?? {};
+      out.status = existing?.status ?? { currentHealthy: 0, desiredHealthy: 0, disruptionsAllowed: 0, expectedPods: 0 };
+      break;
+    case 'PodChaos':
+      out.spec = o.spec ?? {};
+      out.status = existing?.status ?? {};
+      break;
+    case 'VirtualService':
+    case 'DestinationRule':
+    case 'PeerAuthentication':
+      out.spec = o.spec ?? {};
+      break;
     case 'Application':
     case 'AppProject':
       out.spec = o.spec ?? {};
@@ -582,6 +625,23 @@ function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
       if (out.roleRef) out.roleRef = { apiGroup: 'rbac.authorization.k8s.io', ...out.roleRef };
       if (kind === 'Role' || kind === 'ClusterRole') out.rules ??= [];
       break;
+  }
+  if (extKind(kind)) {
+    // Like kubectl's three-way merge: fields controllers added (not in the previous apply) survive.
+    let prev: J | undefined;
+    try {
+      prev = JSON.parse(existing?.metadata.annotations?.['kubectl.kubernetes.io/last-applied-configuration'] ?? 'null') ?? undefined;
+    } catch {
+      prev = undefined;
+    }
+    for (const [k, v] of Object.entries(o)) if (!['apiVersion', 'kind', 'metadata', 'status'].includes(k)) out[k] = existing ? keepControllerFields(existing[k], v, prev?.[k]) : v;
+    if (existing) {
+      for (const [k, v] of Object.entries(existing.metadata.annotations ?? {})) {
+        if (k.startsWith('crossplane.io/') && !(k in (meta.annotations ?? {}))) meta.annotations = { ...(meta.annotations ?? {}), [k]: v };
+      }
+    }
+    out.status = existing?.status ?? {};
+    if (o.metadata.finalizers) meta.finalizers = o.metadata.finalizers;
   }
   if (['Deployment', 'ReplicaSet', 'DaemonSet', 'Job', 'StatefulSet', 'CronJob', 'HorizontalPodAutoscaler'].includes(kind)) {
     const changed = !existing || JSON.stringify(sortKeys(existing.spec)) !== JSON.stringify(sortKeys(out.spec));
@@ -602,11 +662,11 @@ function parseManifest(doc: J, source: string): void {
   if (!doc.apiVersion) throw new AdmissionError(`error: error validating "${source}": error validating data: apiVersion not set; if you choose to ignore these errors, turn validation off with --validate=false`);
   if (!doc.kind) throw new AdmissionError(`error: error validating "${source}": error validating data: kind not set; if you choose to ignore these errors, turn validation off with --validate=false`);
   if (LATER[doc.kind]) throw new AdmissionError(`devquest: ${doc.kind} objects are not simulated yet (they arrive in the next Kubernetes step)`);
-  const want = KINDS[doc.kind];
+  const want = KINDS[doc.kind] ?? extKind(doc.kind)?.info.apiVersion;
   if (!want) {
     throw new AdmissionError(`error: resource mapping not found for name: "${doc.metadata?.name ?? ''}" namespace: "${doc.metadata?.namespace ?? ''}" from "${source}": no matches for kind "${doc.kind}" in version "${doc.apiVersion}"\nensure CRDs are installed first`);
   }
-  if (doc.apiVersion !== want) {
+  if (doc.apiVersion !== want && !(MESH_VERSIONS[doc.kind] ?? extKind(doc.kind)?.altVersions ?? []).includes(doc.apiVersion)) {
     throw new AdmissionError(`error: resource mapping not found for name: "${doc.metadata?.name ?? ''}" namespace: "${doc.metadata?.namespace ?? ''}" from "${source}": no matches for kind "${doc.kind}" in version "${doc.apiVersion}"\nensure CRDs are installed first`);
   }
 }
@@ -616,6 +676,7 @@ function parseManifest(doc: J, source: string): void {
  * Throws AdmissionError with kubectl's message.
  */
 export function admit(ks: KubeState, doc: J, now: number, opts: { source: string; mode: 'apply' | 'create' | 'replace'; namespace?: string; lastApplied?: boolean }): Admitted {
+  syncKinds(ks);
   parseManifest(doc, opts.source);
   const kind = doc.kind;
   const crd = infoOf(kind).crd;
@@ -624,7 +685,8 @@ export function admit(ks: KubeState, doc: J, now: number, opts: { source: string
   }
   const verb = opts.mode === 'create' ? 'creating' : 'applying patch';
   const unknown: string[] = [];
-  unknownFields(doc, SCHEMAS[kind], '', unknown);
+  unknownFields(doc, SCHEMAS[kind] ?? true, '', unknown);
+  unknown.push(...(extKind(kind)?.unknown?.(doc, ks) ?? []));
   if (unknown.length) {
     throw new AdmissionError(
       `Error from server (BadRequest): error when ${opts.mode === 'create' ? 'creating' : 'creating'} "${opts.source}": ${kind} in version "${doc.apiVersion.split('/').pop()}" cannot be handled as a ${kind}: strict decoding error: ${unknown.map((u) => `unknown field "${u}"`).join(', ')}`,
@@ -644,7 +706,11 @@ export function admit(ks: KubeState, doc: J, now: number, opts: { source: string
       throw new AdmissionError(`Error from server (NotFound): error when creating "${opts.source}": namespaces "${o.metadata.namespace}" not found`);
     }
   }
-  const errs = validate(o);
+  if (MESH_KINDS.includes(kind)) {
+    const bad = validateMesh(o);
+    if (bad.length) throw new AdmissionError(`Error from server: error when creating "${opts.source}": admission webhook "validation.istio.io" denied the request: configuration is invalid: ${bad.join(', ')}`);
+  }
+  const errs = [...validate(o), ...(extKind(kind)?.validate?.(o, ks) ?? [])];
   if (errs.length) {
     const head = `The ${kind} "${o.metadata.name ?? ''}" is invalid: `;
     throw new AdmissionError(errs.length === 1 ? head + errs[0] : head + '\n' + errs.map((e) => `* ${e}`).join('\n'));
@@ -685,6 +751,7 @@ export function admit(ks: KubeState, doc: J, now: number, opts: { source: string
     return { obj: existing, action: 'configured' };
   }
   const created = withDefaults(ks, o, now);
+  if (kind === 'Pod') injectSidecar(ks, created);
   return { obj: created, action: 'created' };
 }
 

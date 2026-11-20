@@ -1,0 +1,397 @@
+id: https-nginx
+title: HTTPS with nginx
+branch: https-nginx
+prerequisites: [web-servers]
+sources:
+  - 05-Networking/06-TLS-and-HTTPS
+theory: |
+  Placeholder theory until the owner's notes for this chapter are in.
+
+  **HTTPS** is HTTP inside **TLS**: the server proves its identity with a **certificate** (signed by a
+  CA the client trusts, valid now, naming the host in its **SAN**) and both sides agree on keys to
+  encrypt the connection.
+
+  ```nginx
+  server {
+      listen 443 ssl;
+      server_name shop.local;
+      ssl_certificate     /etc/ssl/shop/shop.crt;   # certificate (+ chain)
+      ssl_certificate_key /etc/ssl/shop/shop.key;   # its private key (mode 600)
+      add_header Strict-Transport-Security "max-age=31536000" always;   # HSTS
+      root /var/www/shop;
+  }
+  server {
+      listen 80;
+      server_name shop.local;
+      return 301 https://$host$request_uri;          # send plain HTTP to HTTPS
+  }
+  ```
+
+  - nginx loads certificates **at start and reload**: `sudo nginx -t` catches a missing file or a key
+    that doesn't match the certificate (`key values mismatch`) before you break the site.
+  - One IP, many sites: the client sends the host name in the TLS handshake (**SNI**) and nginx picks
+    the matching `server` block — each with its own certificate.
+  - Issuing a certificate from a CA: a private key, a **CSR** with the names (`-addext
+    "subjectAltName=DNS:..."`), signed by the CA (`openssl x509 -req ... -copy_extensions copy`).
+    Public sites use ACME (Let's Encrypt, certbot) to automate exactly this.
+  - Debug from the client: `curl -v https://host` (or `openssl s_client -connect host:443
+    -servername host`) shows which certificate you got and why it isn't trusted.
+missions:
+  - id: https-enable
+    title: Turn on HTTPS
+    type: guided
+    prompt: |
+      `shop.local` is served by nginx over plain HTTP (`/etc/nginx/sites-enabled/shop`). The security team issued a
+      certificate and key from the internal CA: `/etc/ssl/shop/shop.crt` and `/etc/ssl/shop/shop.key`.
+
+      **Serve `https://shop.local` with that certificate** (keep HTTP working for now).
+    initialState:
+      pki:
+        ca: Acme Internal CA
+        caCert: /etc/ssl/acme-ca/ca.pem
+        caKey: /etc/ssl/acme-ca/ca.key
+        certs:
+          /etc/ssl/shop/shop.crt: { cn: shop.local, sans: [shop.local], daysLeft: 80, key: /etc/ssl/shop/shop.key }
+      files:
+        /var/www/shop/index.html: "Acme shop\n"
+        /var/www/api/index.html: "Acme API\n"
+      setup:
+        - sudo apt-get update -qq
+        - sudo apt-get install -y -qq nginx > /dev/null
+        - echo '127.0.0.1 shop.local api.shop.local' | sudo tee -a /etc/hosts > /dev/null
+        - |
+          sudo tee /etc/nginx/sites-enabled/shop > /dev/null <<'EOF'
+          server {
+              listen 80;
+              server_name shop.local;
+              root /var/www/shop;
+          }
+          EOF
+        - sudo systemctl reload nginx
+    hints:
+      - text: "Add a second `server` block with `listen 443 ssl;`, the same `server_name` and `root`, and `ssl_certificate` / `ssl_certificate_key`."
+        cost: 10
+      - text: "`sudo nginx -t`, then `sudo systemctl reload nginx`, then `curl https://shop.local`."
+        cost: 5
+    validator:
+      checks:
+        - type: httpResponds
+          url: https://shop.local
+          contains: Acme shop
+          message: https://shop.local doesn't answer with the shop yet.
+        - type: httpResponds
+          url: http://shop.local
+          contains: Acme shop
+          message: Plain HTTP must keep working in this step.
+    xp: 50
+    par: 5
+    solution:
+      - curl -sS https://shop.local || true
+      - |
+        sudo tee /etc/nginx/sites-enabled/shop > /dev/null <<'EOF'
+        server {
+            listen 80;
+            server_name shop.local;
+            root /var/www/shop;
+        }
+
+        server {
+            listen 443 ssl;
+            server_name shop.local;
+            ssl_certificate     /etc/ssl/shop/shop.crt;
+            ssl_certificate_key /etc/ssl/shop/shop.key;
+            root /var/www/shop;
+        }
+        EOF
+      - sudo nginx -t
+      - sudo systemctl reload nginx
+      - curl -s https://shop.local
+    explain: |
+      curl trusts the internal CA (it is in `/etc/ssl/certs`), the certificate names `shop.local` and is
+      valid, so the handshake succeeds without `-k`. Never "fix" certificate errors with `-k` in
+      scripts: it turns off exactly the check that stops impostors.
+
+  - id: https-redirect
+    title: HTTPS only
+    type: guided
+    prompt: |
+      Both `http://` and `https://shop.local` serve the shop. Browsers should always end up on HTTPS
+      and remember to stay there.
+
+      **Make `http://shop.local` redirect permanently (301) to the same URL on `https://`, and send
+      `Strict-Transport-Security: max-age=31536000` from the HTTPS site.**
+    initialState:
+      pki:
+        ca: Acme Internal CA
+        caCert: /etc/ssl/acme-ca/ca.pem
+        caKey: /etc/ssl/acme-ca/ca.key
+        certs:
+          /etc/ssl/shop/shop.crt: { cn: shop.local, sans: [shop.local], daysLeft: 80, key: /etc/ssl/shop/shop.key }
+      files:
+        /var/www/shop/index.html: "Acme shop\n"
+        /var/www/api/index.html: "Acme API\n"
+      setup:
+        - sudo apt-get update -qq
+        - sudo apt-get install -y -qq nginx > /dev/null
+        - echo '127.0.0.1 shop.local api.shop.local' | sudo tee -a /etc/hosts > /dev/null
+        - |
+          sudo tee /etc/nginx/sites-enabled/shop > /dev/null <<'EOF'
+          server {
+              listen 80;
+              server_name shop.local;
+              root /var/www/shop;
+          }
+
+          server {
+              listen 443 ssl;
+              server_name shop.local;
+              ssl_certificate     /etc/ssl/shop/shop.crt;
+              ssl_certificate_key /etc/ssl/shop/shop.key;
+              root /var/www/shop;
+          }
+          EOF
+        - sudo systemctl reload nginx
+    hints:
+      - text: "In the port 80 block replace `root` with `return 301 https://$host$request_uri;`."
+        cost: 5
+      - text: "In the 443 block: `add_header Strict-Transport-Security \"max-age=31536000\" always;`"
+        cost: 5
+    validator:
+      checks:
+        - type: httpResponds
+          url: http://shop.local/cart
+          status: 301
+          headers: { Location: "https://shop.local/cart" }
+          message: http://shop.local/cart should redirect (301) to https://shop.local/cart.
+        - type: httpResponds
+          url: https://shop.local
+          contains: Acme shop
+          headers: { Strict-Transport-Security: max-age=31536000 }
+          message: The HTTPS site should send the HSTS header.
+    xp: 60
+    par: 5
+    solution:
+      - |
+        sudo tee /etc/nginx/sites-enabled/shop > /dev/null <<'EOF'
+        server {
+            listen 80;
+            server_name shop.local;
+            return 301 https://$host$request_uri;
+        }
+
+        server {
+            listen 443 ssl;
+            server_name shop.local;
+            ssl_certificate     /etc/ssl/shop/shop.crt;
+            ssl_certificate_key /etc/ssl/shop/shop.key;
+            add_header Strict-Transport-Security "max-age=31536000" always;
+            root /var/www/shop;
+        }
+        EOF
+      - sudo nginx -t
+      - sudo systemctl reload nginx
+      - curl -sI http://shop.local/cart
+      - curl -sL http://shop.local
+    explain: |
+      `$host$request_uri` keeps the path and query string, so old links keep working. HSTS tells the
+      browser to use HTTPS for a year without even trying HTTP — so make sure HTTPS works for every
+      subdomain before adding `includeSubDomains`.
+
+  - id: https-sni
+    title: A second site with its own certificate
+    type: guided
+    prompt: |
+      The API moves to `https://api.shop.local` (files in `/var/www/api`) on the same server. There
+      is no certificate for it yet; the internal CA's certificate and key are in `/etc/ssl/acme-ca/`.
+
+      **Issue a 90-day certificate for `api.shop.local` from the CA** (key `/etc/ssl/shop/api.key`,
+      certificate `/etc/ssl/shop/api.crt`) **and serve the API over HTTPS**, without breaking
+      `https://shop.local`.
+    initialState:
+      pki:
+        ca: Acme Internal CA
+        caCert: /etc/ssl/acme-ca/ca.pem
+        caKey: /etc/ssl/acme-ca/ca.key
+        certs:
+          /etc/ssl/shop/shop.crt: { cn: shop.local, sans: [shop.local], daysLeft: 80, key: /etc/ssl/shop/shop.key }
+      files:
+        /var/www/shop/index.html: "Acme shop\n"
+        /var/www/api/index.html: "Acme API\n"
+      setup:
+        - sudo apt-get update -qq
+        - sudo apt-get install -y -qq nginx > /dev/null
+        - echo '127.0.0.1 shop.local api.shop.local' | sudo tee -a /etc/hosts > /dev/null
+        - |
+          sudo tee /etc/nginx/sites-enabled/shop > /dev/null <<'EOF'
+          server {
+              listen 80;
+              server_name shop.local;
+              return 301 https://$host$request_uri;
+          }
+
+          server {
+              listen 443 ssl;
+              server_name shop.local;
+              ssl_certificate     /etc/ssl/shop/shop.crt;
+              ssl_certificate_key /etc/ssl/shop/shop.key;
+              add_header Strict-Transport-Security "max-age=31536000" always;
+              root /var/www/shop;
+          }
+          EOF
+        - sudo systemctl reload nginx
+    hints:
+      - text: "Key and CSR: `sudo openssl genrsa -out /etc/ssl/shop/api.key 2048` and `sudo openssl req -new -key /etc/ssl/shop/api.key -subj \"/CN=api.shop.local\" -addext \"subjectAltName=DNS:api.shop.local\" -out /tmp/api.csr`."
+        cost: 10
+      - text: "Sign it with `sudo openssl x509 -req -in /tmp/api.csr -CA /etc/ssl/acme-ca/ca.pem -CAkey /etc/ssl/acme-ca/ca.key -copy_extensions copy -days 90 -out /etc/ssl/shop/api.crt`, then add a `server` block for api.shop.local."
+        cost: 10
+    validator:
+      checks:
+        - type: httpResponds
+          url: https://api.shop.local
+          contains: Acme API
+          message: https://api.shop.local doesn't serve the API yet.
+        - type: httpResponds
+          url: https://shop.local
+          contains: Acme shop
+          message: https://shop.local must keep working.
+        - type: certFile
+          path: /etc/ssl/shop/api.crt
+          minDays: 60
+          san: api.shop.local
+          message: /etc/ssl/shop/api.crt should be a fresh certificate for api.shop.local.
+    xp: 80
+    par: 8
+    solution:
+      - sudo openssl genrsa -out /etc/ssl/shop/api.key 2048
+      - sudo openssl req -new -key /etc/ssl/shop/api.key -subj "/CN=api.shop.local" -addext "subjectAltName=DNS:api.shop.local" -out /tmp/api.csr
+      - sudo openssl x509 -req -in /tmp/api.csr -CA /etc/ssl/acme-ca/ca.pem -CAkey /etc/ssl/acme-ca/ca.key -copy_extensions copy -days 90 -out /etc/ssl/shop/api.crt
+      - |
+        sudo tee -a /etc/nginx/sites-enabled/shop > /dev/null <<'EOF'
+
+        server {
+            listen 443 ssl;
+            server_name api.shop.local;
+            ssl_certificate     /etc/ssl/shop/api.crt;
+            ssl_certificate_key /etc/ssl/shop/api.key;
+            root /var/www/api;
+        }
+        EOF
+      - sudo nginx -t
+      - sudo systemctl reload nginx
+      - curl -s https://api.shop.local
+    explain: |
+      Both sites share port 443; the host name in the TLS handshake (SNI) tells nginx which
+      certificate to present. Without `-copy_extensions copy` the signed certificate would lose its
+      SAN — and modern clients ignore the CN.
+
+  - id: https-check
+    title: "Knowledge check: HTTPS"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: curl says "SSL certificate problem - unable to get local issuer certificate". What does it mean?
+        options:
+          - The certificate expired
+          - The certificate was signed by a CA that the client doesn't trust (or the chain is missing)
+          - The private key is wrong
+          - Port 443 is closed
+        answer: 1
+      - kind: single
+        prompt: After installing a renewed certificate, when does nginx start using it?
+        options:
+          - Immediately, it watches the file
+          - After `nginx -t`
+          - After a reload or restart
+          - After the old certificate expires
+        answer: 2
+      - kind: single
+        prompt: Why does `return 301 https://$host$request_uri;` use $request_uri?
+        options:
+          - To keep the path and query string of the original request
+          - To set the HSTS header
+          - It is required by TLS
+          - To pick the certificate
+        answer: 0
+      - kind: multi
+        prompt: What must hold for a client to accept a server certificate?
+        options:
+          - Signed (through a chain) by a CA the client trusts
+          - Valid now (not expired, not yet valid)
+          - The host name is in the certificate's SAN
+          - The certificate is self-signed
+        answers: [0, 1, 2]
+
+  - id: boss-https
+    title: "Boss: the Monday morning certificate swap"
+    type: boss
+    prompt: |
+      🚨 Over the weekend someone installed the renewed certificate for the shop and restarted nginx.
+      Now the shop is down — on HTTP *and* HTTPS. Marketing also announced `www.shop.local`, which
+      should work as well.
+
+      **Get `https://shop.local` and `https://www.shop.local` serving the shop again, with a certificate
+      trusted by clients.** The renewal process left its files in `/etc/ssl/shop/`.
+    initialState:
+      pki:
+        ca: Acme Internal CA
+        caCert: /etc/ssl/acme-ca/ca.pem
+        caKey: /etc/ssl/acme-ca/ca.key
+        certs:
+          /etc/ssl/shop/shop.crt: { cn: shop.local, sans: [shop.local], daysLeft: 89, key: /etc/ssl/shop/shop-2026.key }
+          /etc/ssl/shop/shop-2025.crt: { cn: shop.local, sans: [shop.local], daysLeft: -2, key: /etc/ssl/shop/shop.key }
+      files:
+        /var/www/shop/index.html: "Acme shop\n"
+        /var/www/api/index.html: "Acme API\n"
+      setup:
+        - sudo apt-get update -qq
+        - sudo apt-get install -y -qq nginx > /dev/null
+        - echo '127.0.0.1 shop.local www.shop.local' | sudo tee -a /etc/hosts > /dev/null
+        - |
+          sudo tee /etc/nginx/sites-enabled/shop > /dev/null <<'EOF'
+          server {
+              listen 80;
+              server_name shop.local www.shop.local;
+              return 301 https://$host$request_uri;
+          }
+
+          server {
+              listen 443 ssl;
+              server_name shop.local www.shop.local;
+              ssl_certificate     /etc/ssl/shop/shop-2025.crt;
+              ssl_certificate_key /etc/ssl/shop/shop.key;
+              root /var/www/shop;
+          }
+          EOF
+        - sudo systemctl reload nginx
+        - sudo sed -i 's/shop-2025.crt/shop.crt/' /etc/nginx/sites-enabled/shop
+        - sudo systemctl restart nginx
+    hints: []
+    validator:
+      checks:
+        - type: httpResponds
+          url: https://shop.local
+          contains: Acme shop
+          message: https://shop.local doesn't serve the shop yet.
+        - type: httpResponds
+          url: https://www.shop.local
+          contains: Acme shop
+          message: https://www.shop.local doesn't serve the shop with a trusted certificate yet.
+    xp: 180
+    par: 9
+    solution:
+      - systemctl is-active nginx || true
+      - sudo nginx -t || true
+      - ls /etc/ssl/shop/
+      - sudo sed -i 's/shop.key;/shop-2026.key;/' /etc/nginx/sites-enabled/shop
+      - sudo openssl req -new -key /etc/ssl/shop/shop-2026.key -subj "/CN=shop.local" -addext "subjectAltName=DNS:shop.local,DNS:www.shop.local" -out /tmp/shop.csr
+      - sudo openssl x509 -req -in /tmp/shop.csr -CA /etc/ssl/acme-ca/ca.pem -CAkey /etc/ssl/acme-ca/ca.key -copy_extensions copy -days 90 -out /etc/ssl/shop/shop.crt
+      - sudo nginx -t
+      - sudo systemctl restart nginx
+      - curl -s https://www.shop.local
+    explain: |
+      The renewed certificate belongs to a new key (`shop-2026.key`), but the config still pointed at
+      the old one: `key values mismatch`, and nginx refused to start at all — taking HTTP down too.
+      `nginx -t` before every restart catches it. And `www` needed its own SAN: a certificate is only
+      valid for the names it lists, so the new one was issued for both.

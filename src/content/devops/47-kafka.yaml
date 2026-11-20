@@ -1,0 +1,240 @@
+id: kafka
+title: Event streaming with Apache Kafka
+branch: kafka
+prerequisites: [database-ops]
+sources:
+  - 07-System-Design/04-Message-Queues-and-Streaming
+theory: |
+  Services that talk through **Kafka** don't call each other: producers append **records** to a
+  **topic**, and consumers read them at their own pace — even days later, or several times.
+
+  - A topic is split into **partitions**: ordered, append-only logs. Records with the same **key** go to
+    the same partition (a hash of the key), so per-key order is kept. More partitions = more consumers
+    working in parallel.
+  - Each partition has **replicas** on several brokers (`--replication-factor 3`). One is the **leader**;
+    the replicas that are caught up form the **ISR** (in-sync replicas). If the leader's broker dies,
+    another in-sync replica takes over.
+  - Producers with `acks=all` (the default) wait for the ISR. With `min.insync.replicas=2`, a write is
+    refused when fewer than 2 replicas are in sync — data safety over availability.
+  - A **consumer group** shares the partitions between its members and stores its position (**offset**)
+    per partition. **Lag** = latest offset − committed offset: how far behind the group is. Resetting
+    offsets replays (or skips) records.
+
+  ```bash
+  kafka-topics.sh --bootstrap-server kafka1:9092 --create --topic orders --partitions 6 \
+    --replication-factor 3 --config min.insync.replicas=2
+  kafka-topics.sh --bootstrap-server kafka1:9092 --describe --topic orders
+  echo 'alice:order 1' | kafka-console-producer.sh --bootstrap-server kafka1:9092 --topic orders \
+    --property parse.key=true --property key.separator=:
+  kafka-console-consumer.sh --bootstrap-server kafka1:9092 --topic orders --group audit --from-beginning
+  kafka-consumer-groups.sh --bootstrap-server kafka1:9092 --describe --group audit
+  ```
+
+  In this simulator the console consumer stops once it has read what is there (like pressing Ctrl+C),
+  and the producer reads its records from stdin (a pipe, a file or a here-document).
+missions:
+  - id: kafka-topic
+    title: A topic that survives a broker
+    type: guided
+    prompt: |
+      A three-broker cluster runs on `kafka1`, `kafka2` and `kafka3`. The new order service needs a topic.
+
+      **Create the topic `orders` with 6 partitions, replication factor 3 and `min.insync.replicas=2`.**
+    initialState:
+      machines:
+        - { hostname: kafka1, ip: 10.0.4.11 }
+        - { hostname: kafka2, ip: 10.0.4.12 }
+        - { hostname: kafka3, ip: 10.0.4.13 }
+      kafka:
+        brokers: [kafka1, kafka2, kafka3]
+    hints:
+      - text: "`kafka-topics.sh --bootstrap-server kafka1:9092 --create --topic orders --partitions 6 --replication-factor 3 --config min.insync.replicas=2`"
+        cost: 10
+    validator:
+      checks:
+        - type: kafkaTopic
+          topic: orders
+          partitions: 6
+          replication: 3
+          config: { min.insync.replicas: "2" }
+          message: orders should have 6 partitions, 3 replicas and min.insync.replicas=2.
+    xp: 50
+    par: 3
+    solution:
+      - kafka-topics.sh --bootstrap-server kafka1:9092 --create --topic orders --partitions 6 --replication-factor 3 --config min.insync.replicas=2
+      - kafka-topics.sh --bootstrap-server kafka1:9092 --describe --topic orders
+      - kafka-topics.sh --bootstrap-server kafka1:9092 --list
+    explain: |
+      With 3 replicas and min.insync.replicas=2, the topic accepts writes with one broker down and
+      never acknowledges a record that lives on a single disk only.
+
+  - id: kafka-produce-consume
+    title: Keys, partitions and a consumer group
+    type: guided
+    prompt: |
+      **Send three orders to `orders` keyed by customer — `alice:order 1`, `bob:order 2`,
+      `alice:order 3` — then read them all as the consumer group `audit`.** Note which partition each
+      key lands in.
+    initialState:
+      machines:
+        - { hostname: kafka1, ip: 10.0.4.11 }
+        - { hostname: kafka2, ip: 10.0.4.12 }
+        - { hostname: kafka3, ip: 10.0.4.13 }
+      kafka:
+        brokers: [kafka1, kafka2, kafka3]
+        topics:
+          - { name: orders, partitions: 3, replication: 3 }
+    hints:
+      - text: "`printf 'alice:order 1\\nbob:order 2\\nalice:order 3\\n' | kafka-console-producer.sh --bootstrap-server kafka1:9092 --topic orders --property parse.key=true --property key.separator=:`"
+        cost: 10
+      - text: "`kafka-console-consumer.sh --bootstrap-server kafka1:9092 --topic orders --group audit --from-beginning --property print.key=true --property print.partition=true`"
+        cost: 5
+    validator:
+      checks:
+        - type: kafkaMessages
+          topic: orders
+          min: 3
+          contains: order 3
+          message: orders should hold the three orders.
+        - type: kafkaGroup
+          group: audit
+          topic: orders
+          lag: 0
+          message: The group audit should have read everything (lag 0).
+    xp: 60
+    par: 4
+    solution:
+      - "printf 'alice:order 1\\nbob:order 2\\nalice:order 3\\n' | kafka-console-producer.sh --bootstrap-server kafka1:9092 --topic orders --property parse.key=true --property key.separator=:"
+      - kafka-console-consumer.sh --bootstrap-server kafka1:9092 --topic orders --group audit --from-beginning --property print.key=true --property print.partition=true
+      - kafka-consumer-groups.sh --bootstrap-server kafka1:9092 --describe --group audit
+    explain: |
+      Both of alice's orders are in the same partition, in order — that is what keys are for. The group
+      committed its offsets, so its next run starts after order 3 instead of from the beginning.
+
+  - id: kafka-replay
+    title: Replay after a bad deploy
+    type: free
+    prompt: |
+      Yesterday's billing release consumed every record on `payments` but, because of a bug, saved
+      nothing. The fix is deployed. The `billing` consumer group is fully caught up (lag 0), so it would
+      never see those payments again.
+
+      **Make the `billing` group process every payment on the topic again.**
+    initialState:
+      machines:
+        - { hostname: kafka1, ip: 10.0.4.11 }
+        - { hostname: kafka2, ip: 10.0.4.12 }
+        - { hostname: kafka3, ip: 10.0.4.13 }
+      kafka:
+        brokers: [kafka1, kafka2, kafka3]
+        topics:
+          - { name: payments, partitions: 3, replication: 3, keyed: true, messages: ["c1:paid 10", "c2:paid 20", "c1:refund 5", "c3:paid 7", "c4:paid 12"] }
+        groups:
+          - { name: billing, topic: payments, at: end }
+    hints: []
+    validator:
+      checks:
+        - type: kafkaGroup
+          group: billing
+          topic: payments
+          lag: 5
+          message: billing should be back at the start of payments (lag = all 5 records).
+    xp: 70
+    par: 3
+    solution:
+      - kafka-consumer-groups.sh --bootstrap-server kafka1:9092 --describe --group billing
+      - kafka-consumer-groups.sh --bootstrap-server kafka1:9092 --group billing --topic payments --reset-offsets --to-earliest --dry-run
+      - kafka-consumer-groups.sh --bootstrap-server kafka1:9092 --group billing --topic payments --reset-offsets --to-earliest --execute
+    explain: |
+      Without `--execute` the reset is only a preview — always run it with `--dry-run` first. Offsets can
+      only be reset while the group has no active members, so stop the consumers before resetting.
+
+  - id: kafka-check
+    title: "Knowledge check: Kafka"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: Why are all records with key `alice` read in the order they were written?
+        options:
+          - Kafka sorts topics by key
+          - The same key always goes to the same partition, and a partition is an ordered log
+          - Consumers sort records
+          - Only one consumer reads a topic
+        answer: 1
+      - kind: single
+        prompt: "A topic has replication factor 3 and min.insync.replicas=2. Two brokers go down. What happens to producers using acks=all?"
+        options:
+          - Writes continue on the last broker
+          - Writes are rejected with NotEnoughReplicas until a second replica is back in sync
+          - Records are buffered on disk by the consumer
+          - The topic is deleted
+        answer: 1
+      - kind: single
+        prompt: "`kafka-consumer-groups.sh --describe` shows LAG 120000 and growing for the group `billing`. What does it mean?"
+        options:
+          - billing is 120000 records behind the end of the log
+          - 120000 records were lost
+          - The topic has 120000 partitions
+          - billing processed 120000 records
+        answer: 0
+      - kind: multi
+        prompt: Which help a consumer group keep up with a growing lag?
+        options:
+          - More partitions (and consumers in the group to match)
+          - Faster processing per record
+          - Fewer brokers
+          - Deleting the consumer group
+        answers: [0, 1]
+
+  - id: boss-kafka
+    title: "Boss: payments are rejected"
+    type: boss
+    prompt: |
+      🚨 The payment service logs `NotEnoughReplicasException` for every write. `kafka2` was stopped
+      for maintenance and never started again; `kafka3` was "tidied up" by a colleague and now refuses
+      to start. The payment that failed is saved in `~/failed-payments.txt`.
+
+      **Bring the whole cluster back to full health and send the failed payment (keyed, `customer:payload`)
+      to `payments`.**
+    initialState:
+      machines:
+        - { hostname: kafka1, ip: 10.0.4.11 }
+        - { hostname: kafka2, ip: 10.0.4.12 }
+        - { hostname: kafka3, ip: 10.0.4.13 }
+      kafka:
+        brokers: [kafka1, kafka2, kafka3]
+        topics:
+          - { name: payments, partitions: 3, replication: 3, config: { min.insync.replicas: "2" }, keyed: true, messages: ["c1:paid 10", "c2:paid 20", "c3:paid 7"] }
+      files:
+        /home/student/failed-payments.txt: "c4:paid 42\n"
+      setup:
+        - ssh ubuntu@kafka2 sudo systemctl stop kafka 2>/dev/null
+        - ssh ubuntu@kafka3 sudo systemctl stop kafka 2>/dev/null
+        - ssh ubuntu@kafka3 "sudo sed -i s/node.id=3/node.id=2/ /opt/kafka/config/kraft/server.properties" 2>/dev/null
+    hints: []
+    validator:
+      checks:
+        - type: kafkaHealthy
+          message: All three brokers should be up with every partition fully in sync.
+        - type: kafkaMessages
+          topic: payments
+          min: 4
+          contains: paid 42
+          message: The failed payment (c4:paid 42) should be on payments.
+    xp: 160
+    par: 9
+    solution:
+      - kafka-topics.sh --bootstrap-server kafka1:9092 --describe --topic payments
+      - ssh ubuntu@kafka2 sudo systemctl start kafka
+      - ssh ubuntu@kafka3 sudo systemctl start kafka || true
+      - ssh ubuntu@kafka3 sudo journalctl -u kafka --no-pager -n 3
+      - ssh ubuntu@kafka3 "sudo sed -i s/node.id=2/node.id=3/ /opt/kafka/config/kraft/server.properties"
+      - ssh ubuntu@kafka3 sudo systemctl start kafka
+      - kafka-topics.sh --bootstrap-server kafka1:9092 --describe --under-replicated-partitions
+      - "kafka-console-producer.sh --bootstrap-server kafka1:9092 --topic payments --property parse.key=true --property key.separator=: < ~/failed-payments.txt"
+    explain: |
+      Two problems hid behind one error: a broker that was simply stopped, and one whose node.id no
+      longer matched the identity stored in its data directory (meta.properties). Starting kafka2 alone
+      already made writes possible again (ISR 2 ≥ min.insync.replicas 2); kafka3 restored full redundancy.

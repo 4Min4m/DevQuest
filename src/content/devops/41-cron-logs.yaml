@@ -1,0 +1,276 @@
+id: cron-logs
+title: Scheduled jobs and log rotation
+branch: cron-logs
+prerequisites: [users-sudo]
+sources:
+  - 03-Linux/01-Process-Management
+  - 09-Observability/03-Logging
+theory: |
+  Servers do a lot of work nobody types: backups at night, cleanups every hour, reports every
+  morning. **cron** runs them; **logrotate** keeps their logs from filling the disk.
+
+  ```
+  # m   h   dom mon dow   command
+  30    2   *   *   *     /usr/local/bin/backup.sh >> /var/log/backup.log 2>&1
+  */15  *   *   *   *     /home/deploy/bin/cleanup.sh
+  0     9   *   *   mon-fri  /usr/local/bin/report.sh
+  ```
+
+  - `crontab -e` edits **your** table, `crontab -l` lists it, `crontab FILE` (or `… | crontab -`)
+    replaces it. `sudo crontab -u deploy -l` looks at someone else's. System tables in `/etc/crontab`
+    and `/etc/cron.d/` have an extra **user** column before the command.
+  - Fields: minute, hour, day of month, month, day of week. `*` = every, `*/15` = every 15, `1-5` a
+    range, `1,15` a list. `@daily`, `@hourly`, `@reboot` are shortcuts.
+  - Jobs run with a **tiny environment**: `PATH=/usr/bin:/bin`, `SHELL=/bin/sh`, your home as the
+    working directory. Use **full paths** — the #1 reason a job "works in my shell but not in cron".
+  - Output is mailed (or, with no mail system, thrown away). Redirect it: `>> file 2>&1`. cron logs
+    each run to syslog: `grep CRON /var/log/syslog`.
+  - **logrotate** reads configs like `/etc/logrotate.d/app`:
+
+    ```
+    /var/log/app/*.log {
+        daily
+        rotate 7          # keep 7 old logs
+        compress
+        delaycompress     # keep the newest old log uncompressed
+        missingok
+        notifempty
+        copytruncate      # for apps that keep the file open
+    }
+    ```
+
+    `logrotate -d CONF` shows what it would do, `logrotate -f CONF` rotates now. Normally a daily
+    cron job runs it.
+missions:
+  - id: nightly-backup
+    title: Back up every night
+    type: guided
+    prompt: |
+      `/usr/local/bin/backup.sh` backs up the database and prints one line.
+
+      **Schedule it in your crontab to run every day at 02:30, appending its output to
+      `~/backup.log`.** Then let the night pass (`sleep 1d`) and look at the log.
+    initialState:
+      files:
+        /usr/local/bin/backup.sh:
+          mode: "755"
+          content: |
+            #!/bin/bash
+            echo "backup done $(date +%F)"
+    hints:
+      - text: "The line is `30 2 * * * /usr/local/bin/backup.sh >> /home/student/backup.log 2>&1`."
+        cost: 5
+      - text: "`echo '30 2 * * * …' | crontab -` installs it; `crontab -l` shows it; `sleep 1d` moves the clock past 02:30."
+        cost: 5
+    validator:
+      checks:
+        - type: fileContains
+          path: /var/spool/cron/crontabs/student
+          regex: "(^|\\n)30\\s+2\\s+\\*\\s+\\*\\s+\\*\\s+/usr/local/bin/backup\\.sh"
+          message: "Your crontab should run `/usr/local/bin/backup.sh` at 30 2 * * *."
+        - type: fileContains
+          path: /home/student/backup.log
+          text: backup done
+          message: "`~/backup.log` should have a line from the job (let a night pass with `sleep 1d`)."
+    xp: 40
+    par: 4
+    solution:
+      - echo '30 2 * * * /usr/local/bin/backup.sh >> /home/student/backup.log 2>&1' | crontab -
+      - crontab -l
+      - sleep 1d
+      - cat backup.log
+    explain: |
+      `crontab -` reads the table from standard input and replaces the old one, so to add a line to an
+      existing table use `crontab -e` (or `(crontab -l; echo 'new line') | crontab -`).
+
+  - id: rotate-app-logs
+    title: Rotate the application logs
+    type: guided
+    prompt: |
+      Nobody ever rotated `/var/log/app/*.log`.
+
+      **Create `/etc/logrotate.d/app` that rotates those logs daily, keeps 7 old ones, compresses them
+      (all but the newest), skips missing and empty logs — then rotate once now.**
+    initialState:
+      files:
+        /var/log/app/api.log: "GET /health 200\nGET /cart 200\n"
+        /var/log/app/worker.log: "job 41 done\n"
+        /var/log/app/old.log: ""
+        /etc/logrotate.d: { type: dir }
+    hints:
+      - text: "Directives: `daily`, `rotate 7`, `compress`, `delaycompress`, `missingok`, `notifempty`, inside `/var/log/app/*.log { … }`."
+        cost: 5
+      - text: "Write it with `sudo tee /etc/logrotate.d/app > /dev/null <<'EOF'` … `EOF`, check with `sudo logrotate -d`, rotate with `sudo logrotate -f /etc/logrotate.d/app`."
+        cost: 10
+    validator:
+      checks:
+        - type: fileContains
+          path: /etc/logrotate.d/app
+          regex: "rotate\\s+7"
+        - type: fileContains
+          path: /etc/logrotate.d/app
+          regex: "\\n\\s*delaycompress"
+          message: "`/etc/logrotate.d/app` should compress old logs but keep the newest one plain (`compress` + `delaycompress`)."
+        - type: fileContains
+          path: /etc/logrotate.d/app
+          regex: "\\n\\s*notifempty"
+        - type: fileExists
+          path: /var/log/app/api.log.1
+          message: Rotate once now (`sudo logrotate -f /etc/logrotate.d/app`).
+        - type: fileMissing
+          path: /var/log/app/old.log.1
+          message: "Empty logs should not be rotated (`notifempty`)."
+    xp: 50
+    par: 4
+    solution:
+      - |
+        sudo tee /etc/logrotate.d/app > /dev/null <<'EOF'
+        /var/log/app/*.log {
+            daily
+            rotate 7
+            compress
+            delaycompress
+            missingok
+            notifempty
+        }
+        EOF
+      - sudo logrotate -d /etc/logrotate.d/app
+      - sudo logrotate -f /etc/logrotate.d/app
+      - ls /var/log/app
+    explain: |
+      `delaycompress` keeps `api.log.1` uncompressed for one more cycle, in case the application is
+      still writing to it or you need to grep yesterday's log quickly.
+
+  - id: cron-path
+    title: The job that never ran
+    type: free
+    prompt: |
+      A cleanup job is in your crontab, and `~/cleanup.log` should get a line every 15 minutes. It has
+      not been written once.
+
+      **Find out why from cron's log, fix it, and wait until `~/cleanup.log` has a line.**
+    initialState:
+      files:
+        /home/student/bin/cleanup.sh: |
+          #!/bin/bash
+          echo "cleaned $(date +%T)" >> /home/student/cleanup.log
+      setup:
+        - echo '*/15 * * * * cleanup.sh' | crontab -
+      setupAge: 3600
+    hints: []
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/cleanup.log
+          text: cleaned
+    xp: 80
+    par: 6
+    solution:
+      - crontab -l
+      - sudo grep CRON /var/log/syslog | tail -2
+      - chmod +x bin/cleanup.sh
+      - echo '*/15 * * * * /home/student/bin/cleanup.sh' | crontab -
+      - sleep 20m
+      - cat cleanup.log
+    explain: |
+      Two problems: cron's `PATH` does not include `~/bin`, so `cleanup.sh` was "not found", and the
+      script was not executable. Full paths in crontabs avoid the first; `chmod +x` (or
+      `bash /path/script.sh`) the second.
+
+  - id: cron-check
+    title: "Knowledge check: cron and logs"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: "When does `0 */6 * * *` run?"
+        options:
+          - Every 6 minutes
+          - At minute 0 of hours 0, 6, 12 and 18
+          - Six times an hour
+          - On the 6th of every month
+        answer: 1
+      - kind: single
+        prompt: A script works in your terminal but fails in cron with "command not found". Most likely cause?
+        options:
+          - cron runs jobs as root
+          - cron has a minimal PATH, so commands outside /usr/bin:/bin need full paths
+          - cron cannot run bash scripts
+          - The crontab is in the wrong time zone
+        answer: 1
+      - kind: text
+        prompt: Write the schedule (five fields) for "every weekday at 09:00".
+        accept: ["0 9 * * 1-5", "0 9 * * mon-fri", "/^0 9 \\* \\* (1-5|mon-fri)$/i"]
+      - kind: single
+        prompt: An application keeps its log file open and never reopens it. Which logrotate directive avoids losing new lines after rotation?
+        options:
+          - compress
+          - copytruncate
+          - missingok
+          - rotate 0
+        answer: 1
+        explain: copytruncate copies the log and empties it in place, so the open file handle stays valid (signalling the app to reopen is better when it supports it).
+      - kind: multi
+        prompt: Where can system-wide cron jobs with a user column live?
+        options:
+          - /etc/crontab
+          - /etc/cron.d/backup
+          - /var/spool/cron/crontabs/student
+          - ~/.crontab
+        answers: [0, 1]
+        explain: Users' own tables (from `crontab -e`) live in the spool and have no user column.
+
+  - id: boss-missing-report
+    title: "Boss: the report that stopped arriving"
+    type: boss
+    prompt: |
+      📭 The daily report in `/var/reports/daily.txt` has not been updated for days. It comes from a job
+      in the **deploy** user's crontab at 03:00.
+
+      **Make the job work as `deploy` (don't run it as root, and don't make `/var/reports` writable
+      for everyone), then let a night pass and check that a fresh report is there.**
+    initialState:
+      files:
+        /usr/local/bin/report.sh:
+          mode: "755"
+          content: |
+            #!/bin/bash
+            echo "daily report $(date +%F): $(wc -l < /etc/passwd) accounts"
+        /var/reports: { type: dir, owner: root, mode: "755" }
+      setup:
+        - sudo useradd -m -s /bin/bash deploy
+        - echo '0 3 * * * report.sh > /var/reports/daily.txt' | sudo crontab -u deploy -
+      setupAge: 172800
+    hints: []
+    validator:
+      checks:
+        - type: fileContains
+          path: /var/reports/daily.txt
+          regex: "daily report \\d{4}-\\d{2}-\\d{2}"
+          message: "`/var/reports/daily.txt` should hold a fresh report (let a night pass with `sleep 1d`)."
+        - type: fileOwner
+          path: /var/reports/daily.txt
+          owner: deploy
+          message: "The report should be written by deploy's job, not by root."
+      guards:
+        - type: not
+          check: { type: fileMode, path: /var/reports, mode: "777" }
+          message: "Don't make `/var/reports` writable for everyone — give it to the user that writes there."
+        - type: not
+          check: { type: fileMode, path: /var/reports, mode: "1777" }
+          message: "Don't make `/var/reports` writable for everyone — give it to the user that writes there."
+    xp: 150
+    par: 8
+    solution:
+      - sudo crontab -u deploy -l
+      - sudo grep CRON /var/log/syslog | tail -3
+      - ls -ld /var/reports
+      - sudo chown deploy:deploy /var/reports
+      - echo '0 3 * * * /usr/local/bin/report.sh > /var/reports/daily.txt' | sudo crontab -u deploy -
+      - sleep 1d
+      - cat /var/reports/daily.txt
+    explain: |
+      cron logged `(deploy) CMD (report.sh …)` every night, but the job failed twice over: `report.sh`
+      is not on cron's `PATH`, and `deploy` could not write to `/var/reports`. Giving the directory to
+      the account that writes there keeps everyone else out.

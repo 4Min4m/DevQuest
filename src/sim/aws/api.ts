@@ -2,7 +2,7 @@
 import type { SimState } from '../state';
 import { Vfs } from '../vfs/vfs';
 import { createMachine, machineShell } from '../machines';
-import type { AwsState, Bucket, Instance, SgRule, Tags } from './types';
+import type { Address, AwsState, Bucket, Instance, SgRule, Tags } from './types';
 
 export const ACCOUNT = '123456789012';
 export const WORKSTATION_PUBLIC_IP = '203.0.113.10';
@@ -13,13 +13,10 @@ export const AMIS: Record<string, { name: string; description: string; user: str
   'ami-0e86e20dae9224db8': { name: 'ubuntu/images/hvm-ssd/ubuntu-jammy-22.04-amd64-server-20240411', description: 'Canonical, Ubuntu, 22.04 LTS, amd64 jammy image', user: 'ubuntu', created: '2024-04-11T08:12:30.000Z' },
 };
 
-export const INSTANCE_TYPES: Record<string, { vcpu: number; memMb: number; hourly: number }> = {
-  't2.micro': { vcpu: 1, memMb: 1024, hourly: 0.0116 },
-  't3.micro': { vcpu: 2, memMb: 1024, hourly: 0.0104 },
-  't3.small': { vcpu: 2, memMb: 2048, hourly: 0.0208 },
-  't3.medium': { vcpu: 2, memMb: 4096, hourly: 0.0416 },
-  'm5.large': { vcpu: 2, memMb: 8192, hourly: 0.096 },
-};
+export { INSTANCE_TYPES } from './prices';
+import { closeAddress, closeInstance, closeVolume } from './costs';
+import { applySnapshot, imageInfo } from './images';
+import { INSTANCE_TYPES } from './prices';
 
 export const REGIONS = ['us-east-1', 'us-east-2', 'us-west-2', 'eu-west-1', 'eu-central-1', 'ap-southeast-1'];
 
@@ -500,8 +497,8 @@ function setDns(state: SimState, ip: string | undefined, add: boolean) {
 export function runInstances(c: Caller, o: RunOptions): Instance[] {
   const op = 'RunInstances';
   authorize(c, 'ec2:RunInstances', op);
-  const ami = AMIS[o.ami];
-  if (!ami) throw new AwsError('InvalidAMIID.NotFound', `The image id '[${o.ami}]' does not exist`, op);
+  const ami = imageInfo(c.aws, o.ami, AMIS);
+  if (!ami || (ami.custom && ami.custom.region !== c.region)) throw new AwsError('InvalidAMIID.NotFound', `The image id '[${o.ami}]' does not exist`, op);
   if (!INSTANCE_TYPES[o.type]) throw new AwsError('InvalidParameterValue', `Invalid value '${o.type}' for InstanceType.`, op);
   if (o.keyName && !c.aws.keyPairs.some((k) => k.name === o.keyName && k.region === c.region)) throw new AwsError('InvalidKeyPair.NotFound', `The key pair '${o.keyName}' does not exist`, op);
   const subnet = o.subnetId ? subnetOf(c, o.subnetId, op) : c.aws.subnets.find((s) => s.region === c.region && c.aws.vpcs.some((v) => v.id === s.vpcId && v.isDefault));
@@ -527,8 +524,9 @@ export function runInstances(c: Caller, o: RunOptions): Instance[] {
     const key = o.keyName ? c.aws.keyPairs.find((k) => k.name === o.keyName && k.region === c.region)! : undefined;
     const m = createMachine({ hostname: host, ip: privateIp, publicIp: pub, user: ami.user, keyFile: key ? key.id : '__no_key__', ec2: id }, c.state.clock);
     m.perf = { ...m.perf!, cpus: INSTANCE_TYPES[o.type].vcpu, memTotalKb: INSTANCE_TYPES[o.type].memMb * 1024 };
+    if (ami.custom) applySnapshot(m, ami.custom.snapshot);
     (c.state.machines ??= {})[id] = m;
-    const inst: Instance = { id, ami: o.ami, type: o.type, state: 'pending', launched: c.state.clock, subnetId: subnet.id, vpcId: subnet.vpcId, privateIp, publicIp: pub, keyName: o.keyName, sgIds: sgs, tags: { ...(o.tags ?? {}) }, region: c.region, az: subnet.az, machine: id, rootVolume: volId, userData: o.userData, since: c.state.clock };
+    const inst: Instance = { id, ami: o.ami, type: o.type, state: 'pending', launched: c.state.clock, subnetId: subnet.id, vpcId: subnet.vpcId, privateIp, publicIp: pub, keyName: o.keyName, sgIds: sgs, tags: { ...(o.tags ?? {}) }, region: c.region, az: subnet.az, machine: id, rootVolume: volId, userData: o.userData, since: c.state.clock, autoPublicIp: !!pub };
     c.aws.instances.push(inst);
     setDns(c.state, pub, true);
     if (o.userData) runUserData(m, o.userData);
@@ -585,6 +583,7 @@ export function setInstanceState(c: Caller, ids: string[], action: 'start' | 'st
     const m = c.state.machines?.[i.machine];
     if (action === 'terminate') {
       if (i.state !== 'terminated') {
+        closeInstance(c.aws, i, c.state.clock);
         i.state = 'shutting-down';
         if (m?.machine) m.machine.up = false;
         for (const v of c.aws.volumes.filter((x) => x.attachedTo === i.id)) {
@@ -598,6 +597,7 @@ export function setInstanceState(c: Caller, ids: string[], action: 'start' | 'st
     } else if (action === 'stop') {
       if (i.state === 'terminated') throw new AwsError('IncorrectInstanceState', `This instance '${id}' is not in a state from which it can be stopped.`, opName);
       if (i.state === 'running' || i.state === 'pending') {
+        closeInstance(c.aws, i, c.state.clock);
         i.state = 'stopping';
         if (m?.machine) {
           m.machine.up = false;
@@ -615,7 +615,7 @@ export function setInstanceState(c: Caller, ids: string[], action: 'start' | 'st
         i.state = 'pending';
         i.launched = c.state.clock;
         const subnet = c.aws.subnets.find((s) => s.id === i.subnetId);
-        if (!i.publicIp && subnet?.mapPublicIp) {
+        if (!i.publicIp && i.autoPublicIp !== false && subnet?.mapPublicIp) {
           i.publicIp = publicIp(c.aws);
           setDns(c.state, i.publicIp, true);
         }
@@ -661,12 +661,13 @@ export function deleteVolume(c: Caller, id: string) {
   const v = c.aws.volumes.find((x) => x.id === id && x.region === c.region);
   if (!v) throw new AwsError('InvalidVolume.NotFound', `The volume '${id}' does not exist.`, op);
   if (v.state === 'in-use') throw new AwsError('VolumeInUse', `Volume ${id} is currently attached to ${v.attachedTo}`, op);
+  closeVolume(c.aws, v, c.state.clock);
   c.aws.volumes = c.aws.volumes.filter((x) => x !== v);
 }
 
 export function allocateAddress(c: Caller, tags: Tags = {}) {
   authorize(c, 'ec2:AllocateAddress', 'AllocateAddress');
-  const a = { allocationId: newId(c.aws, 'eipalloc'), publicIp: publicIp(c.aws), tags, region: c.region } as { allocationId: string; publicIp: string; instanceId?: string; associationId?: string; tags: Tags; region: string };
+  const a: Address = { allocationId: newId(c.aws, 'eipalloc'), publicIp: publicIp(c.aws), tags, region: c.region, allocated: c.state.clock };
   c.aws.addresses.push(a);
   return a;
 }
@@ -693,6 +694,7 @@ export function releaseAddress(c: Caller, allocationId: string) {
   const a = c.aws.addresses.find((x) => x.allocationId === allocationId);
   if (!a) throw new AwsError('InvalidAllocationID.NotFound', `The allocation ID '${allocationId}' does not exist`, op);
   if (a.instanceId) throw new AwsError('InvalidIPAddress.InUse', `Address ${a.publicIp} is in use.`, op);
+  closeAddress(c.aws, a, c.state.clock);
   c.aws.addresses = c.aws.addresses.filter((x) => x !== a);
 }
 

@@ -54,7 +54,12 @@ export function segmentToRegExp(seg: MaskedString): RegExp {
       re += escapeRe(c);
     }
   }
-  return new RegExp('^' + re + '$');
+  return new RegExp('^' + re + '$', 's');
+}
+
+/** A whole-string matcher for a shell pattern in which every character is active (`case`, `${x%.*}`). */
+export function patternToRegExp(pattern: string): RegExp {
+  return segmentToRegExp({ text: pattern, active: Array.from(pattern, () => true) });
 }
 
 function splitMasked(s: MaskedString): MaskedString[] {

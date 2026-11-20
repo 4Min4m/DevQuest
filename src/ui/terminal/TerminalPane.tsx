@@ -2,10 +2,14 @@ import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef, useState } from 'react';
+import { loadPacks, packsInText } from '../../game/packs';
+import { allCommands, isPackLoaded } from '../../sim/registry';
 import type { Shell } from '../../sim/shell/shell';
 import type { EditRequest, RunResult } from '../../sim/shell/types';
+import { ViewsPanel } from '../views/ViewsPanel';
 import { Editor } from './Editor';
 import { promptParts } from '../../sim/prompt';
+import { EXTRA_KEYS, withCtrl } from './extraKeys';
 import { LineEditor } from './lineEditor';
 
 const GREEN = '\x1b[1;32m';
@@ -48,6 +52,13 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
   editing.current = edit !== null;
   /** Live terminal + line editor, for printing after the editor closes. */
   const live = useRef<{ term: Terminal; editor: LineEditor } | null>(null);
+  /** Feeds input to the terminal, from the keyboard or the extra-key bar. */
+  const input = useRef<(data: string) => void>(() => {});
+  /** Ctrl on the extra-key bar is armed for the next key. */
+  const [ctrl, setCtrl] = useState(false);
+  /** Counts executed commands and saved files: the views above the terminal follow it. */
+  const [tick, setTick] = useState(0);
+  const ctrlArmed = useRef(false);
 
   useEffect(() => {
     if (!host.current) return;
@@ -61,40 +72,79 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(host.current);
-    fit.fit();
+    // A hidden terminal (another tab is showing on a small screen) has no size to fit to yet.
+    const refit = () => {
+      if (host.current && host.current.clientWidth > 0 && host.current.clientHeight > 0) fit.fit();
+    };
+    refit();
 
     const editor = new LineEditor({
       prompt: () => promptFor(shell),
       complete: (line, cursor) => shell.complete(line, cursor),
+      needsMore: (text) => shell.needsMore(text),
       cols: () => term.cols,
     });
     if (banner) term.write(toTerminal(banner));
     term.write(editor.render(true));
     live.current = { term, editor };
 
-    const sub = term.onData((data) => {
-      if (editing.current) return;
-      for (const ev of editor.feed(data)) {
-        if (ev.type === 'write') term.write(ev.data);
-        else if (ev.type === 'clear') term.clear();
-        else {
-          const run = callbacks.current.execute ?? ((l: string) => shell.run(l));
-          const result = run(ev.line);
-          if (result.clear) term.clear();
-          for (const chunk of result.output) {
-            const text = toTerminal(chunk.text);
-            term.write(chunk.stream === 'stderr' && !chunk.note ? RED + text + RESET : text);
-          }
-          const extra = callbacks.current.onCommand?.(ev.line, result);
-          if (extra) term.write(toTerminal(extra));
-          if (result.edit) setEdit(result.edit);
-          term.write(editor.render(true));
-        }
+    const execute = (line: string) => {
+      const run = callbacks.current.execute ?? ((l: string) => shell.run(l));
+      const result = run(line);
+      if (result.clear) term.clear();
+      for (const chunk of result.output) {
+        const text = toTerminal(chunk.text);
+        term.write(chunk.stream === 'stderr' && !chunk.note ? RED + text + RESET : text);
       }
-    });
+      const extra = callbacks.current.onCommand?.(line, result);
+      if (extra) term.write(toTerminal(extra));
+      if (result.edit) setEdit(result.edit);
+      setTick((t) => t + 1);
+      term.write(editor.render(true));
+    };
+
+    /** While a simulator pack is loading, typed lines wait here so they still run in order. */
+    let waiting: Promise<void> | null = null;
+    const submit = (line: string) => {
+      // A command of a pack this lesson didn't need (say `kubectl` in a Linux lesson) loads it first.
+      const missing = packsInText(line).filter((id) => !isPackLoaded(id));
+      if (!missing.length && !waiting) return execute(line);
+      const before = waiting ?? Promise.resolve();
+      if (missing.length) term.write(`\x1b[2mLoading the ${missing.join(', ')} tools…\x1b[0m\r\n`);
+      const mine: Promise<void> = before
+        .then(() => loadPacks(missing))
+        .then(
+          () => shell.addMissing(allCommands()),
+          () => term.write(`${RED}devquest: could not load the ${missing.join(', ')} tools (are you offline?)${RESET}\r\n`),
+        )
+        .then(() => {
+          execute(line);
+          if (waiting === mine) waiting = null;
+        });
+      waiting = mine;
+    };
+
+    input.current = (typed) => {
+      if (editing.current) return;
+      let data = typed;
+      if (ctrlArmed.current) {
+        data = withCtrl(typed);
+        ctrlArmed.current = false;
+        setCtrl(false);
+      }
+      for (const ev of editor.feed(data)) {
+        if (ev.type === 'write') {
+          // Keystrokes typed while a pack loads are still edited; their echo follows the pending output.
+          if (waiting) void waiting.then(() => term.write(ev.data));
+          else term.write(ev.data);
+        } else if (ev.type === 'clear') term.clear();
+        else submit(ev.line);
+      }
+    };
+    const sub = term.onData((data) => input.current(data));
 
     // Refit whenever the panel changes size (window resize or layout changes).
-    const ro = new ResizeObserver(() => fit.fit());
+    const ro = new ResizeObserver(refit);
     ro.observe(host.current);
     term.focus();
     return () => {
@@ -107,12 +157,37 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
 
   return (
     <div className="terminal-wrap">
+      <ViewsPanel state={shell.state} tick={tick} />
       <div ref={host} className="terminal-host" />
+      {!edit && (
+        <div className="extra-keys" role="toolbar" aria-label="Extra keys">
+          {EXTRA_KEYS.map((k) => (
+            <button
+              key={k.label}
+              title={k.title}
+              aria-pressed={k.ctrl ? ctrl : undefined}
+              className={k.ctrl && ctrl ? 'armed' : ''}
+              // Keep the focus (and the on-screen keyboard) on the terminal.
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => {
+                if (k.ctrl) {
+                  ctrlArmed.current = !ctrlArmed.current;
+                  setCtrl(ctrlArmed.current);
+                } else if (k.send) input.current(k.send);
+                live.current?.term.focus();
+              }}
+            >
+              {k.label}
+            </button>
+          ))}
+        </div>
+      )}
       {edit && (
         <Editor
           request={edit}
           onSaved={() => {
             const extra = callbacks.current.onFileSaved?.();
+            setTick((t) => t + 1);
             const l = live.current;
             if (extra && l) l.term.write('\r\x1b[J' + toTerminal(extra) + l.editor.render(true));
           }}

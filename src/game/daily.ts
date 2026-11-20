@@ -4,12 +4,12 @@
  */
 import { dayKey, isMissionDone, isMissionUnlocked, ProgressState } from './progress';
 import { reviewsDue } from './review';
-import type { Lesson } from './types';
+import type { LessonMeta } from './types';
 
 export const DAILY_BONUS = 25;
 
 /** Choose today's mission: the most overdue review, else the next new mission, else any finished one. */
-export function chooseDaily(p: ProgressState, lessons: Lesson[], now: Date): DailyPick | null {
+export function chooseDaily(p: ProgressState, lessons: LessonMeta[], now: Date): DailyPick | null {
   const day = dayKey(now);
   const due = reviewsDue(p, now);
   if (due.length) return { day, missionId: due[0].missionId, kind: 'review' };
@@ -33,7 +33,7 @@ function hashDay(day: string): number {
 }
 
 /** Make sure today has a pick (keeps an existing pick for the same day). */
-export function ensureDaily(p: ProgressState, lessons: Lesson[], now: Date): ProgressState {
+export function ensureDaily(p: ProgressState, lessons: LessonMeta[], now: Date): ProgressState {
   if (p.daily.pick?.day === dayKey(now)) return p;
   return { ...p, daily: { ...p.daily, pick: chooseDaily(p, lessons, now) } };
 }

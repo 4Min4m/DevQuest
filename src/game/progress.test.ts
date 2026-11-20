@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as P from './progress';
+import { findRoadmap } from './roadmaps';
 import { MissionSession } from './session';
 import type { SessionStats } from './session';
 import { createProgressStore, STORAGE_KEY } from './store';
@@ -154,8 +155,8 @@ describe('unlocking and skill tree', () => {
     let p = P.initialProgress();
     let tree = P.skillTree(p, all);
     const status = (id: string) => tree.find((b) => b.id === id)!.status;
-    expect(tree.map((b) => b.id)).toEqual(P.BRANCHES.map((b) => b.id));
-    expect(tree.every((b) => P.TRACKS.some((t) => t.id === b.track))).toBe(true);
+    expect(tree.map((b) => b.id)).toEqual(findRoadmap('devops').branches.map((b) => b.id));
+    expect(tree.every((b) => findRoadmap('devops').tracks.some((t) => t.id === b.track))).toBe(true);
     expect([status('linux-basics'), status('files-permissions'), status('processes')]).toEqual(['available', 'locked', 'coming-soon']);
     p = done(p, 'm1');
     tree = P.skillTree(p, all);

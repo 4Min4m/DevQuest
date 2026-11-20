@@ -1,5 +1,9 @@
 import type {
   Assignment,
+  CaseClause,
+  Command,
+  CompoundCommand,
+  CondExpr,
   ListItem,
   ListOp,
   Pipeline,
@@ -10,169 +14,24 @@ import type {
   Word,
   WordPart,
 } from './ast';
+import { IncompleteError, lexArith, nearToken, ParseError, Token, tokenize } from './lexer';
 
-/** Raised for syntax errors. `message` is already formatted the way bash prints it. */
-export class ParseError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ParseError';
-  }
-}
+export { IncompleteError, ParseError } from './lexer';
 
-type Token =
-  | { kind: 'word'; word: Word }
-  | { kind: 'op'; op: string; fd?: number };
+const REDIRECT_OPS = new Set(['>', '>>', '<', '>&', '&>', '&>>', '<<<']);
 
-const REDIRECT_OPS = new Set(['>', '>>', '<', '>&', '&>', '&>>']);
-
-function unsupported(feature: string): ParseError {
-  return new ParseError(`devquest: ${feature} is not supported in this simulator`);
-}
-
-function nearToken(tok: string): ParseError {
-  return new ParseError(`bash: syntax error near unexpected token \`${tok}'`);
-}
-
-// ---------------------------------------------------------------- lexer
-
-export function tokenize(input: string): Token[] {
-  const tokens: Token[] = [];
-  let parts: WordPart[] | null = null;
-  let i = 0;
-
-  const push = (text: string, quote: WordPart['quote']) => {
-    if (!parts) parts = [];
-    const last = parts[parts.length - 1];
-    if (last && last.quote === quote) last.text += text;
-    else parts.push({ text, quote });
-  };
-  const endWord = () => {
-    if (parts) tokens.push({ kind: 'word', word: { parts } });
-    parts = null;
-  };
-  const op = (o: string, fd?: number) => {
-    endWord();
-    tokens.push(fd === undefined ? { kind: 'op', op: o } : { kind: 'op', op: o, fd });
-  };
-  /** If the word so far is a bare number (e.g. the `2` in `2>`), consume it as an fd. */
-  const takeFd = (): number | undefined => {
-    const p = parts as WordPart[] | null;
-    if (p && p.length === 1 && p[0].quote === 'none' && /^\d+$/.test(p[0].text)) {
-      parts = null;
-      return Number(p[0].text);
-    }
-    return undefined;
-  };
-
-  while (i < input.length) {
-    const c = input[i];
-    const next = input[i + 1];
-
-    if (c === ' ' || c === '\t') {
-      endWord();
-      i++;
-    } else if (c === '\n') {
-      op(';');
-      i++;
-    } else if (c === '#' && !parts) {
-      while (i < input.length && input[i] !== '\n') i++;
-    } else if (c === "'") {
-      const end = input.indexOf("'", i + 1);
-      if (end < 0) throw new ParseError("bash: unexpected EOF while looking for matching `''");
-      push(input.slice(i + 1, end), 'literal');
-      i = end + 1;
-    } else if (c === '"') {
-      i++;
-      if (!parts) parts = [];
-      // An empty "" must still produce an (empty) argument.
-      push('', 'double');
-      let closed = false;
-      while (i < input.length) {
-        const d = input[i];
-        if (d === '"') {
-          closed = true;
-          i++;
-          break;
-        }
-        if (d === '\\' && i + 1 < input.length && '$`"\\\n'.includes(input[i + 1])) {
-          if (input[i + 1] !== '\n') push(input[i + 1], 'literal');
-          i += 2;
-          continue;
-        }
-        if (d === '`' || (d === '$' && input[i + 1] === '(')) throw unsupported('command substitution');
-        push(d, 'double');
-        i++;
-      }
-      if (!closed) throw new ParseError('bash: unexpected EOF while looking for matching `"\'');
-    } else if (c === '\\') {
-      if (next !== undefined && next !== '\n') push(next, 'literal');
-      i += 2;
-    } else if (c === '`' || (c === '$' && next === '(')) {
-      throw unsupported('command substitution');
-    } else if (c === '|') {
-      if (next === '|') {
-        op('||');
-        i += 2;
-      } else if (next === '&') {
-        throw unsupported("'|&'");
-      } else {
-        op('|');
-        i++;
-      }
-    } else if (c === '&') {
-      if (next === '&') {
-        op('&&');
-        i += 2;
-      } else if (next === '>') {
-        if (input[i + 2] === '>') {
-          op('&>>');
-          i += 3;
-        } else {
-          op('&>');
-          i += 2;
-        }
-      } else {
-        throw unsupported("background jobs ('&')");
-      }
-    } else if (c === ';') {
-      op(';');
-      i++;
-    } else if (c === '>') {
-      const fd = takeFd();
-      if (next === '>') {
-        op('>>', fd ?? 1);
-        i += 2;
-      } else if (next === '&') {
-        op('>&', fd ?? 1);
-        i += 2;
-      } else {
-        op('>', fd ?? 1);
-        i += next === '|' ? 2 : 1;
-      }
-    } else if (c === '<') {
-      const fd = takeFd();
-      if (next === '<') throw unsupported("here-documents ('<<')");
-      op('<', fd ?? 0);
-      i++;
-    } else if (c === '(' || c === ')') {
-      op(c);
-      i++;
-    } else {
-      push(c, 'none');
-      i++;
-    }
-  }
-  endWord();
-  return tokens;
-}
-
-// ---------------------------------------------------------------- parser
+/** Words that are keywords where a command may start. */
+const RESERVED = new Set(['if', 'then', 'elif', 'else', 'fi', 'for', 'while', 'until', 'do', 'done', 'case', 'esac', 'function', '{', '}', '[[', '!', 'in']);
 
 const ASSIGN_RE = /^([A-Za-z_][A-Za-z0-9_]*)=/;
+const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+const COND_UNARY = /^-[a-zA-Z]$/;
+const COND_BINARY = new Set(['=', '==', '!=', '=~', '<', '>', '-eq', '-ne', '-lt', '-le', '-gt', '-ge', '-nt', '-ot']);
 
 function asAssignment(word: Word): Assignment | null {
   const first = word.parts[0];
-  if (!first || first.quote !== 'none') return null;
+  if (!first || first.quote !== 'none' || first.sub || first.arith) return null;
   const m = ASSIGN_RE.exec(first.text);
   if (!m) return null;
   const rest = first.text.slice(m[0].length);
@@ -180,13 +39,74 @@ function asAssignment(word: Word): Assignment | null {
   return { name: m[1], value: { parts } };
 }
 
-export function parse(input: string): Script {
-  const tokens = tokenize(input);
-  let pos = 0;
-  const peek = () => tokens[pos];
+/** The text of an unquoted, expansion-free word (the only kind that can be a keyword), else null. */
+function plain(tok: Token | undefined): string | null {
+  if (tok?.kind !== 'word') return null;
+  const p = tok.word.parts;
+  return p.length === 1 && p[0].quote === 'none' && !p[0].sub && !p[0].arith ? p[0].text : null;
+}
 
-  const parseCommand = (): SimpleCommand => {
-    const cmd: SimpleCommand = { assignments: [], words: [], redirects: [] };
+const eof = () => new IncompleteError('bash: syntax error: unexpected end of file');
+
+/**
+ * True when `input` stops in the middle of a construct (open quote or `$(`, a here-document
+ * without its end marker, an unfinished `if`/loop/function, a trailing `|`, `&&`, `||` or
+ * backslash): the terminal then shows the `> ` prompt and reads another line.
+ */
+export function needsMoreInput(input: string): boolean {
+  try {
+    if (tokenize(input, parse).incomplete) return true;
+    parse(input);
+    return false;
+  } catch (e) {
+    return e instanceof IncompleteError;
+  }
+}
+
+export function parse(input: string): Script {
+  const { tokens, warnings } = tokenize(input, parse);
+  let pos = 0;
+  const peek = (): Token | undefined => tokens[pos];
+  const isOp = (o: string, at = pos) => {
+    const t = tokens[at];
+    return t?.kind === 'op' && t.op === o;
+  };
+  const skipNewlines = () => {
+    while (isOp('\n')) pos++;
+  };
+  const describe = (tok: Token | undefined): string =>
+    !tok ? 'newline' : tok.kind === 'op' ? tok.op : tok.kind === 'arith' ? '((' : tok.word.parts.map((p) => p.text).join('');
+  const unexpected = (): never => {
+    if (pos >= tokens.length) throw eof();
+    throw nearToken(describe(peek()));
+  };
+  /** Consume the keyword `word` (after optional newlines) or fail. */
+  const expect = (word: string) => {
+    skipNewlines();
+    if (plain(peek()) !== word) unexpected();
+    pos++;
+  };
+
+  const redirect = (into: Redirect[]): boolean => {
+    const tok = peek();
+    if (tok?.kind !== 'op') return false;
+    if (tok.op === '<<') {
+      into.push({ fd: tok.fd ?? 0, op: '<<', target: tok.body ?? { parts: [] } });
+      pos++;
+      return true;
+    }
+    if (!REDIRECT_OPS.has(tok.op)) return false;
+    pos++;
+    const target = tokens[pos];
+    if (!target) throw nearToken('newline');
+    if (target.kind !== 'word') throw nearToken(describe(target));
+    into.push({ fd: tok.fd ?? 1, op: tok.op as RedirectOp, target: target.word });
+    pos++;
+    return true;
+  };
+
+  const parseSimple = (): SimpleCommand => {
+    const cmd: SimpleCommand = { kind: 'simple', assignments: [], words: [], redirects: [] };
     while (pos < tokens.length) {
       const tok = tokens[pos];
       if (tok.kind === 'word') {
@@ -194,50 +114,279 @@ export function parse(input: string): Script {
         if (asg) cmd.assignments.push(asg);
         else cmd.words.push(tok.word);
         pos++;
-      } else if (REDIRECT_OPS.has(tok.op)) {
-        pos++;
-        const target = tokens[pos];
-        if (!target) throw nearToken('newline');
-        if (target.kind !== 'word') throw nearToken(target.op);
-        cmd.redirects.push({ fd: tok.fd ?? 1, op: tok.op as RedirectOp, target: target.word } as Redirect);
-        pos++;
-      } else {
-        break;
-      }
+      } else if (!redirect(cmd.redirects)) break;
     }
-    if (!cmd.words.length && !cmd.assignments.length && !cmd.redirects.length) {
-      const tok = peek();
-      throw nearToken(tok ? (tok.kind === 'op' ? tok.op : 'newline') : 'newline');
-    }
+    if (!cmd.words.length && !cmd.assignments.length && !cmd.redirects.length) unexpected();
     return cmd;
   };
 
-  const parsePipeline = (): Pipeline => {
-    const commands = [parseCommand()];
-    while (peek()?.kind === 'op' && (peek() as { op: string }).op === '|') {
-      pos++;
-      if (pos >= tokens.length) throw new ParseError('bash: syntax error: unexpected end of file');
-      commands.push(parseCommand());
-    }
-    return { commands };
+  /** A list that must contain at least one command (the body of `then`, `do`, `{ }`...). */
+  const body = (stops: string[]): Script => {
+    const list = parseList(stops);
+    if (!list.items.length) unexpected();
+    return list;
   };
 
-  const items: ListItem[] = [];
-  let op: ListOp | null = null;
-  while (pos < tokens.length) {
-    // Allow empty statements like a leading or doubled `;` only at the very end.
-    items.push({ op, pipeline: parsePipeline() });
+  const parseIf = (): CompoundCommand => {
+    const clauses: { cond: Script; body: Script }[] = [];
+    let otherwise: Script | undefined;
+    for (;;) {
+      const cond = body(['then']);
+      expect('then');
+      clauses.push({ cond, body: body(['elif', 'else', 'fi']) });
+      skipNewlines();
+      const word = plain(peek());
+      if (word === 'elif') pos++;
+      else if (word === 'else') {
+        pos++;
+        otherwise = body(['fi']);
+        expect('fi');
+        break;
+      } else {
+        expect('fi');
+        break;
+      }
+    }
+    return otherwise ? { kind: 'if', clauses, else: otherwise, redirects: [] } : { kind: 'if', clauses, redirects: [] };
+  };
+
+  const doBody = (): Script => {
+    expect('do');
+    const list = body(['done']);
+    expect('done');
+    return list;
+  };
+
+  const parseFor = (): CompoundCommand => {
     const tok = peek();
-    if (!tok) break;
-    if (tok.kind !== 'op' || !(tok.op === ';' || tok.op === '&&' || tok.op === '||')) {
-      throw nearToken(tok.kind === 'op' ? tok.op : 'newline');
+    if (tok?.kind === 'arith') {
+      pos++;
+      const [init = '', cond = '', step = ''] = tok.src.split(';');
+      if (isOp(';')) pos++;
+      const arith = (s: string): WordPart[] => lexArith(s, parse);
+      return { kind: 'cfor', init: arith(init), cond: arith(cond), step: arith(step), body: doBody(), redirects: [] };
     }
+    const name = plain(tok);
+    if (name === null) unexpected();
+    if (!NAME_RE.test(name!)) throw new ParseError(`bash: \`${name}': not a valid identifier`);
     pos++;
-    op = tok.op as ListOp;
-    if (pos >= tokens.length) {
-      if (op === ';') break;
-      throw new ParseError('bash: syntax error: unexpected end of file');
+    let words: Word[] | null = null;
+    skipNewlines();
+    if (plain(peek()) === 'in') {
+      pos++;
+      words = [];
+      while (peek()?.kind === 'word') words.push((tokens[pos++] as { word: Word }).word);
     }
+    if (isOp(';')) pos++;
+    return { kind: 'for', name: name!, words, body: doBody(), redirects: [] };
+  };
+
+  const parseCase = (): CompoundCommand => {
+    const tok = peek();
+    if (tok?.kind !== 'word') unexpected();
+    const word = (tok as { word: Word }).word;
+    pos++;
+    expect('in');
+    const clauses: CaseClause[] = [];
+    for (;;) {
+      skipNewlines();
+      if (pos >= tokens.length) throw eof();
+      if (plain(peek()) === 'esac') {
+        pos++;
+        break;
+      }
+      if (isOp('(')) pos++;
+      const patterns: Word[] = [];
+      for (;;) {
+        const p = peek();
+        if (p?.kind !== 'word') unexpected();
+        patterns.push((p as { word: Word }).word);
+        pos++;
+        if (isOp('|')) pos++;
+        else break;
+      }
+      if (!isOp(')')) unexpected();
+      pos++;
+      const list = parseList(['esac']);
+      clauses.push({ patterns, body: list });
+      if (isOp(';;')) pos++;
+    }
+    return { kind: 'case', word, clauses, redirects: [] };
+  };
+
+  /** `[[ expression ]]`; the opening `[[` is already consumed. */
+  const parseCond = (): CompoundCommand => {
+    const word = (): Word => {
+      const tok = peek();
+      if (tok?.kind !== 'word' || plain(tok) === ']]') return unexpected();
+      pos++;
+      return tok.word;
+    };
+    const primary = (): CondExpr => {
+      if (pos >= tokens.length) throw eof();
+      if (isOp('(')) {
+        pos++;
+        const e = or();
+        if (!isOp(')')) unexpected();
+        pos++;
+        return e;
+      }
+      const text = plain(peek());
+      if (text === '!') {
+        pos++;
+        return { op: 'not', a: primary() };
+      }
+      if (text !== null && COND_UNARY.test(text) && tokens[pos + 1]?.kind === 'word' && plain(tokens[pos + 1]) !== ']]') {
+        pos++;
+        return { op: 'unary', test: text, word: word() };
+      }
+      const left = word();
+      const test = plain(peek());
+      if (test !== null && COND_BINARY.has(test)) {
+        pos++;
+        return { op: 'binary', test, left, right: word() };
+      }
+      return { op: 'word', word: left };
+    };
+    const and = (): CondExpr => {
+      let e = primary();
+      while (isOp('&&')) {
+        pos++;
+        e = { op: 'and', a: e, b: primary() };
+      }
+      return e;
+    };
+    const or = (): CondExpr => {
+      let e = and();
+      while (isOp('||')) {
+        pos++;
+        e = { op: 'or', a: e, b: and() };
+      }
+      return e;
+    };
+    const expr = or();
+    if (pos >= tokens.length) throw eof();
+    if (plain(peek()) !== ']]') unexpected();
+    pos++;
+    return { kind: 'cond', expr, redirects: [] };
+  };
+
+  const parseFunction = (name: string): CompoundCommand => {
+    skipNewlines();
+    if (pos >= tokens.length) throw eof();
+    const fn = parseCommand();
+    if (fn.kind === 'simple') throw nearToken(describe(tokens[pos - 1]));
+    return { kind: 'function', name, body: fn, redirects: [] };
+  };
+
+  const parseCompound = (): CompoundCommand | null => {
+    const tok = peek();
+    if (!tok) return null;
+    if (tok.kind === 'arith') {
+      pos++;
+      return { kind: 'arith', expr: lexArith(tok.src, parse), redirects: [] };
+    }
+    if (tok.kind === 'op') {
+      if (tok.op !== '(') return null;
+      pos++;
+      const list = body([]);
+      if (!isOp(')')) unexpected();
+      pos++;
+      return { kind: 'group', subshell: true, body: list, redirects: [] };
+    }
+    const word = plain(tok);
+    if (word === null) return null;
+    if (isOp('(', pos + 1) && isOp(')', pos + 2) && !RESERVED.has(word)) {
+      pos += 3;
+      return parseFunction(word);
+    }
+    if (!RESERVED.has(word)) return null;
+    pos++;
+    switch (word) {
+      case 'if':
+        return parseIf();
+      case 'for':
+        return parseFor();
+      case 'while':
+      case 'until': {
+        const cond = body(['do']);
+        return { kind: 'while', until: word === 'until', cond, body: doBody(), redirects: [] };
+      }
+      case 'case':
+        return parseCase();
+      case '{': {
+        const list = body(['}']);
+        expect('}');
+        return { kind: 'group', subshell: false, body: list, redirects: [] };
+      }
+      case '[[':
+        return parseCond();
+      case 'function': {
+        const name = plain(peek());
+        if (name === null) unexpected();
+        pos++;
+        if (isOp('(') && isOp(')', pos + 1)) pos += 2;
+        return parseFunction(name!);
+      }
+      default:
+        // then, do, done, fi, else, elif, esac, }, in, ! in the wrong place
+        pos--;
+        return unexpected();
+    }
+  };
+
+  function parseCommand(): Command {
+    const compound = parseCompound();
+    if (!compound) return parseSimple();
+    while (redirect(compound.redirects)) {
+      /* redirections after `done`, `fi`, `}`... apply to the whole compound command */
+    }
+    return compound;
   }
-  return { items };
+
+  const parsePipeline = (): Pipeline => {
+    let negate = false;
+    while (plain(peek()) === '!') {
+      negate = !negate;
+      pos++;
+    }
+    const commands = [parseCommand()];
+    while (isOp('|')) {
+      pos++;
+      skipNewlines();
+      if (pos >= tokens.length) throw eof();
+      commands.push(parseCommand());
+    }
+    return negate ? { commands, negate } : { commands };
+  };
+
+  /** Commands up to (not including) one of the `stops` keywords, a `)` or a `;;`. */
+  function parseList(stops: string[]): Script {
+    const items: ListItem[] = [];
+    let op: ListOp | null = null;
+    for (;;) {
+      skipNewlines();
+      const tok = peek();
+      if (!tok) {
+        if (op === '&&' || op === '||') throw eof();
+        break;
+      }
+      if (isOp(')') || isOp(';;')) break;
+      const word = plain(tok);
+      if (word !== null && stops.includes(word)) break;
+      items.push({ op, pipeline: parsePipeline() });
+      const next = peek();
+      if (!next) break;
+      if (next.kind === 'op' && (next.op === ';' || next.op === '\n')) op = ';';
+      else if (next.kind === 'op' && (next.op === '&&' || next.op === '||')) op = next.op;
+      else if (isOp(')') || isOp(';;')) break;
+      else throw nearToken(describe(next));
+      pos++;
+    }
+    return { items };
+  }
+
+  const script = parseList([]);
+  if (pos < tokens.length) throw nearToken(describe(peek()));
+  return warnings.length ? { ...script, warnings } : script;
 }

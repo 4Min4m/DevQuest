@@ -3,8 +3,10 @@
  * Everything here is pure: functions take a ProgressState and return a new one,
  * so the logic is easy to test and the state is trivially serializable.
  */
+import type { ExamRecord } from './exams';
 import type { SessionStats } from './session';
-import type { BranchId, Lesson, Mission } from './types';
+import { findRoadmap, Roadmap } from './roadmaps';
+import type { LessonMeta, Mission } from './types';
 
 export const MAX_HEARTS = 3;
 export const PROGRESS_VERSION = 2;
@@ -17,6 +19,28 @@ export interface MissionRecord {
   /** Ever completed without hints / within par. */
   noHints: boolean;
   onPar: boolean;
+}
+
+/** What went wrong on a mission, added up over every attempt that finished: the input of the recommendations. */
+export interface Struggle {
+  hints: number;
+  failedChecks: number;
+  /** Broken guards (each cost a heart). */
+  mistakes: number;
+  failedReviews: number;
+  /** Recall challenges solved without a wrong check: they wear a struggle down. */
+  cleanReviews: number;
+}
+
+export const noStruggle = (): Struggle => ({ hints: 0, failedChecks: 0, mistakes: 0, failedReviews: 0, cleanReviews: 0 });
+
+/** Add to a mission's struggle record (creating it when something actually went wrong or right). */
+export function addStruggle(p: ProgressState, missionId: string, delta: Partial<Struggle>): ProgressState {
+  if (!Object.values(delta).some((v) => v)) return p;
+  const prev = p.struggles[missionId] ?? noStruggle();
+  const next = { ...prev };
+  for (const k of Object.keys(delta) as (keyof Struggle)[]) next[k] = prev[k] + (delta[k] ?? 0);
+  return { ...p, struggles: { ...p.struggles, [missionId]: next } };
 }
 
 export interface StreakState {
@@ -65,6 +89,26 @@ export interface ProgressState {
   interviews: InterviewStats;
   /** Lessons finished without losing a heart. */
   perfectLessons: string[];
+  /** Per mission: hints, failed checks and mistakes so far (see `recommend.ts`). */
+  struggles: Record<string, Struggle>;
+  /** Practice exam results by exam id (see `exams.ts`). */
+  exams: Record<string, ExamRecord>;
+  /** Capstone projects: how many stages were completed (and paid) so far. */
+  capstones: Record<string, CapstoneRecord>;
+}
+
+export interface CapstoneRecord {
+  stagesDone: number;
+  /** Set when the last stage was completed. */
+  completedAt?: string;
+}
+
+/** A capstone stage was completed: pay its XP the first time that stage is reached. */
+export function completeCapstoneStage(p: ProgressState, capstoneId: string, stageIndex: number, xp: number, total: number, now: Date): { progress: ProgressState; awarded: number } {
+  const prev = p.capstones[capstoneId] ?? { stagesDone: 0 };
+  if (stageIndex < prev.stagesDone) return { progress: p, awarded: 0 };
+  const record: CapstoneRecord = { stagesDone: stageIndex + 1, ...(stageIndex + 1 >= total ? { completedAt: prev.completedAt ?? now.toISOString() } : {}) };
+  return { progress: { ...p, xp: p.xp + xp, streak: touchStreak(p.streak, now), capstones: { ...p.capstones, [capstoneId]: record } }, awarded: xp };
 }
 
 export function initialProgress(): ProgressState {
@@ -79,6 +123,9 @@ export function initialProgress(): ProgressState {
     daily: { pick: null, lastClaimed: null, count: 0 },
     interviews: { attempts: 0, passed: 0, bestMs: null },
     perfectLessons: [],
+    struggles: {},
+    exams: {},
+    capstones: {},
   };
 }
 
@@ -221,7 +268,7 @@ export function completeMission(
     reviews: prev || p.reviews[mission.id] ? p.reviews : { ...p.reviews, [mission.id]: { reps: 0, due: addDays(dayKey(now), 1), done: 0 } },
   };
   return {
-    progress,
+    progress: addStruggle(progress, mission.id, { hints: stats.hintsUsed, failedChecks: stats.failedChecks, mistakes: stats.mistakes }),
     reward: {
       breakdown,
       awarded,
@@ -240,15 +287,15 @@ export function isMissionDone(p: ProgressState, missionId: string): boolean {
   return missionId in p.missions;
 }
 
-export function lessonProgress(p: ProgressState, lesson: Lesson): { done: number; total: number } {
+export function lessonProgress(p: ProgressState, lesson: LessonMeta): { done: number; total: number } {
   return { done: lesson.missions.filter((m) => isMissionDone(p, m.id)).length, total: lesson.missions.length };
 }
 
-export function isLessonComplete(p: ProgressState, lesson: Lesson): boolean {
+export function isLessonComplete(p: ProgressState, lesson: LessonMeta): boolean {
   return lesson.missions.every((m) => isMissionDone(p, m.id));
 }
 
-export function isLessonUnlocked(p: ProgressState, lesson: Lesson, all: Lesson[]): boolean {
+export function isLessonUnlocked(p: ProgressState, lesson: LessonMeta, all: LessonMeta[]): boolean {
   return lesson.prerequisites.every((id) => {
     const pre = all.find((l) => l.id === id);
     return !!pre && isLessonComplete(p, pre);
@@ -256,99 +303,46 @@ export function isLessonUnlocked(p: ProgressState, lesson: Lesson, all: Lesson[]
 }
 
 /** Missions unlock in order inside an unlocked lesson. */
-export function isMissionUnlocked(p: ProgressState, lesson: Lesson, index: number, all: Lesson[]): boolean {
+export function isMissionUnlocked(p: ProgressState, lesson: LessonMeta, index: number, all: LessonMeta[]): boolean {
   if (!isLessonUnlocked(p, lesson, all)) return false;
   return lesson.missions.slice(0, index).every((m) => isMissionDone(p, m.id));
 }
 
 /** Index of the mission to open for a lesson: the first unfinished one (or 0). */
-export function nextMissionIndex(p: ProgressState, lesson: Lesson): number {
+export function nextMissionIndex(p: ProgressState, lesson: LessonMeta): number {
   const i = lesson.missions.findIndex((m) => !isMissionDone(p, m.id));
   return i < 0 ? 0 : i;
 }
 
 // ------------------------------------------------------------------ skill tree
 
-export type TrackId = 'theory' | 'linux' | 'containers' | 'git' | 'kubernetes' | 'delivery' | 'cloud' | 'operations';
-
-export const TRACKS: { id: TrackId; title: string; description: string }[] = [
-  { id: 'theory', title: 'Theory & interviews', description: 'Knowledge checks from your notes. Open any time.' },
-  { id: 'linux', title: 'Linux', description: 'Hands-on in the simulated terminal' },
-  { id: 'containers', title: 'Containers', description: 'Docker, images, Compose and boss fights' },
-  { id: 'git', title: 'Version control', description: 'Git and branching workflows' },
-  { id: 'kubernetes', title: 'Kubernetes', description: 'kubectl, workloads, networking, Helm' },
-  { id: 'delivery', title: 'CI/CD & GitOps', description: 'Pipelines and deployment strategies' },
-  { id: 'cloud', title: 'Cloud & IaC', description: 'Terraform, Ansible, AWS' },
-  { id: 'operations', title: 'Observability & security', description: 'Metrics, logs, alerts, DevSecOps' },
-];
-
-export const BRANCHES: { id: BranchId; title: string; icon: string; track: TrackId }[] = [
-  { id: 'foundations', title: 'Foundations', icon: '🧭', track: 'theory' },
-  { id: 'networking', title: 'Networking', icon: '🌐', track: 'theory' },
-  { id: 'storage-databases', title: 'Storage & Databases', icon: '🗄️', track: 'theory' },
-  { id: 'system-design', title: 'System Design', icon: '🏗️', track: 'theory' },
-  { id: 'sre', title: 'SRE Practices', icon: '📈', track: 'theory' },
-  { id: 'linux-basics', title: 'Linux Basics', icon: '🐧', track: 'linux' },
-  { id: 'files-permissions', title: 'Files & Permissions', icon: '🔐', track: 'linux' },
-  { id: 'processes', title: 'Processes', icon: '⚙️', track: 'linux' },
-  { id: 'text-processing', title: 'Text Processing', icon: '🔎', track: 'linux' },
-  { id: 'systemd', title: 'Services (systemd)', icon: '🛠️', track: 'linux' },
-  { id: 'network-tools', title: 'Network Troubleshooting', icon: '📡', track: 'linux' },
-  { id: 'performance', title: 'Performance & Disks', icon: '💾', track: 'linux' },
-  { id: 'docker-basics', title: 'Docker Basics', icon: '🐳', track: 'containers' },
-  { id: 'images-dockerfile', title: 'Images & Dockerfile', icon: '📦', track: 'containers' },
-  { id: 'volumes-networks', title: 'Volumes & Networks', icon: '🔌', track: 'containers' },
-  { id: 'compose', title: 'Compose', icon: '🧩', track: 'containers' },
-  { id: 'troubleshooting', title: 'Troubleshooting', icon: '🚑', track: 'containers' },
-  { id: 'version-control', title: 'Git Fundamentals', icon: '🌿', track: 'git' },
-  { id: 'git-branching', title: 'Branching & Merging', icon: '🔀', track: 'git' },
-  { id: 'git-remotes', title: 'Remotes & Teamwork', icon: '🤝', track: 'git' },
-  { id: 'kubernetes', title: 'Pods & Deployments', icon: '☸️', track: 'kubernetes' },
-  { id: 'k8s-networking', title: 'Services & Config', icon: '🔗', track: 'kubernetes' },
-  { id: 'k8s-troubleshooting', title: 'Probes & Debugging', icon: '🩺', track: 'kubernetes' },
-  { id: 'k8s-storage', title: 'Storage & Stateful Apps', icon: '💾', track: 'kubernetes' },
-  { id: 'k8s-scheduling', title: 'Scheduling & Autoscaling', icon: '📈', track: 'kubernetes' },
-  { id: 'k8s-traffic', title: 'Ingress & Network Policies', icon: '🚦', track: 'kubernetes' },
-  { id: 'k8s-rbac-helm', title: 'RBAC & Helm', icon: '⎈', track: 'kubernetes' },
-  { id: 'cicd', title: 'CI with GitHub Actions', icon: '🚀', track: 'delivery' },
-  { id: 'cicd-gitlab', title: 'Pipeline Design & GitLab CI', icon: '🦊', track: 'delivery' },
-  { id: 'deploy-strategies', title: 'Deployment Strategies', icon: '🐤', track: 'delivery' },
-  { id: 'gitops', title: 'GitOps with Argo CD', icon: '🐙', track: 'delivery' },
-  { id: 'cloud-aws', title: 'AWS Fundamentals', icon: '☁️', track: 'cloud' },
-  { id: 'cloud-iac', title: 'Terraform Basics', icon: '🧱', track: 'cloud' },
-  { id: 'iac-patterns', title: 'Terraform Patterns & State', icon: '🗂️', track: 'cloud' },
-  { id: 'config-mgmt', title: 'Ansible', icon: '📜', track: 'cloud' },
-  { id: 'observability', title: 'Observability', icon: '📊', track: 'operations' },
-  { id: 'security', title: 'Security', icon: '🛡️', track: 'operations' },
-  { id: 'incident-response', title: 'Incident Response', icon: '🚨', track: 'operations' },
-];
-
 /** Lessons grouped the way the skill tree shows them (by branch order, then file order). */
-export function lessonsInTreeOrder(all: Lesson[]): Lesson[] {
-  const rank = (l: Lesson) => BRANCHES.findIndex((b) => b.id === l.branch);
+export function lessonsInTreeOrder<L extends LessonMeta>(all: L[]): L[] {
+  const rank = (l: L) => findRoadmap(l.roadmap).branches.findIndex((b) => b.id === l.branch);
   return all.map((l, i) => ({ l, i })).sort((a, b) => rank(a.l) - rank(b.l) || a.i - b.i).map((x) => x.l);
 }
 
 export type NodeStatus = 'locked' | 'available' | 'in-progress' | 'complete' | 'coming-soon';
 
 export interface LessonNode {
-  lesson: Lesson;
+  lesson: LessonMeta;
   status: NodeStatus;
   done: number;
   total: number;
 }
 
 export interface BranchNode {
-  id: BranchId;
+  id: string;
   title: string;
   icon: string;
-  track: TrackId;
+  track: string;
   status: NodeStatus;
   lessons: LessonNode[];
 }
 
-export function skillTree(p: ProgressState, all: Lesson[]): BranchNode[] {
-  return BRANCHES.map((b) => {
+/** The branches of a roadmap with their lessons and status. `all` is that roadmap's lessons. */
+export function skillTree(p: ProgressState, all: LessonMeta[], roadmap: Roadmap = findRoadmap(all[0]?.roadmap)): BranchNode[] {
+  return roadmap.branches.map((b) => {
     const lessons: LessonNode[] = all
       .filter((l) => l.branch === b.id)
       .map((lesson) => {
@@ -437,7 +431,29 @@ function migrateV1(p: ProgressState): ProgressState {
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function readV2Fields(data: Record<string, unknown>): Pick<ProgressState, 'badges' | 'reviews' | 'daily' | 'interviews' | 'perfectLessons'> {
+function readV2Fields(data: Record<string, unknown>): Pick<ProgressState, 'badges' | 'reviews' | 'daily' | 'interviews' | 'perfectLessons' | 'struggles' | 'exams' | 'capstones'> {
+  const capstones: Record<string, CapstoneRecord> = {};
+  if (isObj(data.capstones)) {
+    for (const [k, v] of Object.entries(data.capstones)) {
+      if (isObj(v) && isNum(v.stagesDone)) capstones[k] = { stagesDone: v.stagesDone, ...(typeof v.completedAt === 'string' ? { completedAt: v.completedAt } : {}) };
+    }
+  }
+  const exams: Record<string, ExamRecord> = {};
+  if (isObj(data.exams)) {
+    for (const [k, v] of Object.entries(data.exams)) {
+      if (!isObj(v) || !isNum(v.attempts) || !isNum(v.best)) continue;
+      exams[k] = { attempts: v.attempts, passes: isNum(v.passes) ? v.passes : 0, best: Math.min(100, v.best), last: isNum(v.last) ? Math.min(100, v.last) : 0, lastAt: typeof v.lastAt === 'string' ? v.lastAt : '' };
+    }
+  }
+  const struggles: Record<string, Struggle> = {};
+  if (isObj(data.struggles)) {
+    for (const [k, v] of Object.entries(data.struggles)) {
+      if (!isObj(v)) continue;
+      const s = noStruggle();
+      for (const f of Object.keys(s) as (keyof Struggle)[]) if (isNum(v[f])) s[f] = v[f] as number;
+      struggles[k] = s;
+    }
+  }
   const badges: Record<string, string> = {};
   if (isObj(data.badges)) for (const [k, v] of Object.entries(data.badges)) if (typeof v === 'string') badges[k] = v;
   const reviews: Record<string, ReviewState> = {};
@@ -464,5 +480,8 @@ function readV2Fields(data: Record<string, unknown>): Pick<ProgressState, 'badge
       bestMs: isNum(iv.bestMs) ? iv.bestMs : null,
     },
     perfectLessons: Array.isArray(data.perfectLessons) ? data.perfectLessons.filter((x): x is string => typeof x === 'string') : [],
+    struggles,
+    exams,
+    capstones,
   };
 }

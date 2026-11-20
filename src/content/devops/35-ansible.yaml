@@ -95,7 +95,18 @@ missions:
     xp: 50
     par: 4
     solution:
-      - printf '[web]\nweb1\nweb2\n\n[db]\ndb1\n\n[all:vars]\nansible_user=ubuntu\n' > inventory.ini
+      - |
+        cat > inventory.ini <<'EOF'
+        [web]
+        web1
+        web2
+
+        [db]
+        db1
+
+        [all:vars]
+        ansible_user=ubuntu
+        EOF
       - ansible-inventory --graph
       - ansible all -m ping
     explain: |

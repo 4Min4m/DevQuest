@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { correctAnswerText, grade, QuizSession, Response } from '../game/quiz';
+import { packsForMissions } from '../game/packs';
 import { MissionSession } from '../game/session';
+import { withOnlyPacks } from '../sim/registry';
 import type { Question } from '../game/types';
 import { brokenGuards, validate } from '../game/validators';
 import { lessons, parseLesson } from './index';
@@ -19,20 +21,29 @@ describe('lesson catalog', () => {
       'cicd', 'cicd-gitlab', 'deploy-strategies', 'gitops',
       'cloud-aws', 'cloud-iac', 'iac-patterns', 'config-mgmt',
       'observability', 'security', 'incident-response',
+      'bash-scripting', 'users-sudo', 'cron-logs',
+      'web-servers', 'firewalls', 'dns-servers',
+      'secrets-vault', 'database-ops', 'kafka', 'finops', 'packer', 'chaos', 'service-mesh', 'platform-crossplane', 'https-nginx',
+      // ML Engineer roadmap (sample lesson until the owner's notes arrive)
+      'python-basics', 'experiment-tracking', 'data-versioning', 'model-monitoring',
     ]);
     const missions = lessons.flatMap((l) => l.missions);
-    expect(missions.filter((m) => m.type === 'guided' || m.type === 'free')).toHaveLength(100); // 8 Linux + 8 Docker + 7 services/network/performance + 13 Git + 25 Kubernetes + 12 CI/CD + 16 Cloud & IaC + 11 Observability, Security & Incidents
-    expect(missions.filter((m) => m.type === 'boss')).toHaveLength(29);
+    expect(missions.filter((m) => m.type === 'guided' || m.type === 'free')).toHaveLength(160); // 3 https + 3 crossplane + 4 mesh + 3 chaos + 3 Packer + 4 FinOps + 3 Kafka + 3 PostgreSQL + 3 Vault + 4 ML notebook missions + 9 MLOps (MLflow, DVC) + 9 web servers, firewalls & DNS + 9 Linux scripting, users & cron + 8 Linux + 8 Docker + 7 services/network/performance + 13 Git + 25 Kubernetes + 12 CI/CD + 16 Cloud & IaC + 11 Observability, Security & Incidents
+    expect(missions.filter((m) => m.type === 'boss')).toHaveLength(47);
     expect(missions.filter((m) => m.type === 'quiz').length).toBeGreaterThanOrEqual(20);
   });
 
   it('hands-on lessons build on earlier ones; theory lessons are open from the start', () => {
-    const handsOn = lessons.filter((l) => l.missions.some((m) => m.type !== 'quiz'));
-    handsOn.slice(1).forEach((l, i) => {
-      const earlier = handsOn.slice(0, i + 1).map((x) => x.id);
-      expect(l.prerequisites.length, l.id).toBe(1);
-      expect(earlier, l.id).toContain(l.prerequisites[0]);
-    });
+    // Per roadmap: its first hands-on lesson is open, every later one builds on an earlier one.
+    for (const roadmap of new Set(lessons.map((l) => l.roadmap))) {
+      const handsOn = lessons.filter((l) => l.roadmap === roadmap && l.missions.some((m) => m.type !== 'quiz'));
+      expect(handsOn[0]?.prerequisites ?? [], `${roadmap}: first lesson`).toEqual([]);
+      handsOn.slice(1).forEach((l, i) => {
+        const earlier = handsOn.slice(0, i + 1).map((x) => x.id);
+        expect(l.prerequisites.length, l.id).toBe(1);
+        expect(earlier, l.id).toContain(l.prerequisites[0]);
+      });
+    }
     for (const l of lessons.filter((x) => x.missions.every((m) => m.type === 'quiz'))) {
       expect(l.prerequisites).toEqual([]);
       expect(l.sources?.length).toBeGreaterThan(0);
@@ -49,7 +60,7 @@ describe('lesson catalog', () => {
  * Content QA: every mission must start unsolved, and its reference solution
  * must solve it without errors, without breaking guards and within par.
  */
-const terminalMissions = lessons.flatMap((l) => l.missions.filter((m) => m.type !== 'quiz').map((m) => [`${l.id} / ${m.id}`, m] as const));
+const terminalMissions = lessons.flatMap((l) => l.missions.filter((m) => m.type !== 'quiz' && !m.notebook).map((m) => [`${l.id} / ${m.id}`, m] as const));
 const quizMissions = lessons.flatMap((l) => l.missions.filter((m) => m.type === 'quiz').map((m) => [`${l.id} / ${m.id}`, m] as const));
 
 /** The correct response for a question, in the shape the UI submits. */
@@ -105,15 +116,19 @@ describe.each(quizMissions)('knowledge check %s', (_name, mission) => {
   });
 });
 
+/** Run a test body with only the simulator packs the app would load for the mission's lesson. */
+const lessonOf = new Map(lessons.flatMap((l) => l.missions.map((m) => [m.id, l] as const)));
+const likeTheApp = (missionId: string, body: () => void) => () => withOnlyPacks(packsForMissions(lessonOf.get(missionId)!.missions), body);
+
 describe.each(terminalMissions)('mission %s', (_name, mission) => {
-  it('starts unsolved with all guards intact', () => {
+  it('starts unsolved with all guards intact', likeTheApp(mission.id, () => {
     const s = new MissionSession(mission);
     const ctx = { state: s.shell.state, outputs: [] };
     expect(validate(mission.validator, ctx).passed).toBe(false);
     expect(brokenGuards(mission.validator, ctx)).toEqual([]);
-  });
+  }));
 
-  it('is solved by its reference solution', () => {
+  it('is solved by its reference solution', likeTheApp(mission.id, () => {
     const s = new MissionSession(mission);
     for (const line of mission.solution) {
       const { result } = s.run(line);
@@ -129,7 +144,7 @@ describe.each(terminalMissions)('mission %s', (_name, mission) => {
     expect(s.status).toBe('passed');
     expect(s.stats.mistakes).toBe(0);
     expect(mission.solution.length).toBeLessThanOrEqual(mission.par);
-  });
+  }));
 });
 
 describe('schema validation', () => {

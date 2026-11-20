@@ -1,0 +1,211 @@
+id: ml-python-basics
+title: Python and data, a first taste
+branch: python-basics
+prerequisites: []
+sources:
+  - "ML-Engineer/TODO: your notes go here (sample lesson until then)"
+theory: |
+  > **Sample lesson.** This lesson shows how the ML roadmap works — real Python running in your
+  > browser, checked automatically. It will be rewritten and expanded from your notes.
+
+  The notebook on the right runs **real Python** (CPython in WebAssembly) with NumPy, pandas,
+  scikit-learn and matplotlib — nothing is sent to a server. Write code in a cell and press
+  **Run** (or Shift+Enter). Variables stay defined from one cell to the next, like in Jupyter.
+
+  ```python
+  prices = [12, 30, 18]
+  total = sum(prices)
+  total / len(prices)        # the last expression of a cell is shown
+  ```
+
+  - **NumPy** arrays do arithmetic on whole arrays at once: `np.array([1, 2, 3]) * 2`.
+  - **pandas** DataFrames are tables: `pd.read_csv(path)`, `df.groupby("col")["x"].sum()`.
+  - **scikit-learn** models follow one pattern: `model.fit(X_train, y_train)`, then
+    `model.score(X_test, y_test)` on data the model has never seen.
+missions:
+  - id: py-first-numbers
+    title: Totals and averages
+    type: guided
+    prompt: |
+      `prices` holds the prices of today's orders.
+
+      **Create `total` (the sum of the prices) and `average` (the mean price).**
+    notebook:
+      setup: |
+        prices = [12.5, 30.0, 18.25, 7.5, 21.75]
+      cells:
+        - |
+          print(prices)
+    hints:
+      - text: "`sum(prices)` adds them up; `len(prices)` counts them."
+        cost: 5
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "total == 90.0"
+          message: "`total` should be the sum of the prices (90.0)."
+        - type: pyCheck
+          expr: "abs(average - 18.0) < 1e-9"
+          message: "`average` should be the mean price (18.0)."
+    xp: 30
+    par: 2
+    solution:
+      - |
+        total = sum(prices)
+        average = total / len(prices)
+        total, average
+    explain: |
+      Variables you define in one cell stay defined for the next ones — and for the checks, which
+      look at your notebook's variables after every run.
+
+  - id: py-numpy-grid
+    title: Arrays, not loops
+    type: guided
+    prompt: |
+      Sensor readings arrive as a flat list of 12 numbers, 4 per hour.
+
+      **Make `grid`, a NumPy array with 3 rows and 4 columns of the readings, and `hourly`, the mean
+      of each row.**
+    notebook:
+      packages: [numpy]
+      setup: |
+        readings = [3, 5, 4, 8, 10, 12, 11, 7, 2, 2, 3, 1]
+      cells:
+        - |
+          import numpy as np
+    hints:
+      - text: "`np.array(readings).reshape(3, 4)` gives 3 rows of 4."
+        cost: 5
+      - text: "`grid.mean(axis=1)` averages along each row."
+        cost: 5
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "grid.shape == (3, 4)"
+          message: "`grid` should have 3 rows and 4 columns."
+        - type: pyCheck
+          expr: "list(hourly) == [5.0, 10.0, 2.0]"
+          message: "`hourly` should be the mean of each row: 5, 10, 2."
+    xp: 40
+    par: 2
+    solution:
+      - |
+        import numpy as np
+        grid = np.array(readings).reshape(3, 4)
+        hourly = grid.mean(axis=1)
+        hourly
+    explain: |
+      `axis=1` means "along the columns of each row". NumPy does the arithmetic in compiled code over
+      the whole array — no Python loop.
+
+  - id: py-pandas-sales
+    title: A table with pandas
+    type: guided
+    prompt: |
+      `/data/sales.csv` lists orders with a region and an amount.
+
+      **Load it into `df` and compute `by_region`: the total amount per region**, as a pandas Series
+      indexed by region.
+    notebook:
+      packages: [pandas]
+      files:
+        /data/sales.csv: |
+          order,region,amount
+          1,east,120
+          2,west,80
+          3,east,60
+          4,north,40
+          5,west,20
+          6,east,30
+      cells:
+        - |
+          import pandas as pd
+    hints:
+      - text: "`pd.read_csv('/data/sales.csv')` reads the file; `df.head()` shows the first rows."
+        cost: 5
+      - text: "`df.groupby('region')['amount'].sum()`."
+        cost: 10
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "df.shape == (6, 3)"
+          message: "`df` should hold the 6 orders with their 3 columns."
+        - type: pyCheck
+          expr: "dict(by_region) == {'east': 210, 'north': 40, 'west': 100}"
+          message: "`by_region` should be the total amount per region."
+    xp: 40
+    par: 2
+    solution:
+      - |
+        import pandas as pd
+        df = pd.read_csv('/data/sales.csv')
+        by_region = df.groupby('region')['amount'].sum()
+        by_region
+    explain: |
+      `groupby` splits the rows by region, `['amount']` picks the column, `.sum()` combines each
+      group. The same split-apply-combine pattern answers most "per something" questions.
+
+  - id: py-check
+    title: "Knowledge check: the basics"
+    type: quiz
+    prompt: Check the ideas before the final task.
+    xp: 20
+    questions:
+      - kind: single
+        prompt: Why is a model scored on a test set it was not trained on?
+        options:
+          - To make training faster
+          - To estimate how it does on new data, not how well it memorised the training data
+          - Because scikit-learn requires it
+          - To use less memory
+        answer: 1
+      - kind: single
+        prompt: "`grid` has shape (3, 4). What is the shape of `grid.mean(axis=0)`?"
+        options:
+          - "(3,)"
+          - "(4,)"
+          - "(3, 4)"
+          - "a single number"
+        answer: 1
+        explain: axis=0 averages down each column, leaving one value per column.
+
+  - id: py-first-model
+    title: Your first model
+    type: free
+    prompt: |
+      The classic iris dataset: 150 flowers, 4 measurements each, 3 species.
+
+      **Train a classifier `model` and get `accuracy`, its score on a held-out test set (25% of the
+      data, `random_state=0`), above 0.9.**
+    notebook:
+      packages: [scikit-learn]
+      setup: |
+        from sklearn.datasets import load_iris
+        X, y = load_iris(return_X_y=True)
+      cells:
+        - |
+          from sklearn.model_selection import train_test_split
+          X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+    hints: []
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "len(X_test) == 38"
+          message: "Hold out 25% of the data as a test set (`test_size=0.25`)."
+        - type: pyCheck
+          expr: "accuracy > 0.9 and abs(accuracy - model.score(X_test, y_test)) < 1e-9"
+          message: "`accuracy` should be `model.score(X_test, y_test)`, above 0.9."
+    xp: 80
+    par: 3
+    solution:
+      - |
+        from sklearn.model_selection import train_test_split
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+      - |
+        from sklearn.linear_model import LogisticRegression
+        model = LogisticRegression(max_iter=500).fit(X_train, y_train)
+        accuracy = model.score(X_test, y_test)
+        accuracy
+    explain: |
+      `fit` learns from the training rows only; `score` measures accuracy on the 38 flowers the model
+      never saw. That number, not the training accuracy, is the one to report.

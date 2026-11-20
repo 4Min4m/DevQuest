@@ -1,0 +1,315 @@
+id: ml-data-versioning
+title: Versioning data and pipelines (DVC)
+branch: data-versioning
+prerequisites: [ml-experiment-tracking]
+sources:
+  - "ML-Engineer/TODO: your MLOps notes go here (sample lesson until then)"
+theory: |
+  > **Sample lesson.** It shows what the MLOps part of the roadmap can practise; it will be
+  > rewritten from your notes.
+
+  Git is made for code, not for gigabytes of data. **DVC** (Data Version Control) keeps large files
+  out of Git and versions them anyway: Git stores a tiny **pointer file**, DVC stores the data in a
+  cache and in **remote storage** (S3, a shared disk...).
+
+  ```bash
+  dvc init                                  # inside a Git repository
+  dvc add data/churn.csv                    # → data/churn.csv.dvc (md5 + size) and data/.gitignore
+  git add data/churn.csv.dvc data/.gitignore && git commit -m "Track data with DVC"
+  dvc remote add -d storage /srv/dvc-storage
+  dvc push                                  # upload the data; a teammate runs `dvc pull`
+  ```
+
+  - Going back in time is Git plus DVC: `git checkout <commit> -- data/churn.csv.dvc`, then
+    `dvc checkout` puts that version of the data back in the workspace.
+  - A **pipeline** (`dvc.yaml`) says how outputs are made from inputs:
+    `dvc stage add -n train -d train.py -d data/churn.csv -p train.C -o models/model.pkl -M metrics.json python3 train.py`
+  - `dvc repro` runs only the stages whose dependencies or params changed, and records the hashes
+    in `dvc.lock`. `dvc status` says what is out of date; `dvc metrics diff` and `dvc params diff`
+    compare the workspace with the last commit.
+missions:
+  - id: dvc-track-data
+    title: Put the dataset under DVC
+    type: guided
+    prompt: |
+      `~/churn` is a Git repository with DVC initialised. The dataset `data/churn.csv` is not tracked
+      by anything yet.
+
+      **Track `data/churn.csv` with DVC and commit the pointer file (and the `.gitignore` DVC writes)
+      to Git.**
+    initialState:
+      cwd: /home/student/churn
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+      files:
+        /home/student/churn/train.py: &train |
+          import json
+          import os
+
+          import joblib
+          import mlflow
+          import mlflow.sklearn
+          import pandas as pd
+          import yaml
+          from sklearn.linear_model import LogisticRegression
+          from sklearn.metrics import accuracy_score, f1_score
+          from sklearn.model_selection import train_test_split
+
+          params = yaml.safe_load(open("params.yaml"))["train"]
+
+          df = pd.read_csv("data/churn.csv")
+          X = df.drop(columns=["customer_id", "churned"])
+          y = df["churned"]
+          X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
+
+          mlflow.set_experiment("churn")
+          with mlflow.start_run():
+              model = LogisticRegression(C=params["C"], max_iter=params["max_iter"])
+              model.fit(X_train, y_train)
+              pred = model.predict(X_test)
+              acc = accuracy_score(y_test, pred)
+              f1 = f1_score(y_test, pred)
+
+              mlflow.log_params(params)
+              mlflow.log_metrics({"accuracy": acc, "f1": f1})
+              mlflow.sklearn.log_model(model, "model", registered_model_name="churn")
+
+              os.makedirs("models", exist_ok=True)
+              joblib.dump(model, "models/model.pkl")
+              json.dump({"accuracy": acc, "f1": f1}, open("metrics.json", "w"))
+              print(f"accuracy={acc:.4f} f1={f1:.4f}")
+        /home/student/churn/params.yaml: &params |
+          train:
+            C: 1.0
+            max_iter: 200
+        /srv/dvc-storage: { type: dir, owner: student, group: student, mode: "775" }
+      setup:
+        - "git init -q"
+        - "git add train.py params.yaml"
+        - "git commit -qm 'Training code'"
+        - "dvc init > /dev/null"
+        - "git commit -qm 'Initialize DVC'"
+    hints:
+      - text: "`dvc add data/churn.csv` prints the exact `git add` command to run next."
+        cost: 5
+    validator:
+      checks:
+        - type: dvcTracked
+          path: /home/student/churn/data/churn.csv
+          committed: true
+          message: The data should be tracked by DVC with `data/churn.csv.dvc` committed.
+        - type: gitClean
+          path: /home/student/churn
+          message: Commit the pointer file and data/.gitignore.
+    xp: 50
+    par: 5
+    solution:
+      - dvc add data/churn.csv
+      - cat data/churn.csv.dvc
+      - git add data/churn.csv.dvc data/.gitignore
+      - git commit -m "Track the churn dataset with DVC"
+      - git status --short
+    explain: |
+      The CSV itself is ignored by Git; the `.dvc` file with its md5 is what Git versions. The data
+      lives in `.dvc/cache`, named by that hash.
+
+  - id: dvc-remote
+    title: Share the data
+    type: guided
+    prompt: |
+      Your teammates clone the repository and get the pointer, but not the data.
+
+      **Add `/srv/dvc-storage` as the default DVC remote and push the dataset to it.**
+    initialState:
+      cwd: /home/student/churn
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+      files:
+        /home/student/churn/train.py: *train
+        /home/student/churn/params.yaml: *params
+        /srv/dvc-storage: { type: dir, owner: student, group: student, mode: "775" }
+      setup:
+        - "git init -q"
+        - "git add train.py params.yaml"
+        - "git commit -qm 'Training code'"
+        - "dvc init > /dev/null"
+        - "git commit -qm 'Initialize DVC'"
+        - "dvc add data/churn.csv > /dev/null"
+        - "git add data"
+        - "git commit -qm 'Track data'"
+    hints:
+      - text: "`dvc remote add -d storage /srv/dvc-storage` (`-d` makes it the default), then `dvc push`."
+        cost: 5
+    validator:
+      checks:
+        - type: dvcTracked
+          path: /home/student/churn/data/churn.csv
+          remote: true
+          message: The dataset should be in the default remote (`dvc push`).
+    xp: 50
+    par: 4
+    solution:
+      - dvc remote add -d storage /srv/dvc-storage
+      - cat .dvc/config
+      - dvc push
+      - dvc status -c
+    explain: |
+      The remote's address lives in `.dvc/config`, which is committed: everyone pushes to and pulls
+      from the same storage.
+
+  - id: dvc-pipeline
+    title: A reproducible training pipeline
+    type: guided
+    prompt: |
+      Training is run by hand with `python3 train.py`; nobody knows which data and params produced
+      `models/model.pkl`.
+
+      **Create a DVC stage `train` that runs `python3 train.py`, depends on `train.py`,
+      `data/churn.csv` and the params `train.C` and `train.max_iter`, outputs `models/model.pkl` and
+      writes the metrics `metrics.json` (not cached). Run it with `dvc repro`.**
+    initialState:
+      cwd: /home/student/churn
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+      files:
+        /home/student/churn/train.py: *train
+        /home/student/churn/params.yaml: *params
+        /srv/dvc-storage: { type: dir, owner: student, group: student, mode: "775" }
+      setup:
+        - "git init -q"
+        - "git add train.py params.yaml"
+        - "git commit -qm 'Training code'"
+        - "dvc init > /dev/null"
+        - "git commit -qm 'Initialize DVC'"
+        - "dvc add data/churn.csv > /dev/null"
+        - "git add data"
+        - "git commit -qm 'Track data'"
+    hints:
+      - text: "`dvc stage add -n train -d train.py -d data/churn.csv -p train.C,train.max_iter -o models/model.pkl -M metrics.json python3 train.py`"
+        cost: 10
+      - text: "Then `dvc repro`; a second `dvc repro` should say the stage didn't change."
+        cost: 5
+    validator:
+      checks:
+        - type: dvcStage
+          dir: /home/student/churn
+          stage: train
+          message: The stage `train` should exist and be up to date (`dvc repro`).
+        - type: fileContains
+          path: /home/student/churn/dvc.yaml
+          regex: "train.max_iter"
+          message: The stage should depend on the params train.C and train.max_iter.
+        - type: fileContains
+          path: /home/student/churn/dvc.yaml
+          regex: "metrics.json"
+    xp: 70
+    par: 5
+    solution:
+      - dvc stage add -n train -d train.py -d data/churn.csv -p train.C,train.max_iter -o models/model.pkl -M metrics.json python3 train.py
+      - cat dvc.yaml
+      - dvc repro
+      - dvc repro
+      - dvc metrics show
+    explain: |
+      `dvc.lock` now records the hash of every input and output. Change a param or the data and
+      `dvc repro` reruns the stage; change nothing and it skips it.
+
+  - id: dvc-check
+    title: "Knowledge check: DVC"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: What does Git store for a file tracked with `dvc add`?
+        options:
+          - The whole file
+          - A small .dvc pointer with the file's hash and size
+          - Nothing at all
+          - A compressed copy
+        answer: 1
+      - kind: single
+        prompt: A teammate cloned the repository and `data/churn.csv` is missing. What do they run?
+        options:
+          - git pull
+          - dvc pull
+          - dvc init
+          - dvc add data/churn.csv
+        answer: 1
+      - kind: order
+        prompt: Bring back last week's dataset.
+        items:
+          - git log --oneline -- data/churn.csv.dvc
+          - git checkout <commit> -- data/churn.csv.dvc
+          - dvc checkout
+      - kind: single
+        prompt: "`dvc repro` prints \"Stage 'train' didn't change, skipping\". What does that mean?"
+        options:
+          - The stage is broken
+          - Its dependencies, params and outputs match dvc.lock, so there is nothing to recompute
+          - DVC is not initialised
+          - The remote is unreachable
+        answer: 1
+
+  - id: boss-dvc-bad-data
+    title: "Boss: the new data broke training"
+    type: boss
+    prompt: |
+      🚨 Yesterday's data drop was committed as a new version of `data/churn.csv`, and since then
+      `dvc repro` fails. The model must be retrained today.
+
+      **Go back to the previous (good) version of the dataset — data and pointer — and make the
+      `train` stage up to date again.** Leave the broken version in Git history.
+    initialState:
+      cwd: /home/student/churn
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+      files:
+        /home/student/churn/train.py: *train
+        /home/student/churn/params.yaml: *params
+        /srv/dvc-storage: { type: dir, owner: student, group: student, mode: "775" }
+      setup:
+        - "git init -q"
+        - "git add train.py params.yaml"
+        - "git commit -qm 'Training code'"
+        - "dvc init > /dev/null"
+        - "git commit -qm 'Initialize DVC'"
+        - "dvc add data/churn.csv > /dev/null"
+        - "dvc stage add -n train -d train.py -d data/churn.csv -p train.C,train.max_iter -o models/model.pkl -M metrics.json python3 train.py > /dev/null"
+        - "dvc repro > /dev/null"
+        - "git add -A"
+        - "git commit -qm 'Data v1 and training pipeline'"
+        - "echo C9001,5,80.0,,1,1 >> data/churn.csv"
+        - "echo C9002,40,30.5,,24,0 >> data/churn.csv"
+        - "dvc add data/churn.csv > /dev/null"
+        - "git commit -qam 'Data v2 (2026-11-17 drop)'"
+    hints: []
+    validator:
+      checks:
+        - type: dvcStage
+          dir: /home/student/churn
+          stage: train
+          message: "`dvc repro` should run cleanly and leave the stage up to date."
+        - type: not
+          check: { type: fileContains, path: /home/student/churn/data/churn.csv, regex: ",," }
+          message: The workspace still has the broken rows (empty fields).
+        - type: dvcTracked
+          path: /home/student/churn/data/churn.csv
+          message: data/churn.csv.dvc should point at the good data.
+        - type: gitHistory
+          path: /home/student/churn
+          minCount: 3
+          message: Don't rewrite history — the broken commit should stay.
+    xp: 160
+    par: 7
+    solution:
+      - dvc repro || true
+      - git log --oneline -- data/churn.csv.dvc
+      - git checkout HEAD~1 -- data/churn.csv.dvc
+      - dvc checkout
+      - dvc repro
+      - dvc status
+    explain: |
+      `ValueError: Input X contains NaN` came from two rows with an empty field. The pointer from the
+      previous commit plus `dvc checkout` restored the exact bytes of the good data from the cache —
+      no re-download, no guessing — and `dvc repro` retrained on it.

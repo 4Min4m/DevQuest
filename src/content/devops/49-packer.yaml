@@ -1,0 +1,436 @@
+id: packer
+title: Golden images with Packer
+branch: packer
+prerequisites: [finops]
+sources:
+  - 08-IaC/04-Image-Building
+theory: |
+  Installing software when a server boots (user data, Ansible) is slow and can fail at the worst
+  moment — in the middle of a scale-out. A **golden image** has everything installed already: new
+  instances start in seconds, all identical. **Packer** builds such images from a template.
+
+  ```hcl
+  source "amazon-ebs" "web" {            # how to build: a temporary EC2 instance
+    ami_name      = "shop-web-${local.timestamp}"
+    instance_type = "t3.micro"
+    region        = "us-east-1"
+    source_ami_filter { ... }            # start from the latest Ubuntu 24.04
+    ssh_username  = "ubuntu"
+  }
+  build {
+    sources = ["source.amazon-ebs.web"]
+    provisioner "shell" {                 # what to put in it
+      inline = ["sudo apt-get update", "sudo apt-get install -y nginx"]
+    }
+  }
+  ```
+
+  - `packer init .` installs the plugins the template requires, `packer validate .` checks it,
+    `packer fmt .` formats it, `packer build .` builds: launch an instance, run the provisioners over
+    SSH, stop it, snapshot it into an **AMI**, terminate it.
+  - Provisioners run as the SSH user (`ubuntu`): system changes need `sudo`. A fresh cloud image has
+    no apt package lists yet: `apt-get update` comes first.
+  - AMI names must be unique: put a timestamp or version in them. Keep the previous AMI — it is your
+    rollback. Variables (`-var app_version=1.4.2`) and tags record what is inside.
+  - The `manifest` post-processor writes the new AMI id to a JSON file, so the next pipeline step
+    (Terraform, an Auto Scaling launch template) can pick it up.
+missions:
+  - id: packer-first
+    title: Bake your first image
+    type: guided
+    prompt: |
+      `~/images/web.pkr.hcl` describes the shop's web server image: Ubuntu 24.04 with nginx.
+
+      **Build the image with Packer.** Read what each step of the build does.
+    initialState:
+      cwd: /home/student/images
+      aws: {}
+      files:
+        /home/student/images/web.pkr.hcl: |
+          packer {
+            required_plugins {
+              amazon = {
+                version = ">= 1.3"
+                source  = "github.com/hashicorp/amazon"
+              }
+            }
+          }
+
+          variable "app_version" {
+            type    = string
+            default = "1.0.0"
+          }
+
+          locals {
+            timestamp = regex_replace(timestamp(), "[- TZ:]", "")
+          }
+
+          source "amazon-ebs" "web" {
+            ami_name      = "shop-web-${local.timestamp}"
+            instance_type = "t3.micro"
+            region        = "us-east-1"
+            source_ami_filter {
+              filters = {
+                name                = "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"
+                root-device-type    = "ebs"
+                virtualization-type = "hvm"
+              }
+              most_recent = true
+              owners      = ["099720109477"]
+            }
+            ssh_username = "ubuntu"
+            tags = {
+              app     = "shop-web"
+              version = var.app_version
+            }
+          }
+
+          build {
+            sources = ["source.amazon-ebs.web"]
+
+            provisioner "shell" {
+              inline = [
+                "sudo apt-get update",
+                "sudo apt-get install -y nginx",
+                "echo ${var.app_version} | sudo tee /etc/shop-version",
+              ]
+            }
+
+            post-processor "manifest" {
+              output = "manifest.json"
+            }
+          }
+    hints:
+      - text: "`packer init .` first (it installs the amazon plugin), then `packer validate .` and `packer build .`."
+        cost: 5
+    validator:
+      checks:
+        - type: awsImage
+          namePrefix: shop-web-
+          packages: [nginx]
+          message: No shop-web AMI with nginx in the account yet.
+    xp: 50
+    par: 4
+    solution:
+      - packer init .
+      - packer validate .
+      - packer build .
+      - aws ec2 describe-images --owners self --query 'Images[].[ImageId,Name]' --output text
+    explain: |
+      The temporary builder instance cost a few minutes of t3.micro and is terminated; what remains is
+      the AMI (and its EBS snapshot, which bills by the GB-month — clean up old images eventually).
+
+  - id: packer-fix
+    title: The build that fails
+    type: guided
+    prompt: |
+      A colleague changed the template, and now `packer build` fails while installing nginx.
+
+      **Make the build succeed (with nginx in the image).**
+    initialState:
+      cwd: /home/student/images
+      aws: {}
+      files:
+        /home/student/images/web.pkr.hcl: |
+          packer {
+            required_plugins {
+              amazon = {
+                version = ">= 1.3"
+                source  = "github.com/hashicorp/amazon"
+              }
+            }
+          }
+
+          variable "app_version" {
+            type    = string
+            default = "1.0.0"
+          }
+
+          locals {
+            timestamp = regex_replace(timestamp(), "[- TZ:]", "")
+          }
+
+          source "amazon-ebs" "web" {
+            ami_name      = "shop-web-${local.timestamp}"
+            instance_type = "t3.micro"
+            region        = "us-east-1"
+            source_ami_filter {
+              filters = {
+                name                = "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"
+                root-device-type    = "ebs"
+                virtualization-type = "hvm"
+              }
+              most_recent = true
+              owners      = ["099720109477"]
+            }
+            ssh_username = "ubuntu"
+            tags = {
+              app     = "shop-web"
+              version = var.app_version
+            }
+          }
+
+          build {
+            sources = ["source.amazon-ebs.web"]
+
+            provisioner "shell" {
+              inline = [
+                "echo preparing",
+                "sudo apt-get install -y nginx",
+                "echo ${var.app_version} | sudo tee /etc/shop-version",
+              ]
+            }
+
+            post-processor "manifest" {
+              output = "manifest.json"
+            }
+          }
+      setup:
+        - packer init . > /dev/null
+    hints:
+      - text: "Read the provisioner's output in the build log: which apt error appears?"
+        cost: 5
+      - text: "\"Unable to locate package\" on a fresh image means the package lists were never downloaded: the first inline command should be `sudo apt-get update`."
+        cost: 10
+    validator:
+      checks:
+        - type: awsImage
+          namePrefix: shop-web-
+          packages: [nginx]
+          message: The image still has no nginx.
+    xp: 60
+    par: 4
+    solution:
+      - packer build . || true
+      - sed -i 's/"echo preparing",/"sudo apt-get update",/' web.pkr.hcl
+      - packer validate .
+      - packer build .
+    explain: |
+      Cloud images ship without apt's package lists to stay small and current; every provisioning
+      script (user data, Packer, Ansible) starts with an update. The failed build cleaned up after
+      itself: no instance left running.
+
+  - id: packer-launch
+    title: Launch from the golden image
+    type: guided
+    prompt: |
+      The image is built (see `manifest.json`).
+
+      **Launch a `t3.micro` instance named `web-1` from your image.** Check that nginx runs on it
+      without any setup.
+    initialState:
+      cwd: /home/student/images
+      aws: {}
+      files:
+        /home/student/images/web.pkr.hcl: |
+          packer {
+            required_plugins {
+              amazon = {
+                version = ">= 1.3"
+                source  = "github.com/hashicorp/amazon"
+              }
+            }
+          }
+
+          variable "app_version" {
+            type    = string
+            default = "1.0.0"
+          }
+
+          locals {
+            timestamp = regex_replace(timestamp(), "[- TZ:]", "")
+          }
+
+          source "amazon-ebs" "web" {
+            ami_name      = "shop-web-${local.timestamp}"
+            instance_type = "t3.micro"
+            region        = "us-east-1"
+            source_ami_filter {
+              filters = {
+                name                = "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"
+                root-device-type    = "ebs"
+                virtualization-type = "hvm"
+              }
+              most_recent = true
+              owners      = ["099720109477"]
+            }
+            ssh_username = "ubuntu"
+            tags = {
+              app     = "shop-web"
+              version = var.app_version
+            }
+          }
+
+          build {
+            sources = ["source.amazon-ebs.web"]
+
+            provisioner "shell" {
+              inline = [
+                "sudo apt-get update",
+                "sudo apt-get install -y nginx",
+                "echo ${var.app_version} | sudo tee /etc/shop-version",
+              ]
+            }
+
+            post-processor "manifest" {
+              output = "manifest.json"
+            }
+          }
+      setup:
+        - packer init . > /dev/null
+        - packer build . > /dev/null
+    hints:
+      - text: "`aws ec2 describe-images --owners self` (or manifest.json) gives the AMI id."
+        cost: 5
+      - text: "`aws ec2 run-instances --image-id $AMI --instance-type t3.micro --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web-1}]'`"
+        cost: 10
+    validator:
+      checks:
+        - type: awsImage
+          runningAs: web-1
+          packages: [nginx]
+          message: web-1 should run from your shop-web image.
+    xp: 60
+    par: 4
+    solution:
+      - cat manifest.json
+      - AMI=$(aws ec2 describe-images --owners self --query 'Images[0].ImageId' --output text)
+      - "aws ec2 run-instances --image-id $AMI --instance-type t3.micro --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web-1}]'"
+      - aws ec2 describe-instances --filters Name=tag:Name,Values=web-1 --query 'Reservations[0].Instances[0].[ImageId,State.Name]' --output text
+    explain: |
+      No user data, no configuration run at boot: the instance is ready as soon as it starts. That is
+      what makes autoscaling fast and every server identical.
+
+  - id: packer-check
+    title: "Knowledge check: Packer"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: What does `packer build` leave behind in the AWS account when it succeeds?
+        options:
+          - A running instance
+          - An AMI (with its EBS snapshot); the builder instance is terminated
+          - A Terraform state file
+          - A Docker image
+        answer: 1
+      - kind: single
+        prompt: "A provisioner runs `apt-get install -y nginx` and fails with \"Could not open lock file ... Permission denied\". Why?"
+        options:
+          - nginx is not in Ubuntu
+          - Provisioners run as the SSH user; installing packages needs sudo
+          - The instance has no internet
+          - The AMI is too old
+        answer: 1
+      - kind: single
+        prompt: Why put a timestamp or version in ami_name?
+        options:
+          - AWS requires dates in names
+          - AMI names must be unique; a fixed name makes the second build fail
+          - It makes the image smaller
+          - Packer cannot build without one
+        answer: 1
+      - kind: multi
+        prompt: Which are advantages of golden images over configuring servers at boot?
+        options:
+          - Faster boot and scale-out
+          - Every instance starts identical
+          - A known-good image to roll back to
+          - No need to ever rebuild for security updates
+        answers: [0, 1, 2]
+
+  - id: boss-packer
+    title: "Boss: the release pipeline is red"
+    type: boss
+    prompt: |
+      🚨 Release 1.4.2 can't ship: the image build fails in CI. The template in `~/images` builds the
+      shop's image, and `-var app_version=...` sets the version baked into `/etc/shop-version` and the
+      AMI's tags. Version 1.4.1's image is in the account and must stay there as the rollback target.
+
+      **Build the image for version 1.4.2 without removing the 1.4.1 image.**
+    initialState:
+      cwd: /home/student/images
+      aws: {}
+      files:
+        /home/student/images/web.pkr.hcl: |
+          packer {
+            required_plugins {
+              amazon = {
+                version = ">= 1.3"
+                source  = "github.com/hashicorp/amazon"
+              }
+            }
+          }
+
+          variable "app_version" {
+            type    = string
+            default = "1.0.0"
+          }
+
+          locals {
+            timestamp = regex_replace(timestamp(), "[- TZ:]", "")
+          }
+
+          source "amazon-ebs" "web" {
+            ami_name      = "shop-web"
+            instance_type = "t3.micro"
+            region        = "us-east-1"
+            source_ami_filter {
+              filters = {
+                name                = "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"
+                root-device-type    = "ebs"
+                virtualization-type = "hvm"
+              }
+              most_recent = true
+              owners      = ["099720109477"]
+            }
+            ssh_username = "ubuntu"
+            tags = {
+              app     = "shop-web"
+              version = var.app_version
+            }
+          }
+
+          build {
+            sources = ["source.amazon-ebs.web"]
+
+            provisioner "shell" {
+              inline = [
+                "sudo apt-get update",
+                "sudo apt-get install -y nginx",
+                "echo ${var.app_version} | sudo tee /etc/shop-version",
+              ]
+            }
+
+            post-processor "manifest" {
+              output = "manifest.json"
+            }
+          }
+      setup:
+        - packer init . > /dev/null
+        - packer build -var app_version=1.4.1 . > /dev/null
+    hints: []
+    validator:
+      checks:
+        - type: awsImage
+          tags: { version: "1.4.2" }
+          file: { path: /etc/shop-version, contains: "1.4.2" }
+          message: No image for version 1.4.2 yet.
+      guards:
+        - type: awsImage
+          tags: { version: "1.4.1" }
+          message: The 1.4.1 image (the rollback target) is gone. Reset the mission.
+    xp: 160
+    par: 6
+    solution:
+      - packer build -var app_version=1.4.2 . || true
+      - aws ec2 describe-images --owners self --query 'Images[].[ImageId,Name]' --output text
+      - sed -i 's/"shop-web"/"shop-web-${var.app_version}"/' web.pkr.hcl
+      - packer validate .
+      - packer build -var app_version=1.4.2 .
+      - aws ec2 describe-images --owners self --query 'Images[].Name' --output text
+    explain: |
+      A fixed `ami_name` works exactly once. `force_deregister = true` would also have made the build
+      pass — by deleting the 1.4.1 image you need for a rollback. A version (or timestamp) in the name
+      keeps every release side by side.

@@ -15,9 +15,9 @@ describe('shell execution', () => {
 
   it('explains real-but-unsimulated commands', () => {
     const t = makeShell();
-    const r = t.run("awk '{print $1}' notes.txt");
+    const r = t.run('tar czf notes.tgz notes.txt');
     expect(r.code).toBe(127);
-    expect(r.err).toMatch(/'awk' is a real command, but it is not available in this simulator/);
+    expect(r.err).toMatch(/'tar' is a real command, but it is not available in this simulator/);
   });
 
   it('handles paths as commands', () => {

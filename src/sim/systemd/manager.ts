@@ -6,7 +6,7 @@ import { Vfs } from '../vfs/vfs';
 import type { BinarySpec, JournalEntry, SystemdState, UnitRuntime } from './types';
 import { parseUnit, UnitConfig } from './unitfile';
 import { unpem } from '../security/tls';
-import { startHooks } from './hooks';
+import { appStart, startHooks } from './hooks';
 import type { Cert } from '../security/tls';
 
 export const UNIT_DIRS = ['/etc/systemd/system', '/lib/systemd/system'];
@@ -212,10 +212,18 @@ export class Systemd {
       const ok = spaceGuard(this.state)(spec.writesTo + '/.probe', { inodes: 1, bytes: 4096 });
       if (!ok) return fail(1, `Error: open ${spec.writesTo}/upload-${pid}.tmp: no space left on device`);
     }
-    const port = spec.portEnv && env[spec.portEnv] ? Number(env[spec.portEnv]) : spec.listen;
-    if (port) {
-      const owner = this.portOwner(port);
-      if (owner) return fail(1, `Error: listen tcp :${port}: bind: address already in use`);
+    let port = spec.portEnv && env[spec.portEnv] ? Number(env[spec.portEnv]) : spec.listen;
+    let ports = port ? [port] : [];
+    const own = spec.app ? appStart[spec.app]?.(this.state) : undefined;
+    if (own && 'error' in own) return fail(1, ...own.error);
+    if (own) {
+      ports = own.ports;
+      port = ports[0];
+    }
+    const tlsPorts = own && 'tlsPorts' in own && own.tlsPorts && Object.keys(own.tlsPorts).length ? own.tlsPorts : undefined;
+    for (const p of ports) {
+      const owner = this.portOwner(p);
+      if (owner) return fail(1, spec.app === 'nginx' ? `[emerg] bind() to 0.0.0.0:${p} failed (98: Address already in use)` : `Error: listen tcp :${p}: bind: address already in use`);
     }
     // Started successfully.
     const proc: Process = {
@@ -231,10 +239,11 @@ export class Systemd {
       rss: spec.memKb ?? 24_000,
       start: '09:00',
       time: '0:00',
-      ports: port ? [port] : undefined,
+      ports: ports.length ? ports : undefined,
       unit: u.name,
       files: cfg.workingDirectory ? [cfg.workingDirectory] : undefined,
       ...(tlsCert ? { tls: tlsCert } : {}),
+      ...(tlsPorts ? { tlsPorts } : {}),
     };
     this.state.processes.push(proc);
     for (const l of spec.startLog ?? []) lines.push({ ident, msg: l.replace('{port}', String(port)), prio: 6 });

@@ -30,9 +30,26 @@ export function hostsEntries(state: SimState): { ip: string; names: string[] }[]
     });
 }
 
-/** DNS lookup as a resolver sees it (no /etc/hosts), following CNAMEs. */
-export function dnsLookup(state: SimState, name: string, type: RecordType): { chain: DnsRecord[]; answers: DnsRecord[] } | null {
-  const records = state.net?.records ?? [];
+/** What a DNS server on the network (named on a managed machine) answers. */
+export type DnsServerAnswer = { kind: 'ok'; records: DnsRecord[]; authoritative: (name: string) => boolean } | { kind: 'timeout' } | { kind: 'refused' };
+type DnsServer = (state: SimState, server: string) => DnsServerAnswer | undefined;
+const dnsServers: DnsServer[] = [];
+
+export function registerDnsServer(s: DnsServer): void {
+  if (!dnsServers.includes(s)) dnsServers.push(s);
+}
+
+/** Ask the servers that are not the built-in resolvers (`dig @ns1`). Undefined when nobody is there. */
+export function askDnsServer(state: SimState, server: string): DnsServerAnswer | undefined {
+  for (const s of dnsServers) {
+    const r = s(state, server);
+    if (r) return r;
+  }
+  return undefined;
+}
+
+/** DNS lookup as a resolver sees it (no /etc/hosts), following CNAMEs. `records` defaults to the network's DNS data. */
+export function dnsLookup(state: SimState, name: string, type: RecordType, records: DnsRecord[] = state.net?.records ?? []): { chain: DnsRecord[]; answers: DnsRecord[] } | null {
   let current = strip(name);
   const chain: DnsRecord[] = [];
   for (let i = 0; i < 8; i++) {

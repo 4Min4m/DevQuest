@@ -2,7 +2,7 @@
  * What runs inside a container. Each image's main process maps to a "program"
  * with start/stop behaviour, log output and (optionally) an HTTP handler.
  */
-import type { HttpResult } from '../net';
+import type { HttpResult, Request } from '../net';
 import type { ShellLike } from '../shell/types';
 import { normalize, resolvePath } from '../vfs/path';
 import type { FsNode } from '../vfs/types';
@@ -29,8 +29,12 @@ export interface Program {
   /** Exit code after SIGTERM (`docker stop`); null means TERM is ignored and docker kills it (137). */
   termExit: number | null;
   onStop?(ctx: ProgramContext): void;
-  http?(ctx: ProgramContext, path: string, port: number): HttpResult;
+  /** `req` carries the method, headers and body (APIs such as a model server need them). */
+  http?(ctx: ProgramContext, path: string, port: number, req?: Request): HttpResult;
 }
+
+/** Programs that packs add (the ml pack's `mlflow models serve`), by executable name. */
+export const extraPrograms: Record<string, (args: string[]) => Program> = {};
 
 // ------------------------------------------------------------------ helpers
 
@@ -52,7 +56,7 @@ function lookup(c: Container, path: string): FsNode | null {
   }
 }
 
-function writeFile(c: Container, path: string, content: string): void {
+export function writeFile(c: Container, path: string, content: string): void {
   const v = rootVfs(c);
   const abs = normalize(path);
   v.mkdir(abs.replace(/\/[^/]+$/, '') || '/', { parents: true });
@@ -509,6 +513,7 @@ export function resolveProgram(
     case 'node':
       return rest[0] && !rest[0].startsWith('-') ? scriptApp('node', rest[0]) : shellNoInput;
     default:
+      if (extraPrograms[base]) return extraPrograms[base](rest);
       if (hasCommand(base)) return runOnce(args.map(quote).join(' '));
       return { oci: exe };
   }

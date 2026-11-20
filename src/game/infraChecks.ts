@@ -1,5 +1,6 @@
+import { monthlyRunRate } from '../sim/aws/costs';
 /** Validator checks for servers, Ansible, AWS and Terraform missions. */
-import { createShell } from '../sim';
+import { createShell } from '../sim/core';
 import { publicRead, WORKSTATION_PUBLIC_IP } from '../sim/aws/api';
 import { internetPath } from '../sim/aws/shapes';
 import { isInstalled } from '../sim/machines/apt';
@@ -8,20 +9,12 @@ import type { SimState } from '../sim/state';
 import { answerOnMachine } from '../sim/systemd';
 import { Vfs } from '../sim/vfs/vfs';
 import type { Check } from './types';
+import { INFRA_CHECK_TYPES } from './checkTypes';
 
-export type InfraCheck = Extract<Check, { type: 'packageInstalled' | 'ansibleRun' | 'awsResource' | 'awsHttp' | 'tfState' | 'tfNoChanges' }>;
+export { INFRA_CHECK_TYPES };
 
-export const INFRA_CHECK_TYPES = ['packageInstalled', 'ansibleRun', 'awsResource', 'awsHttp', 'tfState', 'tfNoChanges'] as const;
+export type InfraCheck = Extract<Check, { type: 'packageInstalled' | 'ansibleRun' | 'awsResource' | 'awsHttp' | 'tfState' | 'tfNoChanges' | 'awsRunRate' | 'awsBudget' | 'awsTagged' | 'awsImage' }>;
 
-/** A managed machine by name: its state.machines key, its hostname, or an EC2 instance's Name tag. */
-export function hostState(state: SimState, host: string): SimState | undefined {
-  const ms = state.machines ?? {};
-  if (ms[host]) return ms[host];
-  const byName = Object.values(ms).find((m) => m.hostname === host);
-  if (byName) return byName;
-  const inst = state.aws?.instances.find((i) => i.tags.Name === host && i.state !== 'terminated');
-  return inst ? ms[inst.machine] : undefined;
-}
 
 function get(o: unknown, path: string): unknown {
   if (path.startsWith('tags.')) return (o as { tags?: Record<string, string> }).tags?.[path.slice(5)];
@@ -101,6 +94,41 @@ export function evaluateInfra(check: InfraCheck, state: SimState): boolean {
       if (check.hosts && hosts.length < check.hosts.length) return false;
       return hosts.every(([, c]) => c.failed === 0 && c.unreachable === 0 && (check.changed === undefined || c.changed === check.changed) && (check.minChanged === undefined || c.changed >= check.minChanged));
     }
+    case 'awsRunRate': {
+      if (!state.aws) return false;
+      const usd = monthlyRunRate(state.aws, state.clock);
+      return usd <= check.max && usd >= (check.min ?? 0);
+    }
+    case 'awsBudget': {
+      const b = state.aws?.budgets?.find((x) => x.name === check.name);
+      return !!b && (check.limit === undefined || b.limit === check.limit) && (check.maxLimit === undefined || b.limit <= check.maxLimit);
+    }
+    case 'awsImage': {
+      const images = (state.aws?.images ?? []).filter((img) => {
+        if (check.namePrefix && !img.name.startsWith(check.namePrefix)) return false;
+        if (!Object.entries(check.tags ?? {}).every(([k, v]) => img.tags[k] === v)) return false;
+        if (check.packages && !check.packages.every((p) => img.snapshot.packages && p in img.snapshot.packages)) return false;
+        if (check.file) {
+          let text: string | null = null;
+          try {
+            text = new Vfs(img.snapshot.fs, { name: 'root', groups: ['root'] }).readFile(check.file.path);
+          } catch {
+            text = null;
+          }
+          if (text === null || (check.file.contains !== undefined && !text.includes(check.file.contains))) return false;
+        }
+        if (check.runningAs) {
+          const inst = state.aws?.instances.find((i) => i.tags.Name === check.runningAs && i.state !== 'terminated' && i.state !== 'shutting-down');
+          if (!inst || inst.ami !== img.id) return false;
+        }
+        return true;
+      });
+      return check.count !== undefined ? images.length === check.count : images.length > 0;
+    }
+    case 'awsTagged': {
+      const live = (state.aws?.instances ?? []).filter((i) => i.state !== 'terminated' && i.state !== 'shutting-down');
+      return live.length > 0 && live.every((i) => check.key in i.tags && (!check.values || check.values.includes(i.tags[check.key])));
+    }
     case 'awsResource': {
       const list = awsObjects(state, check.kind).filter((o) => Object.entries(check.where ?? {}).every(([k, want]) => {
         const v = get(o, k);
@@ -154,6 +182,14 @@ export function describeInfra(check: InfraCheck): string {
       return `package \`${check.package}\` should ${check.installed === false ? 'not ' : ''}be installed`;
     case 'ansibleRun':
       return `\`ansible-playbook ${check.playbook ?? ''}\` should ${check.check ? 'dry-run (--check) ' : ''}complete with no failed or unreachable hosts${check.changed === 0 ? ' and nothing changed (idempotent)' : ''}`;
+    case 'awsRunRate':
+      return 'the AWS account should cost ' + (check.min !== undefined ? 'between USD ' + check.min + ' and ' : 'at most ') + 'USD ' + check.max + ' per month at its current run rate';
+    case 'awsBudget':
+      return 'an AWS budget `' + check.name + '` should exist' + (check.limit !== undefined ? ' with a limit of USD ' + check.limit : '');
+    case 'awsImage':
+      return 'a custom AMI' + (check.namePrefix ? ' named ' + check.namePrefix + '...' : '') + (check.packages ? ' with ' + check.packages.join(', ') + ' installed' : '') + (check.runningAs ? ', running as ' + check.runningAs : '') + ' should exist';
+    case 'awsTagged':
+      return 'every EC2 instance should have the tag `' + check.key + '`' + (check.values ? ' (' + check.values.join(' or ') + ')' : '');
     case 'awsResource': {
       const w = Object.entries(check.where ?? {}).map(([k, v]) => `${k} = ${v}`).join(', ');
       const n = check.count !== undefined ? `exactly ${check.count}` : check.exists === false ? 'no' : 'a';

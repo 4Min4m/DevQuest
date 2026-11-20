@@ -1,4 +1,6 @@
 /** The aws CLI (v2): credentials, global options, output formats and the supported services. */
+import { customImages, imageInfo, type ImageInfo } from './images';
+import { budgets, ce, tagging, type FinCtx } from './finops';
 import type { CommandContext, CommandDef } from '../shell/types';
 import type { SimState } from '../state';
 import { joinPath } from '../vfs/path';
@@ -95,7 +97,7 @@ type Args = Record<string, string[] | true>;
 const BOOL_FLAGS = new Set(['dry-run', 'no-dry-run', 'recursive', 'force', 'delete', 'map-public-ip-on-launch', 'no-map-public-ip-on-launch', 'associate-public-ip-address', 'no-associate-public-ip-address', 'no-cli-pager', 'human-readable', 'summarize', 'debug', 'include-all-instances', 'enable-dns-hostnames', 'no-paginate']);
 
 /** Options that take several values (`--instance-ids i-1 i-2`). */
-const LIST_OPTS = new Set(['instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners']);
+const LIST_OPTS = new Set(['metrics', 'group-by', 'tag-filters', 'resource-type-filters', 'instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners']);
 
 function parseArgs(raw: string[]): { pos: string[]; args: Args; g: Globals } {
   const pos: string[] = [];
@@ -262,7 +264,7 @@ const FILTERS: Record<string, Record<string, Getter>> = {
   rtb: { 'vpc-id': (r: { vpcId: string }) => r.vpcId, 'association.subnet-id': (r: { subnets: string[] }) => r.subnets, 'association.main': (r: { main: boolean }) => String(r.main), 'route-table-id': (r: { id: string }) => r.id },
   address: { 'public-ip': (a: { publicIp: string }) => a.publicIp, 'instance-id': (a: { instanceId?: string }) => a.instanceId, 'allocation-id': (a: { allocationId: string }) => a.allocationId, domain: () => 'vpc' },
   keypair: { 'key-name': (k: { name: string }) => k.name },
-  image: { name: (id: string) => api.AMIS[id].name, 'image-id': (id: string) => id, 'owner-id': () => '099720109477', architecture: () => 'x86_64', state: () => 'available' },
+  image: { name: (i: ImageInfo) => i.name, 'image-id': (i: ImageInfo) => i.id, 'owner-id': (i: ImageInfo) => i.ownerId, architecture: () => 'x86_64', state: () => 'available', 'tag-key': (i: ImageInfo) => Object.keys(i.tags) },
 };
 
 function applyFilters<T>(kind: string, items: T[], filters: string[] | undefined): T[] {
@@ -480,6 +482,20 @@ const ec2 = (x: Ctx): unknown => {
     case 'delete-key-pair':
       api.deleteKeyPair(c, need(x, 'key-name'));
       return { Return: true };
+    case 'modify-instance-attribute': {
+      dry(x, 'ec2:ModifyInstanceAttribute');
+      api.authorize(c, 'ec2:ModifyInstanceAttribute', T);
+      const id = need(x, 'instance-id');
+      const i = aws.instances.find((y) => y.id === id && y.region === c.region);
+      if (!i) throw new AwsError('InvalidInstanceID.NotFound', `The instance ID '${id}' does not exist`, T);
+      const raw = one(x, 'instance-type');
+      if (raw === undefined) throw new CliError('\ndevquest: aws ec2 modify-instance-attribute supports --instance-type only\n', 252);
+      const type = raw.trim().startsWith('{') ? String((JSON.parse(raw) as { Value: string }).Value) : raw.replace(/^Value=/, '');
+      if (!api.INSTANCE_TYPES[type]) throw new AwsError('InvalidParameterValue', `Invalid value '${type}' for InstanceType.`, T);
+      if (i.state !== 'stopped') throw new AwsError('IncorrectInstanceState', `The instance '${id}' is not in the 'stopped' state.`, T);
+      i.type = type;
+      return undefined;
+    }
     case 'describe-volumes': {
       api.authorize(c, 'ec2:DescribeVolumes', T);
       const ids = many(x, 'volume-ids');
@@ -506,9 +522,21 @@ const ec2 = (x: Ctx): unknown => {
     case 'describe-images': {
       api.authorize(c, 'ec2:DescribeImages', T);
       const ids = many(x, 'image-ids');
-      for (const id of ids) if (!api.AMIS[id]) throw new AwsError('InvalidAMIID.NotFound', `The image id '[${id}]' does not exist`, T);
-      const list = applyFilters('image', Object.keys(api.AMIS), many(x, 'filters')).filter((id) => !ids.length || ids.includes(id));
-      return { Images: list.map(shapes.image) };
+      const all = [...Object.keys(api.AMIS), ...customImages(aws).filter((i) => i.region === c.region).map((i) => i.id)].map((id) => imageInfo(aws, id, api.AMIS)!);
+      for (const id of ids) if (!all.some((i) => i.id === id)) throw new AwsError('InvalidAMIID.NotFound', `The image id '[${id}]' does not exist`, T);
+      const owners = many(x, 'owners');
+      const owned = (i: ImageInfo) => !owners.length || owners.some((o) => (o === 'self' ? !i.public : o === 'amazon' || o === '099720109477' ? i.public : o === i.ownerId));
+      const list = applyFilters('image', all, many(x, 'filters')).filter((i) => (!ids.length || ids.includes(i.id)) && owned(i));
+      return { Images: list.map(shapes.imageOf) };
+    }
+    case 'deregister-image': {
+      dry(x, 'ec2:DeregisterImage');
+      api.authorize(c, 'ec2:DeregisterImage', T);
+      const id = need(x, 'image-id');
+      if (api.AMIS[id]) throw new AwsError('AuthFailure', `Not authorized for image:${id}`, T);
+      if (!customImages(aws).some((i) => i.id === id)) throw new AwsError('InvalidAMIID.NotFound', `The image id '[${id}]' does not exist`, T);
+      aws.images = customImages(aws).filter((i) => i.id !== id);
+      return undefined;
     }
     case 'create-tags':
     case 'delete-tags': {
@@ -577,6 +605,12 @@ function s3api(x: Ctx): unknown {
       api.authorize(c, 's3:GetBucketVersioning', T);
       const b = api.bucketOf(c, bucket(), T);
       return b.versioning ? { Status: b.versioning } : undefined;
+    }
+    case 'get-bucket-tagging': {
+      api.authorize(c, 's3:GetBucketTagging', T);
+      const b = api.bucketOf(c, bucket(), T);
+      if (!Object.keys(b.tags ?? {}).length) throw new AwsError('NoSuchTagSet', 'The TagSet does not exist', T);
+      return { TagSet: Object.entries(b.tags!).map(([Key, Value]) => ({ Key, Value })) };
     }
     case 'put-public-access-block': {
       api.authorize(c, 's3:PutBucketPublicAccessBlock', T);
@@ -966,7 +1000,7 @@ function configure(ctx: CommandContext, pos: string[], g: Globals): number {
 
 // ------------------------------------------------------------------ entry
 
-const SERVICES = new Set(['s3', 's3api', 'ec2', 'sts', 'iam', 'configure']);
+const SERVICES = new Set(['s3', 's3api', 'ec2', 'sts', 'iam', 'ce', 'budgets', 'resourcegroupstaggingapi', 'configure']);
 const NEEDS_REGION = new Set(['ec2']);
 
 export function callerFor(ctx: CommandContext, g: Globals, svc: string, opName: string): Caller {
@@ -1039,7 +1073,8 @@ export const awsCommand: CommandDef = {
         api.settle(c);
         return 0;
       }
-      const result = svc === 'ec2' ? ec2(x) : svc === 's3api' ? s3api(x) : svc === 'sts' ? sts(x) : iam(x);
+      const fin: FinCtx = { c, op, one: (k) => one(x, k), many: (k) => many(x, k), need: (k) => need(x, k), shorthand };
+      const result = svc === 'ec2' ? ec2(x) : svc === 's3api' ? s3api(x) : svc === 'sts' ? sts(x) : svc === 'ce' ? ce(fin) : svc === 'budgets' ? budgets(fin, (v) => readArg(ctx, v)) : svc === 'resourcegroupstaggingapi' ? tagging(fin) : iam(x);
       if (result === undefined) return 0;
       let v: unknown = result;
       if (g.query) v = jmes(g.query, v);

@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import { lessons } from '../content';
+import { findRoadmap } from './roadmaps';
+import { EXAMS, examPool, examsOf, findExam, pickExam, recordExam, scoreExam, TaskScore } from './exams';
+import { scoreTask } from './examScore';
+import * as P from './progress';
+import { MissionSession } from './session';
+import { createProgressStore } from './store';
+
+const missionOf = (id: string) => lessons.flatMap((l) => l.missions).find((m) => m.id === id)!;
+const memory = () => {
+  const data = new Map<string, string>();
+  return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) };
+};
+
+describe('practice exams', () => {
+  it('are well formed and have enough tasks in their pool', () => {
+    expect(new Set(EXAMS.map((e) => e.id)).size).toBe(EXAMS.length);
+    for (const e of EXAMS) {
+      const branches = findRoadmap(e.roadmap).branches.map((b) => b.id);
+      expect(e.branches.every((b) => branches.includes(b)), e.id).toBe(true);
+      const pool = examPool(e, lessons);
+      expect(pool.length, e.id).toBeGreaterThanOrEqual(e.tasks * 2);
+      expect(pool.every((t) => missionOf(t.missionId).type !== 'quiz'), e.id).toBe(true);
+      expect(e.passPercent).toBeGreaterThan(50);
+    }
+    expect(examsOf('devops').map((e) => e.id)).toEqual(['lfcs', 'cka', 'terraform', 'aws']);
+    expect(examsOf('ml-engineer')).toEqual([]);
+    expect(findExam('nope')).toBeUndefined();
+  });
+
+  it('draws a different set per seed, the same set for the same seed, spread over the domains', () => {
+    const cka = findExam('cka')!;
+    const a = pickExam(cka, lessons, 1);
+    expect(a).toHaveLength(cka.tasks);
+    expect(pickExam(cka, lessons, 1)).toEqual(a);
+    expect(new Set(a.map((t) => t.missionId)).size).toBe(a.length);
+    // Seven domains, six tasks: no domain is used twice.
+    expect(new Set(a.map((t) => t.branch)).size).toBe(6);
+    const different = [2, 3, 4, 5].some((seed) => pickExam(cka, lessons, seed).map((t) => t.missionId).join() !== a.map((t) => t.missionId).join());
+    expect(different).toBe(true);
+    // Two domains, five tasks: both are covered.
+    expect(new Set(pickExam(findExam('terraform')!, lessons, 7).map((t) => t.branch)).size).toBe(2);
+  });
+
+  it('gives partial credit per requirement and halves a task whose guard was broken', () => {
+    const id = lessons.find((l) => l.id === 'files-permissions')!.missions.find((m) => m.type !== 'quiz' && m.validator.checks.length > 1)!.id;
+    const mission = missionOf(id);
+    const task = { missionId: id, title: mission.title, branch: 'files-permissions', weight: mission.xp };
+    expect(scoreTask(task, mission, null)).toMatchObject({ passed: 0, total: mission.validator.checks.length, fraction: 0 });
+    const untouched = new MissionSession(mission);
+    expect(scoreTask(task, mission, untouched).fraction).toBeLessThan(1);
+    const solved = new MissionSession(mission);
+    for (const line of mission.solution) solved.run(line);
+    expect(scoreTask(task, mission, solved)).toMatchObject({ passed: mission.validator.checks.length, guardsBroken: 0, fraction: 1 });
+    // One step short of the full solution earns something in between when it meets some requirements.
+    const partial = new MissionSession(mission);
+    for (const line of mission.solution.slice(0, -1)) partial.run(line);
+    const score = scoreTask(task, mission, partial);
+    expect(score.fraction).toBeLessThan(1);
+    expect(score.fraction).toBe(score.passed / score.total);
+  });
+
+  const scores = (fractions: [branch: string, weight: number, fraction: number][]): TaskScore[] =>
+    fractions.map(([branch, weight, fraction], i) => ({ missionId: `m${i}`, title: `Task ${i}`, branch, weight, passed: 0, total: 1, guardsBroken: 0, fraction }));
+
+  it('weights tasks, scores each domain and lists the weak ones', () => {
+    const cka = findExam('cka')!;
+    const r = scoreExam(cka, scores([['kubernetes', 40, 1], ['k8s-storage', 60, 0.5], ['k8s-rbac-helm', 100, 0], ['kubernetes', 40, 0.5]]), 600_000);
+    expect(r.percent).toBe(38); // (40 + 30 + 0 + 20) / 240
+    expect(r.passed).toBe(false);
+    expect(r.domains).toEqual([
+      { branch: 'kubernetes', percent: 75 },
+      { branch: 'k8s-storage', percent: 50 },
+      { branch: 'k8s-rbac-helm', percent: 0 },
+    ]);
+    expect(r.weak).toEqual(['k8s-rbac-helm', 'k8s-storage']);
+    expect(scoreExam(cka, scores([['kubernetes', 40, 1], ['k8s-storage', 60, 0.5]]), 1).passed).toBe(true); // 70%
+    expect(scoreExam(cka, [], 1)).toMatchObject({ percent: 0, passed: false, domains: [] });
+  });
+
+  it('records attempts and pays XP only for a better best score', () => {
+    const cka = findExam('cka')!;
+    const result = (percent: number) => ({ ...scoreExam(cka, [], 1), percent, passed: percent >= cka.passPercent });
+    let r = recordExam(P.initialProgress(), cka, result(50), new Date('2026-11-17T10:00:00Z'));
+    expect(r.xp).toBe(100);
+    expect(r.progress.exams.cka).toEqual({ attempts: 1, passes: 0, best: 50, last: 50, lastAt: '2026-11-17T10:00:00.000Z' });
+    r = recordExam(r.progress, cka, result(40), new Date('2026-11-18T10:00:00Z'));
+    expect(r.xp).toBe(0);
+    expect(r.progress.exams.cka).toMatchObject({ attempts: 2, best: 50, last: 40 });
+    r = recordExam(r.progress, cka, result(80), new Date('2026-11-19T10:00:00Z'));
+    expect(r.xp).toBe(60);
+    expect(r.progress.exams.cka).toMatchObject({ attempts: 3, passes: 1, best: 80 });
+    expect(r.progress.xp).toBe(160);
+    expect(P.importProgress(P.exportProgress(r.progress)).exams).toEqual(r.progress.exams);
+  });
+
+  it('awards the badge through the store on the first pass', () => {
+    const cka = findExam('cka')!;
+    const store = createProgressStore(memory(), lessons);
+    const failed = store.getState().recordExam(cka, { ...scoreExam(cka, [], 1), percent: 10 });
+    expect(failed.badges).toEqual([]);
+    const passed = store.getState().recordExam(cka, { ...scoreExam(cka, [], 1), percent: 90, passed: true });
+    expect(passed.badges.map((b) => b.id)).toContain('certified');
+    expect(passed.xp).toBe(160);
+  });
+});

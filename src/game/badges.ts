@@ -1,17 +1,20 @@
 /** Badges: pure predicates over progress; earned ones are stored with a timestamp. */
 import { isLessonComplete, levelInfo, ProgressState } from './progress';
 import { totalReviews } from './review';
-import type { Lesson } from './types';
+import type { RoadmapId } from './roadmaps';
+import type { LessonMeta } from './types';
 
 export interface BadgeDef {
   id: string;
   title: string;
   description: string;
   icon: string;
-  earned(p: ProgressState, lessons: Lesson[]): boolean;
+  /** Set for badges tied to one roadmap's lessons; the others can be earned in every roadmap. */
+  roadmap?: RoadmapId;
+  earned(p: ProgressState, lessons: LessonMeta[]): boolean;
 }
 
-const lessonDone = (id: string) => (p: ProgressState, lessons: Lesson[]) => {
+const lessonDone = (id: string) => (p: ProgressState, lessons: LessonMeta[]) => {
   const l = lessons.find((x) => x.id === id);
   return !!l && isLessonComplete(p, l);
 };
@@ -27,13 +30,13 @@ export const BADGES: BadgeDef[] = [
     icon: '🐧',
     earned: (p, l) => LINUX.every((id) => lessonDone(id)(p, l)),
   },
-  { id: 'container-captain', title: 'Container captain', description: 'Complete Docker Basics', icon: '🐳', earned: lessonDone('docker-basics') },
-  { id: 'image-smith', title: 'Image smith', description: 'Complete Images & Dockerfile', icon: '📦', earned: lessonDone('images-dockerfile') },
-  { id: 'conductor', title: 'Conductor', description: 'Complete Docker Compose', icon: '🧩', earned: lessonDone('compose') },
-  { id: 'infra-coder', title: 'Infrastructure coder', description: 'Complete Terraform basics', icon: '🧱', earned: lessonDone('terraform-basics') },
-  { id: 'hardened', title: 'Hardened', description: 'Complete DevSecOps essentials', icon: '🛡️', earned: lessonDone('security') },
-  { id: 'pager-hero', title: 'Pager hero', description: 'Complete Incident Response', icon: '🚨', earned: lessonDone('incident-response') },
-  { id: 'crashloop-fixer', title: 'CrashLoop fixer', description: 'Fix your first crash-looping container', icon: '🔁', earned: (p) => 'crashloop' in p.missions },
+  { id: 'container-captain', roadmap: 'devops', title: 'Container captain', description: 'Complete Docker Basics', icon: '🐳', earned: lessonDone('docker-basics') },
+  { id: 'image-smith', roadmap: 'devops', title: 'Image smith', description: 'Complete Images & Dockerfile', icon: '📦', earned: lessonDone('images-dockerfile') },
+  { id: 'conductor', roadmap: 'devops', title: 'Conductor', description: 'Complete Docker Compose', icon: '🧩', earned: lessonDone('compose') },
+  { id: 'infra-coder', roadmap: 'devops', title: 'Infrastructure coder', description: 'Complete Terraform basics', icon: '🧱', earned: lessonDone('terraform-basics') },
+  { id: 'hardened', roadmap: 'devops', title: 'Hardened', description: 'Complete DevSecOps essentials', icon: '🛡️', earned: lessonDone('security') },
+  { id: 'pager-hero', roadmap: 'devops', title: 'Pager hero', description: 'Complete Incident Response', icon: '🚨', earned: lessonDone('incident-response') },
+  { id: 'crashloop-fixer', roadmap: 'devops', title: 'CrashLoop fixer', description: 'Fix your first crash-looping container', icon: '🔁', earned: (p) => 'crashloop' in p.missions },
   {
     id: 'boss-slayer',
     title: 'Boss slayer',
@@ -59,12 +62,15 @@ export const BADGES: BadgeDef[] = [
   { id: 'daily-3', title: 'Daily habit', description: 'Complete 3 daily missions', icon: '📅', earned: (p) => p.daily.count >= 3 },
   { id: 'reviewer-5', title: 'Total recall', description: 'Complete 5 recall challenges', icon: '🔄', earned: (p) => totalReviews(p) >= 5 },
   { id: 'interview-pass', title: 'Hired!', description: 'Pass an Interview Mode session', icon: '🎤', earned: (p) => p.interviews.passed > 0 },
+  { id: 'certified', title: 'Certified (sort of)', description: 'Pass a practice exam', icon: '🎓', earned: (p) => Object.values(p.exams).some((e) => e.passes > 0) },
+  { id: 'shipped', title: 'Shipped it', description: 'Finish a capstone project', icon: '🚢', earned: (p) => Object.values(p.capstones).some((c) => !!c.completedAt) },
   { id: 'level-5', title: 'Level 5', description: 'Reach level 5', icon: '⭐', earned: (p) => levelInfo(p.xp).level >= 5 },
 ];
 
 /** Award any newly earned badges. Returns the updated progress and the new badges. */
-export function awardBadges(p: ProgressState, lessons: Lesson[], now: Date): { progress: ProgressState; earned: BadgeDef[] } {
-  const earned = BADGES.filter((b) => !(b.id in p.badges) && b.earned(p, lessons));
+export function awardBadges(p: ProgressState, lessons: LessonMeta[], now: Date): { progress: ProgressState; earned: BadgeDef[] } {
+  const roadmap = lessons[0]?.roadmap ?? 'devops';
+  const earned = BADGES.filter((b) => !(b.id in p.badges) && (!b.roadmap || b.roadmap === roadmap) && b.earned(p, lessons));
   if (!earned.length) return { progress: p, earned };
   const badges = { ...p.badges };
   for (const b of earned) badges[b.id] = now.toISOString();

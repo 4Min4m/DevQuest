@@ -1,9 +1,8 @@
-import { lessons } from '../../content';
-import { BranchNode, heartsLeft, nextMissionIndex, NodeStatus, ProgressState, skillTree, TRACKS } from '../../game/progress';
-import { Hearts } from '../lesson/MissionPane';
+import { BranchNode, heartsLeft, nextMissionIndex, NodeStatus, ProgressState, skillTree } from '../../game/progress';
+import { Hearts } from '../lesson/Hearts';
 import { navigate } from '../router';
 import { TodayPanel } from './TodayPanel';
-import { useProgress } from '../state';
+import { useProgress, useRoadmap } from '../state';
 
 const STATUS_LABEL: Record<NodeStatus, string> = {
   locked: 'Locked',
@@ -15,16 +14,26 @@ const STATUS_LABEL: Record<NodeStatus, string> = {
 
 export function SkillTree() {
   const progress = useProgress();
-  const tree = skillTree(progress, lessons);
+  const { roadmap, lessons } = useRoadmap();
+  const tree = skillTree(progress, lessons, roadmap);
+  const comingSoon = tree.filter((b) => b.status === 'coming-soon');
   return (
     <div className="skill-tree">
       <TodayPanel />
-      <h1>Skill tree</h1>
+      <h1>
+        <span aria-hidden>{roadmap.icon}</span> {roadmap.title}
+      </h1>
+      <p className="muted">{roadmap.description}</p>
       <p className="muted">
         Hands-on branches unlock in order; theory checks are open any time. Each lesson gives you 3 hearts: wrong answers and
         destructive mistakes cost one.
       </p>
-      {TRACKS.map((track) => {
+      {!lessons.length && (
+        <p className="roadmap-empty">
+          This roadmap has no lessons yet. Its curriculum is listed below; pick another roadmap in the header to keep practising.
+        </p>
+      )}
+      {roadmap.tracks.map((track) => {
         const branches = tree.filter((b) => b.track === track.id);
         if (branches.every((b) => b.status === 'coming-soon')) return null;
         return (
@@ -35,18 +44,18 @@ export function SkillTree() {
           </section>
         );
       })}
-      <section className="track">
-        <h2 className="track-title">Coming next</h2>
-        <ul className="coming-soon-list">
-          {tree
-            .filter((b) => b.status === 'coming-soon')
-            .map((b) => (
+      {comingSoon.length > 0 && (
+        <section className="track">
+          <h2 className="track-title">Coming next</h2>
+          <ul className="coming-soon-list">
+            {comingSoon.map((b) => (
               <li key={b.id}>
                 <span aria-hidden>{b.icon}</span> {b.title}
               </li>
             ))}
-        </ul>
-      </section>
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

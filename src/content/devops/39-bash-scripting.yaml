@@ -1,0 +1,314 @@
+id: bash-scripting
+title: Bash scripting
+branch: bash-scripting
+prerequisites: [performance]
+sources:
+  - 03-Linux/01-Process-Management
+  - 03-Linux/04-Performance-Debugging
+theory: |
+  A script is the commands you would type, saved in a file so they run the same way every time.
+
+  ```bash
+  #!/bin/bash
+  set -euo pipefail          # stop on errors, unset variables and failed pipes
+
+  dir=${1:-/var/log}         # first argument, with a default
+  for f in "$dir"/*.log; do  # quote variables: file names can contain spaces
+    size=$(wc -c < "$f")     # command substitution
+    if (( size > 1000000 )); then
+      echo "$(basename "$f") is big: $size bytes"
+    fi
+  done
+  ```
+
+  - The **shebang** (`#!/bin/bash`) picks the interpreter; `chmod +x` lets you run it as `./script.sh`.
+    `bash script.sh` works without either.
+  - **Arguments**: `$1`, `$2`…, all of them as `"$@"`, how many as `$#`. `${1:-default}` fills in a
+    default; `${f%.log}` / `${f##*/}` trim a suffix or a directory.
+  - **Exit status**: every command returns one (`$?`, 0 = success). `if`, `&&`, `||` and `while` test it.
+    `[[ -f $f ]]`, `[[ $x == pat* ]]` and `(( n > 3 ))` are commands too.
+  - **`set -euo pipefail`**: `-e` stops at the first failing command, `-u` makes a typo in a variable
+    name an error instead of an empty string, `pipefail` makes `a | b` fail when `a` fails.
+  - **Reading lines**: `while read -r name port; do …; done < file`. Not `cat file | while …`: every
+    part of a pipeline runs in a **subshell**, so variables set inside the loop are gone afterwards.
+  - **Functions** keep scripts readable: `log() { echo "[$(date +%T)] $*"; }`. Use `local` inside them.
+  - Debug with `bash -x script.sh` (prints each command as it runs) and check syntax with `bash -n`.
+missions:
+  - id: first-script
+    title: Your first script
+    type: guided
+    prompt: |
+      **Write an executable script `~/bin/greet.sh` that prints `Hello, NAME!`**, where NAME is its
+      first argument, or `world` when there is none. Run it once without an argument and once as
+      `~/bin/greet.sh deploy`.
+    initialState:
+      files:
+        /home/student/bin: { type: dir }
+    hints:
+      - text: "Start the file with `#!/bin/bash`. `${1:-world}` is the first argument, or `world` when it is missing."
+        cost: 5
+      - text: "`cat > bin/greet.sh <<'EOF'` … `EOF` writes the file; `chmod +x bin/greet.sh` makes it executable."
+        cost: 5
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/bin/greet.sh
+          regex: "^#!/(usr/)?bin/(env )?(ba)?sh"
+          message: "`~/bin/greet.sh` should start with a shebang line (`#!/bin/bash`)."
+        - type: fileMode
+          path: /home/student/bin/greet.sh
+          mode: "755"
+          message: "`~/bin/greet.sh` should be executable (`chmod +x`)."
+        - type: outputContains
+          text: "Hello, world!"
+        - type: outputContains
+          text: "Hello, deploy!"
+    xp: 40
+    par: 5
+    solution:
+      - |
+        cat > bin/greet.sh <<'EOF'
+        #!/bin/bash
+        echo "Hello, ${1:-world}!"
+        EOF
+      - chmod +x bin/greet.sh
+      - ./bin/greet.sh
+      - ./bin/greet.sh deploy
+    explain: |
+      `${1:-world}` is parameter expansion with a default. A script you run as `./greet.sh` needs the
+      execute bit and a shebang; `bash greet.sh` would have worked without both.
+
+  - id: loop-logs
+    title: Find the big logs
+    type: guided
+    prompt: |
+      `/var/log/app` holds the application's logs.
+
+      **Write `~/bin/big-logs.sh` that takes a directory and a size in bytes, and prints the name (not
+      the path) of every `*.log` file in that directory bigger than the size, one per line.** Run it on
+      `/var/log/app` with `50` and save what it prints in `~/big.txt`.
+    initialState:
+      files:
+        /home/student/bin: { type: dir }
+        /var/log/app/api.log: |
+          10:01:02 GET /api/cart 200 12ms
+          10:01:04 GET /api/cart 200 9ms
+          10:01:09 POST /api/checkout 502 3004ms
+          10:01:15 GET /api/health 200 1ms
+        /var/log/app/auth.log: "login ok\n"
+        /var/log/app/worker.log: |
+          10:00:00 job 4120 started
+          10:00:03 job 4120 done in 3s
+          10:05:00 job 4121 started
+        /var/log/app/worker.log.1: |
+          09:00:00 job 4100 started
+          09:00:02 job 4100 done in 2s
+          09:05:00 job 4101 started
+          09:05:01 job 4101 done in 1s
+        /var/log/app/README: "Logs of the shop application.\n"
+    hints:
+      - text: "`for f in \"$1\"/*.log; do … done` visits each log. `wc -c < \"$f\"` prints its size in bytes."
+        cost: 5
+      - text: "`if (( size > $2 )); then basename \"$f\"; fi`. Then `bash bin/big-logs.sh /var/log/app 50 > big.txt`."
+        cost: 10
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/big.txt
+          equals: "api.log\nworker.log\n"
+          message: "`~/big.txt` should list `api.log` and `worker.log`, one per line (not `worker.log.1`, which is not a `.log` file, nor `auth.log`, which is small)."
+        - type: fileExists
+          path: /home/student/bin/big-logs.sh
+    xp: 50
+    par: 4
+    solution:
+      - |
+        cat > bin/big-logs.sh <<'EOF'
+        #!/bin/bash
+        set -euo pipefail
+        for f in "$1"/*.log; do
+          size=$(wc -c < "$f")
+          if (( size > $2 )); then
+            basename "$f"
+          fi
+        done
+        EOF
+      - chmod +x bin/big-logs.sh
+      - ./bin/big-logs.sh /var/log/app 50 > big.txt
+      - cat big.txt
+    explain: |
+      The glob `"$1"/*.log` is expanded by the shell, sorted, before the loop starts. Quoting `"$1"`
+      keeps a directory with spaces in its name in one piece; `(( ))` compares numbers.
+
+  - id: fail-fast
+    title: Stop at the first error
+    type: free
+    prompt: |
+      `~/deploy.sh` copies the release's configuration into `~/srv`. Run it: it prints an error and
+      then cheerfully claims it deployed.
+
+      **Make the script stop at the first failing command and treat unset variables as errors
+      (`set -euo pipefail` right after the shebang), fix its bug, and run it so that `~/srv/app.conf`
+      exists.**
+    initialState:
+      files:
+        /home/student/deploy.sh: |
+          #!/bin/bash
+          SRC=$HOME/relase/app.conf
+          DEST=$HOME/srv
+          cp "$SRC" "$DEST/"
+          echo "Deployed $(basename "$SRC") to $DEST"
+        /home/student/release/app.conf: "port=8080\nworkers=4\n"
+        /home/student/srv: { type: dir }
+    hints: []
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/deploy.sh
+          regex: "(^|\\n)set -(euo pipefail|eu|e)"
+          message: "`~/deploy.sh` should have `set -euo pipefail` (at least `set -e`) at the top."
+        - type: fileContains
+          path: /home/student/deploy.sh
+          text: release/app.conf
+          message: The script still points at the wrong directory.
+        - type: fileExists
+          path: /home/student/srv/app.conf
+    xp: 70
+    par: 4
+    solution:
+      - bash deploy.sh || true
+      - "sed -i 's/^#!\\/bin\\/bash$/#!\\/bin\\/bash\\nset -euo pipefail/' deploy.sh"
+      - sed -i 's/relase/release/' deploy.sh
+      - bash deploy.sh
+    explain: |
+      Without `set -e`, a script keeps going after a failure and reports success: the most dangerous
+      kind of bug in automation. With it, the first failing command ends the script with its status,
+      so the caller (cron, CI) sees the failure.
+
+  - id: bash-check
+    title: "Knowledge check: bash scripting"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: "`count=0; cat hosts.txt | while read h; do count=$((count+1)); done; echo $count` prints `0`. Why?"
+        options:
+          - "`read` cannot read from a pipe"
+          - The loop is part of a pipeline, so it runs in a subshell and its variables are lost
+          - "`$((count+1))` needs `let`"
+          - hosts.txt is empty
+        answer: 1
+        explain: Redirect instead of piping — `while read h; do …; done < hosts.txt` — and the loop runs in the current shell.
+      - kind: single
+        prompt: What does `set -u` do?
+        options:
+          - Runs the script as another user
+          - Makes using an unset variable an error instead of an empty string
+          - Prints each command before running it
+          - Stops on the first failing command
+        answer: 1
+        explain: "`-e` stops on errors, `-x` traces, `-u` catches typos like `$DESTINATON`."
+      - kind: multi
+        prompt: Which lines print every argument of a script, each kept in one piece even when it contains spaces?
+        options:
+          - 'for a in "$@"; do echo "$a"; done'
+          - 'for a in $*; do echo $a; done'
+          - 'printf "%s\n" "$@"'
+          - 'echo $@'
+        answers: [0, 2]
+        explain: '"$@" expands to one word per argument. Unquoted $* and $@ split arguments on spaces.'
+      - kind: text
+        prompt: "`f=/var/log/app/api.log`. Which parameter expansion gives `api.log`? (write it with the braces)"
+        accept: ["${f##*/}"]
+        explain: "`##*/` removes the longest prefix that ends with `/`. `basename \"$f\"` does the same with a command."
+      - kind: order
+        prompt: A script misbehaves. Put a sensible debugging sequence in order.
+        items:
+          - bash -n script.sh
+          - bash -x script.sh
+          - echo $?
+        explain: Check the syntax first, then trace a run, then look at the exit status it ended with.
+
+  - id: boss-health-check
+    title: "Boss: the health check that always says OK"
+    type: boss
+    prompt: |
+      🚨 The on-call bot reported "0 down" all night while billing was failing. The check is
+      `~/check-services.sh`; it reads `~/services.txt` (`name port` per line, comments allowed).
+
+      **Fix the script so it prints `NAME OK` or `NAME DOWN` for every service (skipping blank and
+      comment lines), then `N down`, and exits non-zero when anything is down.** Save its output in
+      `~/health.txt`. Do not edit `services.txt`.
+    initialState:
+      network:
+        http://localhost:8080: { status: 200, body: "ok\n" }
+        http://localhost:8081: { status: 200, body: "ok\n" }
+        http://localhost:8082: { status: 503, body: "upstream unavailable\n" }
+      files:
+        /home/student/services.txt: |
+          # name    port
+          web       8080
+          api       8081
+
+          billing   8082
+        /home/student/check-services.sh:
+          mode: "755"
+          content: |
+            #!/bin/bash
+            down=0
+            cat services.txt | while read name port; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' localhost:$port)
+              if [ "$code" == 200 ]; then
+                echo "$name OK"
+              else
+                echo "$name DOWN"
+                down=$((down + 1))
+              fi
+            done
+            echo "$down down"
+            [ $down -eq 0 ]
+    hints: []
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/health.txt
+          equals: "web OK\napi OK\nbilling DOWN\n1 down\n"
+          message: "`~/health.txt` should read: web OK, api OK, billing DOWN, 1 down."
+        - type: commandUsed
+          command: ./check-services.sh
+          message: Run the fixed script to produce `health.txt` (`./check-services.sh > health.txt`).
+      guards:
+        - type: fileContains
+          path: /home/student/services.txt
+          text: "# name    port"
+          message: Don't edit `services.txt` — the script must cope with its comments and blank lines.
+    xp: 150
+    par: 7
+    solution:
+      - cat check-services.sh
+      - ./check-services.sh || true
+      - |
+        cat > check-services.sh <<'EOF'
+        #!/bin/bash
+        down=0
+        while read -r name port; do
+          [[ -z $name || $name == \#* ]] && continue
+          code=$(curl -s -o /dev/null -w '%{http_code}' "localhost:$port")
+          if [[ $code == 200 ]]; then
+            echo "$name OK"
+          else
+            echo "$name DOWN"
+            down=$((down + 1))
+          fi
+        done < services.txt
+        echo "$down down"
+        (( down == 0 ))
+        EOF
+      - ./check-services.sh > health.txt || true
+      - cat health.txt
+    explain: |
+      Two bugs: the comment line was treated as a service, and `cat … | while` ran the loop in a
+      subshell, so `down` was back to 0 when the script printed it — and exited 0. Redirecting the file
+      into the loop (`done < services.txt`) keeps the counter, and `(( down == 0 ))` as the last
+      command makes the exit status honest.

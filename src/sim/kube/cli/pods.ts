@@ -15,6 +15,8 @@ function pickContainer(k: KCtx, pod: KObj, f: Flags, verb: string): string {
     if (!names.includes(want)) throw new KubectlError(`${verb === 'logs' ? 'error: container' : 'Error from server (BadRequest): container'} ${want} is not valid for pod ${pod.metadata.name}`);
     return want;
   }
+  const dflt = pod.metadata.annotations?.['kubectl.kubernetes.io/default-container'];
+  if (dflt && names.includes(dflt)) return dflt;
   if (names.length > 1) k.err(`Defaulted container "${names[0]}" out of: ${names.join(', ')}\n`);
   return names[0];
 }

@@ -1,0 +1,146 @@
+/** Validator checks for MLOps missions: tracking runs, the model registry, DVC data and pipelines, model servers. */
+import { abs, cacheDir, findRoot, hashPath, objectsOf, Project, readDvcFiles, readLock, readStages, remoteDir, trackedOuts, atHead } from '../sim/dvc/repo';
+import { httpRequest, parseUrl } from '../sim/net';
+import type { SimState } from '../sim/state';
+import { findModel, findRun } from '../sim/ml/tracking';
+import type { TrackingStore } from '../sim/ml/types';
+import { dirname } from '../sim/vfs/path';
+import { Vfs } from '../sim/vfs/vfs';
+import type { Check } from './types';
+import { ML_CHECK_TYPES } from './checkTypes';
+
+export { ML_CHECK_TYPES };
+
+export type MlCheck = Extract<Check, { type: (typeof ML_CHECK_TYPES)[number] }>;
+
+const rootVfs = (s: SimState) => new Vfs(s.fs, { name: 'root', groups: ['root'] });
+
+function storeOf(state: SimState, key: string): TrackingStore | undefined {
+  return key.startsWith('/') ? state.ml?.local[key.replace(/\/$/, '')] : state.ml?.servers[key];
+}
+
+function projectFor(state: SimState, path: string): Project | null {
+  const vfs = rootVfs(state);
+  const root = findRoot(vfs, vfs.isDir(path) ? path : dirname(path));
+  return root ? { root, vfs, state } : null;
+}
+
+export function evaluateMl(check: MlCheck, state: SimState): boolean {
+  switch (check.type) {
+    case 'mlRun': {
+      const s = storeOf(state, check.store);
+      if (!s) return false;
+      const exp = check.experiment ? s.experiments.find((e) => e.name === check.experiment && e.lifecycle === 'active') : undefined;
+      if (check.experiment && !exp) return false;
+      const runs = s.runs.filter((r) => {
+        if (exp && r.experimentId !== exp.id) return false;
+        if (check.metric) {
+          const v = r.metrics[check.metric];
+          if (v === undefined || (check.min !== undefined && v < check.min) || (check.max !== undefined && v > check.max)) return false;
+        }
+        return Object.entries(check.params ?? {}).every(([k, v]) => r.params[k] !== undefined && Number(r.params[k]) === Number(v) || r.params[k] === v);
+      });
+      return runs.length >= (check.minRuns ?? 1);
+    }
+    case 'mlModel': {
+      const s = storeOf(state, check.store);
+      const m = s && findModel(s, check.name);
+      if (!s || !m || m.versions.length < (check.minVersions ?? 1)) return false;
+      let version = m.versions[m.versions.length - 1];
+      if (check.alias) {
+        const n = m.aliases[check.alias];
+        const v = m.versions.find((x) => x.version === n);
+        if (!v || (check.version !== undefined && v.version !== check.version)) return false;
+        version = v;
+      }
+      if (check.metric) {
+        const v = findRun(s, version.runId)?.metrics[check.metric];
+        if (v === undefined || v < (check.min ?? -Infinity)) return false;
+      }
+      return true;
+    }
+    case 'dvcTracked': {
+      const p = projectFor(state, check.path);
+      if (!p) return false;
+      const rel = check.path.slice(p.root.length + 1);
+      const out = trackedOuts(p).find((o) => o.path === rel);
+      const h = hashPath(p, check.path);
+      if (!out?.md5 || !h || h.md5 !== out.md5) return false;
+      if (check.remote) {
+        try {
+          if (!objectsOf(p.vfs, remoteDir(p).dir, out.md5)) return false;
+        } catch {
+          return false;
+        }
+      }
+      if (check.committed) {
+        const pointer = readDvcFiles(p).find((f) => f.outs.some((o) => o.path === rel));
+        const file = pointer ? pointer.path : 'dvc.lock';
+        let now: string | null = null;
+        try {
+          now = p.vfs.readFile(abs(p, file));
+        } catch {
+          return false;
+        }
+        if (atHead(p, file) !== now) return false;
+      }
+      return objectsOf(p.vfs, cacheDir(p), out.md5) !== null;
+    }
+    case 'dvcStage': {
+      const vfs = rootVfs(state);
+      const p: Project = { root: check.dir, vfs, state };
+      let stage;
+      try {
+        stage = readStages(p).find((s) => s.name === check.stage);
+      } catch {
+        return false;
+      }
+      if (!stage) return false;
+      if (check.upToDate === false) return true;
+      const lock = readLock(p)[check.stage];
+      if (!lock || lock.cmd !== stage.cmd) return false;
+      const same = (path: string, md5?: string) => hashPath(p, abs(p, path))?.md5 === md5;
+      return stage.deps.every((d) => same(d, lock.deps?.find((x) => x.path === d)?.md5)) && stage.outs.every((o) => same(o.path, lock.outs?.find((x) => x.path === o.path)?.md5));
+    }
+    case 'modelDrift': {
+      const req = parseUrl(check.url);
+      if (!req) return false;
+      const r = httpRequest(state, req, { silent: true });
+      if (r.kind !== 'response' || r.res.status !== 200) return false;
+      const rows = Number(/^model_rows_scored_total (\S+)$/m.exec(r.res.body)?.[1] ?? 0);
+      const z = Number(new RegExp(`^model_feature_drift_zscore\\{feature="${check.feature}"\\} (\\S+)$`, 'm').exec(r.res.body)?.[1]);
+      return rows > 0 && Number.isFinite(z) && Math.abs(z) <= check.max;
+    }
+    case 'modelPredicts': {
+      const req = parseUrl(check.url, 'POST');
+      if (!req) return false;
+      req.body = check.body;
+      req.headers = { 'content-type': 'application/json' };
+      const r = httpRequest(state, req, { silent: true });
+      if (r.kind !== 'response' || r.res.status !== 200) return false;
+      if (!check.expect) return true;
+      try {
+        return JSON.stringify((JSON.parse(r.res.body) as { predictions: number[] }).predictions) === JSON.stringify(check.expect);
+      } catch {
+        return false;
+      }
+    }
+  }
+}
+
+export function describeMl(check: MlCheck): string {
+  switch (check.type) {
+    case 'mlRun':
+      return `${check.minRuns && check.minRuns > 1 ? `${check.minRuns} runs` : 'a run'}${check.experiment ? ` in experiment \`${check.experiment}\`` : ''} should be logged to ${check.store}${check.metric ? ` with ${check.metric}${check.min !== undefined ? ` ≥ ${check.min}` : ''}${check.max !== undefined ? ` ≤ ${check.max}` : ''}` : ''}`;
+    case 'mlModel':
+      return `registered model \`${check.name}\`${check.alias ? ` should have alias \`${check.alias}\`${check.version ? ` on version ${check.version}` : ''}` : ' should exist'}${check.metric ? ` (${check.metric} ≥ ${check.min})` : ''}`;
+    case 'dvcTracked':
+      return `\`${check.path}\` should be tracked by DVC${check.remote ? ' and pushed to the remote' : ''}${check.committed ? ', with its pointer committed in Git' : ''}`;
+    case 'dvcStage':
+      return `stage \`${check.stage}\` in ${check.dir}/dvc.yaml${check.upToDate === false ? ' should exist' : ' should be up to date (dvc repro)'}`;
+    case 'modelDrift':
+      return `after scoring traffic, \`${check.feature}\` should not drift (|z| ≤ ${check.max} on ${check.url})`;
+    case 'modelPredicts':
+      return `the model server at ${check.url} should answer predictions${check.expect ? ` ${JSON.stringify(check.expect)}` : ''}`;
+  }
+}

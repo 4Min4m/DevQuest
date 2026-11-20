@@ -1,0 +1,461 @@
+id: chaos-engineering
+title: Chaos engineering
+branch: chaos
+prerequisites: [k8s-scheduling]
+sources:
+  - 14-SRE/05-Chaos-Engineering
+theory: |
+  Placeholder theory until the owner's notes for this chapter are in.
+
+  **Chaos engineering** is running controlled experiments that break things on purpose, so you find
+  weaknesses before an outage does. Every experiment follows the same loop:
+
+  1. Define the **steady state** — what "working" looks like (the Service answers, error rate < 1%).
+  2. Form a **hypothesis** — "if one shop pod dies, users don't notice".
+  3. **Inject** a real-world failure, with a small **blast radius** (one pod, one namespace, a time limit).
+  4. **Observe**, then fix what the experiment exposed — and run it again to prove the fix.
+
+  On Kubernetes, **Chaos Mesh** runs experiments as custom resources:
+
+  ```yaml
+  apiVersion: chaos-mesh.org/v1alpha1
+  kind: PodChaos
+  metadata:
+    name: shop-pod-failure
+  spec:
+    action: pod-failure      # pod-kill: delete the pod · pod-failure: make it unavailable
+    mode: one                # one · all · fixed (value: "2") · fixed-percent (value: "50")
+    duration: 2m             # recovered automatically afterwards (delete the object to stop early)
+    selector:
+      labelSelectors:
+        app: shop
+  ```
+
+  - `kubectl apply -f` starts an experiment; `kubectl describe podchaos NAME` shows the pods it hit and
+    its events; `kubectl delete` stops it and recovers the pods.
+  - **pod-failure** swaps the container for one that answers nothing. Without a **readinessProbe**, the
+    pod stays "ready", keeps its place in the Service, and a share of requests fail. With one, the
+    kubelet marks it not ready and the Service stops sending it traffic.
+  - **Voluntary disruptions** (`kubectl drain`, cluster upgrades) go through the eviction API, which
+    respects **PodDisruptionBudgets**: `kubectl create pdb web --selector=app=web --min-available=2`.
+    A drain waits (and retries every 5s) rather than take a workload below its budget. A budget that
+    allows no disruption at all (1 replica, `minAvailable: 1`) blocks node maintenance forever.
+missions:
+  - id: chaos-first
+    title: Kill a pod on purpose
+    type: guided
+    prompt: |
+      Chaos Mesh is installed in the cluster. `shop` runs 3 replicas behind a Service, and the team's
+      hypothesis is: *"if a shop pod dies, Kubernetes replaces it and the Service keeps answering"*.
+
+      **Run the experiment in `~/chaos/pod-kill.yaml`** and check the hypothesis.
+    initialState:
+      cwd: /home/student/chaos
+      chaosMesh: true
+      kubeImages:
+        ghcr.io/acme/shop:2.4:
+          listen: [8080]
+          logs: ["shop 2.4 listening on :8080"]
+          http: { "/": { body: "shop ok\n" }, "/healthz": { body: "ok\n" } }
+      kubeManifests: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: shop
+          labels: { app: shop }
+        spec:
+          replicas: 3
+          selector:
+            matchLabels: { app: shop }
+          template:
+            metadata:
+              labels: { app: shop }
+            spec:
+              containers:
+              - name: shop
+                image: ghcr.io/acme/shop:2.4
+                ports:
+                - containerPort: 8080
+                readinessProbe:
+                  httpGet: { path: /healthz, port: 8080 }
+                  periodSeconds: 5
+                  failureThreshold: 1
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: shop
+        spec:
+          selector: { app: shop }
+          ports:
+          - port: 80
+            targetPort: 8080
+      files:
+        /home/student/chaos/pod-kill.yaml: |
+          apiVersion: chaos-mesh.org/v1alpha1
+          kind: PodChaos
+          metadata:
+            name: shop-pod-kill
+          spec:
+            action: pod-kill
+            mode: one
+            selector:
+              labelSelectors:
+                app: shop
+    hints:
+      - text: "`kubectl apply -f pod-kill.yaml`, then `kubectl get pods` and `kubectl describe podchaos shop-pod-kill`."
+        cost: 5
+    validator:
+      checks:
+        - type: kubeResource
+          kind: PodChaos
+          name: shop-pod-kill
+          path: status.experiment.containerRecords.0.injectedCount
+          equals: "1"
+          message: The pod-kill experiment hasn't run yet.
+        - type: kubePods
+          selector: app=shop
+          ready: 3
+          message: shop should be back to 3 ready pods.
+    xp: 50
+    par: 4
+    solution:
+      - kubectl get pods -l app=shop
+      - kubectl apply -f pod-kill.yaml
+      - kubectl describe podchaos shop-pod-kill
+      - kubectl get pods -l app=shop
+    explain: |
+      One pod is gone and its ReplicaSet created a new one within seconds: the hypothesis holds. That is
+      the *easy* failure — a dead pod disappears from the Service at once. The next one is nastier.
+
+  - id: chaos-pod-failure
+    title: A pod that stops answering
+    type: guided
+    prompt: |
+      A dead pod is easy. A pod that is still "running" but answers nothing is worse.
+
+      **Write a Chaos Mesh experiment `shop-pod-failure`** that makes **one** `app: shop` pod fail for
+      **2 minutes** (action `pod-failure`), run it, and confirm that the Service only sends traffic to
+      the pods that still answer.
+    initialState:
+      cwd: /home/student/chaos
+      chaosMesh: true
+      kubeImages:
+        ghcr.io/acme/shop:2.4:
+          listen: [8080]
+          logs: ["shop 2.4 listening on :8080"]
+          http: { "/": { body: "shop ok\n" }, "/healthz": { body: "ok\n" } }
+      kubeManifests: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: shop
+          labels: { app: shop }
+        spec:
+          replicas: 3
+          selector:
+            matchLabels: { app: shop }
+          template:
+            metadata:
+              labels: { app: shop }
+            spec:
+              containers:
+              - name: shop
+                image: ghcr.io/acme/shop:2.4
+                ports:
+                - containerPort: 8080
+                readinessProbe:
+                  httpGet: { path: /healthz, port: 8080 }
+                  periodSeconds: 5
+                  failureThreshold: 1
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: shop
+        spec:
+          selector: { app: shop }
+          ports:
+          - port: 80
+            targetPort: 8080
+      files:
+        /home/student/chaos/pod-kill.yaml: |
+          apiVersion: chaos-mesh.org/v1alpha1
+          kind: PodChaos
+          metadata:
+            name: shop-pod-kill
+          spec:
+            action: pod-kill
+            mode: one
+            selector:
+              labelSelectors:
+                app: shop
+    hints:
+      - text: "Copy pod-kill.yaml: change the name, set `action: pod-failure` and add `duration: 2m` under spec."
+        cost: 5
+      - text: "The readiness probe needs a few seconds to notice: `kubectl get pods -w`, or wait and `kubectl get endpoints shop`."
+        cost: 10
+    validator:
+      checks:
+        - type: kubeAvailability
+          service: shop
+          chaos: shop-pod-failure
+          min: 2
+          message: No running pod-failure experiment named shop-pod-failure with the Service healthy yet.
+    xp: 60
+    par: 5
+    solution:
+      - |
+        cat > pod-failure.yaml <<'EOF'
+        apiVersion: chaos-mesh.org/v1alpha1
+        kind: PodChaos
+        metadata:
+          name: shop-pod-failure
+        spec:
+          action: pod-failure
+          mode: one
+          duration: 2m
+          selector:
+            labelSelectors:
+              app: shop
+        EOF
+      - kubectl apply -f pod-failure.yaml
+      - sleep 10
+      - kubectl get pods -l app=shop
+      - kubectl get endpoints shop
+    explain: |
+      The failed pod shows `0/1` — Running, not Ready — because its readinessProbe on `/healthz` fails.
+      The Endpoints list drops it, so every request lands on a healthy pod. After 2 minutes Chaos Mesh
+      recovers it and it rejoins the Service.
+
+  - id: chaos-drain
+    title: Node maintenance without downtime
+    type: guided
+    prompt: |
+      Node `devquest-worker2` needs a kernel upgrade. `cart` runs **1 replica** — on that node — and is
+      protected by a PodDisruptionBudget someone added after an outage.
+
+      **Drain `devquest-worker2`** (ignore the DaemonSets) so that `cart` keeps at least one ready pod
+      the whole time. Keep the budget.
+    initialState:
+      kubeImages:
+        ghcr.io/acme/shop:2.4:
+          listen: [8080]
+          logs: ["shop 2.4 listening on :8080"]
+          http: { "/": { body: "shop ok\n" }, "/healthz": { body: "ok\n" } }
+      kubeManifests: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: cart
+          labels: { app: cart }
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: cart }
+          template:
+            metadata:
+              labels: { app: cart }
+            spec:
+              containers:
+              - name: cart
+                image: ghcr.io/acme/shop:2.4
+                ports:
+                - containerPort: 8080
+                readinessProbe:
+                  httpGet: { path: /healthz, port: 8080 }
+                  periodSeconds: 5
+                  failureThreshold: 1
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: cart
+        spec:
+          selector: { app: cart }
+          ports:
+          - port: 80
+            targetPort: 8080
+        ---
+        apiVersion: policy/v1
+        kind: PodDisruptionBudget
+        metadata:
+          name: cart
+        spec:
+          minAvailable: 1
+          selector:
+            matchLabels: { app: cart }
+    hints:
+      - text: "Try the drain with `--timeout=30s` and read the error: why can't the eviction go through?"
+        cost: 5
+      - text: "With 1 replica and `minAvailable: 1`, no pod may ever be evicted. Give the budget room first: `kubectl scale deployment cart --replicas=2`."
+        cost: 10
+    validator:
+      checks:
+        - type: kubeResource
+          kind: Node
+          name: devquest-worker2
+          path: spec.unschedulable
+          equals: "true"
+          message: devquest-worker2 isn't cordoned yet.
+        - type: kubePods
+          selector: app=cart
+          ready: 1
+          notNode: devquest-worker2
+          message: cart still has pods on devquest-worker2.
+      guards:
+        - type: kubeResource
+          kind: PodDisruptionBudget
+          name: cart
+          message: The cart PodDisruptionBudget was deleted — it exists to prevent outages. Reset the mission.
+    xp: 70
+    par: 5
+    solution:
+      - kubectl get pdb cart
+      - kubectl drain devquest-worker2 --ignore-daemonsets --timeout=30s || true
+      - kubectl scale deployment cart --replicas=2
+      - kubectl rollout status deployment/cart
+      - kubectl drain devquest-worker2 --ignore-daemonsets
+    explain: |
+      A budget of `minAvailable: 1` on a single replica allows zero disruptions: the drain retries
+      forever and the upgrade stalls. With two replicas the eviction API lets one go at a time, and the
+      replacement starts on another node before the next eviction. (`--disable-eviction` would have
+      bypassed the budget — and taken cart down.) `kubectl uncordon` brings the node back afterwards.
+
+  - id: chaos-check
+    title: "Knowledge check: chaos engineering"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: What should come first in a chaos experiment?
+        options:
+          - Kill as many pods as possible
+          - Define the steady state and a hypothesis about it
+          - Disable monitoring to avoid alert noise
+          - Run it in production on Friday evening
+        answer: 1
+      - kind: single
+        prompt: During a pod-failure experiment, about half the requests fail even though every pod shows 1/1 Ready. Why?
+        options:
+          - The Service is misconfigured
+          - The pods have no readinessProbe, so the failed pod stays in the Service's endpoints
+          - Chaos Mesh breaks the Service itself
+          - The image is too old
+        answer: 1
+      - kind: single
+        prompt: "`kubectl drain` keeps printing \"Cannot evict pod as it would violate the pod's disruption budget\". The Deployment has 1 replica and the PDB says minAvailable: 1. What is the right fix?"
+        options:
+          - Delete the PDB
+          - Drain with --disable-eviction
+          - Scale the Deployment to 2 replicas (spread across nodes) before draining
+          - Cordon the node and wait
+        answer: 2
+      - kind: multi
+        prompt: Which keep a chaos experiment's blast radius small?
+        options:
+          - "`mode: one` instead of `all`"
+          - A `duration`
+          - A label selector for one application
+          - Selecting every namespace
+        answers: [0, 1, 2]
+
+  - id: boss-chaos
+    title: "Boss: GameDay"
+    type: boss
+    prompt: |
+      🎯 It's GameDay. The experiment `shop-pod-failure` (in `~/chaos/`) is running against `shop`, and
+      the steady state is broken: a share of requests to the Service fail.
+
+      **Make shop survive the experiment:** while `shop-pod-failure` runs, every ready pod behind the
+      Service must answer and at least **2** must be ready. The readiness check should use `/healthz`.
+      Also protect shop from voluntary disruptions with a PodDisruptionBudget **`shop`** that keeps at
+      least 2 pods available. Then prove it: the experiment must be hitting a current shop pod.
+    initialState:
+      cwd: /home/student/chaos
+      chaosMesh: true
+      kubeImages:
+        ghcr.io/acme/shop:2.4:
+          listen: [8080]
+          logs: ["shop 2.4 listening on :8080"]
+          http: { "/": { body: "shop ok\n" }, "/healthz": { body: "ok\n" } }
+      kubeManifests: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: shop
+          labels: { app: shop }
+        spec:
+          replicas: 2
+          selector:
+            matchLabels: { app: shop }
+          template:
+            metadata:
+              labels: { app: shop }
+            spec:
+              containers:
+              - name: shop
+                image: ghcr.io/acme/shop:2.4
+                ports:
+                - containerPort: 8080
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: shop
+        spec:
+          selector: { app: shop }
+          ports:
+          - port: 80
+            targetPort: 8080
+      files:
+        /home/student/chaos/pod-failure.yaml: |
+          apiVersion: chaos-mesh.org/v1alpha1
+          kind: PodChaos
+          metadata:
+            name: shop-pod-failure
+          spec:
+            action: pod-failure
+            mode: one
+            selector:
+              labelSelectors:
+                app: shop
+      setup:
+        - kubectl rollout status deployment/shop > /dev/null
+        - kubectl rollout status -n chaos-mesh deployment/chaos-controller-manager > /dev/null
+        - kubectl apply -f /home/student/chaos/pod-failure.yaml > /dev/null
+    hints: []
+    validator:
+      checks:
+        - type: kubeAvailability
+          service: shop
+          chaos: shop-pod-failure
+          path: /
+          min: 2
+          message: The Service doesn't survive the experiment yet (or the experiment isn't hitting a current pod).
+        - type: kubeResource
+          kind: PodDisruptionBudget
+          name: shop
+          path: spec.minAvailable
+          equals: "2"
+          message: No PodDisruptionBudget `shop` with minAvailable 2.
+    xp: 180
+    par: 11
+    solution:
+      - kubectl get pods -l app=shop
+      - kubectl run probe --rm -i --restart=Never --image=curlimages/curl -- -s -m 1 http://shop http://shop http://shop http://shop || true
+      - kubectl describe podchaos shop-pod-failure
+      - "kubectl patch deployment shop --type=json -p '[{\"op\":\"add\",\"path\":\"/spec/template/spec/containers/0/readinessProbe\",\"value\":{\"httpGet\":{\"path\":\"/healthz\",\"port\":8080},\"periodSeconds\":5,\"failureThreshold\":1}}]'"
+      - kubectl scale deployment shop --replicas=3
+      - kubectl rollout status deployment/shop
+      - kubectl create pdb shop --selector=app=shop --min-available=2
+      - kubectl delete -f pod-failure.yaml
+      - kubectl apply -f pod-failure.yaml
+      - sleep 10
+      - kubectl get endpoints shop
+    explain: |
+      The rollout replaced the pods, so the old experiment was hitting a pod that no longer exists —
+      that proves nothing. Re-running it against the new pods shows the fix: the failed pod goes
+      `0/1`, leaves the endpoints, and two healthy replicas carry the traffic. While one pod is down
+      the budget allows no voluntary disruption, so a node drain would wait instead of making it worse.

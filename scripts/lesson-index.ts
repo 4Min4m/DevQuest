@@ -1,0 +1,75 @@
+/**
+ * Vite plugin: `virtual:lesson-index` is the catalog without the lesson content (ids, titles,
+ * and, as the named export `capstones`, the same for the capstone projects in `<roadmap>/capstones/`;
+ * branches, prerequisites and each mission's id, title, type and XP). The app shell (skill tree,
+ * profile, progress store) imports only this, so the lesson texts and the simulators can load later.
+ */
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { parse } from 'yaml';
+import type { Plugin } from 'vite';
+
+const ID = 'virtual:lesson-index';
+const RESOLVED = '\0' + ID;
+
+interface RawLesson {
+  id: string;
+  title: string;
+  branch: string;
+  prerequisites?: string[];
+  missions?: { id: string; title: string; type: string; xp: number }[];
+}
+
+export function lessonIndex(): Plugin {
+  const root = resolve(__dirname, '../src/content');
+  const files = (): { roadmap: string; path: string }[] =>
+    readdirSync(root)
+      .filter((d) => statSync(join(root, d)).isDirectory())
+      .sort()
+      .flatMap((roadmap) =>
+        readdirSync(join(root, roadmap))
+          .filter((f) => f.endsWith('.yaml'))
+          .sort()
+          .map((f) => ({ roadmap, path: join(root, roadmap, f) })),
+      );
+  return {
+    name: 'devquest-lesson-index',
+    resolveId: (id) => (id === ID ? RESOLVED : undefined),
+    load(id) {
+      if (id !== RESOLVED) return;
+      const index = files().map(({ roadmap, path }) => {
+        this.addWatchFile(path);
+        const l = parse(readFileSync(path, 'utf8')) as RawLesson;
+        return {
+          id: l.id,
+          roadmap,
+          file: `./${roadmap}/${path.split('/').pop()}`,
+          title: l.title,
+          branch: l.branch,
+          prerequisites: l.prerequisites ?? [],
+          missions: (l.missions ?? []).map((m) => ({ id: m.id, title: m.title, type: m.type, xp: m.xp })),
+        };
+      });
+      const capstones = readdirSync(root)
+        .filter((d) => statSync(join(root, d)).isDirectory() && existsSync(join(root, d, 'capstones')))
+        .sort()
+        .flatMap((roadmap) =>
+          readdirSync(join(root, roadmap, 'capstones'))
+            .filter((f) => f.endsWith('.yaml'))
+            .sort()
+            .map((f) => {
+              const path = join(root, roadmap, 'capstones', f);
+              this.addWatchFile(path);
+              const c = parse(readFileSync(path, 'utf8')) as { id: string; title: string; summary: string; stages?: { id: string; title: string; xp: number }[] };
+              return { id: c.id, roadmap, file: `./${roadmap}/capstones/${f}`, title: c.title, summary: c.summary, stages: (c.stages ?? []).map((s) => ({ id: s.id, title: s.title, xp: s.xp })) };
+            }),
+        );
+      return `export default ${JSON.stringify(index)};\nexport const capstones = ${JSON.stringify(capstones)};`;
+    },
+    handleHotUpdate({ file, server }) {
+      if (!file.startsWith(root) || !file.endsWith('.yaml')) return;
+      const mod = server.moduleGraph.getModuleById(RESOLVED);
+      if (mod) server.moduleGraph.invalidateModule(mod);
+    },
+  };
+}

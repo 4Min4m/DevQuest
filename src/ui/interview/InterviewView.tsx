@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { lessons } from '../../content';
 import type { BadgeDef } from '../../game/badges';
 import {
   formatClock,
@@ -10,22 +9,29 @@ import {
   pickInterview,
   scoreInterview,
 } from '../../game/interview';
+import { loadMissions } from '../../content/load';
+import { loadPacks, packsForMissions } from '../../game/packs';
 import { MissionSession } from '../../game/session';
 import type { Mission } from '../../game/types';
+import { PaneTab, WorkspaceTabs } from '../lesson/WorkspaceTabs';
 import { Markdown } from '../Markdown';
 import { navigate } from '../router';
-import { actions, useProgress } from '../state';
+import { actions, useProgress, useRoadmap } from '../state';
 import { TerminalPane } from '../terminal/TerminalPane';
 
 type Phase = { kind: 'intro' } | { kind: 'running'; questions: Mission[]; index: number; solved: boolean[]; startedAt: number } | { kind: 'done'; result: InterviewResult; badges: BadgeDef[] };
 
 export function InterviewView() {
   const progress = useProgress();
+  const { lessons } = useRoadmap();
   const pool = interviewPool(progress, lessons);
   const [phase, setPhase] = useState<Phase>({ kind: 'intro' });
 
+  // The clock starts once the picked missions are loaded.
   const start = () =>
-    setPhase({ kind: 'running', questions: pickInterview(pool, INTERVIEW_QUESTIONS, Date.now()), index: 0, solved: [], startedAt: Date.now() });
+    void loadMissions(pickInterview(pool, INTERVIEW_QUESTIONS, Date.now()).map((m) => m.id))
+      .then((questions) => loadPacks(packsForMissions(questions)).then(() => questions))
+      .then((questions) => setPhase({ kind: 'running', questions, index: 0, solved: [], startedAt: Date.now() }));
 
   const finish = useCallback((solved: boolean[], total: number, startedAt: number) => {
     const result = scoreInterview(solved.filter(Boolean).length, total, Date.now() - startedAt);
@@ -121,8 +127,11 @@ function Question(props: { mission: Mission; number: number; total: number; star
     if (left <= 0) onTimeout();
   }, [left, onTimeout]);
 
+  const [tab, setTab] = useState<PaneTab>('task');
+
   return (
-    <div className="workspace interview">
+    <div className="workspace interview" data-tab={tab}>
+      <WorkspaceTabs tab={tab} onChange={setTab} workLabel="Terminal" lessons={false} />
       <div className="mission-pane">
         <div className="interview-bar">
           <span>

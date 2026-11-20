@@ -13,39 +13,76 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
 ## Stack
 - Vite + React + TypeScript (strict), xterm.js terminal, Zustand store persisted to localStorage
   (export/import progress as JSON), `yaml` for content and manifests.
-- Vitest: ~910 tests. The simulators **and every lesson's reference solution** are tested.
+- Vitest: ~1360 tests. The simulators **and every lesson's reference solution** are tested.
 - Static hosting: `.github/workflows/deploy.yml` publishes `main` to GitHub Pages; `ci.yml` runs tests.
-- Scripts: `npm run dev | test | typecheck | build | preview`, `npm run sim -- 'cmd' 'cmd'` (drive the
-  simulator from a real terminal).
+- Scripts: `npm run dev | test | typecheck | build | preview | check:bundle` (first-load budget, also in CI), `npm run sim -- 'cmd' 'cmd'` (drive the
+  simulator from a real terminal), `npm run draft:lesson -- note.md --branch x --id y` (authoring-time
+  Claude API draft from vault notes, verified by `src/content/verify.ts`, written to `drafts/`; the
+  SDK is a devDependency and must never be imported by `src/`).
 
 ## Architecture (keep these layers separate)
 1. `src/sim/` — the simulated world. `SimState` (`src/sim/state.ts`) is **plain serializable data**:
    missions can start from any pre-built (even broken) state, and validators inspect it.
    - `vfs/` filesystem (modes, owners, mtimes) · `shell/` lexer/parser/executor (pipes, redirects,
-     `&& || ;`, quotes, `$VAR`, `$?`, globs; registry; tab completion) · `commands/linux/` (one module
+     `&& || ;`, quotes, expansions, here-docs, control flow, functions, builtins; registry; tab completion) · `commands/linux/` (one module
      per command group) · `systemd/` (units, journal, failure modes; `hooks.ts` = start/reload hooks and
      `appHandlers` for programs with their own HTTP API) · `netsim/` (DNS, /etc/hosts, remotes, dig/ss/ip)
-     · `net.ts` (HTTP for curl: providers register by priority) · `disk.ts`.
+     · `net.ts` (HTTP for curl: providers register by priority) · `disk.ts` · `users/` (accounts,
+     sudoers, visudo) · `cron/` (schedules, crontab, the cron daemon via `registerTick`, date, logrotate)
+     · `web/` (nginx config parser + reverse proxy/load balancer + TLS per server block) · `fw/` (iptables) · `dns/` (BIND zones,
+     named, rndc; `dig @server` via `registerDnsServer`). Programs that read their own config at start use
+     `appStart` in `systemd/hooks.ts`; machines reach neighbours through `worldOf(m)` (hidden link).
    - `docker/` engine, catalog (offline images), Dockerfile builder, compose · `git/` real SHA-1 objects,
      porcelain · `kube/` time-stepped cluster (controllers, storage, HPA, ingress, netpol, RBAC, Argo CD
-     controller) · `helm/` · `forge/` + `ci/` GitHub Actions & GitLab CI on runner machines, registry,
+     controller; `chaos.ts` = PodDisruptionBudgets + Chaos Mesh PodChaos; `mesh.ts` + `istioctl.ts` = Istio sidecars, routing, mTLS; `extensions.ts` = hooks for kinds and controllers from other packs) · `helm/` · `forge/` + `ci/` GitHub Actions & GitLab CI on runner machines, registry,
      gh/glab/npm · `argocd/`.
    - `machines/` other servers (`state.machines`), `apt` package catalog, `ssh` · `ansible/` (inventory,
      Jinja subset, modules, playbook runner) · `aws/` mock account (`api.ts` is the single API used by
-     both the `aws` CLI and Terraform) · `terraform/` (HCL parser/evaluator, engine, plan renderer,
+     both the `aws` CLI and Terraform; `prices.ts` + `costs.ts` bill every resource hourly with a ledger,
+     `finops.ts` = Cost Explorer, Budgets, tagging API; `images.ts` = custom AMIs as machine snapshots) ·
+     `packer/` (templates on the Terraform HCL parser, amazon-ebs builds into the mock account) · `terraform/` (HCL parser/evaluator, engine, plan renderer,
      providers, state/backends, fmt).
+   - `crossplane/` Crossplane on the kube core through `kube/extensions.ts` (packages, ProviderConfig, managed
+     S3 resources reconciled against the mock AWS account, XRDs with schema validation, Compositions with
+     patch-and-transform, claims, `crossplane beta trace`); loaded by the `ops` pack (needs kube + cloud).
    - `obs/` metric **models** (computed on demand; phases can depend on live state via predicates so
      fixes show in metrics), PromQL engine, Prometheus rules/alerts/HTTP API, promtool, amtool, Loki +
      LogQL + logcli · `security/` X.509 + openssl + curl TLS verification, trivy (+ offline vulndb),
      gitleaks, ufw, sshd.
-   - `src/sim/index.ts` registers every command (`createShell`).
-2. `src/game/` — mission engine: `initialState.ts` (builds a `SimState` from a compact spec),
+   - `ml/` training scripts (`trainer.ts` reads a scikit-learn script and fits a real small model to the
+     CSV), MLflow tracking stores + registry + REST API (`server.ts`), `mlflow` CLI, model server program
+     (`serve.ts`, via docker's `extraPrograms`; `/metrics` with drift z-scores), drift scripts (`drift.ts`,
+     real KS test) · `dvc/` DVC (md5 cache, remotes, `dvc.yaml`/`dvc.lock`).
+   - `pg/` PostgreSQL: `sql.ts` (parser) + `engine.ts` (execution, privileges) + `server.ts` (cluster per
+     machine, postgresql.conf/pg_hba.conf at start/reload, libpq connect + auth errors) + `psql.ts`,
+     `tools.ts` (pg_dump/pg_restore/createdb...), `seed.ts` (superuser SQL for seeding and checks).
+   - `kafka/` Kafka: `cluster.ts` (cluster on the workstation state, brokers on machines, ISR/leaders from
+     running services, murmur2, retention, `bootstrap`), `cli.ts` (the five tools), `install.ts` (brokers,
+     KRaft config, node.id check at start).
+   - `vault/` HashiCorp Vault: `api.ts` is the one HTTP API (KV, policies, tokens, AppRole, userpass,
+     seal/unseal) used by the CLI (`cli.ts`, `client.ts`) and curl (`http.ts`); `policy.ts` = ACL engine.
+   - **Views:** `views.ts` (registry + plain view models); each simulator has a `view.ts` builder
+     (docker, kube, aws topologies; obs PromQL chart) registered by its pack; `src/ui/views/` only draws.
+   - **Packs:** `src/sim/core.ts` is the always-loaded core (`createShell`); `registry.ts` lists the packs
+     (`git`, `docker`, `kube` = kubectl/istioctl/Helm/Argo CD/CI, `cloud` = AWS/Terraform/Ansible/Packer, `ops` =
+     observability/security/Crossplane, `ml` = python3 training/MLflow/DVC, `platform` = Vault, PostgreSQL, Kafka and later platform tools), what they require and their command names; `packs/*.ts` register them.
+     `src/sim/index.ts` = core + every pack (tests and tools). App code imports `core`, never `index`.
+2. `src/game/` — mission engine: `packs.ts` (loads packs on demand; `packsForMission` derives them from
+   checks, `initialState` fields and commands), `packs/*.ts` (each pack's checks and starting-state seeders),
+   `checkTypes.ts` + `packTable.ts` (names only, so the core knows which pack owns what), `initialState.ts` (builds a `SimState` from a compact spec),
    `validators.ts` + `*Checks.ts` (declarative checks), `session.ts` (MissionSession: auto-validates
-   after each command; explicit Check), `progress.ts` (XP, levels, hearts, streaks, unlocking, TRACKS
-   and BRANCHES of the skill tree), badges, daily mission, spaced review, Interview Mode, store.
-3. `src/content/lessons/*.yaml` — **all content** (never hardcode lessons in components). `schema.ts`
+   after each command; explicit Check), `roadmaps.ts` (roadmap → tracks → branches), `progress.ts` (XP, levels, hearts, streaks,
+   unlocking, skill tree), `saves.ts` + `store.ts` (one progress profile per roadmap), badges, daily mission, spaced review, `recommend.ts` (weak areas from per-mission struggles), Interview Mode, `capstone.ts` (multi-stage projects on one machine; `capstoneStore.ts` saves it in IndexedDB via `sim/snapshot.ts`), `exams.ts` (practice exam definitions, task drawing, scoring; `examScore.ts` scores a task's machine), store.
+3. `src/content/<roadmap>/*.yaml` — **all content**; `catalog.ts` = light index built at compile time
+   (`virtual:lesson-index`, the only content the app shell imports), `load.ts` = one full lesson on demand,
+   `index.ts` = everything eagerly (tests and tools only — never import it from `src/ui`). **All content** (never hardcode lessons in components). `schema.ts`
    validates; `content.test.ts` checks the catalog and runs every reference solution.
-4. `src/ui/` — skill tree, lesson/mission pane, quiz runner, terminal pane + nano editor, sandbox,
+4. `src/py/` — Pyodide runtime (`runtime.ts`: lazy loader, `PyNamespace` run/check, packages loaded on
+   import; `helpers.ts`: the Python side). Self-hosted in `public/pyodide/` (git-ignored, made by
+   `npm run fetch:python` from `scripts/pyodide-packages.json`); `src/game/notebook.ts` = NotebookSession.
+   Notebook missions: `notebook {packages, files, setup, cells}`, `pyCheck` checks, solution = cells;
+   `notebooks.test.ts` runs them (skipped without `public/pyodide`, required in CI by `REQUIRE_PYODIDE`).
+5. `src/ui/` — skill tree, lesson/mission pane, quiz runner, terminal pane + nano editor, sandbox,
    interview, profile. Hash router (works on any static host).
 
 ## Content format (see docs/TUTORIAL.md §10)
@@ -53,13 +90,21 @@ Lesson: `id, title, branch, prerequisites, sources (vault notes), theory (markdo
 Mission: `id (globally unique), title, type (guided | free | boss | quiz), prompt, initialState,
 hints[] ({text, cost}; free/boss: []), validator {checks[], guards[]}, xp, par, solution[], explain`.
 Quiz missions: `questions[]` (kind single, options, answer index), no validator/solution.
+Capstones (`src/content/<roadmap>/capstones/*.yaml`): `id, title, summary, intro, initialState, stages[]`;
+a stage is `id, title, prompt, hints[] (strings), validator, xp, setup[] (hidden commands), solution[],
+explain`. `capstones.test.ts` plays every stage on the one machine, with a save/restore between stages.
 
 Rules enforced by tests: every mission starts unsolved; the reference solution passes within `par`;
 solution lines print nothing on stderr (notes are fine; end a line with `|| true` when it is meant to
 fail); solution lines containing `": "` must be quoted; hands-on lessons have exactly one prerequisite
 that appears earlier in file order; theory-only lessons have none. `initialState` fields and every
-check type are documented in `src/game/types.ts`. Adding a branch = `BRANCHES` in `progress.ts` +
-`BranchId` in `types.ts` + the list in `schema.ts` + the expected list/counts in `content.test.ts`.
+check type are documented in `src/game/types.ts`. A new check type or `initialState` field for a pack's
+simulator is listed in `checkTypes.ts` / `packTable.ts` and implemented in that pack; a new command name
+goes into `PACK_COMMANDS` (`packs.test.ts` checks the tables against what the packs register). Roadmaps, tracks and branches are data in
+`src/game/roadmaps.ts`: adding a branch = one entry there (+ the expected list/counts in
+`content.test.ts`); a lesson's roadmap is its folder under `src/content/`. Lesson and mission ids are
+unique across roadmaps. Progress is saved per roadmap (`src/game/saves.ts`, save format version 3;
+v1/v2 saves and export files are migrated into the DevOps profile).
 Fake secrets used by missions are assembled in `src/content/index.ts` (`FAKE_SECRETS`, placeholders like
 `__LEAKED_AWS_KEY_ID__`) so GitHub push protection doesn't flag the repo — never write realistic keys
 literally in the repository.
@@ -70,17 +115,23 @@ literally in the repository.
 - Unsupported commands/flags say so clearly ("devquest: ... not simulated") instead of failing silently.
 - Every command gets unit tests, including error paths. Simulated time: each command advances the clock
   1 s; `sleep` jumps.
-- Known shell gaps: no `$(...)`, here-docs, loops or functions (top of the improvement list).
+- The shell is a bash subset (`src/sim/shell/`): `$(...)`, `$(( ))`, `${var%...}` forms, brace expansion,
+  here-documents, `if`/`case`/`for`/`while`/`until`, `[[ ]]`, `(( ))`, functions with `local`/`return`,
+  `read`, `set -euo pipefail`/`-x`, `trap ... EXIT`, scripts (`bash file`, `./file`, `source`, `bash -c`).
+  Text tools include `awk` (no user functions/getline), `xargs`, `cut`, `tr`, `seq`.
+  Each command of a pipeline runs in a subshell (as in bash). Known gaps: arrays, background jobs (`&`), `select`, `getopts`, process substitution. Loops stop after
+  10 000 iterations; `read` cannot prompt (the shell is synchronous).
 
 ## Gamification (done)
 Skill tree with tracks (theory, linux, containers, git, kubernetes, delivery, cloud, operations) and
 locked branches; XP + bonuses (no hints, within par); levels; daily streak; 3 hearts per lesson (failed
-checks and broken guards cost one); badges; daily mission; spaced-review recall challenges; timed
-Interview Mode.
+checks and broken guards cost one); badges; daily mission; spaced-review recall challenges; recommendations; timed
+Interview Mode; practice exams (LFCS, CKA, Terraform, AWS style).
 
 ## Current content
-38 lessons (one per branch): 100 guided/free missions, 29 boss fights, 44 knowledge checks, built
-from the owner's Obsidian vault (14 chapters: foundations → SRE).
+53 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 160 guided/free missions, 47 boss fights, 63 knowledge checks, built
+from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–53 have placeholder theory; 1 capstone project; 4 practice exams.
+Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
 
 ## Working rules (the owner's)
 - Plan first, then implement step by step; **run tests (and typecheck) after each step**.

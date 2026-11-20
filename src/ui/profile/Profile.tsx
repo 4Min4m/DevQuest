@@ -1,13 +1,17 @@
 import { useRef, useState } from 'react';
-import { lessons } from '../../content';
 import { BADGES } from '../../game/badges';
 import { formatClock } from '../../game/interview';
 import { activeStreak, dayKey, levelInfo } from '../../game/progress';
+import { weakAreas } from '../../game/recommend';
 import { totalReviews } from '../../game/review';
-import { actions, useProgress } from '../state';
+import { actions, useProgress, useRoadmap } from '../state';
 
 export function Profile() {
   const progress = useProgress();
+  const { roadmap, lessons } = useRoadmap();
+  const weak = weakAreas(progress, lessons).slice(0, 5);
+  const branchTitle = (id: string) => roadmap.branches.find((b) => b.id === id)?.title ?? id;
+  const badges = BADGES.filter((b) => !b.roadmap || b.roadmap === roadmap.id);
   const fileInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const lvl = levelInfo(progress.xp);
@@ -38,6 +42,9 @@ export function Profile() {
   return (
     <div className="profile">
       <h1>Profile</h1>
+      <p className="muted">
+        <span aria-hidden>{roadmap.icon}</span> {roadmap.title} roadmap — level, XP, streak and badges are kept per roadmap.
+      </p>
       <div className="stat-grid">
         <div className="stat">
           <span className="stat-value">{lvl.level}</span>
@@ -81,10 +88,10 @@ export function Profile() {
 
       <section>
         <h2 className="section-title">
-          Badges <span className="muted">{Object.keys(progress.badges).length}/{BADGES.length}</span>
+          Badges <span className="muted">{badges.filter((b) => b.id in progress.badges).length}/{badges.length}</span>
         </h2>
         <ul className="badge-grid">
-          {BADGES.map((b) => {
+          {badges.map((b) => {
             const at = progress.badges[b.id];
             return (
               <li key={b.id} className={at ? 'earned' : 'locked'} title={at ? `Earned ${at.slice(0, 10)}` : 'Not earned yet'}>
@@ -99,10 +106,44 @@ export function Profile() {
         </ul>
       </section>
 
+      <section>
+        <h2 className="section-title">Where to practise</h2>
+        {weak.length ? (
+          <table className="weak-table">
+            <thead>
+              <tr>
+                <th>Branch</th>
+                <th>Missions</th>
+                <th>Hints</th>
+                <th>Failed checks</th>
+                <th>Lost hearts</th>
+                <th>Failed recalls</th>
+              </tr>
+            </thead>
+            <tbody>
+              {weak.map((w) => (
+                <tr key={w.branch}>
+                  <td>{branchTitle(w.branch)}</td>
+                  <td>{w.missions}</td>
+                  <td>{w.totals.hints}</td>
+                  <td>{w.totals.failedChecks}</td>
+                  <td>{w.totals.mistakes}</td>
+                  <td>{w.totals.failedReviews}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="muted">Nothing stands out yet. Branches where you needed hints, failed checks or lost hearts will be listed here, weakest first.</p>
+        )}
+        <p className="muted">Clean recall challenges take a mission off this list. The skill tree's "Practise again" card links to the missions behind it.</p>
+      </section>
+
       <section className="data-section">
         <h2>Your data</h2>
         <p className="muted">
-          Progress is saved in this browser only. Export it to back it up or move it to another device.
+          Progress is saved in this browser only. Export it to back it up or move it to another device (the file holds every
+          roadmap; resetting only clears the {roadmap.title} roadmap).
         </p>
         <div className="actions">
           <button className="primary" onClick={download}>
@@ -112,7 +153,7 @@ export function Profile() {
           <button
             className="danger"
             onClick={() => {
-              if (window.confirm('Reset all progress? This cannot be undone (export first if unsure).')) {
+              if (window.confirm(`Reset your ${roadmap.title} progress? This cannot be undone (export first if unsure).`)) {
                 actions().reset();
                 setMessage({ kind: 'ok', text: 'Progress reset.' });
               }

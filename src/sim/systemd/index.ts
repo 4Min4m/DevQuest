@@ -21,10 +21,17 @@ export function answerOnMachine(state: SimState, port: number, path: string, req
     return { kind: 'error', code: 1, message: 'Received HTTP/0.9 when not allowed' };
   }
   const https = !!req?.key.startsWith('https:');
-  if (proc.tls) {
+  const byName = proc.tlsPorts?.[String(port)];
+  // nginx picks the certificate by SNI (the host name), falling back to the port's default server.
+  const served = byName ? (byName[(req?.host ?? '').toLowerCase()] ?? byName['']) : proc.tls;
+  if (byName && !https) {
+    const sig = 'nginx/1.24.0 (Ubuntu)';
+    return { kind: 'response', res: { status: 400, body: `<html>\r\n<head><title>400 The plain HTTP request was sent to HTTPS port</title></head>\r\n<body>\r\n<center><h1>400 Bad Request</h1></center>\r\n<center>The plain HTTP request was sent to HTTPS port</center>\r\n<hr><center>${sig}</center>\r\n</body>\r\n</html>\r\n`, headers: { Server: sig, 'Content-Type': 'text/html' } } };
+  }
+  if (served) {
     if (!https) return { kind: 'response', res: { status: 400, body: 'Client sent an HTTP request to an HTTPS server.\n', headers: { 'Content-Type': 'text/plain; charset=utf-8' } } };
     if (!req?.insecure) {
-      const err = verifyCert(state, proc.tls, req!.host, req!.cacert);
+      const err = verifyCert(state, served, req!.host, req!.cacert);
       if (err) return { kind: 'error', code: err.code, message: curlTlsMessage(err, req!.host) };
     }
   } else if (https) return { kind: 'error', code: 35, message: 'OpenSSL/3.0.13: error:0A00010B:SSL routines::wrong version number' };

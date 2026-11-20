@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { createShell } from '../../sim';
+import { createShell } from '../../sim/core';
 import { TerminalPane } from '../terminal/TerminalPane';
 
 const BANNER =

@@ -1,0 +1,93 @@
+/**
+ * A notebook mission: Python cells instead of a terminal. Checks are Python expressions (`pyCheck`)
+ * evaluated in the learner's namespace after every run — e.g. `model.score(X_test, y_test) > 0.9` or
+ * `df.shape == (150, 5)`. Mirrors MissionSession (status, stats, hints, check), so XP, hearts, recall
+ * challenges and the daily mission work the same way.
+ */
+import { CellResult, packagesImported, PyNamespace, python } from '../py/runtime';
+import type { SessionEvent, SessionStats } from './session';
+import type { Check, Hint, Mission } from './types';
+import type { CheckResult, ValidationResult } from './validators';
+
+export const describePyCheck = (c: Extract<Check, { type: 'pyCheck' }>): string => c.message ?? `\`${c.expr}\` should be true`;
+
+export class NotebookSession {
+  status: 'active' | 'passed' | 'failed' = 'active';
+  hintsRevealed = 0;
+  failedChecks = 0;
+  runs = 0;
+
+  private constructor(
+    readonly mission: Mission,
+    private readonly ns: PyNamespace,
+  ) {}
+
+  /** Start Python with the mission's packages, files and hidden setup. */
+  static async create(mission: Mission, onStatus?: (line: string) => void): Promise<NotebookSession> {
+    const spec = mission.notebook ?? {};
+    const py = await python(spec.packages ?? [], onStatus);
+    const ns = new PyNamespace(py);
+    if (spec.files) ns.writeFiles(spec.files);
+    if (spec.setup) {
+      const r = ns.run(spec.setup);
+      if (r.error) throw new Error(`notebook setup of '${mission.id}' failed:\n${r.error}`);
+    }
+    return new NotebookSession(mission, ns);
+  }
+
+  private results(): CheckResult[] {
+    return this.mission.validator.checks.map((c) => ({ check: c, passed: c.type === 'pyCheck' && this.ns.check(c.expr), message: c.type === 'pyCheck' ? describePyCheck(c) : (c.message ?? c.type) }));
+  }
+
+  /** Run one cell (loading the packages it imports first), then re-check the mission. */
+  async run(code: string): Promise<{ result: CellResult; events: SessionEvent[] }> {
+    await python(packagesImported(code));
+    const result = this.ns.run(code);
+    if (this.status !== 'active' || !code.trim()) return { result, events: [] };
+    this.runs++;
+    if (this.results().every((r) => r.passed)) {
+      this.status = 'passed';
+      return { result, events: [{ type: 'passed' }] };
+    }
+    return { result, events: [] };
+  }
+
+  /** The "Check" button: a failed check counts against the learner. */
+  check(): ValidationResult {
+    const results = this.results();
+    const passed = results.every((r) => r.passed);
+    if (this.status === 'active') {
+      if (passed) this.status = 'passed';
+      else this.failedChecks++;
+    }
+    return { passed, results };
+  }
+
+  fail(): void {
+    if (this.status === 'active') this.status = 'failed';
+  }
+
+  get revealedHints(): Hint[] {
+    return this.mission.hints.slice(0, this.hintsRevealed);
+  }
+
+  get hasMoreHints(): boolean {
+    return this.status === 'active' && this.hintsRevealed < this.mission.hints.length;
+  }
+
+  revealHint(): Hint | undefined {
+    if (!this.hasMoreHints) return undefined;
+    return this.mission.hints[this.hintsRevealed++];
+  }
+
+  get stats(): SessionStats {
+    return {
+      commands: this.runs,
+      par: this.mission.par,
+      hintsUsed: this.hintsRevealed,
+      hintXpCost: this.revealedHints.reduce((s, h) => s + h.cost, 0),
+      failedChecks: this.failedChecks,
+      mistakes: 0,
+    };
+  }
+}

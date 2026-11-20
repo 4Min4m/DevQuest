@@ -1,18 +1,22 @@
 /** Validator checks for Kubernetes missions: they reconcile the simulated cluster and inspect it. */
 import { history } from '../sim/helm/release';
 import { getObj, listObjs, resourceFor } from '../sim/kube/cluster';
-import { isPodReady, reconcile } from '../sim/kube/controllers';
+import { containerPort, isPodReady, podHttp, reconcile } from '../sim/kube/controllers';
 import { ingressRequest, viaService } from '../sim/kube/net';
+import { underChaos } from '../sim/kube/chaos';
+import { hasSidecar } from '../sim/kube/mesh';
 import { allowed, groupOf, impersonate } from '../sim/kube/rbac';
 import { clean, podStatusText } from '../sim/kube/printers';
 import type { J } from '../sim/kube/types';
 import type { SimState } from '../sim/state';
 import { Vfs } from '../sim/vfs/vfs';
 import type { Check } from './types';
+import { KUBE_CHECK_TYPES } from './checkTypes';
 
-export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeHttp' | 'kubeIngress' | 'kubeCanI' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' }>;
+export { KUBE_CHECK_TYPES };
 
-export const KUBE_CHECK_TYPES = ['kubeResource', 'kubePods', 'kubeRollout', 'kubeEndpoints', 'kubeHttp', 'kubeIngress', 'kubeCanI', 'helmRelease', 'kubeVolumeFile', 'argoApp'] as const;
+export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'kubeCanI' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' }>;
+
 
 const ns = (c: { namespace?: string }) => c.namespace ?? 'default';
 
@@ -62,6 +66,49 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       if (check.replicas !== undefined && want !== check.replicas) return false;
       if (check.image !== undefined && d.spec.template.spec.containers[0]?.image !== check.image) return false;
       return true;
+    }
+    case 'meshSplit': {
+      const svc = getObj(ks, 'Service', ns(check), check.service);
+      if (!svc) return false;
+      const from = listObjs(ks, 'Pod', check.fromNamespace ?? ns(check)).find((p) => selectorMatch(p.metadata.labels, check.from) && isPodReady(p) && !p.metadata.deletionTimestamp);
+      if (!from) return false;
+      const counts: Record<string, number> = Object.fromEntries(Object.keys(check.expect).map((k) => [k, 0]));
+      const headers = Object.fromEntries(Object.entries(check.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
+      for (let seq = 0; seq < 100; seq++) {
+        const r = viaService(ks, svc, check.port ?? svc.spec.ports?.[0]?.port ?? 80, check.path ?? '/', state.clock, true, { pod: from }, headers, seq);
+        if (r.kind !== 'response' || r.res.status >= 400) continue;
+        for (const k of Object.keys(counts)) if (r.res.body.includes(k)) counts[k]++;
+      }
+      return Object.entries(check.expect).every(([k, pct]) => Math.abs(counts[k] - pct) <= (check.tolerance ?? 0));
+    }
+    case 'meshSidecars': {
+      const pods = listObjs(ks, 'Pod', ns(check)).filter((p) => selectorMatch(p.metadata.labels, check.selector) && !p.metadata.deletionTimestamp);
+      return pods.length > 0 && pods.every((p) => hasSidecar(p) && isPodReady(p));
+    }
+    case 'kubeAvailability': {
+      const svc = getObj(ks, 'Service', ns(check), check.service);
+      if (!svc) return false;
+      if (check.chaos) {
+        const exp = getObj(ks, 'PodChaos', ns(check), check.chaos)?.status?.experiment;
+        // The experiment must be hurting a pod that exists now (re-run it after replacing the pods).
+        const hit = (exp?.containerRecords ?? []).some((r: J) => {
+          const [pns, pname] = String(r.id).split('/');
+          const pod = getObj(ks, 'Pod', pns, pname);
+          return r.phase === 'Injected' && !!pod && !pod.metadata.deletionTimestamp && underChaos(ks, pod, state.clock);
+        });
+        if (exp?.desiredPhase !== 'Run' || !hit) return false;
+      }
+      const ep = getObj(ks, 'Endpoints', ns(check), check.service);
+      const addrs: J[] = (ep?.subsets ?? []).flatMap((s: J) => s.addresses ?? []);
+      if (addrs.length < (check.min ?? 1)) return false;
+      const sp = svc.spec.ports?.[0] ?? {};
+      return addrs.every((a) => {
+        const pod = getObj(ks, 'Pod', ns(check), a.targetRef.name);
+        if (!pod) return false;
+        const port = containerPort(pod, sp.targetPort ?? sp.port) ?? sp.port;
+        const r = podHttp(ks, pod, port, check.path ?? '/', state.clock);
+        return !r.error && (r.status ?? 500) < 400;
+      });
     }
     case 'kubeEndpoints': {
       const ep = getObj(ks, 'Endpoints', ns(check), check.service);
@@ -150,6 +197,12 @@ export function describeKube(check: KubeCheck): string {
       return `pods with \`${check.selector}\` should be ${check.ready !== undefined ? `Ready (at least ${check.ready})` : check.allReady ? 'all Ready' : check.status ?? 'healthy'}${check.node ? ` on \`${check.node}\`` : ''}${check.notNode ? `, none on \`${check.notNode}\`` : ''}`;
     case 'kubeRollout':
       return `deployment \`${check.name}\` should be fully rolled out${check.image ? ` with image \`${check.image}\`` : ''}`;
+    case 'meshSplit':
+      return `requests from \`${check.from}\` pods to \`${check.service}\`${check.headers ? ' with ' + Object.entries(check.headers).map(([k, v]) => `${k}: ${v}`).join(', ') : ''} should split ${Object.entries(check.expect).map(([k, v]) => `${v}% \`${k}\``).join(' / ')}`;
+    case 'meshSidecars':
+      return `every \`${check.selector}\` pod should run the Istio sidecar`;
+    case 'kubeAvailability':
+      return `every ready endpoint of service \`${check.service}\` should answer (at least ${check.min ?? 1} ready)${check.chaos ? ` while the chaos experiment \`${check.chaos}\` runs` : ''}`;
     case 'kubeEndpoints':
       return `service \`${check.service}\` should have ready endpoints`;
     case 'kubeHttp':

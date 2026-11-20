@@ -19,6 +19,22 @@ describe('LineEditor', () => {
     expect(submits(make().feed('pwd\r\nwhoami\n'))).toEqual(['pwd', 'whoami']);
   });
 
+  it('continues on a "> " line while the command is unfinished', () => {
+    const ed = new LineEditor({ prompt: () => '$ ', needsMore: (t) => makeShell().shell.needsMore(t) });
+    const first = ed.feed('cat <<EOF\r');
+    expect(submits(first)).toEqual([]);
+    expect(first.map((e) => (e.type === 'write' ? e.data : '')).join('')).toContain('> ');
+    expect(submits(ed.feed('hello\r'))).toEqual([]);
+    expect(submits(ed.feed('EOF\r'))).toEqual(['cat <<EOF\nhello\nEOF']);
+    // Back to the normal prompt; multi-line commands are not recalled with the up arrow.
+    expect(submits(ed.feed('pwd\r'))).toEqual(['pwd']);
+    expect(ed.history).toEqual(['pwd']);
+    // Ctrl+C abandons a continuation.
+    ed.feed('echo "open\r');
+    ed.feed('\x03');
+    expect(submits(ed.feed('ls\r'))).toEqual(['ls']);
+  });
+
   it('edits with backspace, arrows, home/end, delete', () => {
     const ed = make();
     ed.feed('helo');

@@ -1,0 +1,142 @@
+/**
+ * Roadmaps: the top level of the catalog. A roadmap (DevOps Engineer, ML Engineer...) has tracks,
+ * tracks have branches, and each branch holds the lessons found in `src/content/<roadmap>/`.
+ * Progress, XP, streaks and badges are kept per roadmap.
+ */
+
+export type RoadmapId = 'devops' | 'ml-engineer';
+
+export interface Track {
+  id: string;
+  title: string;
+  description: string;
+}
+
+export interface Branch {
+  id: string;
+  title: string;
+  icon: string;
+  track: string;
+}
+
+export interface Roadmap {
+  id: RoadmapId;
+  title: string;
+  icon: string;
+  description: string;
+  tracks: Track[];
+  branches: Branch[];
+}
+
+const DEVOPS: Roadmap = {
+  id: 'devops',
+  title: 'DevOps Engineer',
+  icon: '⚙',
+  description: 'Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.',
+  tracks: [
+    { id: 'theory', title: 'Theory & interviews', description: 'Knowledge checks from your notes. Open any time.' },
+    { id: 'linux', title: 'Linux', description: 'Hands-on in the simulated terminal' },
+    { id: 'containers', title: 'Containers', description: 'Docker, images, Compose and boss fights' },
+    { id: 'git', title: 'Version control', description: 'Git and branching workflows' },
+    { id: 'kubernetes', title: 'Kubernetes', description: 'kubectl, workloads, networking, Helm' },
+    { id: 'delivery', title: 'CI/CD & GitOps', description: 'Pipelines and deployment strategies' },
+    { id: 'cloud', title: 'Cloud & IaC', description: 'Terraform, Ansible, AWS' },
+    { id: 'operations', title: 'Observability & security', description: 'Metrics, logs, alerts, DevSecOps' },
+  ],
+  branches: [
+    { id: 'foundations', title: 'Foundations', icon: '🧭', track: 'theory' },
+    { id: 'networking', title: 'Networking', icon: '🌐', track: 'theory' },
+    { id: 'storage-databases', title: 'Storage & Databases', icon: '🗄️', track: 'theory' },
+    { id: 'system-design', title: 'System Design', icon: '🏗️', track: 'theory' },
+    { id: 'sre', title: 'SRE Practices', icon: '📈', track: 'theory' },
+    { id: 'linux-basics', title: 'Linux Basics', icon: '🐧', track: 'linux' },
+    { id: 'files-permissions', title: 'Files & Permissions', icon: '🔐', track: 'linux' },
+    { id: 'processes', title: 'Processes', icon: '⚙️', track: 'linux' },
+    { id: 'text-processing', title: 'Text Processing', icon: '🔎', track: 'linux' },
+    { id: 'systemd', title: 'Services (systemd)', icon: '🛠️', track: 'linux' },
+    { id: 'network-tools', title: 'Network Troubleshooting', icon: '📡', track: 'linux' },
+    { id: 'performance', title: 'Performance & Disks', icon: '💾', track: 'linux' },
+    { id: 'bash-scripting', title: 'Bash Scripting', icon: '📝', track: 'linux' },
+    { id: 'users-sudo', title: 'Users & sudo', icon: '👥', track: 'linux' },
+    { id: 'cron-logs', title: 'Cron & Log Rotation', icon: '⏰', track: 'linux' },
+    { id: 'web-servers', title: 'Reverse Proxies & Load Balancing', icon: '🔀', track: 'linux' },
+    { id: 'https-nginx', title: 'HTTPS & TLS (nginx)', icon: '🔒', track: 'linux' },
+    { id: 'firewalls', title: 'Firewalls (iptables)', icon: '🧱', track: 'linux' },
+    { id: 'dns-servers', title: 'Running a DNS Server', icon: '📇', track: 'linux' },
+    { id: 'database-ops', title: 'Database Operations (PostgreSQL)', icon: '🐘', track: 'linux' },
+    { id: 'docker-basics', title: 'Docker Basics', icon: '🐳', track: 'containers' },
+    { id: 'images-dockerfile', title: 'Images & Dockerfile', icon: '📦', track: 'containers' },
+    { id: 'volumes-networks', title: 'Volumes & Networks', icon: '🔌', track: 'containers' },
+    { id: 'compose', title: 'Compose', icon: '🧩', track: 'containers' },
+    { id: 'troubleshooting', title: 'Troubleshooting', icon: '🚑', track: 'containers' },
+    { id: 'version-control', title: 'Git Fundamentals', icon: '🌿', track: 'git' },
+    { id: 'git-branching', title: 'Branching & Merging', icon: '🔀', track: 'git' },
+    { id: 'git-remotes', title: 'Remotes & Teamwork', icon: '🤝', track: 'git' },
+    { id: 'kubernetes', title: 'Pods & Deployments', icon: '☸️', track: 'kubernetes' },
+    { id: 'k8s-networking', title: 'Services & Config', icon: '🔗', track: 'kubernetes' },
+    { id: 'k8s-troubleshooting', title: 'Probes & Debugging', icon: '🩺', track: 'kubernetes' },
+    { id: 'k8s-storage', title: 'Storage & Stateful Apps', icon: '💾', track: 'kubernetes' },
+    { id: 'k8s-scheduling', title: 'Scheduling & Autoscaling', icon: '📈', track: 'kubernetes' },
+    { id: 'k8s-traffic', title: 'Ingress & Network Policies', icon: '🚦', track: 'kubernetes' },
+    { id: 'k8s-rbac-helm', title: 'RBAC & Helm', icon: '⎈', track: 'kubernetes' },
+    { id: 'service-mesh', title: 'Service Mesh (Istio)', icon: '🕸️', track: 'kubernetes' },
+    { id: 'cicd', title: 'CI with GitHub Actions', icon: '🚀', track: 'delivery' },
+    { id: 'cicd-gitlab', title: 'Pipeline Design & GitLab CI', icon: '🦊', track: 'delivery' },
+    { id: 'deploy-strategies', title: 'Deployment Strategies', icon: '🐤', track: 'delivery' },
+    { id: 'gitops', title: 'GitOps with Argo CD', icon: '🐙', track: 'delivery' },
+    { id: 'cloud-aws', title: 'AWS Fundamentals', icon: '☁️', track: 'cloud' },
+    { id: 'cloud-iac', title: 'Terraform Basics', icon: '🧱', track: 'cloud' },
+    { id: 'iac-patterns', title: 'Terraform Patterns & State', icon: '🗂️', track: 'cloud' },
+    { id: 'config-mgmt', title: 'Ansible', icon: '📜', track: 'cloud' },
+    { id: 'finops', title: 'Cloud Costs (FinOps)', icon: '💸', track: 'cloud' },
+    { id: 'packer', title: 'Machine Images (Packer)', icon: '📀', track: 'cloud' },
+    { id: 'platform-crossplane', title: 'Developer Platform (Crossplane)', icon: '🧩', track: 'cloud' },
+    { id: 'observability', title: 'Observability', icon: '📊', track: 'operations' },
+    { id: 'security', title: 'Security', icon: '🛡️', track: 'operations' },
+    { id: 'secrets-vault', title: 'Secrets Management (Vault)', icon: '🔑', track: 'operations' },
+    { id: 'kafka', title: 'Event Streaming (Kafka)', icon: '📨', track: 'operations' },
+    { id: 'incident-response', title: 'Incident Response', icon: '🚨', track: 'operations' },
+    { id: 'chaos', title: 'Chaos Engineering', icon: '🐒', track: 'operations' },
+  ],
+};
+
+/** The curriculum is laid out; lessons arrive with the Python runtime and the MLOps simulators. */
+const ML_ENGINEER: Roadmap = {
+  id: 'ml-engineer',
+  title: 'ML Engineer',
+  icon: '🧠',
+  description: 'Python and data foundations, classical machine learning, deep learning concepts, MLOps and LLM applications.',
+  tracks: [
+    { id: 'ml-python', title: 'Python & data', description: 'Python, NumPy and pandas in the browser' },
+    { id: 'ml-foundations', title: 'Statistics & ML basics', description: 'The ideas every model rests on' },
+    { id: 'ml-classical', title: 'Classical ML', description: 'scikit-learn from features to evaluation' },
+    { id: 'ml-deep', title: 'Deep learning', description: 'Concepts and knowledge checks' },
+    { id: 'ml-ops', title: 'MLOps', description: 'Tracking, versioning, serving and monitoring models' },
+    { id: 'ml-llm', title: 'LLM applications', description: 'Prompts, retrieval and evaluation' },
+  ],
+  branches: [
+    { id: 'python-basics', title: 'Python Basics', icon: '🐍', track: 'ml-python' },
+    { id: 'numpy', title: 'NumPy', icon: '🔢', track: 'ml-python' },
+    { id: 'pandas', title: 'pandas', icon: '🐼', track: 'ml-python' },
+    { id: 'statistics', title: 'Statistics', icon: '📐', track: 'ml-foundations' },
+    { id: 'ml-concepts', title: 'ML Concepts', icon: '🧭', track: 'ml-foundations' },
+    { id: 'sklearn-models', title: 'Models with scikit-learn', icon: '🌳', track: 'ml-classical' },
+    { id: 'model-evaluation', title: 'Evaluation & Tuning', icon: '🎯', track: 'ml-classical' },
+    { id: 'feature-engineering', title: 'Feature Engineering', icon: '🧪', track: 'ml-classical' },
+    { id: 'neural-networks', title: 'Neural Networks', icon: '🕸️', track: 'ml-deep' },
+    { id: 'experiment-tracking', title: 'Experiment Tracking (MLflow)', icon: '📓', track: 'ml-ops' },
+    { id: 'data-versioning', title: 'Data & Model Versioning (DVC)', icon: '🗃️', track: 'ml-ops' },
+    { id: 'model-serving', title: 'Model Serving', icon: '🚀', track: 'ml-ops' },
+    { id: 'model-monitoring', title: 'Monitoring & Drift', icon: '📉', track: 'ml-ops' },
+    { id: 'llm-basics', title: 'LLM Application Basics', icon: '💬', track: 'ml-llm' },
+  ],
+};
+
+export const ROADMAPS: Roadmap[] = [DEVOPS, ML_ENGINEER];
+export const DEFAULT_ROADMAP: RoadmapId = 'devops';
+
+export function findRoadmap(id: string | undefined): Roadmap {
+  return ROADMAPS.find((r) => r.id === id) ?? DEVOPS;
+}
+
+export const isRoadmapId = (id: unknown): id is RoadmapId => ROADMAPS.some((r) => r.id === id);

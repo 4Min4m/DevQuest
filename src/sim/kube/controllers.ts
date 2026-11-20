@@ -5,6 +5,9 @@
  */
 import type { SimState } from '../state';
 import { argoController } from './argocd';
+import { chaosController, pdbController, underChaos } from './chaos';
+import { injectSidecar } from './mesh';
+import { runExtensions } from './extensions';
 import { joinPath, normalize } from '../vfs/path';
 import type { DirNode } from '../vfs/types';
 import { makeDir, Vfs } from '../vfs/vfs';
@@ -96,7 +99,10 @@ export function podFromTemplate(ks: KubeState, now: number, owner: KObj, templat
     { effect: 'NoExecute', key: 'node.kubernetes.io/not-ready', operator: 'Exists', tolerationSeconds: 300 },
     { effect: 'NoExecute', key: 'node.kubernetes.io/unreachable', operator: 'Exists', tolerationSeconds: 300 },
   ];
-  return { apiVersion: 'v1', kind: 'Pod', metadata: meta, spec, status: { phase: 'Pending', qosClass: qosClass(spec) } };
+  const pod: KObj = { apiVersion: 'v1', kind: 'Pod', metadata: meta, spec, status: { phase: 'Pending' } };
+  injectSidecar(ks, pod);
+  pod.status.qosClass = qosClass(pod.spec);
+  return pod;
 }
 
 export function qosClass(spec: J): string {
@@ -774,6 +780,7 @@ export function podHttp(ks: KubeState, pod: KObj, port: number, path: string, no
   for (const c of pod.spec.containers ?? []) {
     const cs = rt?.containers[c.name];
     if (!cs || cs.state !== 'running' || !cs.listen.includes(port)) continue;
+    if (underChaos(ks, pod, now)) break;
     if (now < cs.answersFrom) break;
     const img = resolveImage(ks, c.image);
     if (!img.ok) break;
@@ -827,7 +834,7 @@ function runProbe(ks: KubeState, pod: KObj, _c: J, cs: ContainerRuntime, probe: 
   }
   if (probe.tcpSocket) {
     const port = containerPort(pod, probe.tcpSocket.port);
-    const ok = port !== null && cs.listen.includes(port) && now >= cs.answersFrom;
+    const ok = port !== null && cs.listen.includes(port) && now >= cs.answersFrom && !underChaos(ks, pod, now);
     return { ok, message: `dial tcp ${ip}:${port}: connect: connection refused` };
   }
   if (probe.exec) {
@@ -1180,6 +1187,7 @@ function garbageCollect(ks: KubeState, now: number): void {
       if (!owner || owner.kind === 'Node') continue;
       if (!alive.has(owner.uid)) {
         if (kind === 'Pod') deletePod(ks, now, o);
+        else if (o.metadata.finalizers?.length) o.metadata.deletionTimestamp ??= iso(now);
         else removeObj(ks, o);
       }
     }
@@ -1204,6 +1212,7 @@ function tick(host: SimState, ks: KubeState, now: number): void {
   jobController(ks, now);
   statefulSetController(ks, now);
   storageController(ks, now);
+  chaosController(ks, now);
   taintEviction(ks, now);
   scheduler(ks, now);
   for (const pod of listObjs(ks, 'Pod')) {
@@ -1213,7 +1222,9 @@ function tick(host: SimState, ks: KubeState, now: number): void {
   replicaSetStatus(ks);
   deploymentStatus(ks, now);
   endpointsController(ks, now);
+  pdbController(ks, now);
   argoController(host, ks, now);
+  runExtensions(host, ks, now);
 }
 
 /** Catch the cluster up to the simulation clock. */

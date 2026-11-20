@@ -123,10 +123,28 @@ export function createMachine(spec: MachineSpec, clock?: number): SimState {
   return m;
 }
 
+const WORLD = Symbol('world');
+
+/**
+ * The workstation's view of the network a managed machine sits in, so programs on the machine (an
+ * nginx proxying to backends, a firewall seeing the source address) can reach its neighbours. Kept as
+ * a hidden symbol property: not serialized, and visible through `sudo`'s per-user views of the state.
+ */
+export function worldOf(m: SimState): SimState | undefined {
+  return (m as unknown as Record<symbol, SimState | undefined>)[WORLD];
+}
+
+export function attachWorld(world: SimState): void {
+  for (const m of Object.values(world.machines ?? {})) {
+    if (worldOf(m) !== world) Object.defineProperty(m, WORLD, { value: world, enumerable: false, configurable: true, writable: true });
+  }
+}
+
 /** The managed machine `name` (hostname as resolved by the workstation, or an IP) refers to. */
 export function findMachine(state: SimState, name: string): SimState | undefined {
   const machines = Object.values(state.machines ?? {});
   if (!machines.length) return undefined;
+  attachWorld(state);
   const ip = resolveHost(state, name);
   const m = machines.find((x) => x.machine && ip && (x.machine.ip === ip || x.machine.publicIp === ip));
   if (m) m.clock = Math.max(m.clock, state.clock);
@@ -134,18 +152,18 @@ export function findMachine(state: SimState, name: string): SimState | undefined
 }
 
 /** Network policy hook (EC2 security groups, routes): a reason the port is unreachable, or null. */
-type Gate = (state: SimState, m: SimState, port: number, via: 'public' | 'private') => 'timeout' | 'refused' | null;
+type Gate = (state: SimState, m: SimState, port: number, via: 'public' | 'private', from?: string, proto?: 'tcp' | 'udp') => 'timeout' | 'refused' | null;
 const gates: Gate[] = [];
 export function registerMachineGate(g: Gate): void {
   if (!gates.includes(g)) gates.push(g);
 }
 
-/** Can the workstation open a TCP connection to `port` on machine `m` (reached at `ip`)? */
-export function reach(state: SimState, m: SimState, ip: string, port: number): 'ok' | 'timeout' | 'refused' {
+/** Can the workstation (or, with `from`, another machine at that address) open a TCP connection to `port` on machine `m` (reached at `ip`)? */
+export function reach(state: SimState, m: SimState, ip: string, port: number, from?: string, proto: 'tcp' | 'udp' = 'tcp'): 'ok' | 'timeout' | 'refused' {
   if (!m.machine?.up) return 'timeout';
   const via = ip === m.machine.publicIp ? 'public' : 'private';
   for (const g of gates) {
-    const r = g(state, m, port, via);
+    const r = g(state, m, port, via, from, proto);
     if (r) return r;
   }
   return m.processes.some((p) => p.ports?.includes(port)) ? 'ok' : 'refused';
