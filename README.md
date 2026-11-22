@@ -361,6 +361,15 @@ new working session.
   progress** every 10 missions, offers an import on a fresh browser, and warns when the browser can't
   keep data; the header's tabs scroll sideways on phones.
 
+- **Capstone: Stand up a server (second roadmap, step 19):** a second project, for the Linux track. A
+  fresh VM `web1` becomes the server for the docs site in six stages on one network: a `deploy`
+  account with exactly one sudo right; SSH hardening and a ufw firewall without locking yourself out;
+  nginx with its own server block (files piped through ssh — there is no `scp`); HTTPS with a key born
+  on web1 and a certificate signed by the internal CA on the workstation, plus a 301 redirect; a
+  backup script run nightly by root's cron; and a 2 AM incident where a key rotation broke nginx
+  (`Job for nginx.service failed`, `nginx -t` says `key values mismatch`). Fix: HTTPS to a managed
+  server is verified against the client's trust store, not the server's.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

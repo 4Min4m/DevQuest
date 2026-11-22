@@ -37,7 +37,7 @@ describe('capstone catalog', () => {
         stages: c.stages.map((s) => ({ id: s.id, title: s.title, xp: s.xp })),
       })),
     );
-    expect(capstonesOf('devops').map((c) => c.id)).toEqual(['ship-the-shop']);
+    expect(capstonesOf('devops').map((c) => c.id)).toEqual(['build-a-server', 'ship-the-shop']);
     expect(capstonesOf('ml-engineer')).toEqual([]);
     expect(new Set(capstones.map((c) => c.id)).size).toBe(capstones.length);
   });
