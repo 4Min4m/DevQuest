@@ -65,7 +65,7 @@ export function answerOnMachine(state: SimState, port: number, path: string, req
 registerHttpProvider((state, req) => {
   if (state.context || !state.systemd) return undefined;
   const local = LOCAL_HOSTS.has(req.host) || (() => {
-    const ip = resolveHost(state, req.host);
+    const ip = req.resolved ?? resolveHost(state, req.host);
     return !!ip && isLocalIp(state, ip);
   })();
   if (!local) return undefined;

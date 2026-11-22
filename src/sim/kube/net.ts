@@ -12,6 +12,9 @@ import { isNginxClass } from './extra';
 import { connectionAllowed, dnsAllowed, Source } from './netpol';
 import { netChaos } from './chaos';
 import type { J, KObj, KubeState } from './types';
+import type { SimState } from '../state';
+import { curlTlsMessage, verifyCert } from '../security/tls';
+import { ingressCert, sslRedirect } from './ingresstls';
 import { hasSidecar, istioInstalled, meshRequest, meshSeq, mtlsRejects, RESET } from './mesh';
 
 let rr = 0;
@@ -172,10 +175,16 @@ function controllerPod(ks: KubeState): KObj | undefined {
   return listObjs(ks, 'Pod', 'ingress-nginx').find((p) => p.metadata.labels?.['app.kubernetes.io/component'] === 'controller' && p.status?.phase === 'Running' && isPodReady(p) && !p.metadata.deletionTimestamp);
 }
 
-function viaIngress(ks: KubeState, req: Request, now: number, silent: boolean): HttpResult {
+function viaIngress(ks: KubeState, req: Request, now: number, silent: boolean, https = false): HttpResult {
   const ctrl = controllerPod(ks);
   if (!ctrl) return { kind: 'error', code: 7, message: `Failed to connect to ${req.host} port ${req.port} after 0 ms: Couldn't connect to server` };
   const hostHeader = (req.headers?.host ?? req.host).replace(/:\d+$/, '').toLowerCase();
+  const redirect = https ? null : sslRedirect(ks, hostHeader, req.path || '/');
+  if (redirect) {
+    const r = nginxPage(308, 'Permanent Redirect');
+    if (r.kind === 'response') r.res.headers = { ...r.res.headers, Location: redirect };
+    return r;
+  }
   const route = ingressRoute(ks, hostHeader, req.path || '/', req.headers ?? {}, silent);
   if (!route?.backend?.service) return nginxPage(404, 'Not Found');
   const svc = getObj(ks, 'Service', route.ing.metadata.namespace, route.backend.service.name);
@@ -194,9 +203,23 @@ function viaIngress(ks: KubeState, req: Request, now: number, silent: boolean): 
 }
 
 /** A request to the ingress controller with this Host header (for validators). */
-export function ingressRequest(ks: KubeState, host: string, path: string, now: number, headers: Record<string, string> = {}): HttpResult {
+export function ingressRequest(ks: KubeState, host: string, path: string, now: number, headers: Record<string, string> = {}, https = false): HttpResult {
   const h = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
-  return viaIngress(ks, { key: `http://${host}${path}`, host: 'localhost', port: 80, path, method: 'GET', headers: { ...h, host } }, now, true);
+  return viaIngress(ks, { key: `${https ? 'https' : 'http'}://${host}${path}`, host: 'localhost', port: https ? 443 : 80, path, method: 'GET', headers: { ...h, host } }, now, true, https);
+}
+
+/** HTTPS to the controller on port 443: the certificate is picked by SNI and checked by the client. */
+function viaIngressTls(client: SimState, ks: KubeState, req: Request, now: number, silent: boolean): HttpResult {
+  if (!req.key.startsWith('https:')) {
+    return { kind: 'response', res: { status: 400, body: page('400 The plain HTTP request was sent to HTTPS port').replace('<center><h1>400 The plain HTTP request was sent to HTTPS port</h1></center>', '<center><h1>400 Bad Request</h1></center>\r\n<center>The plain HTTP request was sent to HTTPS port</center>'), headers: { 'Content-Type': 'text/html' } } };
+  }
+  if (!controllerPod(ks)) return { kind: 'error', code: 7, message: `Failed to connect to ${req.host} port ${req.port} after 0 ms: Couldn't connect to server` };
+  const sni = req.host.toLowerCase();
+  if (!req.insecure) {
+    const err = verifyCert(client, ingressCert(ks, sni, now), sni, req.cacert);
+    if (err) return { kind: 'error', code: err.code, message: curlTlsMessage(err, req.host) };
+  }
+  return viaIngress(ks, req, now, silent, true);
 }
 
 // ------------------------------------------------------------------ provider
@@ -208,7 +231,7 @@ registerHttpProvider((state, req, opts) => {
   const pod = state.context?.kubePod;
   // From the host machine: kubectl port-forward, NodePorts, and the ingress controller on port 80.
   if (!state.context) {
-    const ip = LOCAL_HOSTS.has(req.host) ? '127.0.0.1' : resolveHost(state, req.host);
+    const ip = LOCAL_HOSTS.has(req.host) ? '127.0.0.1' : req.resolved ?? resolveHost(state, req.host);
     if (ip && (LOCAL_HOSTS.has(ip) || ip.startsWith('127.'))) {
       const fwd = ks.forwards.find((f) => f.localPort === req.port);
       if (fwd) {
@@ -222,7 +245,12 @@ registerHttpProvider((state, req, opts) => {
       }
       if (req.port === 80 && getObj(ks, 'Deployment', 'ingress-nginx', 'ingress-nginx-controller')) {
         reconcile(host);
+        if (req.key.startsWith('https:')) return { kind: 'error', code: 35, message: 'OpenSSL/3.0.13: error:0A00010B:SSL routines::wrong version number' };
         return viaIngress(ks, req, host.clock, !!opts.silent);
+      }
+      if (req.port === 443 && getObj(ks, 'Deployment', 'ingress-nginx', 'ingress-nginx-controller')) {
+        reconcile(host);
+        return viaIngressTls(state, ks, req, host.clock, !!opts.silent);
       }
       return undefined;
     }

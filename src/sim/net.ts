@@ -19,6 +19,8 @@ export interface Request {
   /** curl --cacert: extra trusted CA (PEM). */
   cacert?: string;
   body?: string;
+  /** curl --resolve: the address to use for this host and port. */
+  resolved?: string;
 }
 
 export type HttpResult = { kind: 'response'; res: HttpResponse } | { kind: 'error'; code: number; message: string };

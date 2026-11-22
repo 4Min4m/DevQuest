@@ -221,6 +221,7 @@ export function describe2(ks: KubeState, o: KObj, now: number): string {
       let out = head([['Name', m.name]], 18);
       out += multiline('Labels', m.labels, 18);
       out += head([['Namespace', m.namespace!], ['Address', (o.status?.loadBalancer?.ingress ?? []).map((x: J) => x.hostname ?? x.ip).join(',')], ['Ingress Class', o.spec.ingressClassName ?? '<none>'], ['Default backend', '<default>']], 18);
+      if (o.spec.tls?.length) out += 'TLS:\n' + o.spec.tls.map((t: J) => `  ${t.secretName ?? 'SNI routes'} terminates ${(t.hosts ?? []).join(',')}\n`).join('');
       out += 'Rules:\n  Host        Path  Backends\n  ----        ----  --------\n';
       for (const rule of o.spec.rules ?? []) {
         out += `  ${rule.host ?? '*'}\n`;

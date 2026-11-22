@@ -117,7 +117,7 @@ registerHttpProvider((state, req) => {
 registerHttpProvider((state, req) => {
   if (state.context || LOCAL_HOSTS.has(req.host)) return undefined;
   if (state.network[req.key] || state.network[req.key + '/']) return undefined;
-  const ip = strip(req.host) === state.hostname.toLowerCase() ? '127.0.1.1' : resolveHost(state, req.host);
+  const ip = req.resolved ?? (strip(req.host) === state.hostname.toLowerCase() ? '127.0.1.1' : resolveHost(state, req.host));
   if (!ip || !isLocalIp(state, ip)) return undefined;
   return { kind: 'error', code: 7, message: `Failed to connect to ${req.host} port ${req.port} after 0 ms: Couldn't connect to server` };
 }, 1000);

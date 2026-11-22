@@ -9,6 +9,9 @@ const STATUS_TEXT: Record<number, string> = {
   204: 'No Content',
   301: 'Moved Permanently',
   302: 'Found',
+  304: 'Not Modified',
+  307: 'Temporary Redirect',
+  308: 'Permanent Redirect',
   400: 'Bad Request',
   401: 'Unauthorized',
   403: 'Forbidden',
@@ -44,6 +47,7 @@ export const curl: CommandDef = {
     let insecure = false;
     let cacert: string | undefined;
     const reqHeaders: Record<string, string> = {};
+    const resolves: { host: string; port: number; addr: string }[] = [];
     // Expand combined boolean short flags: -sSfL → -s -S -f -L
     const args = ctx.args.flatMap((a) => (/^-[sSiIfLvkG]{2,}$/.test(a) ? [...a.slice(1)].map((c) => '-' + c) : [a]));
     for (let i = 0; i < args.length; i++) {
@@ -91,6 +95,15 @@ export const curl: CommandDef = {
       } else if (a === '-G' || a === '--get') getData = true;
       else if (a === '-k' || a === '--insecure') insecure = true;
       else if (a === '--cacert') cacert = args[++i];
+      else if (a === '--resolve') {
+        const spec = args[++i] ?? '';
+        const m = /^(\[?[^:\]]+\]?):(\d+):(.+)$/.exec(spec);
+        if (!m) {
+          ctx.err(`curl: (49) Couldn't parse CURLOPT_RESOLVE entry '${spec}'\n`);
+          return 49;
+        }
+        resolves.push({ host: m[1].toLowerCase(), port: Number(m[2]), addr: m[3].replace(/^\[|\]$/g, '') });
+      }
       else if (a.startsWith('-')) {
         ctx.err(`curl: option ${a}: is unknown (or not supported in devquest)\ncurl: try 'curl --help' for more information\n`);
         return 2;
@@ -124,7 +137,9 @@ export const curl: CommandDef = {
         code = 3;
         continue;
       }
-      const ip = remoteIp(ctx.state, url.host);
+      const pinned = resolves.find((r) => r.host === url.host.toLowerCase() && r.port === url.port);
+      if (pinned) url.resolved = pinned.addr;
+      const ip = pinned?.addr ?? remoteIp(ctx.state, url.host);
       if (verbose && ip) ctx.err(`*   Trying ${ip}:${url.port}...\n`);
       if (Object.keys(reqHeaders).length) url.headers = reqHeaders;
       let result = httpRequest(ctx.state, url);

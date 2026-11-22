@@ -388,10 +388,17 @@ export function createExtra(f: Flags, what: string, name: string | undefined): J
     case 'ing': {
       need();
       const rules: J[] = [];
+      const tls: { hosts: string[]; secretName?: string }[] = [];
       for (const spec of f.multi.rule ?? []) {
         const m = /^([^/=]*)(\/[^=]*)=([^:,]+):([^,]+)(,tls(=.*)?)?$/.exec(spec);
         if (!m) throw new KubectlError(`error: rule ${spec} is invalid and should be in format host/path=svcname:svcport[,tls[=secret]]`);
-        const [, host, rawPath, svc, port] = m;
+        const [, host, rawPath, svc, port, tlsPart, tlsSecret] = m;
+        if (tlsPart) {
+          const entry = tls.find((t) => (t.secretName ?? '') === (tlsSecret?.slice(1) ?? ''));
+          if (entry) {
+            if (host && !entry.hosts.includes(host)) entry.hosts.push(host);
+          } else tls.push({ hosts: host ? [host] : [], ...(tlsSecret ? { secretName: tlsSecret.slice(1) } : {}) });
+        }
         const prefix = rawPath.endsWith('*');
         const path = prefix ? rawPath.slice(0, -1) || '/' : rawPath;
         const backend = { service: { name: svc, port: /^\d+$/.test(port) ? { number: Number(port) } : { name: port } } };
@@ -408,7 +415,7 @@ export function createExtra(f: Flags, what: string, name: string | undefined): J
         apiVersion: 'networking.k8s.io/v1',
         kind: 'Ingress',
         metadata: { ...(Object.keys(annotations).length ? { annotations } : {}), creationTimestamp: null, name, ...ns },
-        spec: { ...(f.flags.class ? { ingressClassName: f.flags.class } : {}), rules },
+        spec: { ...(f.flags.class ? { ingressClassName: f.flags.class } : {}), rules, ...(tls.length ? { tls } : {}) },
         status: { loadBalancer: {} },
       };
     }

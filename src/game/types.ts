@@ -313,7 +313,7 @@ export type Check = CheckBase &
         blocked?: boolean;
       }
     /** A request through the ingress-nginx controller for this Host (and path) returns `status` (default: < 400) / contains text. */
-    | { type: 'kubeIngress'; host: string; path?: string; status?: number; contains?: string; headers?: Record<string, string> }
+    | { type: 'kubeIngress'; host: string; path?: string; status?: number; contains?: string; headers?: Record<string, string>; https?: boolean }
     /**
      * The latest CI run (GitHub Actions workflow or GitLab pipeline) on a hosted repo, filtered by
      * workflow / branch / event: its conclusion, a job's result. By default it must be for the

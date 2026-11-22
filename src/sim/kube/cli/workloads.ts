@@ -1,3 +1,4 @@
+import { unpem, type Cert } from '../../security/tls';
 import { parseAllDocuments } from 'yaml';
 import { joinPath, resolvePath } from '../../vfs/path';
 import { isVfsError } from '../../vfs/types';
@@ -188,7 +189,7 @@ function literalPairs(k: KCtx, f: Flags, decode: boolean): Record<string, string
 export function kubectlCreate(k: KCtx, argv: string[]): number {
   const f = parseFlags('create', argv, {
     bool: ['R', 'recursive', 'save-config'],
-    value: ['f', 'filename', 'o', 'output', 'dry-run', 'image', 'replicas', 'port', 'from-literal', 'from-file', 'from-env-file', 'tcp', 'node-port', 'type', 'schedule', 'restart', 'from', ...CREATE_EXTRA_FLAGS],
+    value: ['f', 'filename', 'o', 'output', 'dry-run', 'image', 'replicas', 'port', 'from-literal', 'from-file', 'from-env-file', 'cert', 'key', 'tcp', 'node-port', 'type', 'schedule', 'restart', 'from', ...CREATE_EXTRA_FLAGS],
     alias: { f: 'filename', o: 'output', R: 'recursive', r: 'replicas' },
   });
   if (f.flags['dry-run'] === true) f.flags['dry-run'] = 'client';
@@ -219,7 +220,29 @@ export function kubectlCreate(k: KCtx, argv: string[]): number {
       return dumpOrCreate(k, f, { apiVersion: 'v1', data: literalPairs(k, f, false), kind: 'ConfigMap', metadata: { creationTimestamp: null, ...nsMeta(a1) } });
     }
     case 'secret': {
-      if (a1 !== 'generic') throw new KubectlError(a1 === 'docker-registry' || a1 === 'tls' ? `devquest: kubectl create secret ${a1} is not simulated; use "generic"` : 'error: you must specify the type of secret (generic, docker-registry, tls)');
+      if (a1 === 'tls') {
+        if (!a2) throw new KubectlError('error: exactly one NAME is required, got 0');
+        const read = (flag: string) => {
+          const path = f.flags[flag];
+          if (typeof path !== 'string' || !path) throw new KubectlError(`error: required flag(s) "cert", "key" not set`);
+          try {
+            return k.ctx.vfs.readFile(resolvePath(k.ctx.state.cwd, path));
+          } catch {
+            throw new KubectlError(`error: open ${path}: no such file or directory`);
+          }
+        };
+        const crt = read('cert');
+        const key = read('key');
+        // kubectl loads the pair (tls.X509KeyPair) before sending it.
+        const c = unpem<Cert>('cert', crt)[0];
+        const kk = unpem<{ keyId: string }>('key', key)[0];
+        if (!c) throw new KubectlError('error: failed to load key pair tls: failed to find any PEM data in certificate input');
+        if (!kk) throw new KubectlError('error: failed to load key pair tls: failed to find any PEM data in key input');
+        if (c.keyId !== kk.keyId) throw new KubectlError('error: failed to load key pair tls: private key does not match public key');
+        const b = (v: string) => btoa(unescape(encodeURIComponent(v)));
+        return dumpOrCreate(k, f, { apiVersion: 'v1', data: { 'tls.crt': b(crt), 'tls.key': b(key) }, kind: 'Secret', metadata: { creationTimestamp: null, ...nsMeta(a2) }, type: 'kubernetes.io/tls' });
+      }
+      if (a1 !== 'generic') throw new KubectlError(a1 === 'docker-registry' ? `devquest: kubectl create secret ${a1} is not simulated; use "generic"` : 'error: you must specify the type of secret (generic, docker-registry, tls)');
       if (!a2) throw new KubectlError('error: exactly one NAME is required, got 0');
       const data = Object.fromEntries(Object.entries(literalPairs(k, f, false)).map(([key, v]) => [key, btoa(unescape(encodeURIComponent(v)))]));
       return dumpOrCreate(k, f, { apiVersion: 'v1', data, kind: 'Secret', metadata: { creationTimestamp: null, ...nsMeta(a2) } });

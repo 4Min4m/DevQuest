@@ -1,3 +1,5 @@
+import { verifyCert } from '../sim/security/tls';
+import { ingressCert } from '../sim/kube/ingresstls';
 /** Validator checks for Kubernetes missions: they reconcile the simulated cluster and inspect it. */
 import { history } from '../sim/helm/release';
 import { getObj, listObjs, resourceFor } from '../sim/kube/cluster';
@@ -129,7 +131,9 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       return check.blocked ? r.kind === 'error' : ok;
     }
     case 'kubeIngress': {
-      const r = ingressRequest(ks, check.host, check.path ?? '/', state.clock, check.headers ?? {});
+      // https: the controller must present a certificate the workstation trusts for this name.
+      if (check.https && verifyCert(state, ingressCert(ks, check.host, state.clock), check.host)) return false;
+      const r = ingressRequest(ks, check.host, check.path ?? '/', state.clock, check.headers ?? {}, !!check.https);
       if (r.kind !== 'response') return false;
       if (check.status !== undefined ? r.res.status !== check.status : r.res.status >= 400) return false;
       return check.contains === undefined || r.res.body.includes(check.contains);
@@ -209,7 +213,7 @@ export function describeKube(check: KubeCheck): string {
       if (check.blocked) return `traffic to service \`${check.service}\`${check.fromSelector ? ` from \`${check.fromSelector}\` pods` : ''} should be blocked`;
       return `service \`${check.service}\` should answer HTTP${check.fromSelector ? ` from \`${check.fromSelector}\` pods` : ''}${check.contains ? ` with \`${check.contains}\`` : ''}`;
     case 'kubeIngress':
-      return `http://${check.host}${check.path ?? '/'} via the ingress controller should ${check.status ? `return ${check.status}` : 'answer'}${check.contains ? ` with \`${check.contains}\`` : ''}`;
+      return `${check.https ? 'https' : 'http'}://${check.host}${check.path ?? '/'} via the ingress controller should ${check.status ? `return ${check.status}` : 'answer'}${check.contains ? ` with \`${check.contains}\`` : ''}`;
     case 'argoApp':
       if (check.exists === false) return `Argo CD application \`${check.name}\` should be deleted`;
       return `Argo CD application \`${check.name}\` should be ${[check.sync, check.health].filter(Boolean).join(' and ') || 'configured'}${check.atHead ? ` at the head of ${check.atHead}` : ''}${check.automated ? ' with automated sync' : ''}${check.prune ? ' (prune)' : ''}${check.selfHeal ? ' (self-heal)' : ''}`;
