@@ -49,17 +49,11 @@ verifies them.
 2. **A playtest pass by you.** You are the first real user. Play each track once and collect "this
    should have worked" commands. Each one is a small fix (an alternative accepted path, or a
    flag/command to simulate).
-3. **Fidelity gaps found during this work** (small, contained fixes):
-   - `systemctl start/restart` of a forking service (nginx) exits 0 even when the service fails. Real
-     systemd prints `Job for nginx.service failed…` and exits 1.
-   - curl to a local port where nothing listens sometimes reports `(6) Could not resolve host`
-     instead of `(7) Failed to connect`.
-   - PostgreSQL `listen_addresses` only affects `psql`, not port checks or other clients.
-   - Crossplane reconciles instantly. The real poll interval is about 1 minute, which matters when
-     you explain "why didn't it change yet?".
-   - Istio: pods with `restartPolicy: Never` (`kubectl run --rm`) are never injected. That keeps
-     `kubectl run` usable but differs from real Istio.
-   - Chaos Mesh `container-kill` and other chaos kinds (NetworkChaos, StressChaos) are not simulated.
+3. ~~**Fidelity gaps found during this work**~~ — done in step 17 (systemd forking units, curl `(7)`,
+   PostgreSQL `listen_addresses` + `pg_isready`/`nc -z`, Crossplane's poll interval, Istio injection of
+   run-to-completion pods, Chaos Mesh `container-kill`/NetworkChaos/StressChaos). Still open: NetworkChaos
+   `bandwidth`/`duplicate`/`corrupt`, other chaos kinds (IOChaos, TimeChaos, HTTPChaos), Istio native
+   sidecars.
 4. **Shell gaps** that real scripts hit: arrays, background jobs (`&`, `wait`), `getopts`, process
    substitution `<(...)`, `select`; `read` can't prompt interactively.
 5. **More capstones.** There is only one. Capstones are the closest thing to real work; aim for one

@@ -5,7 +5,7 @@
  */
 import type { SimState } from '../state';
 import { argoController } from './argocd';
-import { chaosController, pdbController, underChaos } from './chaos';
+import { chaosController, netChaos, pdbController, underChaos } from './chaos';
 import { injectSidecar } from './mesh';
 import { runExtensions } from './extensions';
 import { joinPath, normalize } from '../vfs/path';
@@ -824,6 +824,14 @@ function clfTime(ms: number): string {
 
 function runProbe(ks: KubeState, pod: KObj, _c: J, cs: ContainerRuntime, probe: J, now: number): { ok: boolean; message: string } {
   const ip = pod.status?.podIP ?? '';
+  // NetworkChaos on the pod's interface hits the kubelet's probes too (unless it only targets other pods).
+  if (probe.httpGet || probe.tcpSocket) {
+    const nc = netChaos(ks, null, pod);
+    if (nc.drop || nc.delayMs >= Number(probe.timeoutSeconds ?? 1) * 1000) {
+      const port = containerPort(pod, (probe.httpGet ?? probe.tcpSocket).port);
+      return { ok: false, message: probe.httpGet ? `Get "http://${ip}:${port}${probe.httpGet.path ?? '/'}": context deadline exceeded (Client.Timeout exceeded while awaiting headers)` : `dial tcp ${ip}:${port}: i/o timeout` };
+    }
+  }
   if (probe.httpGet) {
     const port = containerPort(pod, probe.httpGet.port);
     const path = probe.httpGet.path ?? '/';
@@ -866,6 +874,15 @@ function terminate(_ks: KubeState, pod: KObj, _c: J, cs: ContainerRuntime, now: 
     const level = ranLong ? 0 : Math.min(cs.restartCount, 5);
     cs.nextAttemptAt = now + Math.min(10 * 2 ** level, 300) * SEC;
   } else cs.nextAttemptAt = NEVER;
+}
+
+/** Chaos Mesh container-kill: SIGKILL one container through the runtime; the kubelet restarts it as usual. */
+export function killContainer(ks: KubeState, pod: KObj, name: string, now: number): void {
+  const c = (pod.spec.containers ?? []).find((x: J) => x.name === name);
+  const cs = ks.runtime[pod.metadata.uid]?.containers[name];
+  if (!c || cs?.state !== 'running') return;
+  terminate(ks, pod, c, cs, now, 137, 'Error');
+  emit(ks, now, pod, 'Normal', 'Killing', `Stopping container ${name}`, 'kubelet');
 }
 
 function kubeletStep(host: SimState, ks: KubeState, pod: KObj, now: number): void {

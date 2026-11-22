@@ -10,6 +10,7 @@ import { getObj, listObjs, NODES } from './cluster';
 import { containerPort, isPodReady, podHttp, reconcile } from './controllers';
 import { isNginxClass } from './extra';
 import { connectionAllowed, dnsAllowed, Source } from './netpol';
+import { netChaos } from './chaos';
 import type { J, KObj, KubeState } from './types';
 import { hasSidecar, istioInstalled, meshRequest, meshSeq, mtlsRejects, RESET } from './mesh';
 
@@ -18,6 +19,12 @@ let rr = 0;
 function answer(r: ReturnType<typeof podHttp>): HttpResult {
   if (r.error) return { kind: 'error', code: r.errorCode ?? 7, message: r.errorCode === 52 ? 'Empty reply from server' : r.error };
   return { kind: 'response', res: { status: r.status ?? 200, body: r.body ?? '', headers: { 'Content-Type': 'text/html' } } };
+}
+
+/** NetworkChaos delay on the way between `src` and `dst`: the answer arrives that much later. */
+function delayed(ks: KubeState, src: Source, dst: KObj, r: HttpResult): HttpResult {
+  const { delayMs } = netChaos(ks, 'pod' in src ? src.pod : null, dst, false);
+  return delayMs && r.kind === 'response' ? { kind: 'response', res: { ...r.res, latencyMs: (r.res.latencyMs ?? 0) + delayMs } } : r;
 }
 
 const timedOut = (host: string, port: number): HttpResult => ({ kind: 'error', code: 28, message: `Failed to connect to ${host} port ${port} after 130000 ms: Connection timed out` });
@@ -36,7 +43,7 @@ export function viaService(ks: KubeState, svc: KObj, port: number, path: string,
   const target = containerPort(pod, sp.targetPort ?? sp.port) ?? port;
   if (!connectionAllowed(ks, src, pod, target)) return timedOut(host, port);
   if (mtlsRejects(ks, src, pod)) return RESET;
-  return answer(podHttp(ks, pod, target, path, now, { log: silent ? undefined : 'pod' in src ? src.pod.status?.podIP : src.ip }));
+  return delayed(ks, src, pod, answer(podHttp(ks, pod, target, path, now, { log: silent ? undefined : 'pod' in src ? src.pod.status?.podIP : src.ip })));
 }
 
 function pickEndpoint(ks: KubeState, svc: KObj, silent: boolean): KObj | undefined {
@@ -240,7 +247,7 @@ registerHttpProvider((state, req, opts) => {
   if (target) {
     if (!connectionAllowed(ks, src, target, req.port)) return timedOut(req.host, req.port);
     if (mtlsRejects(ks, src, target)) return RESET;
-    return answer(podHttp(ks, target, req.port, req.path, host.clock, { log: opts.silent ? undefined : self?.status?.podIP ?? '10.244.0.1' }));
+    return delayed(ks, src, target, answer(podHttp(ks, target, req.port, req.path, host.clock, { log: opts.silent ? undefined : self?.status?.podIP ?? '10.244.0.1' })));
   }
   if (LOCAL_HOSTS.has(req.host)) {
     if (self) return answer(podHttp(ks, self, req.port, req.path, host.clock, {}));

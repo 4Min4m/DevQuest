@@ -1,5 +1,5 @@
 /** Admission: validate manifests (strict fields, required values, types) and apply API-server defaults. */
-import { validatePodChaos } from './chaos';
+import { validateChaos } from './chaos';
 import { extKind, syncKinds } from './extensions';
 import { injectSidecar, MESH_KINDS, MESH_VERSIONS, validateMesh } from './mesh';
 import { allocateClusterIP, allocateNodePort, qosClass, templateHash } from './controllers';
@@ -39,6 +39,8 @@ export const KINDS: Record<string, string> = {
   AppProject: 'argoproj.io/v1alpha1',
   PodDisruptionBudget: 'policy/v1',
   PodChaos: 'chaos-mesh.org/v1alpha1',
+  NetworkChaos: 'chaos-mesh.org/v1alpha1',
+  StressChaos: 'chaos-mesh.org/v1alpha1',
   VirtualService: 'networking.istio.io/v1',
   DestinationRule: 'networking.istio.io/v1',
   PeerAuthentication: 'security.istio.io/v1',
@@ -169,6 +171,8 @@ const SCHEMAS: Record<string, Schema> = {
   DestinationRule: { apiVersion: ANY, kind: ANY, metadata: META, spec: ANY },
   PeerAuthentication: { apiVersion: ANY, kind: ANY, metadata: META, spec: ANY },
   PodChaos: TOP({ action: ANY, mode: ANY, value: ANY, selector: ANY, duration: ANY, gracePeriod: ANY, containerNames: ANY, remoteCluster: ANY }),
+  NetworkChaos: TOP({ action: ANY, mode: ANY, value: ANY, selector: ANY, duration: ANY, direction: ANY, target: ANY, delay: ANY, loss: ANY, duplicate: ANY, corrupt: ANY, bandwidth: ANY, externalTargets: ANY, device: ANY, remoteCluster: ANY }),
+  StressChaos: TOP({ mode: ANY, value: ANY, selector: ANY, duration: ANY, stressors: ANY, stressngStressors: ANY, containerNames: ANY, remoteCluster: ANY }),
 };
 
 function unknownFields(v: J, schema: Schema | true, path: string, out: string[]): void {
@@ -360,7 +364,9 @@ function validate(o: J): string[] {
       if (o.spec?.minAvailable !== undefined && o.spec?.maxUnavailable !== undefined) errs.push('spec: Invalid value: policy.PodDisruptionBudgetSpec{...}: minAvailable and maxUnavailable cannot be both set');
       break;
     case 'PodChaos':
-      errs.push(...validatePodChaos(o));
+    case 'NetworkChaos':
+    case 'StressChaos':
+      errs.push(...validateChaos(o));
       break;
     case 'HorizontalPodAutoscaler':
       if (!o.spec?.scaleTargetRef?.name) errs.push('spec.scaleTargetRef.name: Required value');
@@ -602,6 +608,8 @@ function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
       out.status = existing?.status ?? { currentHealthy: 0, desiredHealthy: 0, disruptionsAllowed: 0, expectedPods: 0 };
       break;
     case 'PodChaos':
+    case 'NetworkChaos':
+    case 'StressChaos':
       out.spec = o.spec ?? {};
       out.status = existing?.status ?? {};
       break;

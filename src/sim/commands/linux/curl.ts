@@ -131,8 +131,13 @@ export const curl: CommandDef = {
       if (result.kind === 'error' && result.code === 28 && timeout !== undefined) {
         result = { kind: 'error', code: 28, message: `Failed to connect to ${url.host} port ${url.port} after ${Math.round(timeout * 1000) + 1} ms: Timeout was reached` };
       }
+      // A slow network (Chaos Mesh delay): the answer arrives late, or after curl gave up.
+      const latency = result.kind === 'response' ? (result.res.latencyMs ?? 0) / 1000 : 0;
+      if (latency && timeout !== undefined && latency > timeout) {
+        result = { kind: 'error', code: 28, message: `Operation timed out after ${Math.round(timeout * 1000)} milliseconds with 0 bytes received` };
+      }
       const writeStats = (status: number) => {
-        if (writeOut !== undefined) ctx.out(formatWriteOut(writeOut, { status, ip: ip ?? '', url: raw, time: result.kind === 'error' && result.code === 28 ? (timeout ?? 133.012) : 0.012 }));
+        if (writeOut !== undefined) ctx.out(formatWriteOut(writeOut, { status, ip: ip ?? '', url: raw, time: result.kind === 'error' && result.code === 28 ? (timeout ?? 133.012) : 0.012 + latency }));
       };
       if (result.kind === 'error') {
         if (verbose) ctx.err(`* ${result.message}\n* Closing connection\n`);

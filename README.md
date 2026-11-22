@@ -336,6 +336,19 @@ new working session.
   played in the simulator (`src/content/verify.ts`) — and the problems go back to Claude for up to
   three rounds. The result lands in `drafts/<id>.yaml` for review before it moves into `src/content/`.
 
+- **Fidelity pass (second roadmap, step 17):** the gaps found while building step 16. nginx is
+  `Type=forking` with `ExecStartPre=nginx -t` like Ubuntu's unit, and `systemctl start/restart` of a
+  forking/notify/oneshot unit waits for the job: a failed start prints `Job for nginx.service failed…`
+  and exits 1. curl to a name that resolves to this machine where nothing listens is `(7) Failed to
+  connect`. PostgreSQL's `listen_addresses` decides which sockets exist (`ss`, `lsof`, other machines,
+  port checks); new `pg_isready` and `nc -z[v]`. Crossplane providers poll for drift once a minute
+  (spec changes and errors are handled at once), and background controllers catch up after `sleep` in
+  the middle of a command line. Istio injects run-to-completion pods too, which then stay `NotReady`
+  (1/2) as with real classic sidecars. Chaos Mesh: PodChaos `container-kill` (`containerNames`),
+  **NetworkChaos** `delay` (curl timings and `-m` timeouts, probe timeouts), `loss` and `partition`
+  (with `target` and `direction`), and **StressChaos** `cpu`/`memory` stressors (`kubectl top`, and so
+  the HPA, capped by the container's limits).
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

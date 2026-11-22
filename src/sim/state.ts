@@ -181,6 +181,8 @@ export interface HttpResponse {
   status: number;
   body: string;
   headers?: Record<string, string>;
+  /** Extra network latency on the way (Chaos Mesh delay), for curl's timing and -m timeouts. */
+  latencyMs?: number;
 }
 
 export interface CommandLogEntry {

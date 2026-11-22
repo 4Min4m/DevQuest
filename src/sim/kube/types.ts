@@ -122,6 +122,10 @@ export interface PodRuntime {
   lastConfigWarn?: number;
   /** Chaos Mesh pod-failure: the container runs pause instead of the app until `until` (null: until the experiment is deleted). */
   chaos?: { experiment: string; until: number | null };
+  /** Chaos Mesh NetworkChaos on this pod's interface: delay, loss or partition (towards `targets` pod uids, or every peer). */
+  netChaos?: { experiment: string; action: 'delay' | 'loss' | 'partition'; latencyMs: number; lossPct: number; targets?: string[] };
+  /** Chaos Mesh StressChaos: extra CPU (millicores) and memory (MiB) that stress-ng burns in the pod. */
+  stress?: { experiment: string; cpuM: number; memMi: number };
 }
 
 export interface KEvent {
@@ -175,4 +179,6 @@ export interface KubeState {
   argo?: Record<string, J>;
   /** Crossplane providers' last successful sync per managed resource uid: when, and the spec it saw. */
   xpSync?: Record<string, { at: number; spec: string }>;
+  /** Connections tried through NetworkChaos loss so far (a deterministic stand-in for random drops). */
+  chaosSeq?: number;
 }

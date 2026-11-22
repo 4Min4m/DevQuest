@@ -134,6 +134,8 @@ export function describe2(ks: KubeState, o: KObj, now: number): string {
     case 'PodDisruptionBudget':
       return describePdb(o, sel(o.spec.selector), eventsSection(ks, o, now));
     case 'PodChaos':
+    case 'NetworkChaos':
+    case 'StressChaos':
     case 'VirtualService':
     case 'DestinationRule':
     case 'PeerAuthentication':

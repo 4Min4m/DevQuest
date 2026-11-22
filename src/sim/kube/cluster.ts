@@ -49,6 +49,8 @@ export const RESOURCES: ResourceInfo[] = [
   { kind: 'DestinationRule', plural: 'destinationrules', singular: 'destinationrule', short: ['dr'], apiVersion: 'networking.istio.io/v1', namespaced: true, crd: 'destinationrules.networking.istio.io' },
   { kind: 'PeerAuthentication', plural: 'peerauthentications', singular: 'peerauthentication', short: ['pa'], apiVersion: 'security.istio.io/v1', namespaced: true, crd: 'peerauthentications.security.istio.io' },
   { kind: 'PodChaos', plural: 'podchaos', singular: 'podchaos', short: [], apiVersion: 'chaos-mesh.org/v1alpha1', namespaced: true, crd: 'podchaos.chaos-mesh.org' },
+  { kind: 'NetworkChaos', plural: 'networkchaos', singular: 'networkchaos', short: [], apiVersion: 'chaos-mesh.org/v1alpha1', namespaced: true, crd: 'networkchaos.chaos-mesh.org' },
+  { kind: 'StressChaos', plural: 'stresschaos', singular: 'stresschaos', short: [], apiVersion: 'chaos-mesh.org/v1alpha1', namespaced: true, crd: 'stresschaos.chaos-mesh.org' },
 ];
 
 export function resourceFor(word: string): ResourceInfo | undefined {

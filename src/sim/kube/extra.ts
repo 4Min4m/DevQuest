@@ -3,6 +3,7 @@
  * provisioning), StatefulSets, CronJobs, the HorizontalPodAutoscaler, ServiceAccounts,
  * NoExecute taint eviction — plus the CPU/memory usage model behind `kubectl top` and HPA.
  */
+import { stressOf } from './chaos';
 import { makeDir } from '../vfs/vfs';
 import { bump, emit, getObj, iso, listObjs, matches, newMeta, ownedBy, ownerRef, parseIso, putObj, removeObj, suffix } from './cluster';
 import { scheduleTimes, parseCron } from './cron';
@@ -444,8 +445,11 @@ export function podUsage(ks: KubeState, pod: KObj): { cpu: number; mem: number }
     const img = resolveImage(ks, c.image);
     if (!img.ok) continue;
     const limit = cpuMilli(c.resources?.limits?.cpu) || Infinity;
-    cpu += Math.min(limit, (img.image.spec.cpuM ?? 1) + (i === 0 ? share : 0));
-    mem += (img.image.spec.memMi ?? 5) + (i === 0 ? Math.round(share / 20) : 0);
+    // StressChaos runs stress-ng inside the (first) container's cgroup: capped by its limits.
+    const stress = i === 0 ? stressOf(ks, pod) : { cpuM: 0, memMi: 0 };
+    const memLimit = c.resources?.limits?.memory ? memBytes(c.resources.limits.memory) / 1024 ** 2 : Infinity;
+    cpu += Math.min(limit, (img.image.spec.cpuM ?? 1) + (i === 0 ? share : 0) + stress.cpuM);
+    mem += Math.min(memLimit, (img.image.spec.memMi ?? 5) + (i === 0 ? Math.round(share / 20) : 0) + stress.memMi);
   }
   return { cpu: Math.round(cpu), mem };
 }
