@@ -1,3 +1,4 @@
+import { aliasBuiltin, unaliasBuiltin } from './aliases';
 import { ArithError, evalArith } from './arith';
 import { arrayOf, cloneArrays, declareLine, declareScalar, ELEMENT_RE, ensureArray } from './arrays';
 import { ExpansionError } from './expand';
@@ -623,6 +624,11 @@ const locate: Builtin = (sh, args, name) => {
   }
   let code = 0;
   for (const n of names.filter((a) => !a.startsWith('-'))) {
+    const aliased = sh.state.aliases?.[n];
+    if (aliased !== undefined && name !== 'which') {
+      out(sh, name === 'type' ? `${n} is aliased to \`${aliased}'\n` : `alias ${n}='${aliased}'\n`);
+      continue;
+    }
     const kind = describe(sh, n);
     if (!kind || (name === 'which' && kind !== 'file')) {
       if (name === 'type') err(sh, `bash: type: ${n}: not found\n`);
@@ -634,7 +640,12 @@ const locate: Builtin = (sh, args, name) => {
   return code;
 };
 
+const alias: Builtin = (sh, args) => aliasBuiltin(sh.state, args, (t) => out(sh, t), (t) => err(sh, t));
+const unalias: Builtin = (sh, args) => unaliasBuiltin(sh.state, args, (t) => err(sh, t));
+
 export const BUILTINS: Record<string, Builtin> = {
+  alias,
+  unalias,
   bash: shellCommand,
   sh: shellCommand,
   source,

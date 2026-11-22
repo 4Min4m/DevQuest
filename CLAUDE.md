@@ -13,7 +13,7 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
 ## Stack
 - Vite + React + TypeScript (strict), xterm.js terminal, Zustand store persisted to localStorage
   (export/import progress as JSON), `yaml` for content and manifests.
-- Vitest: ~1360 tests. The simulators **and every lesson's reference solution** are tested.
+- Vitest: ~1440 tests. The simulators **and every lesson's reference solution** are tested.
 - Static hosting: `.github/workflows/deploy.yml` publishes `main` to GitHub Pages; `ci.yml` runs tests.
 - Scripts: `npm run dev | test | typecheck | build | preview | check:bundle` (first-load budget, also in CI), `npm run sim -- 'cmd' 'cmd'` (drive the
   simulator from a real terminal), `npm run draft:lesson -- note.md --branch x --id y` (authoring-time
@@ -125,7 +125,7 @@ literally in the repository.
 - The shell is a bash subset (`src/sim/shell/`): `$(...)`, `$(( ))`, `${var%...}` forms, brace expansion,
   here-documents, `if`/`case`/`for`/`while`/`until`, `[[ ]]`, `(( ))`, functions with `local`/`return`,
   `read`, `set -euo pipefail`/`-x`, `trap ... EXIT`, scripts (`bash file`, `./file`, `source`, `bash -c`).
-  Text tools include `awk` (no user functions/getline), `xargs`, `cut`, `tr`, `seq`.
+  Text tools include `awk` (no user functions/getline), `xargs`, `cut`, `tr`, `seq`, `paste`, `bc`, GNU `sed`, `jq`; aliases expand at the interactive prompt only.
   Indexed and associative arrays (`declare -a/-A`, `mapfile`, `read -a`), `getopts`, process substitution
   `<(cmd)` (files in /dev/fd), background jobs (`&`, `wait`, `jobs`, `fg`; they run at once but off the
   clock, so `wait` takes as long as the longest job). Each command of a pipeline runs in a subshell (as in

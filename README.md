@@ -413,6 +413,16 @@ new working session.
   administrator exam. Every exam keeps the last 20 attempts: a trend line with the pass mark on its card
   and the change since the previous attempt in the report.
 
+- **Everyday commands (second roadmap, step 24):** a sweep of the commands people type without
+  thinking. `sed` rewritten as a real GNU sed engine (pattern and hold space, `a`/`i`/`c`/`r`/`w`, `N`/`D`/`P`,
+  labels and branches, ranges like `0,/re/` and `first~step`, `-n -i -E -s`). Symbolic links in the
+  filesystem (`ln -s`, `readlink`, `realpath`, `ls -l` arrows, `test -L`, `find -type l`; nginx's
+  `sites-enabled/default` is now a link), plus `stat`, `diff` (normal and `-u`), `tar`, `gzip`/`gunzip`/`zcat`
+  and `file`. Then `md5sum`/`sha1sum`/`sha256sum` (real digests, `-c`), a `jq` with a real filter language
+  (paths, `select`, `map`, `|=`, `del`, `@csv`, `--arg`, `-r -c -s -n -e`), `alias`/`unalias`, `nohup`,
+  `uname`, `lscpu`, `lsblk`, `mount`, `dpkg -l/-s`, `paste`, `bc`, `less`/`more`/`man`, `ssh-keygen` and `scp`
+  to and from managed machines.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

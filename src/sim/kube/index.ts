@@ -67,7 +67,7 @@ Usage:
   kubectl [flags] [options]
 `;
 
-const LATER = new Set(['certificate', 'replace', 'debug', 'attach', 'cp', 'proxy', 'kustomize', 'diff', 'plugin', 'events', 'explain']);
+const NOT_SIMULATED = new Set(['certificate', 'replace', 'debug', 'attach', 'cp', 'proxy', 'kustomize', 'diff', 'plugin', 'events', 'explain']);
 
 export const kubectl: CommandDef = {
   name: 'kubectl',
@@ -164,8 +164,8 @@ function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
         case 'patch':
           return kubectlPatch(k, args);
       }
-      if (LATER.has(sub)) {
-        ctx.err(`devquest: 'kubectl ${sub}' is real, but not simulated yet (it arrives in the next Kubernetes step)\n`);
+      if (NOT_SIMULATED.has(sub)) {
+        ctx.err(`devquest: 'kubectl ${sub}' is real, but not simulated (see 'kubectl --help' for the simulated commands)\n`);
         return 1;
       }
       ctx.err(`error: unknown command "${sub}" for "kubectl"\n\nDid you mean this?\n\t${['get', 'describe', 'apply', 'logs', 'exec', 'delete'].find((c) => c[0] === sub[0]) ?? 'get'}\n`);

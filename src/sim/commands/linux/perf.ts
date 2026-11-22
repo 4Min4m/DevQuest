@@ -13,7 +13,7 @@ const DEFAULT_PERF = {
   cpu: { us: 0, sy: 0, id: 100, wa: 0 },
 };
 
-const perfOf = (state: SimState) => state.perf ?? DEFAULT_PERF;
+export const perfOf = (state: SimState) => state.perf ?? DEFAULT_PERF;
 
 function clockTime(ms: number): string {
   const d = new Date(ms);

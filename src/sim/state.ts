@@ -29,6 +29,8 @@ export interface SimState {
   cronMinute?: number;
   /** Shell functions by name (each one is the parsed body, plain data). */
   functions?: Record<string, unknown>;
+  /** Shell aliases (`alias ll='ls -l'`): expanded at the interactive prompt only. */
+  aliases?: Record<string, string>;
   users: UserEntry[];
   groups: GroupEntry[];
   processes: Process[];

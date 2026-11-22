@@ -9,6 +9,7 @@ import { arrayOf, cloneArrays, ELEMENT_RE, ensureArray, nextIndex, resolveIndex 
 import { ArithError, evalArith } from './arith';
 import { complete, Completion } from './complete';
 import { Builtin, BUILTINS, runExecutable } from './builtins';
+import { expandAliases } from './aliases';
 import { runCompound } from './control';
 import { ExpandContext, ExpansionError, expandString, expandWord } from './expand';
 import type { GlobFs } from './glob';
@@ -78,11 +79,10 @@ type Sink =
 
 /** Real commands we deliberately don't simulate (yet): say so instead of "not found". */
 const NOT_SIMULATED = new Set([
-  'less', 'more', 'yum', 'scp', 'wget',
-  'htop', 'man',
+  'yum', 'wget', 'htop',
   'python', 'python3', 'make', 'docker-compose', 'minikube', 'kind', 'k9s',
   'tcpdump', 'strace', 'iostat', 'iotop', 'mpstat', 'pidstat', 'perf', 'iftop', 'nethogs', 'mtr',
-  'nft', 'lsblk', 'mount', 'ncdu', 'watch', 'telnet', 'dmesg',
+  'nft', 'ncdu', 'watch', 'telnet', 'dmesg',
 ]);
 
 /** Where a command's output goes and where its input comes from, for everything run inside it. */
@@ -215,7 +215,7 @@ export class Shell {
 
     const tick = () => runTicks(state, (s) => this.spawn(s));
     tick();
-    const script = this.parseOrReport(line, 'bash: ');
+    const script = this.parseOrReport(expandAliases(line, state.aliases), 'bash: ');
     if (!script) return this.result();
     try {
       this.runScript(script);

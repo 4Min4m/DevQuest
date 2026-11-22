@@ -2,6 +2,11 @@ import { ln, readlink, realpath, stat } from './links';
 import { diff } from './diff';
 import { file, gunzip, gzip, tar, zcat } from './archive';
 import { base64 } from './base64';
+import { md5sum, sha1sum, sha256sum } from './hash';
+import { jq } from './jq';
+import { dpkg, lsblk, lscpu, mount, uname } from './sysinfo';
+import { bc, paste } from './paste';
+import { less, man, more, nohup } from './pager';
 import type { CommandDef } from '../../shell/types';
 import { awk } from './awk';
 import { bracket, testCmd } from './test';
@@ -41,4 +46,5 @@ export const linuxCommands: CommandDef[] = [
   help, history, clear, trueCmd, falseCmd, sleep, exit, nano, vi, vim, testCmd, bracket,
   cut, tr, awk, xargs, seq, basename, dirname, base64,
   ln, readlink, realpath, stat, diff, tar, gzip, gunzip, zcat, file,
+  md5sum, sha1sum, sha256sum, jq, uname, lscpu, lsblk, mount, dpkg, paste, bc, less, more, man, nohup,
 ];

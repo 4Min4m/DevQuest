@@ -79,6 +79,19 @@ export function sshConnect(state: SimState, dest: string, opts: { identity?: str
   return { m, user };
 }
 
+/** Add the host's key to ~/.ssh/known_hosts (after the first connection's warning). */
+export function rememberHost(ctx: CommandContext, host: string): void {
+  try {
+    const home = ctx.state.vars.HOME;
+    ctx.vfs.mkdir(`${home}/.ssh`, { parents: true });
+    const kh = `${home}/.ssh/known_hosts`;
+    const cur = ctx.vfs.exists(kh) ? ctx.vfs.readFile(kh) : '';
+    if (!cur.includes(host)) ctx.vfs.writeFile(kh, `${host} ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI${host.length}devquest\n`, { append: true });
+  } catch {
+    /* read-only home: ssh just warns */
+  }
+}
+
 export const ssh: CommandDef = {
   name: 'ssh',
   summary: 'log in to a remote machine (ssh [-i key] user@host [command])',
@@ -122,17 +135,7 @@ export const ssh: CommandDef = {
     };
     const t = sshConnect(ctx.state, dest, { identity, err: ctx.err, note: ctx.note, vfsRead });
     if (!t) return 255;
-    // Remember the host key.
-    const host = dest.slice(dest.lastIndexOf('@') + 1);
-    try {
-      const home = ctx.state.vars.HOME;
-      ctx.vfs.mkdir(`${home}/.ssh`, { parents: true });
-      const kh = `${home}/.ssh/known_hosts`;
-      const cur = ctx.vfs.exists(kh) ? ctx.vfs.readFile(kh) : '';
-      if (!cur.includes(host)) ctx.vfs.writeFile(kh, `${host} ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI${host.length}devquest\n`, { append: true });
-    } catch {
-      /* read-only home: ssh just warns */
-    }
+    rememberHost(ctx, dest.slice(dest.lastIndexOf('@') + 1));
     const m = loginAs(t.m, t.user);
     if (cmd.length) {
       const line = cmd.length === 1 ? cmd[0] : cmd.map(quote).join(' ');
