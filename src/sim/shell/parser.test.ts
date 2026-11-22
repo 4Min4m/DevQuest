@@ -102,7 +102,6 @@ describe('parser', () => {
   });
 
   it('rejects unsupported features clearly', () => {
-    expect(err('sleep 10 &')).toMatch(/background jobs/);
     expect(err('ls |& cat')).toMatch(/'\|&' is not supported/);
   });
 

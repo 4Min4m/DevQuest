@@ -119,8 +119,11 @@ literally in the repository.
   here-documents, `if`/`case`/`for`/`while`/`until`, `[[ ]]`, `(( ))`, functions with `local`/`return`,
   `read`, `set -euo pipefail`/`-x`, `trap ... EXIT`, scripts (`bash file`, `./file`, `source`, `bash -c`).
   Text tools include `awk` (no user functions/getline), `xargs`, `cut`, `tr`, `seq`.
-  Each command of a pipeline runs in a subshell (as in bash). Known gaps: arrays, background jobs (`&`), `select`, `getopts`, process substitution. Loops stop after
-  10 000 iterations; `read` cannot prompt (the shell is synchronous).
+  Indexed and associative arrays (`declare -a/-A`, `mapfile`, `read -a`), `getopts`, process substitution
+  `<(cmd)` (files in /dev/fd), background jobs (`&`, `wait`, `jobs`, `fg`; they run at once but off the
+  clock, so `wait` takes as long as the longest job). Each command of a pipeline runs in a subshell (as in
+  bash). Known gaps: `select`, `>(cmd)`, `coproc`, job control signals. Loops stop after 10 000 iterations;
+  `read` cannot prompt (the shell is synchronous).
 
 ## Gamification (done)
 Skill tree with tracks (theory, linux, containers, git, kubernetes, delivery, cloud, operations) and

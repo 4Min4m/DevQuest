@@ -41,8 +41,20 @@ function lex(expr: string): Tok[] {
     }
     const name = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest);
     if (name) {
-      toks.push({ t: 'name', v: name[0], src: rest });
-      i += name[0].length;
+      let v = name[0];
+      // `a[i+1]`: an array element; the shell evaluates the subscript.
+      if (rest[v.length] === '[') {
+        let depth = 0;
+        let end = v.length;
+        for (; end < rest.length; end++) {
+          if (rest[end] === '[') depth++;
+          else if (rest[end] === ']' && --depth === 0) break;
+        }
+        if (end >= rest.length) throw new ArithError(`${expr}: bad array subscript (error token is "${rest}")`);
+        v = rest.slice(0, end + 1);
+      }
+      toks.push({ t: 'name', v, src: rest });
+      i += v.length;
       continue;
     }
     const op = OPS.find((o) => rest.startsWith(o));

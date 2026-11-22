@@ -349,6 +349,18 @@ new working session.
   (with `target` and `direction`), and **StressChaos** `cpu`/`memory` stressors (`kubectl top`, and so
   the HPA, capped by the container's limits).
 
+- **Shell and backups (second roadmap, step 18):** bash **arrays** — `a=(x "y z")`, `a+=()`, `a[i]=v`,
+  `${a[i]}`, `"${a[@]}"` (one word per element), `${#a[@]}`, `${!a[@]}`, slices and per-element
+  operators, `a[i]` in arithmetic, `unset 'a[1]'`, `declare -a/-A/-p`, `local` arrays, associative
+  arrays with quoted keys, `read -a`, `mapfile`/`readarray`; `x+=more`; `${!ref}` indirection.
+  **`getopts`** (bundles, `-ofile`, silent mode, bash's errors with `$0`, `OPTIND` reset per script).
+  **Process substitution** `<(cmd)` (a file in /dev/fd, so `while read …; done < <(cmd)` keeps its
+  variables). **Background jobs**: `cmd &` runs at once in a subshell but off the clock, so
+  `sleep 5 & sleep 3 & wait` takes 5 seconds; `[1] PID`, `$!`, `jobs [-l|-p]`, `wait [pid|%n|-n]` with
+  the job's status, `fg`, and bash's `[1]+  Done` notices. The app reminds you to **export your
+  progress** every 10 missions, offers an import on a fresh browser, and warns when the browser can't
+  keep data; the header's tabs scroll sideways on phones.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

@@ -54,12 +54,13 @@ verifies them.
    run-to-completion pods, Chaos Mesh `container-kill`/NetworkChaos/StressChaos). Still open: NetworkChaos
    `bandwidth`/`duplicate`/`corrupt`, other chaos kinds (IOChaos, TimeChaos, HTTPChaos), Istio native
    sidecars.
-4. **Shell gaps** that real scripts hit: arrays, background jobs (`&`, `wait`), `getopts`, process
-   substitution `<(...)`, `select`; `read` can't prompt interactively.
+4. ~~**Shell gaps**~~ — done in step 18: arrays (indexed and associative, `mapfile`, `read -a`),
+   background jobs (`&`, `wait`, `jobs`, `fg`), `getopts`, process substitution `<(...)`. Still open:
+   `select`, `>(...)`; `read` can't prompt interactively.
 5. **More capstones.** There is only one. Capstones are the closest thing to real work; aim for one
    per track (Linux server build-out, Kubernetes platform, cloud landing zone, incident week).
-6. **A backup reminder.** Progress lives only in the browser: add a gentle "export your progress"
-   nudge (for example after every 10 missions) and an import check on first load.
+6. ~~**A backup reminder.**~~ — done in step 18: an "export your progress" banner every 10 missions,
+   an import offer on a fresh browser, and a warning when the browser can't keep data.
 
 ## 3. Could-haves (make it more useful for you)
 

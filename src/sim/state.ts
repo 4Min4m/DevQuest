@@ -22,6 +22,8 @@ export interface SimState {
   fs: DirNode;
   /** Shell variables. Only names in `exported` are visible to `env`. */
   vars: Record<string, string>;
+  /** Shell arrays (indexed and associative), apart from scalar `vars`. */
+  arrays?: Record<string, ShellArray>;
   exported: string[];
   /** The last minute (clock / 60000) the cron daemon looked at its tables. */
   cronMinute?: number;
@@ -120,6 +122,12 @@ export interface GroupEntry {
   name: string;
   gid: number;
   members: string[];
+}
+
+/** A bash array: keys are indexes ("0", "1"...) or, with `assoc`, any string. */
+export interface ShellArray {
+  assoc?: boolean;
+  items: Record<string, string>;
 }
 
 export interface Process {

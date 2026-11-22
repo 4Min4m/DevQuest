@@ -284,8 +284,10 @@ next key, so Ctrl then `c` cancels), Esc, the arrows (history and cursor), `|`, 
 - The shell is a subset of bash. It has command substitution, arithmetic, `${var}` forms, brace
   expansion, here-documents, `if`/`case`/loops, `[[ ]]`, functions and scripts (`bash deploy.sh`,
   `./deploy.sh`, `source`, `set -euo pipefail`, `bash -x`). Commands may continue over several lines: the
-  terminal shows a `> ` prompt until the command is complete (Ctrl+C cancels). It has no arrays or
-  background jobs, `read` cannot wait for typed input (pipe or redirect it), and a loop is stopped after
+  terminal shows a `> ` prompt until the command is complete (Ctrl+C cancels). Arrays (`a=(x y)`,
+  `declare -A`), `getopts`, `<(cmd)` and background jobs (`cmd &`, `wait`, `jobs`) work; a background
+  job runs at once but off the clock, so `wait` takes as long as the longest job. `read` cannot wait for
+  typed input (pipe or redirect it), `select` and `>(cmd)` aren't simulated, and a loop is stopped after
   10 000 iterations.
 - Tools implement the commonly used subset of their commands and flags; anything else says it isn't
   simulated rather than failing silently.
