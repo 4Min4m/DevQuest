@@ -217,7 +217,8 @@ export function toJson(objs: KObj[], asList: boolean): string {
 export function jsonPath(template: string, data: J): string {
   const evalPath = (expr: string, ctx: J): J[] => {
     let cur: J[] = [ctx];
-    const re = /\.?([A-Za-z0-9_\-/]+|\[(\*|\d+)\]|\[\?\(@\.([\w.]+)==["']?([^"')]*)["']?\)\])/g;
+    // A key may contain escaped dots: {.data.tls\.crt}
+    const re = /\.?((?:[A-Za-z0-9_\-/]|\\\.)+|\[(\*|\d+)\]|\[\?\(@\.([\w.]+)==["']?([^"')]*)["']?\)\])/g;
     const e = expr.trim().replace(/^\$/, '');
     let m;
     while ((m = re.exec(e))) {
@@ -231,7 +232,7 @@ export function jsonPath(template: string, data: J): string {
             const v = m[3].split('.').reduce((a: J, k) => a?.[k], item);
             if (String(v) === m[4]) next.push(item);
           }
-        } else next.push(c[m[1]]);
+        } else next.push(c[m[1].replace(/\\\./g, '.')]);
       }
       cur = next;
     }

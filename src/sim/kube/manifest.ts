@@ -466,6 +466,8 @@ function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
   meta.annotations = o.metadata.annotations;
   if (!meta.labels) delete meta.labels;
   if (!meta.annotations) delete meta.annotations;
+  // Controllers (and manifests) may say who owns an object; kubectl apply of a manifest without them keeps the old ones.
+  if (o.metadata.ownerReferences) meta.ownerReferences = o.metadata.ownerReferences;
   const out: KObj = { apiVersion: o.apiVersion, kind, metadata: meta };
   switch (kind) {
     case 'Deployment': {

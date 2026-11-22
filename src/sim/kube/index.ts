@@ -1,3 +1,4 @@
+import { kubectlWait } from './cli/wait';
 import type { CommandContext, CommandDef } from '../shell/types';
 import { settle } from './controllers';
 import { KubectlError, kctx } from './cli/common';
@@ -47,6 +48,7 @@ Troubleshooting and Debugging Commands:
   logs            Print the logs for a container in a pod
   exec            Execute a command in a container
   port-forward    Forward one or more local ports to a pod
+  wait            Experimental: Wait for a specific condition on one or many resources
 
 Advanced Commands:
   apply           Apply a configuration to a resource by file name or stdin
@@ -65,7 +67,7 @@ Usage:
   kubectl [flags] [options]
 `;
 
-const LATER = new Set(['certificate', 'replace', 'wait', 'debug', 'attach', 'cp', 'proxy', 'kustomize', 'diff', 'plugin', 'events', 'explain']);
+const LATER = new Set(['certificate', 'replace', 'debug', 'attach', 'cp', 'proxy', 'kustomize', 'diff', 'plugin', 'events', 'explain']);
 
 export const kubectl: CommandDef = {
   name: 'kubectl',
@@ -126,6 +128,8 @@ function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
           return kubectlSet(k, args);
         case 'rollout':
           return kubectlRollout(k, args);
+        case 'wait':
+          return kubectlWait(k, args);
         case 'label':
           return kubectlLabel(k, args);
         case 'annotate':

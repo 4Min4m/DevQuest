@@ -434,6 +434,12 @@ export interface InitialStateSpec {
   crossplane?: boolean | { provider?: boolean; providerConfig?: boolean; manifests?: string };
   /** Install Chaos Mesh into the cluster (namespace chaos-mesh, the PodChaos CRD). */
   chaosMesh?: boolean;
+  /**
+   * Install cert-manager (namespace cert-manager, its CRDs). The workstation trusts the simulated
+   * Let's Encrypt root (ISRG Root X1); DNS names for HTTP-01 must point at 203.0.113.10, the ingress
+   * controller's public address.
+   */
+  certManager?: boolean;
   /** Argo CD Applications to create once it is installed (YAML). */
   argoApps?: string;
   /** Mission-defined container images in the cluster registry, by reference. */

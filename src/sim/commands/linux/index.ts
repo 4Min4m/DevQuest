@@ -1,3 +1,4 @@
+import { base64 } from './base64';
 import type { CommandDef } from '../../shell/types';
 import { awk } from './awk';
 import { bracket, testCmd } from './test';
@@ -35,5 +36,5 @@ export const linuxCommands: CommandDef[] = [
   ls, cd, pwd, cat, echo, printf, touch, mkdir, rm, cp, mv, head, tail, grep, find, wc, sort, uniq,
   sed, tee, chmod, chown, ps, kill, whoami, id, env, printenv, exportCmd, unset, df, du, curl,
   help, history, clear, trueCmd, falseCmd, sleep, exit, nano, vi, vim, testCmd, bracket,
-  cut, tr, awk, xargs, seq, basename, dirname,
+  cut, tr, awk, xargs, seq, basename, dirname, base64,
 ];
