@@ -49,7 +49,7 @@ export function viaService(ks: KubeState, svc: KObj, port: number, path: string,
   return delayed(ks, src, pod, answer(podHttp(ks, pod, target, path, now, { log: silent ? undefined : 'pod' in src ? src.pod.status?.podIP : src.ip })));
 }
 
-function pickEndpoint(ks: KubeState, svc: KObj, silent: boolean): KObj | undefined {
+export function pickEndpoint(ks: KubeState, svc: KObj, silent: boolean): KObj | undefined {
   const ep = getObj(ks, 'Endpoints', svc.metadata.namespace, svc.metadata.name);
   const addrs = (ep?.subsets ?? []).flatMap((s: { addresses?: { ip: string; targetRef: { name: string } }[] }) => s.addresses ?? []);
   if (!addrs.length) return undefined;

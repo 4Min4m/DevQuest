@@ -5,6 +5,7 @@ import { parseAllDocuments } from 'yaml';
 import { installArgo } from '../../sim/kube/argocd';
 import { installChaosMesh } from '../../sim/kube/chaos';
 import { installCertManager, isrgRootPem } from '../../sim/certmanager';
+import { installGatewayApi } from '../../sim/gateway';
 import { Vfs } from '../../sim/vfs/vfs';
 import { installIstio } from '../../sim/kube/mesh';
 import { clusterOf, putObj } from '../../sim/kube/cluster';
@@ -28,11 +29,12 @@ registerSeeder('kube', {
   keys: SEED_KEYS.kube,
   before(state, spec) {
     if (spec.projects) state.projects = { ...(state.projects ?? {}), ...spec.projects };
-    if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd || spec.chaosMesh || spec.istio || spec.certManager) {
+    if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd || spec.chaosMesh || spec.istio || spec.certManager || spec.gatewayApi) {
       const ks = clusterOf(state);
       Object.assign(ks.images, spec.kubeImages ?? {});
       if (spec.argocd) installArgo(ks, state.clock);
       if (spec.chaosMesh) installChaosMesh(ks, state.clock);
+      if (spec.gatewayApi) installGatewayApi(ks, state.clock);
       if (spec.certManager) {
         installCertManager(ks, state.clock);
         // Every distribution's trust store carries the Let's Encrypt root.
@@ -60,7 +62,7 @@ registerSeeder('kube', {
         reconcile(state);
       }
       // Without setup commands the cluster still runs for `setupAge` before the learner arrives.
-      if ((spec.kubeManifests || spec.argocd || spec.chaosMesh || spec.istio || spec.certManager) && !spec.setup?.length) {
+      if ((spec.kubeManifests || spec.argocd || spec.chaosMesh || spec.istio || spec.certManager || spec.gatewayApi) && !spec.setup?.length) {
         state.clock += (spec.setupAge ?? 300) * 1000;
         reconcile(state);
       }

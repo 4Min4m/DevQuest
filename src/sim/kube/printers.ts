@@ -143,7 +143,7 @@ export function columns(_ks: KubeState, kind: string, objs: KObj[], now: number,
         head: ['NAME', 'TYPE', 'CLUSTER-IP', 'EXTERNAL-IP', 'PORT(S)', 'AGE', ...(wide ? ['SELECTOR'] : [])],
         rows: objs.map((s) => ({
           obj: s,
-          cells: [s.metadata.name, serviceType(s), s.spec.clusterIP ?? '<none>', serviceType(s) === 'LoadBalancer' ? '<pending>' : '<none>', servicePorts(s), age(s, now), ...(wide ? [selectorText(s.spec.selector)] : [])],
+          cells: [s.metadata.name, serviceType(s), s.spec.clusterIP ?? '<none>', serviceType(s) === 'LoadBalancer' ? (s.status?.loadBalancer?.ingress ?? []).map((i: J) => i.ip ?? i.hostname).join(',') || '<pending>' : '<none>', servicePorts(s), age(s, now), ...(wide ? [selectorText(s.spec.selector)] : [])],
         })),
       };
     case 'Endpoints':

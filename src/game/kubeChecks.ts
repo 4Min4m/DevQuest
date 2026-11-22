@@ -1,3 +1,4 @@
+import { gatewayRequest } from '../sim/gateway';
 import { verifyCert } from '../sim/security/tls';
 import { ingressCert } from '../sim/kube/ingresstls';
 /** Validator checks for Kubernetes missions: they reconcile the simulated cluster and inspect it. */
@@ -17,7 +18,7 @@ import { KUBE_CHECK_TYPES } from './checkTypes';
 
 export { KUBE_CHECK_TYPES };
 
-export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'kubeCanI' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' }>;
+export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' }>;
 
 
 const ns = (c: { namespace?: string }) => c.namespace ?? 'default';
@@ -138,6 +139,29 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       if (check.status !== undefined ? r.res.status !== check.status : r.res.status >= 400) return false;
       return check.contains === undefined || r.res.body.includes(check.contains);
     }
+    case 'gatewayHttp': {
+      const gw = getObj(ks, 'Gateway', ns(check), check.gateway);
+      if (!gw) return false;
+      const scheme = check.https ? 'https' : 'http';
+      const port = check.port ?? (check.https ? 443 : 80);
+      const req = (silent: boolean) => gatewayRequest(ks, gw, { key: `${scheme}://${check.host}${check.path ?? '/'}`, host: check.host, port, path: check.path ?? '/', method: check.method ?? 'GET', headers: Object.fromEntries(Object.entries(check.requestHeaders ?? {}).map(([k, v]) => [k.toLowerCase(), v])) }, { silent, client: check.https ? state : null, now: state.clock });
+      if (check.share) {
+        const counts: Record<string, number> = Object.fromEntries(Object.keys(check.share).map((k) => [k, 0]));
+        for (let i = 0; i < 100; i++) {
+          const r = req(false);
+          if (r.kind === 'response') for (const k of Object.keys(counts)) if (r.res.body.includes(k)) counts[k]++;
+        }
+        return Object.entries(check.share).every(([k, pct]) => Math.abs(counts[k] - pct) <= (check.tolerance ?? 0));
+      }
+      const r = req(true);
+      if (r.kind !== 'response') return false;
+      if (check.status !== undefined ? r.res.status !== check.status : r.res.status >= 400) return false;
+      for (const [name, want] of Object.entries(check.headers ?? {})) {
+        const v = Object.entries(r.res.headers ?? {}).find(([k]) => k.toLowerCase() === name.toLowerCase())?.[1];
+        if (v === undefined || !String(v).includes(want)) return false;
+      }
+      return check.contains === undefined || r.res.body.includes(check.contains);
+    }
     case 'argoApp': {
       const app = getObj(ks, 'Application', check.namespace ?? 'argocd', check.name);
       if (check.exists === false) return !app;
@@ -214,6 +238,8 @@ export function describeKube(check: KubeCheck): string {
       return `service \`${check.service}\` should answer HTTP${check.fromSelector ? ` from \`${check.fromSelector}\` pods` : ''}${check.contains ? ` with \`${check.contains}\`` : ''}`;
     case 'kubeIngress':
       return `${check.https ? 'https' : 'http'}://${check.host}${check.path ?? '/'} via the ingress controller should ${check.status ? `return ${check.status}` : 'answer'}${check.contains ? ` with \`${check.contains}\`` : ''}`;
+    case 'gatewayHttp':
+      return `${check.https ? 'https' : 'http'}://${check.host}${check.path ?? '/'} through Gateway \`${check.gateway}\` should ${check.share ? `split ${Object.entries(check.share).map(([k, v]) => `${v}% ${k}`).join(' / ')}` : check.status ? `return ${check.status}` : 'answer'}${check.contains ? ` with \`${check.contains}\`` : ''}`;
     case 'argoApp':
       if (check.exists === false) return `Argo CD application \`${check.name}\` should be deleted`;
       return `Argo CD application \`${check.name}\` should be ${[check.sync, check.health].filter(Boolean).join(' and ') || 'configured'}${check.atHead ? ` at the head of ${check.atHead}` : ''}${check.automated ? ' with automated sync' : ''}${check.prune ? ' (prune)' : ''}${check.selfHeal ? ' (self-heal)' : ''}`;

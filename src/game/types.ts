@@ -315,6 +315,12 @@ export type Check = CheckBase &
     /** A request through the ingress-nginx controller for this Host (and path) returns `status` (default: < 400) / contains text. */
     | { type: 'kubeIngress'; host: string; path?: string; status?: number; contains?: string; headers?: Record<string, string>; https?: boolean }
     /**
+     * A request through the Gateway `gateway` (Gateway API) for this Host (and path, method, headers) returns
+     * `status` (default < 400) / contains text / these response headers. `https`: on its HTTPS listener, with a
+     * certificate the workstation trusts. `share`: of 100 requests, the percentage whose body contains each key.
+     */
+    | { type: 'gatewayHttp'; gateway: string; namespace?: string; host: string; path?: string; method?: string; port?: number; https?: boolean; status?: number; contains?: string; headers?: Record<string, string>; requestHeaders?: Record<string, string>; share?: Record<string, number>; tolerance?: number }
+    /**
      * The latest CI run (GitHub Actions workflow or GitLab pipeline) on a hosted repo, filtered by
      * workflow / branch / event: its conclusion, a job's result. By default it must be for the
      * branch's current head commit and finished.
@@ -440,6 +446,11 @@ export interface InitialStateSpec {
    * controller's public address.
    */
   certManager?: boolean;
+  /**
+   * Install the Gateway API CRDs and Envoy Gateway (namespace envoy-gateway-system) with the GatewayClass
+   * `eg`. Gateways get addresses 172.18.255.200 and up.
+   */
+  gatewayApi?: boolean;
   /** Argo CD Applications to create once it is installed (YAML). */
   argoApps?: string;
   /** Mission-defined container images in the cluster registry, by reference. */
