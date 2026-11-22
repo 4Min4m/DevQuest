@@ -81,6 +81,7 @@ const DEVOPS: Roadmap = {
     { id: 'k8s-rbac-helm', title: 'RBAC & Helm', icon: '⎈', track: 'kubernetes' },
     { id: 'service-mesh', title: 'Service Mesh (Istio)', icon: '🕸️', track: 'kubernetes' },
     { id: 'cert-manager', title: 'Certificates (cert-manager)', icon: '📜', track: 'kubernetes' },
+    { id: 'gateway-api', title: 'Gateway API', icon: '🚪', track: 'kubernetes' },
     { id: 'cicd', title: 'CI with GitHub Actions', icon: '🚀', track: 'delivery' },
     { id: 'cicd-gitlab', title: 'Pipeline Design & GitLab CI', icon: '🦊', track: 'delivery' },
     { id: 'deploy-strategies', title: 'Deployment Strategies', icon: '🐤', track: 'delivery' },

@@ -10,8 +10,8 @@ engineering in a simulated terminal with Duolingo-style progression. There is no
 and no runtime API cost. It is static hosting on GitHub Pages and works offline once loaded.
 
 **Content**
-- **DevOps Engineer roadmap:** 54 lessons in 8 tracks (theory, linux, containers, git, kubernetes,
-  delivery, cloud, operations), covering 163 guided/free missions, 48 boss fights and 64 knowledge
+- **DevOps Engineer roadmap:** 55 lessons in 8 tracks (theory, linux, containers, git, kubernetes,
+  delivery, cloud, operations), covering 166 guided/free missions, 49 boss fights and 65 knowledge
   checks. Lessons 50–53 have placeholder theory.
 - **ML Engineer roadmap (sample):** 4 lessons (Python notebooks, MLflow, DVC, model monitoring),
   placeholders until your notes arrive.
@@ -70,7 +70,8 @@ verifies them.
   Terraform providers), and **Pulumi**.
 - ~~**cert-manager + ACME** for Kubernetes Ingress~~ — done in step 21 (ingress TLS, cert-manager, a
   simulated Let's Encrypt, `kubectl wait`, `cmctl`). Still open: certbot/ACME for nginx on servers, and
-  DNS-01. Next: the **Kubernetes Gateway API**.
+  DNS-01. ~~**Kubernetes Gateway API**~~ — done in step 22 (Envoy Gateway; still open: GRPCRoute/TLSRoute,
+  cert-manager's Gateway support).
 - **More Kubernetes:** ResourceQuota/LimitRange, VPA, Kustomize, `kubectl debug`,
   CRD authoring, operators.
 - **Observability depth:** Grafana-style dashboards built from your PromQL, OpenTelemetry traces
@@ -119,7 +120,7 @@ simulators are shared)
 2. Fix the playtest findings + the fidelity gaps in §2.3 (one session).
 3. Your notes → ML roadmap I (step 13) and the placeholder theories.
 4. Two more capstones (Linux server build-out; Kubernetes platform).
-5. ~~cert-manager/ACME~~ (step 21) + Gateway API, then CKAD and CKS-style exams.
+5. ~~cert-manager/ACME~~ (step 21) + ~~Gateway API~~ (step 22), then CKAD and CKS-style exams.
 6. Then decide on growing: PWA + Gist sync + CONTRIBUTING, and the next roadmap (SRE reuses the most).
 
 ## 6. Risks and constraints to keep in mind

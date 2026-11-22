@@ -7,8 +7,8 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** 54 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 163
-hands-on missions, 48 boss fights and 64 knowledge checks, plus three capstone projects and four practice
+**Content:** 55 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 166
+hands-on missions, 49 boss fights and 65 knowledge checks, plus three capstone projects and four practice
 exams — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
 
 **Continuing the project?** [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
@@ -392,6 +392,19 @@ new working session.
   `kubectl wait --for=condition|delete|jsonpath`, `base64`, escaped dots in kubectl JSONPath. A new lesson
   *Certificates with cert-manager* (3 missions, a knowledge check, and a boss: a launch-day certificate
   held back by a missing DNS record and a default-deny policy), placeholder theory until the owner's notes.
+
+- **Gateway API (second roadmap, step 22):** the successor of Ingress, with Envoy Gateway as the
+  implementation (`gatewayApi` initial state, GatewayClass `eg`). Gateways get an address
+  (172.18.255.200 and up), an Envoy proxy Deployment and a LoadBalancer Service, and report
+  `Accepted`/`Programmed` plus per-listener `attachedRoutes` and certificate problems. HTTPRoutes match
+  hostnames, paths (Exact, PathPrefix, RegularExpression), methods, headers and query parameters, split
+  traffic by weight, and use RequestRedirect, URLRewrite and ResponseHeaderModifier filters; their status
+  says `NotAllowedByListeners`, `NoMatchingListenerHostname`, `BackendNotFound` or `RefNotPermitted`.
+  Cross-namespace routes need the listener's `allowedRoutes`, backends and certificates in other
+  namespaces need a ReferenceGrant; Envoy answers 404 / 500 / 503 like the real one, and NetworkPolicies
+  apply to the proxy. New check `gatewayHttp` (status, body, headers, traffic share). A new lesson
+  *Gateway API* (3 missions, a knowledge check, and a boss: a half-finished Ingress-to-Gateway migration
+  blocked by three missing permissions), placeholder theory until the owner's notes.
 
 ### Roadmap (from the knowledge vault)
 
