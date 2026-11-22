@@ -7,8 +7,8 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** 53 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 160
-hands-on missions, 47 boss fights and 63 knowledge checks, plus three capstone projects and four practice
+**Content:** 54 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 163
+hands-on missions, 48 boss fights and 64 knowledge checks, plus three capstone projects and four practice
 exams — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
 
 **Continuing the project?** [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
@@ -378,6 +378,20 @@ new working session.
   data across a deleted pod; and a stuck 1.5 release (readiness failing on a pending migration) rolled
   back with `kubectl rollout undo` while customers keep being served. The offline catalog gained
   `busybox:1.37`.
+
+- **Certificates with cert-manager (second roadmap, step 21):** TLS at the ingress controller —
+  `spec.tls` with `kubernetes.io/tls` Secrets picked by SNI, the controller's fake certificate as the
+  fallback, the 308 redirect, `kubectl create secret tls` (key pair checked), `create ingress
+  --rule=…,tls=secret`, curl `--resolve`. **cert-manager**: Issuers and ClusterIssuers (selfSigned, CA,
+  ACME), Certificates → CertificateRequests → Orders → Challenges with kubectl printers and webhook
+  validation, the ingress-shim annotation, renewal (default at two thirds of the lifetime, or
+  `renewBefore`), re-issue on a deleted Secret or changed names, and `cmctl status | renew | check api`.
+  A simulated **Let's Encrypt** (production trusted through ISRG Root X1, staging not) validates HTTP-01
+  through a real solver pod, Service and Ingress, with cert-manager's self-check messages for missing
+  DNS, a wrong address, a 504 from a NetworkPolicy or a wrong body; wildcards need DNS-01. Also new:
+  `kubectl wait --for=condition|delete|jsonpath`, `base64`, escaped dots in kubectl JSONPath. A new lesson
+  *Certificates with cert-manager* (3 missions, a knowledge check, and a boss: a launch-day certificate
+  held back by a missing DNS record and a default-deny policy), placeholder theory until the owner's notes.
 
 ### Roadmap (from the knowledge vault)
 

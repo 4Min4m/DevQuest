@@ -102,7 +102,16 @@ export function certificateController(ks: KubeState, now: number): void {
     c.status ??= {};
     const rev: number = c.status.revision ?? 0;
     const crName = `${c.metadata.name}-${rev + 1}`;
-    const cr = getObj(ks, 'CertificateRequest', c.metadata.namespace, crName);
+    let cr = getObj(ks, 'CertificateRequest', c.metadata.namespace, crName);
+    // The spec changed while a request was in flight (names, issuer): that request is outdated.
+    if (cr && !isTrue(cr, 'Ready') && outdated(c, cr)) {
+      removeObj(ks, cr);
+      const key = getObj(ks, 'Secret', c.metadata.namespace, cr.metadata.annotations?.['cert-manager.io/private-key-secret-name'] ?? '');
+      if (key) removeObj(ks, key);
+      removeCondition(c, 'Issuing');
+      emit(ks, now, c, 'Normal', 'Reused', 'Deleted outdated CertificateRequest: the Certificate spec changed', CTRL);
+      cr = undefined;
+    }
     if (cr) {
       if (isTrue(cr, 'Ready')) {
         writeSecret(ks, now, c, cr);
@@ -150,6 +159,14 @@ export function certificateController(ks: KubeState, now: number): void {
     });
     emit(ks, now, c, 'Normal', 'Requested', `Created new CertificateRequest resource "${crName}"`, 'cert-manager-certificates-request-manager');
   }
+}
+
+/** Does the in-flight request still ask for what the Certificate wants? */
+function outdated(c: KObj, cr: KObj): boolean {
+  const csr = unpem<{ sans: string[] }>('csr', unb64(cr.spec.request))[0];
+  const ref = issuerRefOf(c);
+  const crRef = issuerRefOf(cr);
+  return [...(csr?.sans ?? [])].sort().join(',') !== [...(c.spec.dnsNames ?? [])].sort().join(',') || ref.name !== crRef.name || ref.kind !== crRef.kind;
 }
 
 function writeSecret(ks: KubeState, now: number, c: KObj, cr: KObj): void {

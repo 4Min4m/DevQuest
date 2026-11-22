@@ -10,8 +10,8 @@ engineering in a simulated terminal with Duolingo-style progression. There is no
 and no runtime API cost. It is static hosting on GitHub Pages and works offline once loaded.
 
 **Content**
-- **DevOps Engineer roadmap:** 53 lessons in 8 tracks (theory, linux, containers, git, kubernetes,
-  delivery, cloud, operations), covering 160 guided/free missions, 47 boss fights and 63 knowledge
+- **DevOps Engineer roadmap:** 54 lessons in 8 tracks (theory, linux, containers, git, kubernetes,
+  delivery, cloud, operations), covering 163 guided/free missions, 48 boss fights and 64 knowledge
   checks. Lessons 50–53 have placeholder theory.
 - **ML Engineer roadmap (sample):** 4 lessons (Python notebooks, MLflow, DVC, model monitoring),
   placeholders until your notes arrive.
@@ -68,7 +68,9 @@ verifies them.
   networking. Add exam history and trend charts.
 - **Azure and GCP** next to AWS (reuse the mock-cloud pattern: one API module used by the CLI and by
   Terraform providers), and **Pulumi**.
-- **cert-manager + ACME** (Let's Encrypt-style automated certificates) for both nginx and Kubernetes
+- ~~**cert-manager + ACME** for Kubernetes Ingress~~ — done in step 21 (ingress TLS, cert-manager, simulated
+  Let's Encrypt, `kubectl wait`, `cmctl`). Still open: certbot/ACME for nginx on servers, DNS-01. The rest:
+  (Let's Encrypt-style automated certificates) for both nginx and Kubernetes
   Ingress, building on the TLS work just done. **Kubernetes Gateway API.**
 - **More Kubernetes:** ResourceQuota/LimitRange, VPA, Kustomize, `kubectl debug`, `kubectl wait`,
   CRD authoring, operators.
@@ -118,7 +120,7 @@ simulators are shared)
 2. Fix the playtest findings + the fidelity gaps in §2.3 (one session).
 3. Your notes → ML roadmap I (step 13) and the placeholder theories.
 4. Two more capstones (Linux server build-out; Kubernetes platform).
-5. cert-manager/ACME + Gateway API, then CKAD and CKS-style exams.
+5. ~~cert-manager/ACME~~ (step 21) + Gateway API, then CKAD and CKS-style exams.
 6. Then decide on growing: PWA + Gist sync + CONTRIBUTING, and the next roadmap (SRE reuses the most).
 
 ## 6. Risks and constraints to keep in mind

@@ -153,6 +153,11 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
       vfs.mkdir(dirname(p), { parents: true });
       vfs.writeFile(p, c);
       vfs.chmod(p, mode);
+      // Files handed to the learner in their home directory are theirs.
+      if (p.startsWith('/home/student/')) {
+        vfs.chown(p, 'student', 'student');
+        if (dirname(p) !== '/home/student') vfs.chown(dirname(p), 'student', 'student');
+      }
     };
     if (spec.pki.caCert) put(spec.pki.caCert, pem('cert', ca));
     if (spec.pki.caKey) put(spec.pki.caKey, keyPem(caKeyId), 0o600);

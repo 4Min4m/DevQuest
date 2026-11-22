@@ -42,6 +42,10 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
      `finops.ts` = Cost Explorer, Budgets, tagging API; `images.ts` = custom AMIs as machine snapshots) ·
      `packer/` (templates on the Terraform HCL parser, amazon-ebs builds into the mock account) · `terraform/` (HCL parser/evaluator, engine, plan renderer,
      providers, state/backends, fmt).
+   - `certmanager/` cert-manager on the kube core through `kube/extensions.ts` (Issuer/ClusterIssuer: selfSigned, CA, ACME;
+     Certificate → CertificateRequest → Order → Challenge; ingress-shim; renewal; simulated Let's Encrypt production/staging
+     with HTTP-01 solver pods and the self-check; `cmctl`); `kube/ingresstls.ts` = TLS at ingress-nginx (SNI, fake
+     certificate, 308 redirect). Loaded by the `kube` pack (`certManager` initial state).
    - `crossplane/` Crossplane on the kube core through `kube/extensions.ts` (packages, ProviderConfig, managed
      S3 resources reconciled against the mock AWS account, XRDs with schema validation, Compositions with
      patch-and-transform, claims, `crossplane beta trace`); loaded by the `ops` pack (needs kube + cloud).
@@ -132,8 +136,8 @@ checks and broken guards cost one); badges; daily mission; spaced-review recall 
 Interview Mode; practice exams (LFCS, CKA, Terraform, AWS style).
 
 ## Current content
-53 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 160 guided/free missions, 47 boss fights, 63 knowledge checks, built
-from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–53 have placeholder theory; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 4 practice exams.
+54 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 163 guided/free missions, 48 boss fights, 64 knowledge checks, built
+from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–54 have placeholder theory; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 4 practice exams.
 Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
 
 ## Working rules (the owner's)
