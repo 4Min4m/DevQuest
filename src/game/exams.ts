@@ -41,13 +41,37 @@ export const EXAMS: ExamDef[] = [
     id: 'cka',
     roadmap: 'devops',
     title: 'Kubernetes administrator',
-    modelledOn: 'CKA / CKAD',
-    description: 'Workloads, services and configuration, troubleshooting, storage, scheduling, ingress and network policies, RBAC and Helm.',
+    modelledOn: 'CKA',
+    description: 'Running the cluster: workloads, services, troubleshooting, storage, scheduling and node maintenance, ingress and network policies, RBAC and Helm.',
     branches: ['kubernetes', 'k8s-networking', 'k8s-troubleshooting', 'k8s-storage', 'k8s-scheduling', 'k8s-traffic', 'k8s-rbac-helm'],
     tasks: 6,
     minutes: 40,
     passPercent: 66,
     xp: 200,
+  },
+  {
+    id: 'ckad',
+    roadmap: 'devops',
+    title: 'Kubernetes application developer',
+    modelledOn: 'CKAD',
+    description: 'Shipping applications: Deployments and rollouts, configuration and Secrets, probes and debugging, Services, Ingress and network policies, deployment strategies, and the Gateway API.',
+    branches: ['kubernetes', 'k8s-networking', 'k8s-troubleshooting', 'deploy-strategies', 'k8s-traffic', 'gateway-api'],
+    tasks: 6,
+    minutes: 40,
+    passPercent: 66,
+    xp: 200,
+  },
+  {
+    id: 'cks',
+    roadmap: 'devops',
+    title: 'Kubernetes security specialist',
+    modelledOn: 'CKS',
+    description: 'Securing the cluster and its workloads: network policies, RBAC, TLS and certificates, mTLS in a service mesh, secrets management, and image and secret scanning. Pod Security Standards, AppArmor and Falco are not simulated yet.',
+    branches: ['k8s-traffic', 'k8s-rbac-helm', 'cert-manager', 'service-mesh', 'secrets-vault', 'security'],
+    tasks: 6,
+    minutes: 45,
+    passPercent: 67,
+    xp: 220,
   },
   {
     id: 'terraform',
@@ -167,6 +191,22 @@ export interface ExamRecord {
   best: number;
   last: number;
   lastAt: string;
+  /** The latest attempts, oldest first (at most HISTORY_LIMIT). */
+  history?: ExamAttempt[];
+}
+
+export interface ExamAttempt {
+  at: string;
+  percent: number;
+  passed: boolean;
+}
+
+export const HISTORY_LIMIT = 20;
+
+/** Change since the attempt before the last one (null with fewer than two attempts). */
+export function trend(r: ExamRecord | undefined): number | null {
+  const h = r?.history ?? [];
+  return h.length >= 2 ? h[h.length - 1].percent - h[h.length - 2].percent : null;
 }
 
 /** Store a result. XP is paid for improving the best score, so repeating an exam can't be farmed. */
@@ -174,6 +214,7 @@ export function recordExam(p: ProgressState, def: ExamDef, result: ExamResult, n
   const prev = p.exams[def.id];
   const best = Math.max(prev?.best ?? 0, result.percent);
   const xp = Math.round(((best - (prev?.best ?? 0)) / 100) * def.xp);
-  const record: ExamRecord = { attempts: (prev?.attempts ?? 0) + 1, passes: (prev?.passes ?? 0) + (result.passed ? 1 : 0), best, last: result.percent, lastAt: now.toISOString() };
+  const history = [...(prev?.history ?? []), { at: now.toISOString(), percent: result.percent, passed: result.passed }].slice(-HISTORY_LIMIT);
+  const record: ExamRecord = { attempts: (prev?.attempts ?? 0) + 1, passes: (prev?.passes ?? 0) + (result.passed ? 1 : 0), best, last: result.percent, lastAt: now.toISOString(), history };
   return { progress: { ...p, xp: p.xp + xp, exams: { ...p.exams, [def.id]: record } }, xp };
 }

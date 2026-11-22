@@ -442,7 +442,10 @@ function readV2Fields(data: Record<string, unknown>): Pick<ProgressState, 'badge
   if (isObj(data.exams)) {
     for (const [k, v] of Object.entries(data.exams)) {
       if (!isObj(v) || !isNum(v.attempts) || !isNum(v.best)) continue;
-      exams[k] = { attempts: v.attempts, passes: isNum(v.passes) ? v.passes : 0, best: Math.min(100, v.best), last: isNum(v.last) ? Math.min(100, v.last) : 0, lastAt: typeof v.lastAt === 'string' ? v.lastAt : '' };
+      const history = Array.isArray(v.history)
+        ? v.history.filter((h): h is { at: string; percent: number; passed: boolean } => isObj(h) && typeof h.at === 'string' && isNum(h.percent)).slice(-20).map((h) => ({ at: h.at, percent: Math.min(100, Math.max(0, h.percent)), passed: !!h.passed }))
+        : [];
+      exams[k] = { attempts: v.attempts, passes: isNum(v.passes) ? v.passes : 0, best: Math.min(100, v.best), last: isNum(v.last) ? Math.min(100, v.last) : 0, lastAt: typeof v.lastAt === 'string' ? v.lastAt : '', ...(history.length ? { history } : {}) };
     }
   }
   const struggles: Record<string, Struggle> = {};

@@ -15,8 +15,8 @@ and no runtime API cost. It is static hosting on GitHub Pages and works offline 
   checks. Lessons 50–53 have placeholder theory.
 - **ML Engineer roadmap (sample):** 4 lessons (Python notebooks, MLflow, DVC, model monitoring),
   placeholders until your notes arrive.
-- **Extras:** 3 capstone projects (one machine, many stages, saved in IndexedDB), 4 practice exams (LFCS,
-  CKA, Terraform, AWS style), Interview Mode, a daily mission, spaced-repetition recall challenges, and
+- **Extras:** 3 capstone projects (one machine, many stages, saved in IndexedDB), 6 practice exams (LFCS,
+  CKA, CKAD, CKS, Terraform, AWS style, with score history), Interview Mode, a daily mission, spaced-repetition recall challenges, and
   recommendations from your weak areas.
 
 **Simulators** (all TypeScript, tested with about 1360 tests, including every lesson's reference
@@ -64,8 +64,9 @@ verifies them.
 
 ## 3. Could-haves (make it more useful for you)
 
-- **More exams:** CKAD, Kubernetes security (CKS-style), AWS DevOps Professional-style, Linux
-  networking. Add exam history and trend charts.
+- **More exams:** ~~CKAD, CKS-style, exam history and trend charts~~ (step 23). Still open: AWS DevOps
+  Professional-style, Linux networking, and CKS topics the simulator lacks (Pod Security Standards,
+  securityContext enforcement, AppArmor/seccomp, Falco).
 - **Azure and GCP** next to AWS (reuse the mock-cloud pattern: one API module used by the CLI and by
   Terraform providers), and **Pulumi**.
 - ~~**cert-manager + ACME** for Kubernetes Ingress~~ — done in step 21 (ingress TLS, cert-manager, a
@@ -120,7 +121,7 @@ simulators are shared)
 2. Fix the playtest findings + the fidelity gaps in §2.3 (one session).
 3. Your notes → ML roadmap I (step 13) and the placeholder theories.
 4. Two more capstones (Linux server build-out; Kubernetes platform).
-5. ~~cert-manager/ACME~~ (step 21) + ~~Gateway API~~ (step 22), then CKAD and CKS-style exams.
+5. ~~cert-manager/ACME~~ (step 21) + ~~Gateway API~~ (step 22), then ~~CKAD and CKS-style exams~~ (step 23).
 6. Then decide on growing: PWA + Gist sync + CONTRIBUTING, and the next roadmap (SRE reuses the most).
 
 ## 6. Risks and constraints to keep in mind

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lessons } from '../content';
 import { findRoadmap } from './roadmaps';
-import { EXAMS, examPool, examsOf, findExam, pickExam, recordExam, scoreExam, TaskScore } from './exams';
+import { EXAMS, examPool, examsOf, findExam, HISTORY_LIMIT, pickExam, recordExam, scoreExam, TaskScore, trend } from './exams';
 import { scoreTask } from './examScore';
 import * as P from './progress';
 import { MissionSession } from './session';
@@ -24,7 +24,7 @@ describe('practice exams', () => {
       expect(pool.every((t) => missionOf(t.missionId).type !== 'quiz'), e.id).toBe(true);
       expect(e.passPercent).toBeGreaterThan(50);
     }
-    expect(examsOf('devops').map((e) => e.id)).toEqual(['lfcs', 'cka', 'terraform', 'aws']);
+    expect(examsOf('devops').map((e) => e.id)).toEqual(['lfcs', 'cka', 'ckad', 'cks', 'terraform', 'aws']);
     expect(examsOf('ml-engineer')).toEqual([]);
     expect(findExam('nope')).toBeUndefined();
   });
@@ -84,15 +84,22 @@ describe('practice exams', () => {
     const result = (percent: number) => ({ ...scoreExam(cka, [], 1), percent, passed: percent >= cka.passPercent });
     let r = recordExam(P.initialProgress(), cka, result(50), new Date('2026-11-17T10:00:00Z'));
     expect(r.xp).toBe(100);
-    expect(r.progress.exams.cka).toEqual({ attempts: 1, passes: 0, best: 50, last: 50, lastAt: '2026-11-17T10:00:00.000Z' });
+    expect(r.progress.exams.cka).toEqual({ attempts: 1, passes: 0, best: 50, last: 50, lastAt: '2026-11-17T10:00:00.000Z', history: [{ at: '2026-11-17T10:00:00.000Z', percent: 50, passed: false }] });
     r = recordExam(r.progress, cka, result(40), new Date('2026-11-18T10:00:00Z'));
     expect(r.xp).toBe(0);
     expect(r.progress.exams.cka).toMatchObject({ attempts: 2, best: 50, last: 40 });
     r = recordExam(r.progress, cka, result(80), new Date('2026-11-19T10:00:00Z'));
     expect(r.xp).toBe(60);
     expect(r.progress.exams.cka).toMatchObject({ attempts: 3, passes: 1, best: 80 });
+    expect(r.progress.exams.cka.history!.map((h) => h.percent)).toEqual([50, 40, 80]);
+    expect(trend(r.progress.exams.cka)).toBe(40);
+    expect(trend(undefined)).toBeNull();
     expect(r.progress.xp).toBe(160);
     expect(P.importProgress(P.exportProgress(r.progress)).exams).toEqual(r.progress.exams);
+    // Only the latest attempts are kept.
+    for (let i = 0; i < 25; i++) r = recordExam(r.progress, cka, result(i), new Date(Date.UTC(2026, 11, 1 + i)));
+    expect(r.progress.exams.cka.history).toHaveLength(HISTORY_LIMIT);
+    expect(r.progress.exams.cka.history![HISTORY_LIMIT - 1].percent).toBe(24);
   });
 
   it('awards the badge through the store on the first pass', () => {

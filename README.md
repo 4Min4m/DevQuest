@@ -8,7 +8,7 @@ observability, security and incident response. No backend, no runtime network ca
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
 **Content:** 55 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 166
-hands-on missions, 49 boss fights and 65 knowledge checks, plus three capstone projects and four practice
+hands-on missions, 49 boss fights and 65 knowledge checks, plus three capstone projects and six practice
 exams — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
 
 **Continuing the project?** [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
@@ -405,6 +405,13 @@ new working session.
   apply to the proxy. New check `gatewayHttp` (status, body, headers, traffic share). A new lesson
   *Gateway API* (3 missions, a knowledge check, and a boss: a half-finished Ingress-to-Gateway migration
   blocked by three missing permissions), placeholder theory until the owner's notes.
+
+- **More exams (second roadmap, step 23):** two new practice exams — *Kubernetes application
+  developer* (CKAD-style: workloads, configuration, probes, Services, Ingress and network policies,
+  deployment strategies, Gateway API) and *Kubernetes security specialist* (CKS-style: network
+  policies, RBAC, cert-manager, mTLS, Vault, image and secret scanning) — next to the CKA-style
+  administrator exam. Every exam keeps the last 20 attempts: a trend line with the pass mark on its card
+  and the change since the previous attempt in the report.
 
 ### Roadmap (from the knowledge vault)
 

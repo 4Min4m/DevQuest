@@ -1,5 +1,6 @@
 import { examPool, examsOf } from '../../game/exams';
 import { navigate } from '../router';
+import { ExamHistory } from './ExamHistory';
 import { useProgress, useRoadmap } from '../state';
 
 /** The practice exams of the active roadmap, with the learner's record on each. */
@@ -30,6 +31,7 @@ export function ExamList() {
               <p className="muted">
                 {r ? `Best ${r.best}% · last ${r.last}% · ${r.passes}/${r.attempts} passed` : 'Not attempted yet'}
               </p>
+              <ExamHistory record={r} passPercent={e.passPercent} />
               <button className="primary" disabled={!available} onClick={() => navigate({ view: 'exams', examId: e.id })}>
                 {r ? 'Take it again' : 'Open'}
               </button>

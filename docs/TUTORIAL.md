@@ -234,12 +234,13 @@ machine is saved in this browser after every command, so you can close the tab a
 
 ### Practice exams
 
-**Exams** in the header lists timed exams modelled on LFCS, CKA/CKAD, Terraform Associate and AWS. Each
+**Exams** in the header lists timed exams modelled on LFCS, CKA, CKAD, CKS, Terraform Associate and AWS. Each
 sitting draws different tasks from that exam's domains. Every task has its own machine; switch between
 tasks with the numbered buttons (your work is kept, the terminal screen is not), flag the ones you want
 to revisit, and press **Finish exam** when done or let the clock run out. There are no hints and no
 "mission complete" messages. The report shows what each task and domain scored and links to the lessons
-worth repeating.
+worth repeating. Each exam card keeps your last 20 scores as a small trend line (the dashed line is the
+pass mark) with the change since the previous attempt.
 
 ### Views above the terminal
 

@@ -136,11 +136,11 @@ literally in the repository.
 Skill tree with tracks (theory, linux, containers, git, kubernetes, delivery, cloud, operations) and
 locked branches; XP + bonuses (no hints, within par); levels; daily streak; 3 hearts per lesson (failed
 checks and broken guards cost one); badges; daily mission; spaced-review recall challenges; recommendations; timed
-Interview Mode; practice exams (LFCS, CKA, Terraform, AWS style).
+Interview Mode; practice exams (LFCS, CKA, CKAD, CKS, Terraform, AWS style) with score history.
 
 ## Current content
 55 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 166 guided/free missions, 49 boss fights, 65 knowledge checks, built
-from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 4 practice exams.
+from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams.
 Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
 
 ## Working rules (the owner's)

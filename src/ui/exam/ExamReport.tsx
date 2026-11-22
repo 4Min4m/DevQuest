@@ -4,6 +4,8 @@ import { formatClock } from '../../game/interview';
 import type { Roadmap } from '../../game/roadmaps';
 import type { LessonMeta } from '../../game/types';
 import { navigate } from '../router';
+import { useProgress } from '../state';
+import { ExamHistory } from './ExamHistory';
 
 interface Props {
   def: ExamDef;
@@ -19,6 +21,7 @@ interface Props {
 export function ExamReport({ def, result, xp, badges, roadmap, lessons, onRetry }: Props) {
   const branchTitle = (id: string) => roadmap.branches.find((b) => b.id === id)?.title ?? id;
   const lessonOf = (branch: string) => lessons.find((l) => l.branch === branch);
+  const record = useProgress((p) => p.exams[def.id]);
   return (
     <div className="exam-report">
       <h1>{result.passed ? '🎓 Passed' : '📋 Not passed this time'}</h1>
@@ -29,6 +32,7 @@ export function ExamReport({ def, result, xp, badges, roadmap, lessons, onRetry 
           — pass mark {def.passPercent}% · time used {formatClock(result.elapsedMs)} of {def.minutes}:00
         </span>
       </p>
+      <ExamHistory record={record} passPercent={def.passPercent} />
       {xp > 0 && <p className="reward-total">+{xp} XP</p>}
       {badges.map((b) => (
         <p key={b.id}>

@@ -1976,3 +1976,46 @@ body {
   flex-basis: 100%;
   color: #f85149;
 }
+
+/* ---------------------------------------------------------------- exam history */
+.exam-history {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+}
+
+.exam-history-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.exam-history-pass {
+  stroke: var(--muted);
+  stroke-dasharray: 3 3;
+  stroke-width: 1;
+}
+
+.exam-history-dot {
+  fill: var(--panel);
+  stroke: var(--accent);
+}
+
+.exam-history-pass-dot {
+  fill: #3fb950;
+  stroke: #3fb950;
+}
+
+.exam-trend {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.exam-trend.up {
+  color: #3fb950;
+}
+
+.exam-trend.down {
+  color: #f85149;
+}
