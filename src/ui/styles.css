@@ -750,6 +750,17 @@ body {
     width: 100%;
   }
 
+  /* Six tabs don't fit a phone: the row scrolls sideways instead of widening the page. */
+  .main-nav {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .main-nav button {
+    flex: none;
+  }
+
   .xp-bar {
     flex: 1;
   }
@@ -1917,4 +1928,51 @@ body {
   .nb-add {
     margin-left: 0;
   }
+}
+
+/* ---------------------------------------------------------------- backup reminder */
+.backup-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: #1f6feb1a;
+  font-size: 14px;
+}
+
+.backup-banner.warn {
+  background: #d299221f;
+}
+
+.backup-banner > span:first-child {
+  flex: 1 1 320px;
+}
+
+.backup-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.backup-banner button {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--chip);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.backup-banner button.primary {
+  background: #238636;
+  border-color: #2ea043;
+  color: #fff;
+}
+
+.backup-error {
+  flex-basis: 100%;
+  color: #f85149;
 }

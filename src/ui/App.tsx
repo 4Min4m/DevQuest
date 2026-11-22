@@ -3,6 +3,7 @@ import { findLessonMeta, lessonOfMission } from '../content/catalog';
 import { loadAllPacks } from '../game/packs';
 import { CapstoneList } from './capstone/CapstoneList';
 import { ExamList } from './exam/ExamList';
+import { BackupBanner } from './BackupBanner';
 import { Header } from './Header';
 import { Profile } from './profile/Profile';
 import { useRoute } from './router';
@@ -47,6 +48,7 @@ export function App() {
   return (
     <div className="app">
       <Header route={route} />
+      {route.view !== 'lesson' && route.view !== 'review' && <BackupBanner />}
       <Suspense fallback={<div className="loading-screen">Loading the terminal…</div>}>{body}</Suspense>
     </div>
   );
