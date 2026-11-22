@@ -129,7 +129,13 @@ describe('managed resources', () => {
     w.write('/home/student/b.yaml', BUCKET);
     w.run('kubectl apply -f b.yaml; sleep 3');
     w.run('aws s3 rb s3://acme-team-a-logs');
-    expect(w.run('sleep 2; aws s3 ls').out).toMatch(/acme-team-a-logs/);
+    // Drift outside Kubernetes lasts until the provider's next poll (1 minute).
+    expect(w.run('sleep 2; aws s3 ls').out).not.toMatch(/acme-team-a-logs/);
+    expect(w.run('kubectl get bucket acme-team-a-logs').out).toMatch(/acme-team-a-logs +True +True/);
+    expect(w.run('sleep 60; aws s3 ls').out).toMatch(/acme-team-a-logs/);
+    // A spec change is a watch event: reconciled at once.
+    w.run('kubectl patch bucket acme-team-a-logs --type=merge -p \'{"spec":{"forProvider":{"tags":{"team":"b"}}}}\'');
+    expect(w.run('sleep 1; aws s3api get-bucket-tagging --bucket acme-team-a-logs').out).toMatch(/"Value": "b"/);
     w.write('/home/student/taken.yaml', BUCKET.replace('acme-team-a-logs', 'logs'));
     w.run('kubectl apply -f taken.yaml; sleep 3');
     expect(w.run('kubectl describe bucket logs').out).toMatch(/async create failed: failed to create the resource: \[\{0 creating S3 Bucket \(logs\): operation error S3: CreateBucket, https response error StatusCode: 409, RequestID: \w+, api error BucketAlreadyExists: The requested bucket name is not available/);

@@ -110,3 +110,14 @@ registerHttpProvider((state, req) => {
   if (svc.kind === 'tcp') return { kind: 'error', code: 52, message: 'Empty reply from server' };
   return { kind: 'response', res: { status: svc.status ?? 200, body: svc.body, headers: svc.headers } };
 }, 10);
+
+// Last resort: a name that resolves to this machine (via /etc/hosts, DNS, or its own hostname as
+// nss-myhostname answers it) but where nothing listens is "connection refused", never "could not
+// resolve host". Static endpoints registered by URL still win.
+registerHttpProvider((state, req) => {
+  if (state.context || LOCAL_HOSTS.has(req.host)) return undefined;
+  if (state.network[req.key] || state.network[req.key + '/']) return undefined;
+  const ip = strip(req.host) === state.hostname.toLowerCase() ? '127.0.1.1' : resolveHost(state, req.host);
+  if (!ip || !isLocalIp(state, ip)) return undefined;
+  return { kind: 'error', code: 7, message: `Failed to connect to ${req.host} port ${req.port} after 0 ms: Couldn't connect to server` };
+}, 1000);

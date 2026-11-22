@@ -179,8 +179,15 @@ appStart.postgres = (state) => {
   const hba = parseHba(read(state, HBA) ?? DEFAULT_HBA);
   if ('errors' in hba) return { error: [...hba.errors.map((e) => `LOG:  ${e}`), 'FATAL:  could not load /etc/postgresql/16/main/pg_hba.conf'] };
   c.loaded = { listen: conf.listen, port: conf.port, hba: hba.rules };
-  return { ports: [conf.port] };
+  return { ports: [conf.port], bind: { [conf.port]: bindAddresses(conf.listen) } };
 };
+
+/** The sockets listen_addresses opens: '*' = every interface, 'localhost' = loopback. */
+export function bindAddresses(listen: string[]): string[] {
+  if (listen.some((l) => l === '*' || l === '0.0.0.0')) return ['0.0.0.0'];
+  const out = listen.map((l) => (l === 'localhost' ? '127.0.0.1' : l)).filter((l) => /^\d+\.\d+\.\d+\.\d+$/.test(l));
+  return out.length ? [...new Set(out)] : ['127.0.0.1'];
+}
 
 /** Reload: pg_hba.conf applies now; listen_addresses and port wait for a restart. */
 export function reloadCluster(state: SimState): { msg: string; prio: number }[] {
@@ -232,7 +239,7 @@ export function connect(client: SimState, req: ConnectRequest): Connected {
     target = world ? findMachine(world, req.host!) : undefined;
     clientIp = client.machine?.ip ?? client.net?.interfaces.find((i) => i.name !== 'lo')?.ip ?? '10.0.1.15';
     if (!target) return { ok: false, error: `connection to server ${at} failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?` };
-    const r = reach(world!, target, ip, port, client.machine ? client.hostname : undefined);
+    const r = reach(world!, target, ip, port, client.machine?.ip);
     if (r === 'timeout') return { ok: false, error: `connection to server ${at} failed: Connection timed out\n\tIs the server running on that host and accepting TCP/IP connections?` };
     if (r === 'refused') return { ok: false, error: `connection to server ${at} failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?` };
   }

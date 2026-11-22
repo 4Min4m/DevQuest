@@ -12,6 +12,7 @@ import { logrotate } from './cron/logrotate';
 import { apt, aptGet, setMachineShellFactory } from './machines';
 import { ssh } from './machines/ssh';
 import { netCommands } from './netsim/commands';
+import { nc } from './netsim/nc';
 import './netsim/resolve';
 import { allCommands, registerCore, registerTick } from './registry';
 import { Shell } from './shell/shell';
@@ -24,7 +25,7 @@ export { Shell } from './shell/shell';
 export * from './state';
 export type { RunResult, OutputChunk } from './shell/types';
 
-registerCore([...linuxCommands, sudo, ...userCommands, visudo, crontab, date, logrotate, nginxCommand, ...iptablesCommands, ...bindCommands, ...systemdCommands, ...netCommands, ...perfCommands, apt, aptGet, ssh]);
+registerCore([...linuxCommands, sudo, ...userCommands, visudo, crontab, date, logrotate, nginxCommand, ...iptablesCommands, ...bindCommands, ...systemdCommands, ...netCommands, nc, ...perfCommands, apt, aptGet, ssh]);
 
 /** A shell with every command that is loaded right now (the Linux core plus the loaded packs). */
 export function createShell(state: SimState = createInitialState()): Shell {

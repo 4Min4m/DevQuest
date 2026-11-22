@@ -56,7 +56,7 @@ export const PACKAGES: Record<string, PackageSpec> = {
       '/var/log/nginx/access.log': '',
     },
     binaries: { '/usr/sbin/nginx': { name: 'nginx', listen: 80, app: 'nginx', staticRoot: '/var/www/html', server: 'nginx/1.24.0 (Ubuntu)', startLog: [] } },
-    units: { 'nginx.service': unit('A high performance web server and a reverse proxy server', "/usr/sbin/nginx -g 'daemon off;'", 'Type=simple\nExecReload=/usr/sbin/nginx -s reload\n') },
+    units: { 'nginx.service': unit('A high performance web server and a reverse proxy server', "/usr/sbin/nginx -g 'daemon on; master_process on;'", "Type=forking\nPIDFile=/run/nginx.pid\nExecStartPre=/usr/sbin/nginx -t -q -g 'daemon on; master_process on;'\nExecReload=/usr/sbin/nginx -g 'daemon on; master_process on;' -s reload\n") },
     start: ['nginx.service'],
   },
   bind9: {

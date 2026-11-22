@@ -166,7 +166,8 @@ export function reach(state: SimState, m: SimState, ip: string, port: number, fr
     const r = g(state, m, port, via, from, proto);
     if (r) return r;
   }
-  return m.processes.some((p) => p.ports?.includes(port)) ? 'ok' : 'refused';
+  // A port bound to loopback (or to another address) can't be reached through this IP.
+  return m.processes.some((p) => p.ports?.includes(port) && (!p.bind?.[port] || p.bind[port].some((a) => a === '0.0.0.0' || a === ip))) ? 'ok' : 'refused';
 }
 
 // curl to a managed machine: its own services answer (nginx installed with apt or Ansible...).

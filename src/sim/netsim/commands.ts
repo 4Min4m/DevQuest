@@ -323,7 +323,7 @@ interface Listener {
 /** Everything listening on this host: processes with ports and docker-proxy for published container ports. */
 export function listeners(state: SimState): Listener[] {
   const out: Listener[] = [];
-  for (const p of state.processes) for (const port of p.ports ?? []) out.push({ proto: 'tcp', addr: '0.0.0.0', port, proc: p });
+  for (const p of state.processes) for (const port of p.ports ?? []) for (const addr of p.bind?.[port] ?? ['0.0.0.0']) out.push({ proto: 'tcp', addr, port, proc: p });
   let fakePid = 3100;
   for (const c of state.docker?.containers ?? []) {
     if (c.status !== 'running') continue;

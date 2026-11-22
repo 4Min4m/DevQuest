@@ -543,12 +543,15 @@ export class Shell {
         resolve: (p) => resolvePath(state.cwd, p),
         shell: shellApi,
       };
+      const before = state.clock;
       try {
         code = def.run(ctx);
       } catch (e) {
         write(2, `${name}: internal simulator error: ${(e as Error).message}\n`);
         code = 1;
       }
+      // `sleep 60; aws s3 ls`: background work (cron, controllers) catches up before the next command.
+      if (state.clock !== before) runTicks(state, (s) => this.spawn(s));
     }
     if (io.writeError !== null) {
       const shellBuiltin = name === 'echo' || name === 'printf';

@@ -1,6 +1,6 @@
 import { reloadHooks } from './hooks';
 import type { CommandContext, CommandDef } from '../shell/types';
-import { LoadedUnit, Systemd } from './manager';
+import { LoadedUnit, Systemd, waitsForStart } from './manager';
 import type { JournalEntry } from './types';
 import { unitName } from './unitfile';
 
@@ -81,8 +81,13 @@ function statusBlock(ctx: CommandContext, sd: Systemd, u: LoadedUnit): void {
     const status = rt.exitStatus === 203 ? '203/EXEC' : rt.exitStatus === 217 ? '217/USER' : `${rt.exitStatus ?? 1}/FAILURE`;
     ctx.out(`     Active: failed (Result: ${rt.result}) since ${stamp(rt.since)}; ${relative(now - rt.since)} ago\n`);
     if (rt.restarts) ctx.out(`   Duration: 41ms\n`);
-    ctx.out(`    Process: ${rt.mainPid} ExecStart=${u.config.execStart} (code=exited, status=${status})\n`);
-    ctx.out(`   Main PID: ${rt.mainPid} (code=exited, status=${status})\n`);
+    if (u.config.execStartPre && waitsForStart(u.config)) {
+      // The config test in ExecStartPre= failed, so the daemon itself never ran.
+      ctx.out(`    Process: ${rt.mainPid} ExecStartPre=${u.config.execStartPre.replace(/'/g, '')} (code=exited, status=${status})\n`);
+    } else {
+      ctx.out(`    Process: ${rt.mainPid} ExecStart=${u.config.execStart} (code=exited, status=${status})\n`);
+      ctx.out(`   Main PID: ${rt.mainPid} (code=exited, status=${status})\n`);
+    }
     ctx.out(`        CPU: 12ms\n`);
   } else {
     ctx.out(`     Active: inactive (dead)${rt.restarts || rt.mainPid ? ` since ${stamp(rt.since)}; ${relative(now - rt.since)} ago` : ''}\n`);
@@ -116,9 +121,12 @@ function lifecycle(ctx: CommandContext, sd: Systemd, verb: 'start' | 'stop' | 'r
       continue;
     }
     // Type=simple: systemctl returns once the process is forked, even if it dies a moment later.
-    if (verb === 'start') sd.start(name);
-    else if (verb === 'stop') sd.stop(name);
-    else sd.restart(name);
+    // Type=forking/notify/oneshot: it waits for the start job, so a failure is reported here.
+    const u = verb === 'start' ? sd.start(name) : verb === 'stop' ? sd.stop(name) : sd.restart(name);
+    if (verb !== 'stop' && u && waitsForStart(u.config) && u.runtime.active === 'failed') {
+      ctx.err(`Job for ${name} failed because the control process exited with error code.\nSee "systemctl status ${name}" and "journalctl -xeu ${name}" for details.\n`);
+      code = 1;
+    }
   }
   return code;
 }
@@ -229,7 +237,7 @@ export const systemctl: CommandDef = {
               ctx.out(`Created symlink /etc/systemd/system/${target}.wants/${name} → ${u.path}.\n`);
               u.runtime.enabled = true;
             }
-            if (now) lifecycle(ctx, sd, 'start', [name]);
+            if (now && lifecycle(ctx, sd, 'start', [name])) code = 1;
           } else {
             if (u.runtime.enabled) ctx.out(`Removed "/etc/systemd/system/${target ?? 'multi-user.target'}.wants/${name}".\n`);
             u.runtime.enabled = false;

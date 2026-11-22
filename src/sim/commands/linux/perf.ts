@@ -255,7 +255,10 @@ function lsofRows(p: Process, numericPorts: boolean): LsofRow[] {
   let fd = 3;
   for (const f of p.files ?? []) rows.push({ p, fd: `${fd++}w`, type: 'REG', size: '0', node: String(4000 + fd), name: f });
   for (const port of p.ports ?? []) {
-    rows.push({ p, port, fd: `${fd++}u`, type: 'IPv4', size: '0t0', node: 'TCP', name: `*:${numericPorts ? port : SERVICE_NAMES[port] ?? port} (LISTEN)` });
+    for (const addr of p.bind?.[port] ?? ['0.0.0.0']) {
+      const host = addr === '0.0.0.0' ? '*' : addr === '127.0.0.1' && !numericPorts ? 'localhost' : addr;
+      rows.push({ p, port, fd: `${fd++}u`, type: 'IPv4', size: '0t0', node: 'TCP', name: `${host}:${numericPorts ? port : SERVICE_NAMES[port] ?? port} (LISTEN)` });
+    }
   }
   return rows;
 }

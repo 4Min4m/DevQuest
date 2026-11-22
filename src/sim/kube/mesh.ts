@@ -82,8 +82,11 @@ export function injectionEnabled(ks: KubeState, ns: string): boolean {
 }
 
 /**
- * The sidecar injector (a mutating webhook): adds istio-proxy to pods of labelled namespaces. Pods that
- * run to completion (restartPolicy Never/OnFailure) are left alone so `kubectl run --rm` still exits.
+ * The sidecar injector (a mutating webhook): adds istio-proxy to pods of labelled namespaces, run-to-
+ * completion pods included. As with real (non-native) sidecars, such a pod never completes: the main
+ * container exits, istio-proxy keeps running, and the pod stays NotReady (a Job never finishes) unless
+ * it opts out with `sidecar.istio.io/inject: "false"`. `kubectl run -i --rm` still returns, because it
+ * follows the main container.
  */
 export function injectSidecar(ks: KubeState, pod: KObj): void {
   if (!istioInstalled(ks) || hasSidecar(pod)) return;
@@ -91,7 +94,6 @@ export function injectSidecar(ks: KubeState, pod: KObj): void {
   if (ns === 'istio-system' || !injectionEnabled(ks, ns)) return;
   const optOut = pod.metadata.labels?.['sidecar.istio.io/inject'] ?? pod.metadata.annotations?.['sidecar.istio.io/inject'];
   if (optOut === 'false') return;
-  if ((pod.spec.restartPolicy ?? 'Always') !== 'Always') return;
   const first = pod.spec.containers[0]?.name;
   pod.spec.containers.push({
     name: 'istio-proxy',

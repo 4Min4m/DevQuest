@@ -74,6 +74,17 @@ describe('sidecar injection', () => {
     t.setup('kubectl create namespace legacy', 'kubectl run curl -n legacy --image=curlimages/curl --command -- sleep infinity', 'sleep 5');
     expect(t.run('kubectl get pod curl -n legacy').out).toMatch(/1\/1 {5}Running/);
   });
+
+  it('injects run-to-completion pods too: they never complete unless they opt out', () => {
+    const t = mesh();
+    // kubectl run -i follows the main container, so it still prints the output and returns.
+    expect(t.run('kubectl run once -i --restart=Never --image=busybox -- echo hi')).toMatchObject({ code: 0, out: 'hi\n' });
+    t.setup('sleep 5');
+    expect(t.run('kubectl get pod once -o jsonpath={.spec.containers[*].name}').out).toBe('once istio-proxy');
+    expect(t.run('kubectl get pod once').out).toMatch(/once +1\/2 +NotReady/);
+    t.setup('kubectl delete pod once --now', 'kubectl run once --restart=Never --image=busybox --labels=sidecar.istio.io/inject=false -- echo hi', 'sleep 5');
+    expect(t.run('kubectl get pod once').out).toMatch(/once +0\/1 +Completed/);
+  });
 });
 
 describe('traffic management', () => {

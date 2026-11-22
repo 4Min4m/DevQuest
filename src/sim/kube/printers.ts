@@ -40,7 +40,8 @@ export function podStatusText(p: KObj): string {
     else if (c.state?.terminated) reason = c.state.terminated.signal ? `Signal:${c.state.terminated.signal}` : `ExitCode:${c.state.terminated.exitCode}`;
     else if (c.ready && c.state?.running) hasRunning = true;
   }
-  if (reason === 'Completed' && hasRunning) reason = 'Running';
+  // A container finished while another still runs (a sidecar): Running if the pod is Ready, else NotReady.
+  if (reason === 'Completed' && hasRunning) reason = (p.status?.conditions ?? []).some((c: J) => c.type === 'Ready' && c.status === 'True') ? 'Running' : 'NotReady';
   if (!statuses.length && p.spec.nodeName && reason === 'Pending') reason = 'ContainerCreating';
   if (!p.spec.nodeName && reason === 'Pending') reason = 'Pending';
   if (isTerminating(p)) reason = 'Terminating';

@@ -111,6 +111,25 @@ describe('remote access', () => {
     expect(t.run(remote).err).toContain('Connection refused');
   });
 
+  it('listen_addresses decides which sockets exist: ss, nc and pg_isready agree', () => {
+    const t = world();
+    t.setup('ssh ubuntu@app1 true 2>/dev/null; true');
+    expect(t.run('ssh ubuntu@db1 ss -tln').out).toMatch(/127\.0\.0\.1:5432/);
+    expect(t.run('ssh ubuntu@db1 pg_isready')).toMatchObject({ code: 0, out: '/var/run/postgresql:5432 - accepting connections\n' });
+    expect(t.run('ssh ubuntu@db1 pg_isready -h localhost').out).toBe('localhost:5432 - accepting connections\n');
+    expect(t.run('ssh ubuntu@db1 nc -zv localhost 5432').err).toBe('Connection to localhost (127.0.0.1) 5432 port [tcp/postgresql] succeeded!\n');
+    // From the other machines, nothing listens on 10.0.2.21:5432 yet.
+    expect(t.run('pg_isready -h db1')).toMatchObject({ code: 2, out: 'db1:5432 - no response\n' });
+    expect(t.run('ssh ubuntu@app1 nc -zv db1 5432')).toMatchObject({ code: 1, err: 'nc: connect to db1 (10.0.2.21) port 5432 (tcp) failed: Connection refused\n' });
+    t.setup(`ssh ubuntu@db1 "sudo sed -i \\"s/^#listen_addresses = 'localhost'/listen_addresses = '*'/\\" /etc/postgresql/16/main/postgresql.conf"`, 'ssh ubuntu@db1 sudo systemctl restart postgresql');
+    expect(t.run('ssh ubuntu@db1 ss -tln').out).toMatch(/ 0\.0\.0\.0:5432 /);
+    expect(t.run('ssh ubuntu@app1 nc -zv db1 5432')).toMatchObject({ code: 0, err: 'Connection to db1 (10.0.2.21) 5432 port [tcp/postgresql] succeeded!\n' });
+    // Accepting connections even though pg_hba.conf would refuse this client.
+    expect(t.run('pg_isready -h db1')).toMatchObject({ code: 0, out: 'db1:5432 - accepting connections\n' });
+    expect(t.run('pg_isready -h nope')).toMatchObject({ code: 3, out: 'nope:5432 - no attempt\n' });
+    expect(t.run('pg_isready -q -h db1')).toMatchObject({ code: 0, out: '' });
+  });
+
   it('reads ~/.pgpass only when it is private, and URIs', () => {
     const t = world();
     t.setup(`ssh ubuntu@db1 "sudo -u postgres psql -c \\"ALTER ROLE shop PASSWORD 'p'\\""`, "ssh ubuntu@db1 \"echo 'localhost:5432:shop:shop:p' > ~/.pgpass\"");

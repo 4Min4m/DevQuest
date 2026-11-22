@@ -139,6 +139,8 @@ export interface Process {
   ignoresTerm?: boolean;
   /** TCP ports this process listens on (for ss/netstat/lsof/curl). */
   ports?: number[];
+  /** Addresses a port is bound to (default 0.0.0.0, every interface), e.g. { 5432: ['127.0.0.1'] }. */
+  bind?: Record<number, string[]>;
   /** Extra open files shown by lsof -p. */
   files?: string[];
   /** systemd unit that started it. */

@@ -173,4 +173,6 @@ export interface KubeState {
   meshSeq?: number;
   /** Argo CD's controller cache per Application ("ns/name"). */
   argo?: Record<string, J>;
+  /** Crossplane providers' last successful sync per managed resource uid: when, and the spec it saw. */
+  xpSync?: Record<string, { at: number; spec: string }>;
 }
