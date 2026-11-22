@@ -133,7 +133,7 @@ Interview Mode; practice exams (LFCS, CKA, Terraform, AWS style).
 
 ## Current content
 53 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 160 guided/free missions, 47 boss fights, 63 knowledge checks, built
-from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–53 have placeholder theory; 1 capstone project; 4 practice exams.
+from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–53 have placeholder theory; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 4 practice exams.
 Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
 
 ## Working rules (the owner's)

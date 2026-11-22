@@ -178,7 +178,10 @@ export const CATALOG: CatalogImage[] = [
   {
     repository: 'busybox',
     lacks: ['curl'],
-    tags: [{ name: 'latest', size: 4_269_183, ageDays: 60, alpine: true }],
+    tags: [
+      { name: 'latest', size: 4_269_183, ageDays: 60, alpine: true },
+      { name: '1.37', size: 4_269_183, ageDays: 60, alpine: true },
+    ],
     config: { entrypoint: [], cmd: ['sh'], env: [PATH], workdir: '/', exposedPorts: [] },
     os: 'BusyBox',
     files: {},

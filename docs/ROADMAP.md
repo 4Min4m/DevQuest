@@ -15,7 +15,7 @@ and no runtime API cost. It is static hosting on GitHub Pages and works offline 
   checks. Lessons 50–53 have placeholder theory.
 - **ML Engineer roadmap (sample):** 4 lessons (Python notebooks, MLflow, DVC, model monitoring),
   placeholders until your notes arrive.
-- **Extras:** 1 capstone project (one machine, many stages, saved in IndexedDB), 4 practice exams (LFCS,
+- **Extras:** 3 capstone projects (one machine, many stages, saved in IndexedDB), 4 practice exams (LFCS,
   CKA, Terraform, AWS style), Interview Mode, a daily mission, spaced-repetition recall challenges, and
   recommendations from your weak areas.
 
@@ -57,8 +57,8 @@ verifies them.
 4. ~~**Shell gaps**~~ — done in step 18: arrays (indexed and associative, `mapfile`, `read -a`),
    background jobs (`&`, `wait`, `jobs`, `fg`), `getopts`, process substitution `<(...)`. Still open:
    `select`, `>(...)`; `read` can't prompt interactively.
-5. **More capstones.** There is only one. Capstones are the closest thing to real work; aim for one
-   per track (Linux server build-out, Kubernetes platform, cloud landing zone, incident week).
+5. **More capstones.** Three now (step 19: *Stand up a server*, step 20: *Run a Kubernetes platform*,
+   plus *Ship the shop*). Still to do: a cloud landing zone and an incident week.
 6. ~~**A backup reminder.**~~ — done in step 18: an "export your progress" banner every 10 missions,
    an import offer on a fresh browser, and a warning when the browser can't keep data.
 

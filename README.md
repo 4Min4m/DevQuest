@@ -8,7 +8,7 @@ observability, security and incident response. No backend, no runtime network ca
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
 **Content:** 53 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 160
-hands-on missions, 47 boss fights and 63 knowledge checks, plus a capstone project and four practice
+hands-on missions, 47 boss fights and 63 knowledge checks, plus three capstone projects and four practice
 exams — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
 
 **Continuing the project?** [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
@@ -369,6 +369,15 @@ new working session.
   backup script run nightly by root's cron; and a 2 AM incident where a key rotation broke nginx
   (`Job for nginx.service failed`, `nginx -t` says `key values mismatch`). Fix: HTTPS to a managed
   server is verified against the client's trust store, not the server's.
+
+- **Capstone: Run a Kubernetes platform (second roadmap, step 20):** a third project, for the
+  Kubernetes track, on one cluster: a `payments` namespace with the built-in `edit` role bound for one
+  developer; the team's Deployment made production-ready (readiness probe, requests and limits); an
+  Ingress plus a default-deny NetworkPolicy that only lets ingress-nginx in; an HPA (3–10) and a
+  PodDisruptionBudget under launch load; a StatefulSet whose `volumeClaimTemplates` keep the ledger's
+  data across a deleted pod; and a stuck 1.5 release (readiness failing on a pending migration) rolled
+  back with `kubectl rollout undo` while customers keep being served. The offline catalog gained
+  `busybox:1.37`.
 
 ### Roadmap (from the knowledge vault)
 
