@@ -68,11 +68,10 @@ verifies them.
   networking. Add exam history and trend charts.
 - **Azure and GCP** next to AWS (reuse the mock-cloud pattern: one API module used by the CLI and by
   Terraform providers), and **Pulumi**.
-- ~~**cert-manager + ACME** for Kubernetes Ingress~~ — done in step 21 (ingress TLS, cert-manager, simulated
-  Let's Encrypt, `kubectl wait`, `cmctl`). Still open: certbot/ACME for nginx on servers, DNS-01. The rest:
-  (Let's Encrypt-style automated certificates) for both nginx and Kubernetes
-  Ingress, building on the TLS work just done. **Kubernetes Gateway API.**
-- **More Kubernetes:** ResourceQuota/LimitRange, VPA, Kustomize, `kubectl debug`, `kubectl wait`,
+- ~~**cert-manager + ACME** for Kubernetes Ingress~~ — done in step 21 (ingress TLS, cert-manager, a
+  simulated Let's Encrypt, `kubectl wait`, `cmctl`). Still open: certbot/ACME for nginx on servers, and
+  DNS-01. Next: the **Kubernetes Gateway API**.
+- **More Kubernetes:** ResourceQuota/LimitRange, VPA, Kustomize, `kubectl debug`,
   CRD authoring, operators.
 - **Observability depth:** Grafana-style dashboards built from your PromQL, OpenTelemetry traces
   (Tempo/Jaeger-style), SLO burn-rate alerting labs.
