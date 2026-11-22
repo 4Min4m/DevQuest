@@ -24,6 +24,18 @@ function unpack(state: SimState, name: string, log: string[]): void {
   const vfs = new Vfs(state.fs, ROOT, () => state.clock);
   const write = (path: string, content: string, mode?: number) => {
     vfs.mkdir(dirname(path), { parents: true });
+    // `@link:TARGET` ships a symbolic link (like sites-enabled/default → sites-available/default).
+    if (content.startsWith('@link:')) {
+      let present = false;
+      try {
+        vfs.lstat(path);
+        present = true;
+      } catch {
+        /* free */
+      }
+      if (!present) vfs.symlink(content.slice(6), path);
+      return;
+    }
     if (!vfs.exists(path)) vfs.writeFile(path, content);
     if (mode !== undefined) vfs.chmod(path, mode);
   };

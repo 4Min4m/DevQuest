@@ -1,5 +1,5 @@
-import { basename, dirname, joinPath, splitPath } from './path';
-import { DirNode, FileNode, FsNode, VfsError } from './types';
+import { basename, dirname, joinPath, normalize, splitPath } from './path';
+import { DirNode, FileNode, FsNode, LinkNode, VfsError } from './types';
 
 export interface Identity {
   name: string;
@@ -30,6 +30,7 @@ export function makeFile(
 
 export function nodeSize(node: FsNode): number {
   if (node.type === 'dir') return DIR_SIZE;
+  if (node.type === 'link') return new TextEncoder().encode(node.target).length;
   return node.size ?? new TextEncoder().encode(node.content).length;
 }
 
@@ -81,17 +82,80 @@ export class Vfs {
 
   // ---------- lookup ----------
 
-  /** Return the node at `path`, enforcing search (x) permission on every ancestor. */
-  lookup(path: string): FsNode {
+  /**
+   * Return the node at `path`, enforcing search (x) permission on every ancestor. Symbolic links are
+   * followed on the way, and at the end unless `follow` is false (lstat).
+   */
+  lookup(path: string, follow = true): FsNode {
+    return this.resolve(path, follow, 0).node;
+  }
+
+  /** The node at `path` without following a final symlink. */
+  lstat(path: string): FsNode {
+    return this.lookup(path, false);
+  }
+
+  /** The canonical path (every symlink resolved), like `realpath`. */
+  realpath(path: string): string {
+    return this.resolve(path, true, 0).path;
+  }
+
+  private resolve(path: string, follow: boolean, depth: number): { node: FsNode; path: string } {
+    if (depth > 40) throw new VfsError('ELOOP', path);
     let node: FsNode = this.root;
-    for (const seg of splitPath(path)) {
+    let cur = '/';
+    const segs = splitPath(path);
+    for (const [i, seg] of segs.entries()) {
       if (node.type !== 'dir') throw new VfsError('ENOTDIR', path);
       if (!this.can(node, X)) throw new VfsError('EACCES', path);
       const next: FsNode | undefined = node.children[seg];
       if (!next) throw new VfsError('ENOENT', path);
+      const here = joinPath(cur, seg);
+      if (next.type === 'link' && (i < segs.length - 1 || follow)) {
+        const base = next.target.startsWith('/') ? next.target : joinPath(cur, next.target);
+        const rest = segs.slice(i + 1).join('/');
+        try {
+          return this.resolve(normalize(rest ? `${base}/${rest}` : base), follow, depth + 1);
+        } catch (e) {
+          // Errors name the path the user asked for.
+          if (e instanceof VfsError && e.code !== 'ELOOP') throw new VfsError(e.code, path);
+          throw e;
+        }
+      }
       node = next;
+      cur = here;
     }
-    return node;
+    return { node, path: cur };
+  }
+
+  /** Where a symlink at `path` points, as an absolute path (null when `path` is not a link). */
+  private linkTargetPath(path: string): string | null {
+    let node: FsNode;
+    try {
+      node = this.lstat(path);
+    } catch {
+      return null;
+    }
+    if (node.type !== 'link') return null;
+    return normalize(node.target.startsWith('/') ? node.target : joinPath(dirname(path), node.target));
+  }
+
+  /** `ln -s target path` */
+  symlink(target: string, path: string): void {
+    const parent = this.parentDir(path);
+    const name = basename(path);
+    if (parent.children[name]) throw new VfsError('EEXIST', path);
+    this.requireWritableDir(parent, path);
+    this.reserve(path, 1, 0);
+    const link: LinkNode = { type: 'link', target, mode: 0o777, owner: this.user.name, group: this.user.groups[0], mtime: this.now() };
+    parent.children[name] = link;
+    parent.mtime = this.now();
+  }
+
+  readlink(path: string): string {
+    const node = this.lstat(path);
+    if (node.type !== 'link') throw new VfsError('EINVAL', path);
+    return node.target;
   }
 
   exists(path: string): boolean {
@@ -131,16 +195,24 @@ export class Vfs {
   readFile(path: string): string {
     const node = this.lookup(path);
     if (node.type === 'dir') throw new VfsError('EISDIR', path);
+    if (node.type === 'link') throw new VfsError('ELOOP', path);
     if (!this.can(node, R)) throw new VfsError('EACCES', path);
     return node.content;
   }
 
-  writeFile(path: string, content: string, opts: { append?: boolean } = {}): void {
+  writeFile(path: string, content: string, opts: { append?: boolean } = {}, depth = 0): void {
+    // Writing through a symlink writes its target (creating it if the link dangles).
+    const target = this.linkTargetPath(path);
+    if (target !== null) {
+      if (depth > 40) throw new VfsError('ELOOP', path);
+      return this.writeFile(target, content, opts, depth + 1);
+    }
     const parent = this.parentDir(path);
     const name = basename(path);
     const existing = parent.children[name];
     if (existing) {
       if (existing.type === 'dir') throw new VfsError('EISDIR', path);
+      if (existing.type === 'link') throw new VfsError('ELOOP', path);
       if (!this.can(existing, W)) throw new VfsError('EACCES', path);
       const added = new TextEncoder().encode(content).length;
       const growth = opts.append ? added : added - nodeSize(existing);
@@ -169,6 +241,8 @@ export class Vfs {
 
   /** `touch`: create an empty file, or bump mtime of an existing node. */
   touch(path: string): void {
+    const target = this.linkTargetPath(path);
+    if (target !== null && target !== path) return this.touch(target);
     const parent = this.parentDir(path);
     const existing = parent.children[basename(path)];
     if (existing) {
@@ -294,12 +368,12 @@ export class Vfs {
   }
 
   /** Visit every node below (and including) `path`, depth-first, sorted. */
-  walk(path: string, visit: (path: string, node: FsNode, depth: number) => void, depth = 0): void {
-    const node = this.lookup(path);
+  walk(path: string, visit: (path: string, node: FsNode, depth: number) => void, depth = 0, node: FsNode = this.lookup(path)): void {
     visit(path, node, depth);
+    // Symlinks below the starting point are reported, not followed (like find's default -P).
     if (node.type === 'dir' && this.can(node, R) && this.can(node, X)) {
       for (const name of Object.keys(node.children).sort()) {
-        this.walk(joinPath(path, name), visit, depth + 1);
+        this.walk(joinPath(path, name), visit, depth + 1, node.children[name]);
       }
     }
   }

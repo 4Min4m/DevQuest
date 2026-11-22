@@ -71,11 +71,11 @@ function parseExpr(ctx: CommandContext, args: string[]): FindPlan | number {
       case '-type': {
         const v = need();
         if (v === undefined) return 1;
-        if (v !== 'f' && v !== 'd') {
+        if (v !== 'f' && v !== 'd' && v !== 'l') {
           ctx.err(`find: Unknown argument to -type: ${v}\n`);
           return 1;
         }
-        test = (_p, node) => (v === 'd' ? node.type === 'dir' : node.type === 'file');
+        test = (_p, node) => node.type === ({ d: 'dir', f: 'file', l: 'link' } as const)[v];
         break;
       }
       case '-size': {
@@ -100,7 +100,7 @@ function parseExpr(ctx: CommandContext, args: string[]): FindPlan | number {
         break;
       }
       case '-empty':
-        test = (_p, node) => (node.type === 'dir' ? Object.keys(node.children).length === 0 : node.content.length === 0);
+        test = (_p, node) => (node.type === 'dir' ? Object.keys(node.children).length === 0 : node.type === 'file' && node.content.length === 0);
         break;
       case '-maxdepth':
       case '-mindepth': {

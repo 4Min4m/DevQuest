@@ -78,8 +78,8 @@ type Sink =
 
 /** Real commands we deliberately don't simulate (yet): say so instead of "not found". */
 const NOT_SIMULATED = new Set([
-  'less', 'more', 'yum', 'scp', 'wget', 'tar', 'gzip',
-  'ln', 'stat', 'file', 'htop', 'diff', 'man',
+  'less', 'more', 'yum', 'scp', 'wget',
+  'htop', 'man',
   'python', 'python3', 'make', 'docker-compose', 'minikube', 'kind', 'k9s',
   'tcpdump', 'strace', 'iostat', 'iotop', 'mpstat', 'pidstat', 'perf', 'iftop', 'nethogs', 'mtr',
   'nft', 'lsblk', 'mount', 'ncdu', 'watch', 'telnet', 'dmesg',

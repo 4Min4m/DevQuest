@@ -31,6 +31,7 @@ function linkCount(node: FsNode): number {
 }
 
 function blocks(node: FsNode): number {
+  if (node.type === 'link') return 0;
   return Math.ceil(nodeSize(node) / 4096) * 4;
 }
 
@@ -83,7 +84,7 @@ function render(ctx: CommandContext, entries: Entry[], o: Opts, withTotal: boole
       e.node.group,
       o.human ? humanSize(nodeSize(e.node)) : String(nodeSize(e.node)),
       formatLsDate(e.node.mtime, now),
-      e.name,
+      e.node.type === 'link' ? `${e.name} -> ${e.node.target}` : e.name,
     ]);
     let out = '';
     if (withTotal) {
@@ -161,6 +162,12 @@ export const ls: CommandDef = {
     for (const op of operands) {
       const abs = ctx.resolve(op);
       try {
+        // A symlink operand is listed itself with -l or -d (and when it dangles); otherwise followed.
+        const own = ctx.vfs.lstat(abs);
+        if (own.type === 'link' && (o.long || o.dirSelf || !ctx.vfs.exists(abs))) {
+          files.push({ name: op, node: own });
+          continue;
+        }
         const node = ctx.vfs.lookup(abs);
         if (node.type === 'dir' && !o.dirSelf) dirs.push({ path: abs, display: op });
         else files.push({ name: op, node });

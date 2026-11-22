@@ -1,3 +1,6 @@
+import { ln, readlink, realpath, stat } from './links';
+import { diff } from './diff';
+import { file, gunzip, gzip, tar, zcat } from './archive';
 import { base64 } from './base64';
 import type { CommandDef } from '../../shell/types';
 import { awk } from './awk';
@@ -37,4 +40,5 @@ export const linuxCommands: CommandDef[] = [
   sed, tee, chmod, chown, ps, kill, whoami, id, env, printenv, exportCmd, unset, df, du, curl,
   help, history, clear, trueCmd, falseCmd, sleep, exit, nano, vi, vim, testCmd, bracket,
   cut, tr, awk, xargs, seq, basename, dirname, base64,
+  ln, readlink, realpath, stat, diff, tar, gzip, gunzip, zcat, file,
 ];

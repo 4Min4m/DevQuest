@@ -27,7 +27,8 @@ theory: |
   ```
 
   - On Ubuntu a site lives in `/etc/nginx/sites-available/` and is enabled with a symlink in
-    `sites-enabled/` (here, write it into `sites-enabled/` directly). The packaged `default` site is
+    `sites-enabled/` (`sudo ln -s /etc/nginx/sites-available/shop /etc/nginx/sites-enabled/`); writing
+    the file into `sites-enabled/` directly works too. The packaged `default` site is
     also a `default_server` on port 80: remove it, or nginx refuses to start with *duplicate default
     server*.
   - **Always** `sudo nginx -t` before `sudo systemctl reload nginx`. A reload with a broken file is

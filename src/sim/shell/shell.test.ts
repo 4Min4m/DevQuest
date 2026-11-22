@@ -15,9 +15,9 @@ describe('shell execution', () => {
 
   it('explains real-but-unsimulated commands', () => {
     const t = makeShell();
-    const r = t.run('tar czf notes.tgz notes.txt');
+    const r = t.run('htop');
     expect(r.code).toBe(127);
-    expect(r.err).toMatch(/'tar' is a real command, but it is not available in this simulator/);
+    expect(r.err).toMatch(/'htop' is a real command, but it is not available in this simulator/);
   });
 
   it('handles paths as commands', () => {

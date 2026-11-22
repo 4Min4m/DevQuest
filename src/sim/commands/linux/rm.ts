@@ -36,7 +36,7 @@ export const rm: CommandDef = {
       }
       let node;
       try {
-        node = ctx.vfs.lookup(abs);
+        node = ctx.vfs.lstat(abs);
       } catch (e) {
         if (force && errText(e) === 'No such file or directory') continue;
         ctx.err(`rm: cannot remove '${op}': ${errText(e)}\n`);

@@ -32,7 +32,7 @@ export function formatMode(node: FsNode): string {
     return r + w + x;
   };
   return (
-    (node.type === 'dir' ? 'd' : '-') +
+    (node.type === 'dir' ? 'd' : node.type === 'link' ? 'l' : '-') +
     triplet((m >> 6) & 7, (m & 0o4000) !== 0, 's') +
     triplet((m >> 3) & 7, (m & 0o2000) !== 0, 's') +
     triplet(m & 7, (m & 0o1000) !== 0, 't')

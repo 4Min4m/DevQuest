@@ -35,7 +35,7 @@ export function diskUsage(state: SimState, disk: Disk): DiskUsage {
     if (path !== disk.mount && otherMounts.includes(path)) return;
     nodes++;
     if (node.type === 'file') bytes += Math.ceil(nodeSize(node) / 4096) * 4096;
-    else for (const [name, child] of Object.entries(node.children)) walk(joinPath(path, name), child);
+    else if (node.type === 'dir') for (const [name, child] of Object.entries(node.children)) walk(joinPath(path, name), child);
   };
   const root = nodeAt(state, disk.mount);
   if (root) walk(disk.mount, root);

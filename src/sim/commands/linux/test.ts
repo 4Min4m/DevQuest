@@ -5,6 +5,13 @@ function evaluate(ctx: CommandContext, args: string[]): boolean | string {
   let i = 0;
   const fileTest = (op: string, path: string): boolean => {
     const abs = ctx.resolve(path);
+    if (op === '-L' || op === '-h') {
+      try {
+        return ctx.vfs.lstat(abs).type === 'link';
+      } catch {
+        return false;
+      }
+    }
     if (!ctx.vfs.exists(abs)) return false;
     const node = ctx.vfs.stat(abs);
     switch (op) {
@@ -39,7 +46,7 @@ function evaluate(ctx: CommandContext, args: string[]): boolean | string {
       i++;
       return v;
     }
-    if (/^-[efdsrwx]$/.test(a) && i + 1 < args.length) {
+    if (/^-[efdsrwxLh]$/.test(a) && i + 1 < args.length) {
       i += 2;
       return fileTest(a, args[i - 1]);
     }
