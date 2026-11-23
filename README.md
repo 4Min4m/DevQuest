@@ -7,8 +7,8 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** 59 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 185
-hands-on missions, 53 boss fights and 69 knowledge checks, plus three capstone projects, six practice
+**Content:** 60 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 190
+hands-on missions, 54 boss fights and 70 knowledge checks, plus three capstone projects, six practice
 exams and three exam simulators (CKA, CKAD, CKS) — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
 
 **Continuing the project?** [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
@@ -474,6 +474,16 @@ new working session.
   across the build. A new lesson *Kustomize* (after RBAC & Helm): a base, a production overlay, a config
   change that rolls out, a patch for one environment, a knowledge check, and the boss "two environments,
   one base".
+
+- **Disks, LVM & swap (second roadmap, step 30):** a new `storage` pack with disks, GPT/MBR partition
+  tables, filesystems that keep their own files (mounting swaps them into the tree, `umount` brings the
+  old directory back), LVM with 4 MiB extents and swap. `parted`, `fdisk -l` and `fdisk` with answers on
+  stdin, `wipefs`, `mkfs.ext4/xfs`, `blkid`, `mount`/`umount`/`findmnt` with `/etc/fstab`, `mount -a` and
+  `findmnt --verify`, `pvcreate`/`vgcreate`/`vgextend`/`lvcreate`/`lvextend -r` and the reports,
+  `resize2fs`, `e2fsck`, `xfs_growfs`, `mkswap`/`swapon`, `fallocate`; `lsblk`, `df` and `free` follow
+  along. A new lesson *Disks, LVM & Swap* (after Performance & Disks): a new disk, surviving the reboot,
+  a volume group over two disks, growing a full volume, a swap file, a knowledge check, and the boss "the
+  server that would not boot".
 
 ### Roadmap (from the knowledge vault)
 

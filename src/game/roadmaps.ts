@@ -57,6 +57,7 @@ const DEVOPS: Roadmap = {
     { id: 'network-tools', title: 'Network Troubleshooting', icon: '📡', track: 'linux' },
     { id: 'linux-networking', title: 'Addresses, Routes & Forwarding', icon: '🛣️', track: 'linux' },
     { id: 'performance', title: 'Performance & Disks', icon: '💾', track: 'linux' },
+    { id: 'storage-lvm', title: 'Disks, LVM & Swap', icon: '🗄️', track: 'linux' },
     { id: 'bash-scripting', title: 'Bash Scripting', icon: '📝', track: 'linux' },
     { id: 'users-sudo', title: 'Users & sudo', icon: '👥', track: 'linux' },
     { id: 'cron-logs', title: 'Cron & Log Rotation', icon: '⏰', track: 'linux' },

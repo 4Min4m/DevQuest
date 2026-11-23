@@ -67,13 +67,17 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
    - `kafka/` Kafka: `cluster.ts` (cluster on the workstation state, brokers on machines, ISR/leaders from
      running services, murmur2, retention, `bootstrap`), `cli.ts` (the five tools), `install.ts` (brokers,
      KRaft config, node.id check at start).
+   - `storage/` (the `storage` pack) block storage on `state.storage`: `model.ts` (devices, UUID=/LABEL= resolution,
+     LVM allocation, `attach`/`detach` = a filesystem's files replace the mount point's, /dev nodes, fstab), `partition.ts`
+     (parted, fdisk), `fs.ts` (mkfs, swap, blkid, resize2fs, xfs_growfs), `lvm.ts`, `mount.ts` (mount -a, findmnt --verify,
+     `bootReport` = what the next boot would mount), `lsblk.ts`. The core `lsblk`/`mount`/`free` hand over via `storagehook.ts`.
    - `vault/` HashiCorp Vault: `api.ts` is the one HTTP API (KV, policies, tokens, AppRole, userpass,
      seal/unseal) used by the CLI (`cli.ts`, `client.ts`) and curl (`http.ts`); `policy.ts` = ACL engine.
    - **Views:** `views.ts` (registry + plain view models); each simulator has a `view.ts` builder
      (docker, kube, aws topologies; obs PromQL chart) registered by its pack; `src/ui/views/` only draws.
    - **Packs:** `src/sim/core.ts` is the always-loaded core (`createShell`); `registry.ts` lists the packs
      (`git`, `docker`, `kube` = kubectl/istioctl/Helm/Argo CD/CI, `cloud` = AWS/Terraform/Ansible/Packer, `ops` =
-     observability/security/Crossplane, `ml` = python3 training/MLflow/DVC, `platform` = Vault, PostgreSQL, Kafka and later platform tools), what they require and their command names; `packs/*.ts` register them.
+     observability/security/Crossplane, `ml` = python3 training/MLflow/DVC, `platform` = Vault, PostgreSQL, Kafka and later platform tools, `storage` = partitions, filesystems, LVM, swap), what they require and their command names; `packs/*.ts` register them.
      `src/sim/index.ts` = core + every pack (tests and tools). App code imports `core`, never `index`.
 2. `src/game/` — mission engine: `packs.ts` (loads packs on demand; `packsForMission` derives them from
    checks, `initialState` fields and commands), `packs/*.ts` (each pack's checks and starting-state seeders),
@@ -145,8 +149,8 @@ checks and broken guards cost one); badges; daily mission; spaced-review recall 
 Interview Mode; practice exams (LFCS, CKA, CKAD, CKS, Terraform, AWS style) with score history; exam simulators (CKA, CKAD, CKS).
 
 ## Current content
-59 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 185 guided/free missions, 53 boss fights, 69 knowledge checks, built
-from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; lessons 56–59 (workload security, cluster maintenance, Linux networking, Kustomize) are written for DevOps Quest; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 3 exam simulators (CKA 18 tasks, CKAD 17, CKS 14).
+60 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 190 guided/free missions, 54 boss fights, 70 knowledge checks, built
+from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; lessons 56–60 (workload security, cluster maintenance, Linux networking, Kustomize, disks/LVM) are written for DevOps Quest; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 3 exam simulators (CKA 18 tasks, CKAD 17, CKS 14).
 Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
 
 ## Working rules (the owner's)

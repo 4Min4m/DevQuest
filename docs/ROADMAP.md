@@ -129,8 +129,9 @@ simulators are shared)
    17 weighted tasks), ~~CKAD and CKS simulators, kubeadm upgrade~~ (step 26: init containers, Pod
    Security Admission, audit logs, encryption at rest, AppArmor). Still open for CKS: Falco, RuntimeClass
    (gVisor), ImagePolicyWebhook/OPA, SBOMs and signing. ~~Lessons on workload security and cluster
-   maintenance~~ (step 27). ~~Linux networking~~ (step 28: routed networks, ip/sysctl/netplan). ~~Kustomize~~ (step 29). Next: more
-   lessons (e.g. storage/LVM, observability depth).
+   maintenance~~ (step 27). ~~Linux networking~~ (step 28: routed networks, ip/sysctl/netplan). ~~Kustomize~~ (step 29). ~~Disks, LVM
+   & swap~~ (step 30: the storage pack). Next: more lessons (e.g. observability depth); storage gaps:
+   RAID (mdadm), LUKS, NFS, quotas, snapshots, shrinking.
 7. Then the next roadmap (SRE reuses the most).
 
 ## 6. Risks and constraints to keep in mind
