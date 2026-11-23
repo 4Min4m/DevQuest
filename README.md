@@ -449,6 +449,15 @@ new working session.
   `trivy` remote scans, Dockerfile hardening, CIS fixes on the kubelet and API server, and audit-log
   forensics with `jq`.
 
+- **Two Kubernetes lessons (second roadmap, step 27):** *Workload security* (branch `k8s-security`, after
+  RBAC & Helm): Pod Security levels, a Deployment the restricted level accepts, runAsNonRoot, an AppArmor
+  profile on a node, Secrets encrypted at rest, a knowledge check and a boss (a security review: audit
+  logs, a restricted namespace, a key moved into a Secret). *Cluster maintenance* (branch
+  `cluster-maintenance`, after troubleshooting) on a kubeadm cluster whose nodes you ssh to: drain a
+  node, a NotReady node, a static pod, etcd backup, etcd restore, a control-plane upgrade, a knowledge
+  check and a boss (a broken scheduler and kubelet, then a backup). Their theory is written for DevOps
+  Quest, not taken from the vault notes.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

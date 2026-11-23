@@ -13,7 +13,7 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
 ## Stack
 - Vite + React + TypeScript (strict), xterm.js terminal, Zustand store persisted to localStorage
   (export/import progress as JSON), `yaml` for content and manifests.
-- Vitest: ~1500 tests. The simulators **and every lesson's reference solution** are tested.
+- Vitest: ~1530 tests. The simulators **and every lesson's reference solution** are tested.
 - Static hosting: `.github/workflows/deploy.yml` publishes `main` to GitHub Pages; `ci.yml` runs tests.
 - Scripts: `npm run dev | test | typecheck | build | preview | check:bundle` (first-load budget, also in CI), `npm run sim -- 'cmd' 'cmd'` (drive the
   simulator from a real terminal), `npm run draft:lesson -- note.md --branch x --id y` (authoring-time
@@ -144,8 +144,8 @@ checks and broken guards cost one); badges; daily mission; spaced-review recall 
 Interview Mode; practice exams (LFCS, CKA, CKAD, CKS, Terraform, AWS style) with score history; exam simulators (CKA, CKAD, CKS).
 
 ## Current content
-55 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 166 guided/free missions, 49 boss fights, 65 knowledge checks, built
-from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 3 exam simulators (CKA 18 tasks, CKAD 17, CKS 14).
+57 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 177 guided/free missions, 51 boss fights, 67 knowledge checks, built
+from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; lessons 56–57 (workload security, cluster maintenance) are written for DevOps Quest; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 3 exam simulators (CKA 18 tasks, CKAD 17, CKS 14).
 Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
 
 ## Working rules (the owner's)

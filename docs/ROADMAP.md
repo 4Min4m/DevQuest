@@ -127,7 +127,8 @@ simulators are shared)
 6. ~~A CKA exam simulator~~ (step 25: three clusters, ssh-able nodes, kubelet/static pods/etcd,
    17 weighted tasks), ~~CKAD and CKS simulators, kubeadm upgrade~~ (step 26: init containers, Pod
    Security Admission, audit logs, encryption at rest, AppArmor). Still open for CKS: Falco, RuntimeClass
-   (gVisor), ImagePolicyWebhook/OPA, SBOMs and signing. Next: more lessons.
+   (gVisor), ImagePolicyWebhook/OPA, SBOMs and signing. ~~Lessons on workload security and cluster
+   maintenance~~ (step 27). Next: more lessons (e.g. Linux networking, Kustomize, observability depth).
 7. Then the next roadmap (SRE reuses the most).
 
 ## 6. Risks and constraints to keep in mind

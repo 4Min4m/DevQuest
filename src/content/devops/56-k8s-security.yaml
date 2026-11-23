@@ -1,0 +1,493 @@
+id: k8s-security
+title: Workload security
+branch: k8s-security
+prerequisites: [k8s-rbac-helm]
+sources: []
+theory: |
+  Written for DevOps Quest (not from the vault notes): the workload half of Kubernetes security, as the
+  CKA, CKAD and CKS exams expect it.
+
+  **Pod Security Admission (PSA)** replaced PodSecurityPolicies. A namespace chooses a level per mode
+  with labels:
+
+  | Label | Effect |
+  |---|---|
+  | `pod-security.kubernetes.io/enforce: <level>` | pods that violate the level are **rejected** |
+  | `pod-security.kubernetes.io/warn: <level>` | they are admitted, kubectl prints a **warning** |
+  | `pod-security.kubernetes.io/audit: <level>` | the violation is recorded in the audit log |
+
+  The levels are `privileged` (anything), `baseline` (no host namespaces, privileged containers,
+  hostPath volumes, hostPorts or extra capabilities) and `restricted` (baseline plus: no privilege
+  escalation, all capabilities dropped, non-root, the `RuntimeDefault` or `Localhost` seccomp profile,
+  only safe volume types). Enforcement applies to **pods**: a Deployment is accepted with a warning,
+  then its ReplicaSet fails to create pods (`kubectl describe rs` → `FailedCreate ... violates PodSecurity`).
+  Running pods are not evicted when you add a label — the next rollout is what breaks.
+
+  **The securityContext** sits on the pod (`spec.securityContext`, for all containers) and on each
+  container (`containers[].securityContext`, which wins):
+
+  ```yaml
+  securityContext:            # pod level
+    runAsNonRoot: true
+    runAsUser: 1000
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+  - name: app
+    securityContext:          # container level
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities: { drop: [ALL] }
+  ```
+
+  `runAsNonRoot` is checked by the **kubelet** when it starts the container: if the image runs as root
+  and no `runAsUser` says otherwise, the pod stays in `CreateContainerConfigError` ("container has
+  runAsNonRoot and image will run as root"). A read-only root filesystem needs `emptyDir` volumes for
+  the paths the program writes (`/tmp`, caches).
+
+  **AppArmor** confines a container to a profile that must be **loaded on the node** where it runs
+  (`apparmor_parser -q /etc/apparmor.d/<file>`, check with `aa-status`). The pod asks for it with
+  `securityContext.appArmorProfile: { type: Localhost, localhostProfile: <name> }` (before 1.30: the
+  annotation `container.apparmor.security.beta.kubernetes.io/<container>: localhost/<name>`). A missing
+  profile shows as `CreateContainerError ... apparmor profile not found`.
+
+  **Secrets are only base64-encoded**, and etcd stores them as they are unless the API server encrypts
+  them: `--encryption-provider-config` points at an `EncryptionConfiguration` whose **first** provider
+  (`aescbc`, `aesgcm`, `secretbox`, `kms`) encrypts new writes and whose later providers (`identity`)
+  can still read old data. Existing Secrets stay unencrypted until written again:
+  `kubectl get secrets -A -o json | kubectl replace -f -`. Verify on the control plane with
+  `etcdctl get /registry/secrets/<ns>/<name>`: encrypted values start with `k8s:enc:aescbc:v1:<key>:`.
+
+  **Audit logs** record who did what: `--audit-policy-file` (rules: `level` None / Metadata / Request /
+  RequestResponse per resource, verb, user or namespace — the first matching rule wins) and
+  `--audit-log-path`. The API server is a static pod, so both files need **hostPath volumes**; if it does
+  not come back after an edit, `crictl ps -a` and `crictl logs` on the control plane say why.
+missions:
+  - id: sec-psa-levels
+    title: Pod Security levels
+    type: guided
+    prompt: |
+      The namespace `team-a` has no Pod Security labels yet.
+
+      **Make `team-a` enforce the `baseline` level and warn about the `restricted` level.** Then try the
+      privileged pod in `~/priv.yaml` (it must be refused) and run a plain pod `web` (image `nginx:1.27`),
+      which is admitted with a warning.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: team-a}
+      files:
+        /home/student/priv.yaml: |
+          apiVersion: v1
+          kind: Pod
+          metadata:
+            name: priv
+            namespace: team-a
+          spec:
+            hostNetwork: true
+            containers:
+            - name: tool
+              image: nginx:1.27
+              securityContext:
+                privileged: true
+    hints:
+      - text: "`kubectl label namespace team-a pod-security.kubernetes.io/enforce=baseline pod-security.kubernetes.io/warn=restricted`"
+        cost: 5
+      - text: "`kubectl apply -f ~/priv.yaml` is refused: `violates PodSecurity \"baseline:latest\": host namespaces, privileged`."
+        cost: 10
+      - text: "`kubectl -n team-a run web --image=nginx:1.27` — read the warning: it lists what `restricted` would require."
+        cost: 15
+    validator:
+      checks:
+        - {type: kubeResource, kind: Namespace, name: team-a, path: 'metadata.labels.pod-security\.kubernetes\.io/enforce', equals: baseline}
+        - {type: kubeResource, kind: Namespace, name: team-a, path: 'metadata.labels.pod-security\.kubernetes\.io/warn', equals: restricted}
+        - {type: kubePods, selector: run=web, namespace: team-a, allReady: true}
+      guards:
+        - {type: kubeResource, kind: Pod, name: priv, namespace: team-a, exists: false, message: "the privileged pod must not run in team-a"}
+    xp: 50
+    par: 6
+    solution:
+      - kubectl label namespace team-a pod-security.kubernetes.io/enforce=baseline pod-security.kubernetes.io/warn=restricted
+      - kubectl apply -f ~/priv.yaml || true
+      - kubectl -n team-a run web --image=nginx:1.27
+      - kubectl -n team-a wait --for=condition=Ready pod/web --timeout=60s
+    explain: |
+      `enforce` rejected the privileged pod; `warn` let `web` in but listed what the stricter level
+      would require. A common rollout plan: `warn` (and `audit`) at the level you want first, fix what
+      the warnings show, then switch `enforce`.
+
+  - id: sec-restricted-deploy
+    title: A Deployment the restricted level accepts
+    type: guided
+    prompt: |
+      The namespace `secure` enforces the **restricted** level. Its Deployment `api` (2 replicas,
+      image `docker.io/bitnami/nginx:1.27.2-debian-12-r2`, which runs as user 1001) has no pods.
+
+      **Make `api` run both replicas without weakening the namespace.**
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: secure
+          labels: {pod-security.kubernetes.io/enforce: restricted}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: api, namespace: secure}
+        spec:
+          replicas: 2
+          selector: {matchLabels: {app: api}}
+          template:
+            metadata: {labels: {app: api}}
+            spec:
+              containers:
+              - name: api
+                image: docker.io/bitnami/nginx:1.27.2-debian-12-r2
+    hints:
+      - text: "`kubectl -n secure describe rs` shows the `FailedCreate` event and lists every requirement."
+        cost: 5
+      - text: "Pod level: `runAsNonRoot: true` and `seccompProfile: {type: RuntimeDefault}`. Container level: `allowPrivilegeEscalation: false` and `capabilities: {drop: [ALL]}`."
+        cost: 10
+      - text: "Apply the whole Deployment again with those fields (`kubectl get deploy api -n secure -o yaml` is a starting point)."
+        cost: 15
+    validator:
+      checks:
+        - {type: kubeRollout, name: api, namespace: secure, replicas: 2}
+      guards:
+        - {type: kubeResource, kind: Namespace, name: secure, path: 'metadata.labels.pod-security\.kubernetes\.io/enforce', equals: restricted, message: "keep enforcing restricted in secure"}
+    xp: 70
+    par: 5
+    solution:
+      - kubectl -n secure describe rs | tail -3
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: api
+          namespace: secure
+        spec:
+          replicas: 2
+          selector:
+            matchLabels:
+              app: api
+          template:
+            metadata:
+              labels:
+                app: api
+            spec:
+              securityContext:
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              containers:
+              - name: api
+                image: docker.io/bitnami/nginx:1.27.2-debian-12-r2
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  capabilities:
+                    drop: [ALL]
+        EOF
+      - kubectl -n secure rollout status deployment api
+    explain: |
+      These four settings are exactly what `restricted` demands of an ordinary container. The image
+      already runs as a non-root user (1001); with `runAsNonRoot` the kubelet would refuse to start an
+      image that runs as root.
+
+  - id: sec-run-as-non-root
+    title: An image that runs as root
+    type: free
+    prompt: |
+      The Deployment `worker` was hardened with `runAsNonRoot: true`, and now its pod never starts.
+
+      **Make it run without removing `runAsNonRoot`.** nginx's unprivileged user has the ID `101`.
+    initialState:
+      kubeManifests: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: worker}
+        spec:
+          selector: {matchLabels: {app: worker}}
+          template:
+            metadata: {labels: {app: worker}}
+            spec:
+              securityContext: {runAsNonRoot: true}
+              containers:
+              - name: worker
+                image: nginx:1.27
+    hints: []
+    validator:
+      checks:
+        - {type: kubeRollout, name: worker, replicas: 1}
+      guards:
+        - {type: kubeResource, kind: Deployment, name: worker, path: spec.template.spec.securityContext.runAsNonRoot, equals: 'true', message: "keep runAsNonRoot: true"}
+    xp: 70
+    par: 5
+    solution:
+      - kubectl get pods -l app=worker
+      - kubectl describe pods -l app=worker | tail -3
+      - >-
+        kubectl patch deployment worker -p '{"spec":{"template":{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":101}}}}}'
+      - kubectl rollout status deployment worker
+    explain: |
+      `CreateContainerConfigError: container has runAsNonRoot and image will run as root`: the kubelet
+      checks the user before starting. `runAsUser: 101` tells it (and the runtime) which UID to use, so
+      the check passes. Images built for Kubernetes usually set a numeric `USER` themselves.
+
+  - id: sec-apparmor
+    title: An AppArmor profile
+    type: guided
+    prompt: |
+      This cluster's nodes are machines you can `ssh` to. A profile `k8s-deny-write` (no writes to the
+      filesystem) is in `/etc/apparmor.d/k8s-deny-write` on `lab-node1`, but not loaded.
+
+      **Load it, then run a pod `guarded` (image `nginx:1.27`, label `run=guarded`) on `lab-node1`
+      confined by that profile.**
+    initialState:
+      kubeClusters:
+        - {context: lab, workers: 1}
+      setup:
+        - ssh lab-node1 'printf "#include <tunables/global>\n\nprofile k8s-deny-write flags=(attach_disconnected) {\n  file,\n  deny /** w,\n}\n" | sudo tee /etc/apparmor.d/k8s-deny-write > /dev/null' 2> /dev/null
+    hints:
+      - text: "`ssh lab-node1 'sudo apparmor_parser -q /etc/apparmor.d/k8s-deny-write'`, then `sudo aa-status` there."
+        cost: 5
+      - text: "In the pod: `nodeName: lab-node1` and `securityContext: {appArmorProfile: {type: Localhost, localhostProfile: k8s-deny-write}}`."
+        cost: 10
+    validator:
+      checks:
+        - {type: kubePods, selector: run=guarded, allReady: true, node: lab-node1}
+        - {type: kubeResource, kind: Pod, name: guarded, path: spec.securityContext.appArmorProfile.localhostProfile, equals: k8s-deny-write}
+    xp: 70
+    par: 5
+    solution:
+      - ssh lab-node1 'sudo apparmor_parser -q /etc/apparmor.d/k8s-deny-write && sudo aa-status | grep k8s-deny-write'
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: guarded
+          labels:
+            run: guarded
+        spec:
+          nodeName: lab-node1
+          securityContext:
+            appArmorProfile:
+              type: Localhost
+              localhostProfile: k8s-deny-write
+          containers:
+          - name: guarded
+            image: nginx:1.27
+        EOF
+      - kubectl wait --for=condition=Ready pod/guarded --timeout=60s
+    explain: |
+      Profiles live in the node's kernel, so the pod must land where the profile is loaded (in real
+      clusters, load it on every node with a DaemonSet or your configuration management). Created before
+      the profile, the pod waits in `CreateContainerError ... apparmor profile not found`.
+
+  - id: sec-encrypt-secrets
+    title: Encrypt Secrets at rest
+    type: guided
+    prompt: |
+      The Secrets in namespace `billing` are stored in etcd in plain text.
+
+      **Configure the API server (on `lab-controlplane`) to encrypt Secrets with `aescbc` (key `key1`,
+      secret `MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=`), keeping `identity` as a fallback, and
+      re-encrypt the existing Secrets of `billing`.** Put the configuration at
+      `/etc/kubernetes/enc/enc.yaml`.
+    initialState:
+      kubeClusters:
+        - context: lab
+          workers: 1
+          manifests: |
+            apiVersion: v1
+            kind: Namespace
+            metadata: {name: billing}
+            ---
+            apiVersion: v1
+            kind: Secret
+            metadata: {name: card-processor, namespace: billing}
+            stringData: {token: "cp-91f2"}
+    hints:
+      - text: "The file: `apiVersion: apiserver.config.k8s.io/v1`, `kind: EncryptionConfiguration`, `resources: [{resources: [secrets], providers: [{aescbc: {keys: [{name: key1, secret: ...}]}}, {identity: {}}]}]`."
+        cost: 5
+      - text: "Add `--encryption-provider-config=/etc/kubernetes/enc/enc.yaml` to `/etc/kubernetes/manifests/kube-apiserver.yaml`, **and** a volumeMount + hostPath volume for `/etc/kubernetes/enc`."
+        cost: 10
+      - text: "After the API server is back: `kubectl -n billing get secrets -o json | kubectl replace -f -`; check with `sudo etcdctl get /registry/secrets/billing/card-processor ...` on the control plane."
+        cost: 15
+    validator:
+      checks:
+        - {type: kubeSecretEncrypted, name: card-processor, namespace: billing, provider: aescbc}
+    xp: 90
+    par: 8
+    solution:
+      - >-
+        ssh lab-controlplane 'sudo mkdir -p /etc/kubernetes/enc && printf "apiVersion: apiserver.config.k8s.io/v1\nkind: EncryptionConfiguration\nresources:\n- resources: [secrets]\n  providers:\n  - aescbc:\n      keys:\n      - name: key1\n        secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n  - identity: {}\n" | sudo tee /etc/kubernetes/enc/enc.yaml > /dev/null'
+      - >-
+        ssh lab-controlplane 'sudo sed -i "/- --tls-private-key-file/a\    - --encryption-provider-config=/etc/kubernetes/enc/enc.yaml" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - >-
+        ssh lab-controlplane 'sudo sed -i "/^    volumeMounts:/a\    - {mountPath: /etc/kubernetes/enc, name: enc, readOnly: true}" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - >-
+        ssh lab-controlplane 'sudo sed -i "/^  volumes:/a\  - {hostPath: {path: /etc/kubernetes/enc, type: DirectoryOrCreate}, name: enc}" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - sleep 40
+      - kubectl -n billing get secrets -o json | kubectl replace -f -
+      - >-
+        ssh lab-controlplane 'sudo ETCDCTL_API=3 etcdctl get /registry/secrets/billing/card-processor --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key'
+    explain: |
+      `k8s:enc:aescbc:v1:key1:` in etcd proves it. Keep the old key as a second provider entry when you
+      rotate keys, and back up the configuration: without it, the encrypted Secrets cannot be read.
+
+  - id: k8s-security-check
+    title: "Knowledge check: workload security"
+    type: quiz
+    prompt: Four questions on securing workloads.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: A namespace gets the label `pod-security.kubernetes.io/enforce=restricted`. What happens to its running, non-compliant pods?
+        options:
+          - Nothing yet; new pods (for example of the next rollout) are rejected
+          - They are evicted at once
+          - They are restarted with a restricted securityContext
+          - The label is refused while such pods exist
+        answer: 0
+      - kind: single
+        prompt: "A pod shows `CreateContainerConfigError: container has runAsNonRoot and image will run as root`. Which change fixes it while staying non-root?"
+        options:
+          - Set `runAsUser` to a non-zero UID the image can run as
+          - "Set `privileged: false`"
+          - Remove the seccomp profile
+          - "Add `capabilities: {add: [SETUID]}`"
+        answer: 0
+      - kind: single
+        prompt: Encryption at rest was just enabled. Which Secrets are stored encrypted?
+        options:
+          - Those written after the API server restarted, until the old ones are rewritten (kubectl replace)
+          - All Secrets, immediately
+          - Only Secrets created with --encrypt
+          - None until etcd is restarted
+        answer: 0
+      - kind: single
+        prompt: Where must an AppArmor profile be loaded for a pod to use it?
+        options:
+          - On the node that runs the pod
+          - On the control-plane node only
+          - In a ConfigMap in kube-system
+          - In the container image
+        answer: 0
+
+  - id: boss-security-review
+    title: "Boss: the security review"
+    type: boss
+    prompt: |
+      🛡️ The security review found three problems on this cluster (control plane `lab-controlplane`).
+      Fix all of them:
+
+      1. **No audit trail.** Enable audit logging with the policy in `/etc/kubernetes/audit/policy.yaml`
+         on the control plane, writing to `/var/log/kubernetes/audit/audit.log`. Then read the Secret
+         `stripe` in namespace `prod` once, so the log shows it.
+      2. **Namespace `prod` accepts anything.** Enforce the `restricted` level — the Deployment `checkout`
+         (image `docker.io/bitnami/nginx:1.27.2-debian-12-r2`, runs as UID 1001) must keep running.
+      3. **A key in plain sight.** `checkout` has its `STRIPE_KEY` written into the pod spec. Read it from
+         the Secret `stripe` (key `key`) instead.
+    initialState:
+      kubeClusters:
+        - context: lab
+          workers: 1
+          manifests: |
+            apiVersion: v1
+            kind: Namespace
+            metadata: {name: prod}
+            ---
+            apiVersion: v1
+            kind: Secret
+            metadata: {name: stripe, namespace: prod}
+            stringData: {key: "demo-stripe-key-42"}
+            ---
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: {name: checkout, namespace: prod}
+            spec:
+              selector: {matchLabels: {app: checkout}}
+              template:
+                metadata: {labels: {app: checkout}}
+                spec:
+                  containers:
+                  - name: checkout
+                    image: docker.io/bitnami/nginx:1.27.2-debian-12-r2
+                    env: [{name: STRIPE_KEY, value: demo-stripe-key-42}]
+      setup:
+        - >-
+          ssh lab-controlplane 'sudo mkdir -p /etc/kubernetes/audit && printf "apiVersion: audit.k8s.io/v1\nkind: Policy\nrules:\n- level: Metadata\n  resources:\n  - group: \"\"\n    resources: [secrets]\n- level: None\n" | sudo tee /etc/kubernetes/audit/policy.yaml > /dev/null' 2> /dev/null
+    hints: []
+    validator:
+      checks:
+        - type: onHost
+          host: lab-controlplane
+          check: {type: fileContains, path: /var/log/kubernetes/audit/audit.log, text: '"name":"stripe"'}
+        - {type: kubeResource, kind: Namespace, name: prod, path: 'metadata.labels.pod-security\.kubernetes\.io/enforce', equals: restricted}
+        - {type: kubeResource, kind: Deployment, name: checkout, namespace: prod, path: spec.template.spec.containers.0.env, regex: '"secretKeyRef":\{[^}]*"stripe"'}
+        - type: not
+          check: {type: kubeResource, kind: Deployment, name: checkout, namespace: prod, path: spec.template.spec.containers.0.env, regex: 'demo-stripe-key'}
+        - {type: kubeRollout, name: checkout, namespace: prod, replicas: 1}
+    xp: 200
+    par: 16
+    solution:
+      - >-
+        ssh lab-controlplane 'sudo sed -i "/- --tls-private-key-file/a\    - --audit-log-path=/var/log/kubernetes/audit/audit.log" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - >-
+        ssh lab-controlplane 'sudo sed -i "/- --tls-private-key-file/a\    - --audit-policy-file=/etc/kubernetes/audit/policy.yaml" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - >-
+        ssh lab-controlplane 'sudo sed -i "/^    volumeMounts:/a\    - {mountPath: /etc/kubernetes/audit, name: audit, readOnly: true}" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - >-
+        ssh lab-controlplane 'sudo sed -i "/^    volumeMounts:/a\    - {mountPath: /var/log/kubernetes/audit, name: audit-log}" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - >-
+        ssh lab-controlplane 'sudo sed -i "/^  volumes:/a\  - {hostPath: {path: /etc/kubernetes/audit, type: DirectoryOrCreate}, name: audit}" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - >-
+        ssh lab-controlplane 'sudo sed -i "/^  volumes:/a\  - {hostPath: {path: /var/log/kubernetes/audit, type: DirectoryOrCreate}, name: audit-log}" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - sleep 40
+      - kubectl -n prod get secret stripe
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: checkout
+          namespace: prod
+        spec:
+          selector:
+            matchLabels:
+              app: checkout
+          template:
+            metadata:
+              labels:
+                app: checkout
+            spec:
+              securityContext:
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              containers:
+              - name: checkout
+                image: docker.io/bitnami/nginx:1.27.2-debian-12-r2
+                env:
+                - name: STRIPE_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: stripe
+                      key: key
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  capabilities:
+                    drop: [ALL]
+        EOF
+      - kubectl -n prod rollout status deployment checkout
+      - kubectl label namespace prod pod-security.kubernetes.io/enforce=restricted
+      - kubectl -n prod rollout restart deployment checkout
+      - kubectl -n prod rollout status deployment checkout
+    explain: |
+      Order matters: make the Deployment compliant **before** enforcing `restricted`, then restart it to
+      prove new pods are admitted. The audit change needs both the flags and the hostPath volumes; the
+      `get secret` after the restart is the evidence. The Secret now feeds the variable, so the key no
+      longer shows in `kubectl get deploy -o yaml` (or its last-applied annotation).
