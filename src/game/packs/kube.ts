@@ -31,7 +31,12 @@ registerSeeder('kube', {
   before(state, spec) {
     if (spec.projects) state.projects = { ...(state.projects ?? {}), ...spec.projects };
     if (spec.kubeClusters?.length) {
-      spec.kubeClusters.forEach((c, i) => addCluster(state, createKubeState(state.clock, clusterSpec(c.context, c.workers ?? 2, 100 + i))));
+      spec.kubeClusters.forEach((c, i) => {
+        const ks = createKubeState(state.clock, clusterSpec(c.context, c.workers ?? 2, 100 + i));
+        // Mission images are in the registry every cluster pulls from.
+        Object.assign(ks.images, spec.kubeImages ?? {});
+        addCluster(state, ks);
+      });
       reconcile(state);
       for (const c of spec.kubeClusters) {
         if (!c.manifests) continue;

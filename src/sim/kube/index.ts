@@ -97,7 +97,15 @@ export const kubectl: CommandDef = {
   run(ctx) {
     // --context NAME (anywhere) runs this one command against another cluster of the kubeconfig.
     const { context, rest: all } = takeContext(ctx.args);
-    const [sub, ...rest] = all;
+    // Global flags may come before the subcommand (`kubectl -n prod get pods`): move them after it.
+    const lead: string[] = [];
+    while (all.length && all[0].startsWith('-') && !['-h', '--help'].includes(all[0])) {
+      const f = all.shift()!;
+      lead.push(f);
+      if (['-n', '--namespace', '--kubeconfig', '--cluster', '--user', '-s', '--server', '--as', '--as-group', '--request-timeout', '-v'].includes(f) && all.length) lead.push(all.shift()!);
+    }
+    const [sub, ...afterSub] = all;
+    const rest = [...afterSub, ...lead];
     if (!sub || sub === 'help' || sub === '--help' || sub === '-h') {
       ctx.out(HELP);
       return 0;

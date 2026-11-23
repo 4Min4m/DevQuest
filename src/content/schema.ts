@@ -1,3 +1,4 @@
+import type { ExamSim } from '../game/examSim';
 import type { Capstone } from '../game/capstone';
 import type { Check, Lesson } from '../game/types';
 import { findRoadmap, RoadmapId } from '../game/roadmaps';
@@ -409,4 +410,38 @@ export function assertCapstone(data: unknown, source: string, roadmap: RoadmapId
   }
   if (p.list.length) throw new Error('Invalid capstone content:\n  ' + p.list.join('\n  '));
   return { ...(data as unknown as Capstone), roadmap };
+}
+
+export function assertExamSim(data: unknown, source: string, roadmap: RoadmapId = 'devops'): ExamSim {
+  const p = new Problems();
+  if (!isObj(data)) throw new Error(`${source}: exam simulator must be an object`);
+  for (const k of ['id', 'title', 'modelledOn', 'summary', 'intro']) if (!isStr(data[k])) p.add(source, `missing '${k}'`);
+  for (const k of ['minutes', 'passPercent', 'xp']) if (typeof data[k] !== 'number' || (data[k] as number) <= 0) p.add(source, `'${k}' must be a positive number`);
+  if (!isObj(data.initialState)) p.add(source, "missing 'initialState'");
+  if (!Array.isArray(data.tasks) || data.tasks.length < 2) p.add(source, 'an exam simulator needs at least two tasks');
+  if (Array.isArray(data.tasks)) {
+    const ids = new Set<string>();
+    let weights = 0;
+    data.tasks.forEach((t, i) => {
+      const where = `${source} tasks[${i}]`;
+      if (!isObj(t)) return p.add(where, 'task must be an object');
+      for (const k of ['id', 'title', 'prompt', 'domain']) if (!isStr(t[k])) p.add(where, `missing '${k}'`);
+      if (t.context !== undefined && !isStr(t.context)) p.add(where, "'context' must be a context name");
+      if (ids.has(String(t.id))) p.add(where, `duplicate task id '${String(t.id)}'`);
+      ids.add(String(t.id));
+      if (typeof t.weight !== 'number' || t.weight <= 0) p.add(where, "'weight' must be a positive number");
+      else weights += t.weight;
+      if (t.setup !== undefined && (!Array.isArray(t.setup) || !t.setup.every(isStr))) p.add(where, "'setup' must be a list of command lines");
+      if (!Array.isArray(t.solution) || !t.solution.length || !t.solution.every((l) => typeof l === 'string')) p.add(where, "missing 'solution' (reference command lines)");
+      const v = t.validator;
+      if (!isObj(v) || !Array.isArray(v.checks) || !v.checks.length) p.add(where, 'validator needs at least one check');
+      else {
+        v.checks.forEach((c, k) => checkCheck(c, `${where}.validator.checks[${k}]`, p));
+        if (Array.isArray(v.guards)) v.guards.forEach((c, k) => checkCheck(c, `${where}.validator.guards[${k}]`, p));
+      }
+    });
+    if (Math.abs(weights - 100) > 0.001) p.add(source, `task weights add up to ${weights}, not 100`);
+  }
+  if (p.list.length) throw new Error('Invalid exam simulator content:\n  ' + p.list.join('\n  '));
+  return { ...(data as unknown as ExamSim), roadmap };
 }

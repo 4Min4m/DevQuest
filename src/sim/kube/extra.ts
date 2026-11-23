@@ -127,14 +127,24 @@ export function storageController(ks: KubeState, now: number): void {
     }
     if (pvc.status.phase === 'Bound') continue;
     const className = pvc.spec.storageClassName;
+    // Static binding first: an available PersistentVolume of the same class (none = ""), big enough,
+    // with the access modes; `spec.volumeName` asks for one PV by name. A class needs no StorageClass object for this.
+    const want = memBytes(pvcRequest(pvc));
+    const pv = listObjs(ks, 'PersistentVolume').find(
+      (v) =>
+        v.status?.phase === 'Available' &&
+        (v.spec.storageClassName ?? '') === (className ?? '') &&
+        (!pvc.spec.volumeName || pvc.spec.volumeName === v.metadata.name) &&
+        (!v.spec.claimRef || (v.spec.claimRef.name === pvc.metadata.name && v.spec.claimRef.namespace === pvc.metadata.namespace)) &&
+        memBytes(v.spec.capacity?.storage) >= want &&
+        (pvc.spec.accessModes ?? []).every((m: string) => (v.spec.accessModes ?? []).includes(m)),
+    );
+    if (pv) {
+      bindClaim(ks, now, pvc, pv);
+      continue;
+    }
     if (!className) {
-      // Static binding to an available PersistentVolume.
-      const want = memBytes(pvcRequest(pvc));
-      const pv = listObjs(ks, 'PersistentVolume').find(
-        (v) => v.status?.phase === 'Available' && (v.spec.storageClassName ?? '') === '' && memBytes(v.spec.capacity?.storage) >= want && (pvc.spec.accessModes ?? []).every((m: string) => (v.spec.accessModes ?? []).includes(m)),
-      );
-      if (pv) bindClaim(ks, now, pvc, pv);
-      else if (rate(pvc.status, 'nopv', now, 60 * SEC)) emit(ks, now, pvc, 'Normal', 'FailedBinding', 'no persistent volumes available for this claim and no storage class is set', 'persistentvolume-controller');
+      if (rate(pvc.status, 'nopv', now, 60 * SEC)) emit(ks, now, pvc, 'Normal', 'FailedBinding', 'no persistent volumes available for this claim and no storage class is set', 'persistentvolume-controller');
       continue;
     }
     const sc = getObj(ks, 'StorageClass', undefined, className);

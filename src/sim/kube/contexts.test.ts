@@ -66,3 +66,46 @@ describe('several clusters in the kubeconfig', () => {
     expect(t.run('kubectl get nodes -o name').out).toContain('node/devquest-control-plane');
   });
 });
+
+describe('kubectl fixes found while building the exam simulator', () => {
+  it('global flags before the subcommand (kubectl -n NS get ...)', () => {
+    const t = makeShell();
+    t.setup('kubectl create ns team', 'kubectl -n team create deployment web --image=nginx:1.27');
+    expect(t.run('kubectl -n team get deploy -o name').out).toBe('deployment.apps/web\n');
+    expect(t.run('kubectl --namespace=team get deploy -o name').out).toBe('deployment.apps/web\n');
+  });
+
+  it('kubectl top --no-headers', () => {
+    const t = makeShell();
+    t.setup('kubectl create deployment web --image=nginx:1.27', 'sleep 30');
+    const out = t.run('kubectl top pod --no-headers').out;
+    expect(out).toMatch(/^web-\S+\s+\d+m\s+\d+Mi\n$/);
+    expect(t.run('kubectl top node --no-headers').out.split('\n')[0]).toMatch(/^devquest-control-plane\s/);
+  });
+
+  it('a claim binds statically to a PV of the same class, without a StorageClass object', () => {
+    const t = makeShell();
+    t.setup(
+      `kubectl apply -f - <<'EOF'
+apiVersion: v1
+kind: PersistentVolume
+metadata: {name: pv1}
+spec: {capacity: {storage: 1Gi}, accessModes: [ReadWriteOnce], storageClassName: manual, hostPath: {path: /mnt/data}}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: c1}
+spec: {accessModes: [ReadWriteOnce], storageClassName: manual, resources: {requests: {storage: 500Mi}}}
+EOF`,
+      'sleep 2',
+    );
+    expect(t.run('kubectl get pvc c1 -o jsonpath={.status.phase}/{.spec.volumeName}').out).toBe('Bound/pv1');
+    t.setup(`kubectl apply -f - <<'EOF'
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: c2}
+spec: {accessModes: [ReadWriteOnce], storageClassName: manual, resources: {requests: {storage: 1Gi}}}
+EOF`, 'sleep 2');
+    expect(t.run('kubectl describe pvc c2').out).toContain('storageclass.storage.k8s.io "manual" not found');
+  });
+});

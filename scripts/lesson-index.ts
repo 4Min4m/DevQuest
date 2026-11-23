@@ -1,6 +1,7 @@
 /**
  * Vite plugin: `virtual:lesson-index` is the catalog without the lesson content (ids, titles,
- * and, as the named export `capstones`, the same for the capstone projects in `<roadmap>/capstones/`;
+ * and, as the named exports `capstones` and `examSims`, the same for the capstone projects in
+ * `<roadmap>/capstones/` and the exam simulators in `<roadmap>/exams/`;
  * branches, prerequisites and each mission's id, title, type and XP). The app shell (skill tree,
  * profile, progress store) imports only this, so the lesson texts and the simulators can load later.
  */
@@ -64,7 +65,21 @@ export function lessonIndex(): Plugin {
               return { id: c.id, roadmap, file: `./${roadmap}/capstones/${f}`, title: c.title, summary: c.summary, stages: (c.stages ?? []).map((s) => ({ id: s.id, title: s.title, xp: s.xp })) };
             }),
         );
-      return `export default ${JSON.stringify(index)};\nexport const capstones = ${JSON.stringify(capstones)};`;
+      const examSims = readdirSync(root)
+        .filter((d) => statSync(join(root, d)).isDirectory() && existsSync(join(root, d, 'exams')))
+        .sort()
+        .flatMap((roadmap) =>
+          readdirSync(join(root, roadmap, 'exams'))
+            .filter((f) => f.endsWith('.yaml'))
+            .sort()
+            .map((f) => {
+              const path = join(root, roadmap, 'exams', f);
+              this.addWatchFile(path);
+              const e = parse(readFileSync(path, 'utf8')) as { id: string; title: string; modelledOn: string; summary: string; minutes: number; passPercent: number; xp: number; tasks?: unknown[] };
+              return { id: e.id, roadmap, file: `./${roadmap}/exams/${f}`, title: e.title, modelledOn: e.modelledOn, summary: e.summary, minutes: e.minutes, passPercent: e.passPercent, xp: e.xp, tasks: (e.tasks ?? []).length };
+            }),
+        );
+      return `export default ${JSON.stringify(index)};\nexport const capstones = ${JSON.stringify(capstones)};\nexport const examSims = ${JSON.stringify(examSims)};`;
     },
     handleHotUpdate({ file, server }) {
       if (!file.startsWith(root) || !file.endsWith('.yaml')) return;

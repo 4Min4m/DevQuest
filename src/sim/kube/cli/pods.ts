@@ -213,7 +213,9 @@ export function kubectlTop(k: KCtx, argv: string[]): number {
     const rows = pods.map((p) => ({ p, u: usage(p) }));
     if (f.flags['sort-by'] === 'memory') rows.sort((a, b) => b.u.mem - a.u.mem);
     if (f.flags['sort-by'] === 'cpu') rows.sort((a, b) => b.u.cpu - a.u.cpu);
-    k.out(table([[...(f.flags['all-namespaces'] ? ['NAMESPACE'] : []), 'NAME', 'CPU(cores)', 'MEMORY(bytes)'], ...rows.map(({ p, u }) => [...(f.flags['all-namespaces'] ? [p.metadata.namespace!] : []), p.metadata.name, `${u.cpu}m`, `${u.mem}Mi`])]));
+    const head = [...(f.flags['all-namespaces'] ? ['NAMESPACE'] : []), 'NAME', 'CPU(cores)', 'MEMORY(bytes)'];
+    const body = rows.map(({ p, u }) => [...(f.flags['all-namespaces'] ? [p.metadata.namespace!] : []), p.metadata.name, `${u.cpu}m`, `${u.mem}Mi`]);
+    k.out(f.flags['no-headers'] ? table([head, ...body]).split('\n').slice(1).join('\n') : table([head, ...body]));
     return 0;
   }
   if (what === 'node' || what === 'nodes' || what === 'no') {
@@ -223,7 +225,8 @@ export function kubectlTop(k: KCtx, argv: string[]): number {
       const u = pods.reduce((a, p) => ({ cpu: a.cpu + usage(p).cpu, mem: a.mem + usage(p).mem }), { cpu: 60, mem: 420 });
       return [n.metadata.name, `${u.cpu}m`, `${Math.round((u.cpu / 2000) * 100)}%`, `${u.mem}Mi`, `${Math.round((u.mem / 3921) * 100)}%`];
     });
-    k.out(table([['NAME', 'CPU(cores)', 'CPU(%)', 'MEMORY(bytes)', 'MEMORY(%)'], ...rows]));
+    const all = table([['NAME', 'CPU(cores)', 'CPU(%)', 'MEMORY(bytes)', 'MEMORY(%)'], ...rows]);
+    k.out(f.flags['no-headers'] ? all.split('\n').slice(1).join('\n') : all);
     return 0;
   }
   throw new KubectlError('error: unknown command "' + (what ?? '') + '" for "kubectl top"\nAvailable Commands: node, pod');

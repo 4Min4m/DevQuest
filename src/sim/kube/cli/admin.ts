@@ -70,7 +70,7 @@ export function kubectlDrain(k: KCtx, argv: string[]): number {
     const warnings: string[] = [];
     if (ds.length) warnings.push(`ignoring DaemonSet-managed Pods: ${ds.map(ref).join(', ')}`);
     if (bare.length) warnings.push(`deleting Pods that declare no controller: ${bare.map(ref).join(', ')}`);
-    if (warnings.length) k.err(`Warning: ${warnings.join('; ')}\n`);
+    if (warnings.length) k.note(`Warning: ${warnings.join('; ')}\n`);
     const victims = pods.filter((p) => !ds.includes(p));
     const timeout = f.flags.timeout ? goDuration(String(f.flags.timeout)) : null;
     const start = k.ctx.state.clock;
