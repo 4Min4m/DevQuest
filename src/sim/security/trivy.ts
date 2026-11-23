@@ -7,6 +7,7 @@ import type { SimState } from '../state';
 import { Vfs } from '../vfs/vfs';
 import type { DirNode } from '../vfs/types';
 import { secretFindings } from './gitleaks';
+import { cyclonedx, inventory, readSbom, sbomVulns, spdx } from './sbom';
 import { CURRENT_DEBIAN, IMAGE_VULNS, Misconfig, PKG_VULNS, Severity, versionLess, Vuln } from './vulndb';
 
 const SEVS: Severity[] = ['UNKNOWN', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
@@ -258,6 +259,14 @@ export const trivy: CommandDef = {
         ctx.err(`${new Date(ctx.state.clock).toISOString().replace(/\.\d+Z$/, 'Z')}\tFATAL\tFatal error\timage scan error: scan error: unable to initialize a scan service: unable to initialize an image scan service: unable to find the specified image "${target}" in ["docker" "containerd" "podman" "remote"]\n`);
         return 1;
       }
+      if (flags.format === 'cyclonedx' || flags.format === 'spdx-json') {
+        const inv = inventory(ctx.state, target)!;
+        logLine(ctx, quiet, `"--format ${flags.format}" disables security scanning. Specify "--scanners vuln" explicitly if you want to include vulnerabilities in the "${flags.format}" report.`);
+        const text = flags.format === 'cyclonedx' ? cyclonedx(inv, ctx.state.clock, 'trivy') : spdx(inv, ctx.state.clock, 'trivy');
+        if (flags.output || flags.o) ctx.vfs.writeFile(ctx.resolve(flags.output ?? flags.o), text);
+        else ctx.out(text);
+        return 0;
+      }
       logLine(ctx, quiet, '[vuln] Vulnerability scanning is enabled');
       logLine(ctx, quiet, `Detected OS\tfamily="${r.os.split(' ')[0]}" version="${r.os.split(' ')[1]}"`);
       let found = 0;
@@ -270,6 +279,37 @@ export const trivy: CommandDef = {
         ctx.out(report(t, vs));
       }
       return found && exitCode ? exitCode : 0;
+    }
+    if (cmd === 'sbom') {
+      if (!target) {
+        ctx.err('trivy sbom requires at least 1 argument\n');
+        return 1;
+      }
+      let text: string;
+      try {
+        text = v.readFile(ctx.resolve(target));
+      } catch {
+        ctx.err(`${new Date(ctx.state.clock).toISOString().replace(/\.\d+Z$/, 'Z')}\tFATAL\tFatal error\tscan error: scan failed: failed analysis: SBOM decode error: open ${target}: no such file or directory\n`);
+        return 1;
+      }
+      const doc = readSbom(text);
+      if (typeof doc === 'string') {
+        ctx.err(`${new Date(ctx.state.clock).toISOString().replace(/\.\d+Z$/, 'Z')}\tFATAL\tFatal error\tscan error: scan failed: failed analysis: SBOM decode error: ${doc}\n`);
+        return 1;
+      }
+      logLine(ctx, quiet, '[vuln] Vulnerability scanning is enabled');
+      logLine(ctx, quiet, `Detected SBOM format\tformat="${text.includes('"bomFormat"') ? 'cyclonedx-json' : 'spdx-json'}"`);
+      const found = sbomVulns(doc.components);
+      let n = 0;
+      const targets: Target[] = [{ name: `${target} (${doc.os})`, kind: doc.os.split(' ')[0], vulns: found.os }];
+      if (found.npm.length) targets.push({ name: 'Node.js', kind: 'npm', vulns: found.npm });
+      if (found.python.length) targets.push({ name: 'Python', kind: 'pip', vulns: found.python });
+      for (const t of targets) {
+        const vs = filter(t.vulns, sev, ignoreUnfixed);
+        n += vs.length;
+        ctx.out(report(t, vs));
+      }
+      return n && exitCode ? exitCode : 0;
     }
     if (cmd === 'fs' || cmd === 'filesystem' || cmd === 'repo') {
       const dir = ctx.resolve(target ?? '.');
