@@ -200,3 +200,24 @@ describe('ssh-keygen and scp', () => {
     expect(t.run('scp site.conf nohost:/tmp').err).toContain('Could not resolve hostname nohost');
   });
 });
+
+describe('sysctl', () => {
+  it('reads, writes (root), loads files and /proc/sys is the truth', () => {
+    const t = makeShell();
+    expect(t.run('sysctl net.ipv4.ip_forward').out).toBe('net.ipv4.ip_forward = 0\n');
+    expect(t.run('sysctl -n vm.swappiness').out).toBe('60\n');
+    expect(t.run('sysctl -w net.ipv4.ip_forward=1')).toMatchObject({ code: 255, err: 'sysctl: permission denied on key "net.ipv4.ip_forward"\n' });
+    expect(t.run('sudo sysctl -w net.ipv4.ip_forward=1').out).toBe('net.ipv4.ip_forward = 1\n');
+    expect(t.run('cat /proc/sys/net/ipv4/conf/all/forwarding').out).toBe('1\n');
+    t.setup('echo 0 | sudo tee /proc/sys/net/ipv4/ip_forward');
+    expect(t.run('sysctl -n net.ipv4.ip_forward').out).toBe('0\n');
+    expect(t.run('sysctl net.nope').err).toBe('sysctl: cannot stat /proc/sys/net/nope: No such file or directory\n');
+    expect(t.run('grep -c "#net.ipv4.ip_forward=1" /etc/sysctl.conf').out).toBe('1\n');
+    t.setup("sudo sed -i 's/^#net.ipv4.ip_forward=1/net.ipv4.ip_forward=1/' /etc/sysctl.conf");
+    expect(t.run('sudo sysctl -p').out).toBe('net.ipv4.ip_forward = 1\n');
+    t.setup("echo 'vm.swappiness = 10' | sudo tee /etc/sysctl.d/99-tune.conf");
+    expect(t.run('sudo sysctl --system').out).toBe('* Applying /etc/sysctl.d/99-tune.conf ...\nvm.swappiness = 10\n* Applying /etc/sysctl.conf ...\nnet.ipv4.ip_forward = 1\n');
+    expect(t.run('sudo sysctl -p /etc/nope.conf').err).toBe('sysctl: cannot open "/etc/nope.conf": No such file or directory\n');
+    expect(t.run('sysctl -a | grep -c "^net.ipv4"').out.trim()).not.toBe('0');
+  });
+});

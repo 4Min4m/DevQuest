@@ -26,8 +26,25 @@ export interface RemoteHost {
   services: Record<number, RemoteService>;
 }
 
+export interface Route {
+  /** "default" or a network in CIDR form. */
+  to: string;
+  via?: string;
+  dev: string;
+  proto?: 'static' | 'dhcp' | 'boot';
+  metric?: number;
+}
+
 export interface NetState {
+  /** Addresses (an interface with two addresses has two entries). */
   interfaces: { name: string; ip: string; prefix: number; mac?: string }[];
+  /**
+   * Routed networks only: the links (an interface without an address is still listed), up or down,
+   * and the routing table's non-connected routes. Without `routes` the network is the simple model
+   * where every machine is reachable.
+   */
+  links?: { name: string; up: boolean; mac: string }[];
+  routes?: Route[];
   gateway: string;
   /** Nameservers from /etc/resolv.conf (127.0.0.53 = systemd-resolved stub). */
   resolver: string;

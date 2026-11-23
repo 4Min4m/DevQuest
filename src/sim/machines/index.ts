@@ -152,7 +152,7 @@ export function findMachine(state: SimState, name: string): SimState | undefined
 }
 
 /** Network policy hook (EC2 security groups, routes): a reason the port is unreachable, or null. */
-type Gate = (state: SimState, m: SimState, port: number, via: 'public' | 'private', from?: string, proto?: 'tcp' | 'udp') => 'timeout' | 'refused' | null;
+type Gate = (state: SimState, m: SimState, port: number, via: 'public' | 'private', from?: string, proto?: 'tcp' | 'udp', ip?: string) => 'timeout' | 'refused' | null;
 const gates: Gate[] = [];
 export function registerMachineGate(g: Gate): void {
   if (!gates.includes(g)) gates.push(g);
@@ -163,7 +163,7 @@ export function reach(state: SimState, m: SimState, ip: string, port: number, fr
   if (!m.machine?.up) return 'timeout';
   const via = ip === m.machine.publicIp ? 'public' : 'private';
   for (const g of gates) {
-    const r = g(state, m, port, via, from, proto);
+    const r = g(state, m, port, via, from, proto, ip);
     if (r) return r;
   }
   // A port bound to loopback (or to another address) can't be reached through this IP.

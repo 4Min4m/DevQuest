@@ -15,6 +15,7 @@ import { scp, sshKeygen } from './machines/scp';
 import { netCommands } from './netsim/commands';
 import { nc } from './netsim/nc';
 import './netsim/resolve';
+import './netsim/routinggate';
 import { allCommands, registerCore, registerTick } from './registry';
 import { Shell } from './shell/shell';
 import { createInitialState, SimState } from './state';

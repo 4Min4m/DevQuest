@@ -125,7 +125,8 @@ describe('ip / hostname', () => {
     expect(t.run('ip addr').out).toContain('inet 10.0.1.15/24 brd 10.0.1.255 scope global eth0');
     expect(t.run('ip a').out).toContain('inet 127.0.0.1/8 scope host lo');
     expect(t.run('ip route').out).toMatch(/^default via 10\.0\.1\.1 dev eth0/);
-    expect(t.run('ip link').code).toBe(1);
+    expect(t.run('ip link').out).toContain('2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT');
+    expect(t.run('ip neigh').code).toBe(1);
     expect(t.run('hostname').out).toBe('devquest\n');
     expect(t.run('hostname -I').out).toBe('10.0.1.15 \n');
   });

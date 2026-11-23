@@ -419,7 +419,29 @@ export interface InitialStateSpec {
   /** An internal CA (optionally trusted) and certificates issued by it: path → {cn, sans, daysLeft, key}. */
   pki?: { ca?: string; caCert?: string; caKey?: string; trusted?: boolean; certs?: Record<string, { cn: string; sans?: string[]; daysLeft: number; validDays?: number; key: string; selfSigned?: boolean }> };
   /** Servers on the network for ssh / Ansible (added to /etc/hosts unless hosts: false). */
-  machines?: { hostname: string; ip: string; user?: string; sshUsers?: string[]; keyFile?: string; packages?: string[]; files?: Record<string, string>; up?: boolean; hosts?: boolean; aptUpdated?: boolean }[];
+  machines?: {
+    hostname: string;
+    ip: string;
+    user?: string;
+    sshUsers?: string[];
+    keyFile?: string;
+    packages?: string[];
+    files?: Record<string, string>;
+    up?: boolean;
+    hosts?: boolean;
+    aptUpdated?: boolean;
+    /** Routed networks: the machine's links (name, CIDR addresses, up), routes and IPv4 forwarding. */
+    links?: import('../sim/netsim/lab').LinkSpec[];
+    routes?: import('../sim/netsim/lab').RouteSpec[];
+    forwarding?: boolean;
+    /** What /etc/netplan describes when it differs from the running configuration. */
+    netplan?: { links: import('../sim/netsim/lab').LinkSpec[]; routes: import('../sim/netsim/lab').RouteSpec[] };
+  }[];
+  /**
+   * The workstation in a routed network (see sim/netsim/routing.ts): its links, routes and the netplan
+   * configuration when it differs from the running one. Hosts then reach each other only along routes.
+   */
+  routing?: { links: import('../sim/netsim/lab').LinkSpec[]; routes?: import('../sim/netsim/lab').RouteSpec[]; netplan?: { links: import('../sim/netsim/lab').LinkSpec[]; routes: import('../sim/netsim/lab').RouteSpec[] } };
   /** A mock AWS account; `configured` (default true) writes ~/.aws credentials for the first IAM user. */
   aws?: {
     configured?: boolean;
