@@ -1,4 +1,5 @@
 import { examPool, examsOf } from '../../game/exams';
+import { examSimsOf } from '../../content/catalog';
 import { navigate } from '../router';
 import { ExamHistory } from './ExamHistory';
 import { useProgress, useRoadmap } from '../state';
@@ -8,6 +9,7 @@ export function ExamList() {
   const { roadmap, lessons } = useRoadmap();
   const records = useProgress((p) => p.exams);
   const exams = examsOf(roadmap.id);
+  const sims = examSimsOf(roadmap.id);
   return (
     <div className="exam-list">
       <h1>🎓 Practice exams</h1>
@@ -15,6 +17,36 @@ export function ExamList() {
         Timed and scored like the hands-on certifications: no hints, no feedback until you finish, partial credit per task, and a report of
         your weak areas. They are unofficial practice, drawn from this roadmap's missions, and open at any time.
       </p>
+      {sims.length > 0 && (
+        <>
+          <h2 className="section-title">🧪 Exam simulators</h2>
+          <p className="muted">
+            The closest thing to the real exam: one workstation with several clusters, nodes you can ssh to, new tasks that are not in the
+            lessons, weighted scoring and the reference solution of every task at the end. Your sitting is saved, so you can reload the page.
+          </p>
+          <ul className="exam-cards">
+            {sims.map((e) => {
+              const r = records[e.id];
+              return (
+                <li key={e.id} className="exam-card exam-sim-card">
+                  <div className="today-label">Simulator · modelled on {e.modelledOn}</div>
+                  <h2>{e.title}</h2>
+                  <p className="muted">{e.summary}</p>
+                  <p>
+                    <strong>{e.tasks} tasks</strong> · <strong>{e.minutes} minutes</strong> · pass at <strong>{e.passPercent}%</strong>
+                  </p>
+                  <p className="muted">{r ? `Best ${r.best}% · last ${r.last}% · ${r.passes}/${r.attempts} passed` : 'Not attempted yet'}</p>
+                  <ExamHistory record={r} passPercent={e.passPercent} />
+                  <button className="primary" onClick={() => navigate({ view: 'exam-sim', id: e.id })}>
+                    {r ? 'Sit it again' : 'Open'}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <h2 className="section-title">Practice exams</h2>
+        </>
+      )}
       {!exams.length && <p className="roadmap-empty">The {roadmap.title} roadmap has no practice exams yet.</p>}
       <ul className="exam-cards">
         {exams.map((e) => {

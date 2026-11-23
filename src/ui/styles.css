@@ -2019,3 +2019,103 @@ body {
 .exam-trend.down {
   color: #f85149;
 }
+
+/* ---------- exam simulators ---------- */
+
+.exam-sim-card {
+  border-color: #8957e5;
+}
+
+.sim-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 4px 0 10px;
+}
+
+.sim-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sim-context code {
+  color: var(--accent);
+}
+
+.sim-notes {
+  margin: 12px 0;
+}
+
+.sim-notes summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.sim-notes textarea {
+  display: block;
+  width: 100%;
+  min-height: 90px;
+  margin-top: 6px;
+  padding: 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  resize: vertical;
+}
+
+.sim-results {
+  padding-left: 22px;
+}
+
+.sim-results li {
+  margin: 6px 0;
+}
+
+.sim-results summary {
+  cursor: pointer;
+}
+
+.sim-mark {
+  display: inline-block;
+  width: 1.4em;
+}
+
+.sim-mark.ok {
+  color: #3fb950;
+}
+
+.sim-mark.part {
+  color: #d29922;
+}
+
+.sim-mark.none {
+  color: #f85149;
+}
+
+.sim-result-body {
+  border-left: 2px solid var(--border);
+  margin: 8px 0 12px 4px;
+  padding-left: 12px;
+}
+
+.sim-solution {
+  overflow-x: auto;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.exam-sim-intro .notice {
+  margin-top: 12px;
+}

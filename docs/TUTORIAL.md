@@ -242,6 +242,20 @@ to revisit, and press **Finish exam** when done or let the clock run out. There 
 worth repeating. Each exam card keeps your last 20 scores as a small trend line (the dashed line is the
 pass mark) with the change since the previous attempt.
 
+### Exam simulators
+
+At the top of **Exams**, the **exam simulators** come closest to the real thing. The CKA simulator is one
+two-hour sitting on a single workstation with **three clusters** in your kubeconfig (`kubectl config
+get-contexts`) and 17 new tasks that are not lesson missions. Each task shows its **weight** and the
+**context** it is about: switch to it first (`kubectl config use-context cluster2`, or press *copy
+use-context*), because work in the wrong cluster does not count. The clusters' nodes are machines you can
+`ssh` to (`ssh cluster1-node1`; `sudo` works there): the kubelet is a systemd service, the control plane runs
+as static pods from `/etc/kubernetes/manifests`, and the control-plane node has `etcdctl`, `crictl` and
+`kubeadm`. Write answers to `~/answers/` when a task asks for it. A **Notes** pad and flags help you plan.
+Requirements you meet earn their share of a task's weight; the report lists every task with what was
+asked, the **reference solution** and why it works. The sitting is saved in your browser after each
+command, so a reload continues it (until the time is up).
+
 ### Views above the terminal
 
 When there is something to look at, a **Views** bar appears above the terminal: 🐳 Docker, ☸ Kubernetes and

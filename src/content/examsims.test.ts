@@ -47,8 +47,8 @@ describe.each(examSims.map((e) => [e.id, e] as const))('exam simulator %s', (_id
     () =>
       withOnlyPacks(packs, () => {
         const s = new ExamSimSession(exam, undefined, 0);
-        for (const t of exam.tasks) expect(s.scoreTask(t).fraction, `${t.id} should start unsolved`).toBeLessThan(1);
-        expect(s.finish(0).percent).toBeLessThan(exam.passPercent);
+        for (const t of exam.tasks) expect(s.scoreTask(t).fraction, `${t.id} should start at 0`).toBe(0);
+        expect(s.finish(0).percent).toBe(0);
         const solved: string[] = [];
         for (const t of exam.tasks) {
           for (const line of t.solution) {

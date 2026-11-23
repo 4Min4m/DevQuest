@@ -210,7 +210,11 @@ export function trend(r: ExamRecord | undefined): number | null {
 }
 
 /** Store a result. XP is paid for improving the best score, so repeating an exam can't be farmed. */
-export function recordExam(p: ProgressState, def: ExamDef, result: ExamResult, now: Date): { progress: ProgressState; xp: number } {
+/** What recording needs from an exam and its result (practice exams and exam simulators alike). */
+export type RecordableExam = Pick<ExamDef, 'id' | 'xp'>;
+export type RecordableResult = Pick<ExamResult, 'percent' | 'passed'>;
+
+export function recordExam(p: ProgressState, def: RecordableExam, result: RecordableResult, now: Date): { progress: ProgressState; xp: number } {
   const prev = p.exams[def.id];
   const best = Math.max(prev?.best ?? 0, result.percent);
   const xp = Math.round(((best - (prev?.best ?? 0)) / 100) * def.xp);

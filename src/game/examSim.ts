@@ -101,6 +101,8 @@ export interface ExamSimSnapshot {
   flagged: string[];
   notes: string;
   outputs: string[];
+  /** Per task, the checks that already held when the sitting started. */
+  baseline?: Record<string, number[]>;
   state: unknown;
   savedAt: string;
 }
@@ -130,6 +132,12 @@ export class ExamSimSession {
   flagged = new Set<string>();
   notes = '';
   private outputs: string[] = [];
+  /**
+   * Checks that already held when the sitting started (traffic that a policy must keep allowing, a
+   * Deployment that must survive): they only count once the task's other requirements are met, so an
+   * untouched task scores nothing.
+   */
+  private baseline: Record<string, number[]> = {};
 
   constructor(
     readonly exam: ExamSim,
@@ -142,10 +150,12 @@ export class ExamSimSession {
       this.flagged = new Set(snapshot.flagged);
       this.notes = snapshot.notes;
       this.outputs = [...snapshot.outputs];
+      this.baseline = snapshot.baseline ?? {};
     } else {
       this.shell = createShell(buildInitialState(exam.initialState));
       this.startedAt = now;
       this.prepare();
+      for (const t of exam.tasks) this.baseline[t.id] = this.checkResults(t).flatMap((ok, i) => (ok ? [i] : []));
     }
   }
 
@@ -179,13 +189,25 @@ export class ExamSimSession {
     return result;
   }
 
+  private inContext<T>(t: ExamSimTask, fn: () => T): T {
+    return t.context ? onContext(this.shell.state, t.context, () => fn()) : fn();
+  }
+
+  private checkResults(t: ExamSimTask): boolean[] {
+    const ctx = { state: this.shell.state, outputs: this.outputs };
+    return this.inContext(t, () => t.validator.checks.map((c) => runCheck(c, ctx).passed));
+  }
+
   /** Score one task as it stands: the share of its checks that hold, halved by a broken guard. */
   scoreTask(t: ExamSimTask): ExamSimTaskScore {
     const ctx = { state: this.shell.state, outputs: this.outputs };
-    const inContext = <T>(fn: () => T): T => (t.context ? onContext(this.shell.state, t.context, () => fn()) : fn());
-    const passed = inContext(() => t.validator.checks.filter((c) => runCheck(c, ctx).passed).length);
-    const guardsBroken = inContext(() => brokenGuards(t.validator, ctx).length);
-    const total = t.validator.checks.length;
+    const results = this.checkResults(t);
+    const free = new Set(this.baseline[t.id] ?? []);
+    const earned = results.filter((ok, i) => ok && !free.has(i)).length;
+    const needed = results.length - free.size;
+    const passed = needed > 0 && earned < needed ? earned : results.filter(Boolean).length;
+    const guardsBroken = this.inContext(t, () => brokenGuards(t.validator, ctx).length);
+    const total = results.length;
     const fraction = total ? (passed / total) * (guardsBroken ? 0.5 : 1) : 0;
     return { id: t.id, title: t.title, domain: t.domain, weight: t.weight, passed, total, guardsBroken, fraction, points: Math.round(t.weight * fraction * 10) / 10 };
   }
@@ -209,6 +231,6 @@ export class ExamSimSession {
   }
 
   snapshot(now = new Date()): ExamSimSnapshot {
-    return { v: 1, examId: this.exam.id, startedAt: this.startedAt, flagged: [...this.flagged], notes: this.notes, outputs: [...this.outputs], state: encodeSnapshot(this.shell.state), savedAt: now.toISOString() };
+    return { v: 1, examId: this.exam.id, startedAt: this.startedAt, flagged: [...this.flagged], notes: this.notes, outputs: [...this.outputs], baseline: this.baseline, state: encodeSnapshot(this.shell.state), savedAt: now.toISOString() };
   }
 }

@@ -13,7 +13,7 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
 ## Stack
 - Vite + React + TypeScript (strict), xterm.js terminal, Zustand store persisted to localStorage
   (export/import progress as JSON), `yaml` for content and manifests.
-- Vitest: ~1440 tests. The simulators **and every lesson's reference solution** are tested.
+- Vitest: ~1470 tests. The simulators **and every lesson's reference solution** are tested.
 - Static hosting: `.github/workflows/deploy.yml` publishes `main` to GitHub Pages; `ci.yml` runs tests.
 - Scripts: `npm run dev | test | typecheck | build | preview | check:bundle` (first-load budget, also in CI), `npm run sim -- 'cmd' 'cmd'` (drive the
   simulator from a real terminal), `npm run draft:lesson -- note.md --branch x --id y` (authoring-time
@@ -100,6 +100,11 @@ Quiz missions: `questions[]` (kind single, options, answer index), no validator/
 Capstones (`src/content/<roadmap>/capstones/*.yaml`): `id, title, summary, intro, initialState, stages[]`;
 a stage is `id, title, prompt, hints[] (strings), validator, xp, setup[] (hidden commands), solution[],
 explain`. `capstones.test.ts` plays every stage on the one machine, with a save/restore between stages.
+Exam simulators (`src/content/<roadmap>/exams/*.yaml`, engine `src/game/examSim.ts`): `id, title, modelledOn,
+summary, intro, minutes, passPercent, xp, initialState, tasks[]`; a task is `id, title, context (kubeconfig
+context its checks run in), weight (all add up to 100), domain, prompt, setup[], validator, solution[],
+explain`. `examsims.test.ts` plays every solution in order on one machine: each task starts at 0, ends at
+100%, and no task undoes another. Checks that already hold at the start count only once the rest of the task is done.
 
 Rules enforced by tests: every mission starts unsolved; the reference solution passes within `par`;
 solution lines print nothing on stderr (notes are fine; end a line with `|| true` when it is meant to
@@ -140,7 +145,7 @@ Interview Mode; practice exams (LFCS, CKA, CKAD, CKS, Terraform, AWS style) with
 
 ## Current content
 55 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 166 guided/free missions, 49 boss fights, 65 knowledge checks, built
-from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams.
+from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 1 exam simulator (CKA: 17 tasks, 3 clusters).
 Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
 
 ## Working rules (the owner's)

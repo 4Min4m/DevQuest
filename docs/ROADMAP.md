@@ -124,8 +124,9 @@ simulators are shared)
 5. ~~cert-manager/ACME~~ (step 21) + ~~Gateway API~~ (step 22), then ~~CKAD and CKS-style exams~~ (step 23),
    ~~everyday-command gaps~~ (step 24: sed, links, tar, diff, jq, hashes, scp, ...). Still missing:
    `watch`, `rsync`, `zip`, `yq`, `python3 -c`, `kubectl explain/debug/diff/cp/kustomize`.
-6. A killer.sh-style exam simulator (exam-only tasks, several clusters/contexts, weighted tasks,
-   reference solutions in the report), then more lessons.
+6. ~~A CKA exam simulator~~ (step 25: three clusters, ssh-able nodes, kubelet/static pods/etcd,
+   17 weighted tasks). Next: CKAD and CKS simulators on the same engine; `kubeadm upgrade` (the one
+   classic CKA task still missing), then more lessons.
 7. Then the next roadmap (SRE reuses the most).
 
 ## 6. Risks and constraints to keep in mind

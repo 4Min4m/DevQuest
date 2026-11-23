@@ -3,7 +3,7 @@ import { createJSONStorage, persist, StateStorage } from 'zustand/middleware';
 import { BackupMeta, completedMissions, initialBackup, readBackup } from './backup';
 import { awardBadges, BadgeDef } from './badges';
 import { claimDaily, ensureDaily } from './daily';
-import { ExamDef, ExamResult, recordExam } from './exams';
+import { recordExam, RecordableExam, RecordableResult } from './exams';
 import { InterviewResult, recordInterview } from './interview';
 import * as P from './progress';
 import * as R from './review';
@@ -45,7 +45,7 @@ export interface ProgressStore {
   ensureDaily(now?: Date): void;
   recordInterview(result: InterviewResult, now?: Date): BadgeDef[];
   /** Store a practice exam result; returns the XP it earned and any new badges. */
-  recordExam(def: ExamDef, result: ExamResult, now?: Date): { xp: number; badges: BadgeDef[] };
+  recordExam(def: RecordableExam, result: RecordableResult, now?: Date): { xp: number; badges: BadgeDef[] };
   /** A capstone stage was solved; returns the XP paid (0 when that stage was paid before) and new badges. */
   completeCapstoneStage(capstoneId: string, stageIndex: number, xp: number, total: number, now?: Date): { awarded: number; badges: BadgeDef[] };
   /** Returns the hearts left in the lesson after losing one. */

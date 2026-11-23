@@ -423,6 +423,19 @@ new working session.
   `uname`, `lscpu`, `lsblk`, `mount`, `dpkg -l/-s`, `paste`, `bc`, `less`/`more`/`man`, `ssh-keygen` and `scp`
   to and from managed machines.
 
+- **CKA exam simulator (second roadmap, step 25):** a sitting modelled on the real exam rather than on
+  the lessons. One workstation with **three kubeadm clusters** in the kubeconfig (`kubectl config
+  use-context`, `--context`, `-n` before the subcommand) whose **nodes are machines** you can ssh to: the
+  kubelet is a systemd service (stop or break it and the node goes NotReady, its pods are evicted after
+  their 300 s toleration), the control plane runs as **static pods** (edit a manifest and the kubelet
+  replaces the pod; a broken scheduler stops scheduling, a broken controller-manager stops the controllers,
+  a broken API server makes kubectl refuse), and the control-plane node has **etcdctl** (TLS client
+  certificates required; snapshot save, status and restore that really rolls the cluster back), **crictl**
+  and **kubeadm** (join command, certificate expiry). 17 new tasks, 120 minutes, weighted scoring with
+  partial credit (checks that already hold at the start only count once the task is done), a notes pad,
+  flags, the sitting saved in IndexedDB so a reload continues it, and a report with every task's
+  reference solution and explanation.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |
