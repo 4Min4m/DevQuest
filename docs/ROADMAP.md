@@ -73,7 +73,7 @@ verifies them.
   simulated Let's Encrypt, `kubectl wait`, `cmctl`). Still open: certbot/ACME for nginx on servers, and
   DNS-01. ~~**Kubernetes Gateway API**~~ — done in step 22 (Envoy Gateway; still open: GRPCRoute/TLSRoute,
   cert-manager's Gateway support).
-- **More Kubernetes:** ResourceQuota/LimitRange, VPA, ~~Kustomize~~ (step 29; still open: components,
+- **More Kubernetes:** ~~ResourceQuota/LimitRange~~ (step 32), VPA, ~~Kustomize~~ (step 29; still open: components,
   remote bases, replacements), `kubectl debug`,
   CRD authoring, operators.
 - **Observability depth:** Grafana-style dashboards built from your PromQL, OpenTelemetry traces
@@ -135,6 +135,19 @@ simulators are shared)
    & swap~~ (step 30: the storage pack). Next: more lessons (e.g. observability depth); storage gaps:
    RAID (mdadm), LUKS, NFS, quotas, snapshots, shrinking.
 7. Then the next roadmap (SRE reuses the most).
+
+## 5b. Learning aids (proposed in step 32, parked by the owner)
+
+The theory sections are short reminders written to sit next to the owner's vault notes; free missions
+and bosses have no hints, and a stuck learner never sees a worked solution. Proposed, in order of value:
+
+1. **"Stuck? Show a walkthrough"** after the hints run out (or after failed checks on free/boss
+   missions): the reference solution step by step with the explanation; costs the bonus XP, marks the
+   mission "assisted" so spaced review brings it back. About half a step.
+2. **A "Start here" page**: how to use a lesson (theory, hints, walkthrough), suggested orders per goal
+   (first DevOps job, CKA, ...), links to free official docs. About half a step.
+3. **Richer theory per track** (concept, worked example, cheat-sheet) so lessons work without the vault
+   notes. Roughly 4–6 steps across all lessons.
 
 ## 6. Risks and constraints to keep in mind
 

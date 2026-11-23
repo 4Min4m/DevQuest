@@ -7,8 +7,8 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** 61 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 195
-hands-on missions, 55 boss fights and 71 knowledge checks, plus three capstone projects, six practice
+**Content:** 62 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 199
+hands-on missions, 56 boss fights and 72 knowledge checks, plus three capstone projects, six practice
 exams and three exam simulators (CKA, CKAD, CKS) — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
 
 **Continuing the project?** [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
@@ -494,6 +494,14 @@ new working session.
   A new lesson *Runtime & supply-chain security* (after Workload security): a pod in gVisor, guardrails
   for prod, finding a pod with Falco, Falco in your own format, signing a release, a knowledge check and
   the boss "lock down the shop".
+
+- **Quotas & limits (second roadmap, step 32):** LimitRange (default requests/limits as a mutating admission
+  step with the limit-ranger annotation; min/max/ratio per Container, Pod and PVC) and ResourceQuota (object
+  counts, `count/<resource>.<group>`, CPU/memory requests and limits, storage; "must specify" and
+  "exceeded quota" in Kubernetes' wording; FailedCreate on ReplicaSets; `kubectl create quota`, get and
+  describe). A new lesson *Quotas & limits* (after Scheduling & Autoscaling): sensible defaults, a budget
+  for the namespace, a rollout stuck on a full quota, a small sandbox, a knowledge check and the boss "the
+  analytics namespace".
 
 ### Roadmap (from the knowledge vault)
 

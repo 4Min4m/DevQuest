@@ -35,7 +35,7 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
      `appStart` in `systemd/hooks.ts`; machines reach neighbours through `worldOf(m)` (hidden link).
    - `docker/` engine, catalog (offline images), Dockerfile builder, compose · `git/` real SHA-1 objects,
      porcelain · `kube/` time-stepped cluster (controllers, storage, HPA, ingress, netpol, RBAC, Argo CD
-     controller; `kustomize.ts` = kustomize build for `kubectl kustomize/apply -k/delete -k` and the `kustomize` CLI; `cel.ts` + `vap.ts` = ValidatingAdmissionPolicy (admission hooks: `registerAdmission` in `extensions.ts`); `runtimeclass.ts` = RuntimeClass/gVisor; `chaos.ts` = PodDisruptionBudgets + Chaos Mesh PodChaos; `mesh.ts` + `istioctl.ts` = Istio sidecars, routing, mTLS; `extensions.ts` = hooks for kinds and controllers from other packs) · `helm/` · `forge/` + `ci/` GitHub Actions & GitLab CI on runner machines, registry,
+     controller; `kustomize.ts` = kustomize build for `kubectl kustomize/apply -k/delete -k` and the `kustomize` CLI; `cel.ts` + `vap.ts` = ValidatingAdmissionPolicy (admission hooks: `registerAdmission` in `extensions.ts`); `runtimeclass.ts` = RuntimeClass/gVisor; `quota.ts` = ResourceQuota + LimitRange (mutating admission hook); `chaos.ts` = PodDisruptionBudgets + Chaos Mesh PodChaos; `mesh.ts` + `istioctl.ts` = Istio sidecars, routing, mTLS; `extensions.ts` = hooks for kinds and controllers from other packs) · `helm/` · `forge/` + `ci/` GitHub Actions & GitLab CI on runner machines, registry,
      gh/glab/npm · `argocd/`.
    - `machines/` other servers (`state.machines`), `apt` package catalog, `ssh` · `ansible/` (inventory,
      Jinja subset, modules, playbook runner) · `aws/` mock account (`api.ts` is the single API used by
@@ -152,8 +152,8 @@ checks and broken guards cost one); badges; daily mission; spaced-review recall 
 Interview Mode; practice exams (LFCS, CKA, CKAD, CKS, Terraform, AWS style) with score history; exam simulators (CKA, CKAD, CKS).
 
 ## Current content
-61 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 195 guided/free missions, 55 boss fights, 71 knowledge checks, built
-from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; lessons 56–61 (workload security, cluster maintenance, Linux networking, Kustomize, disks/LVM, runtime & supply chain) are written for DevOps Quest; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 3 exam simulators (CKA 18 tasks, CKAD 17, CKS 14).
+62 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 199 guided/free missions, 56 boss fights, 72 knowledge checks, built
+from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; lessons 56–62 (workload security, cluster maintenance, Linux networking, Kustomize, disks/LVM, runtime & supply chain, quotas & limits) are written for DevOps Quest; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 3 exam simulators (CKA 18 tasks, CKAD 17, CKS 14).
 Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
 
 ## Working rules (the owner's)
