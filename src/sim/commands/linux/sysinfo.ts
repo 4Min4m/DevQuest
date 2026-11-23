@@ -1,4 +1,5 @@
 /** uname, lscpu, lsblk, mount, dpkg -l: what the machine is, read from SimState. */
+import { storageHooks } from '../../storagehook';
 import type { CommandContext, CommandDef } from '../../shell/types';
 import { installed } from '../../machines/apt';
 import { perfOf } from './perf';
@@ -63,6 +64,8 @@ export const lsblk: CommandDef = {
   name: 'lsblk',
   summary: 'list block devices (disks and partitions)',
   run(ctx) {
+    const hook = storageHooks(ctx.state);
+    if (hook) return hook.lsblk(ctx);
     const parts = ctx.state.disks.filter((d) => d.filesystem.startsWith('/dev/'));
     const byDisk = new Map<string, typeof parts>();
     for (const p of parts) {
@@ -89,8 +92,13 @@ export const lsblk: CommandDef = {
 
 export const mount: CommandDef = {
   name: 'mount',
-  summary: 'show mounted file systems (mounting is not simulated)',
+  summary: 'show mounted file systems (and mount them on machines with disks to set up)',
   run(ctx) {
+    const hook = storageHooks(ctx.state);
+    if (hook) {
+      const code = hook.mount(ctx);
+      if (code !== -1) return code;
+    }
     const operands = ctx.args.filter((a, i) => !a.startsWith('-') && ctx.args[i - 1] !== '-t');
     if (operands.length) {
       if (ctx.state.user !== 'root') {
@@ -102,7 +110,7 @@ export const mount: CommandDef = {
     }
     const type = ctx.args.includes('-t') ? ctx.args[ctx.args.indexOf('-t') + 1] : undefined;
     const lines = [
-      ...ctx.state.disks.map((d) => ({ src: d.filesystem, mnt: d.mount, fs: d.filesystem === 'tmpfs' ? 'tmpfs' : 'ext4', opts: d.filesystem === 'tmpfs' ? 'rw,nosuid,nodev' : 'rw,relatime,discard,errors=remount-ro' })),
+      ...ctx.state.disks.map((d) => ({ src: d.filesystem, mnt: d.mount, fs: d.fstype ?? (d.filesystem === 'tmpfs' ? 'tmpfs' : 'ext4'), opts: ctx.state.storage?.mounts.find((m) => m.target === d.mount)?.options ?? (d.filesystem === 'tmpfs' ? 'rw,nosuid,nodev' : 'rw,relatime,discard,errors=remount-ro') })),
       { src: 'proc', mnt: '/proc', fs: 'proc', opts: 'rw,nosuid,nodev,noexec,relatime' },
       { src: 'sysfs', mnt: '/sys', fs: 'sysfs', opts: 'rw,nosuid,nodev,noexec,relatime' },
     ].filter((l) => !type || l.fs === type);

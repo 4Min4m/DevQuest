@@ -174,6 +174,16 @@ function checkCheck(c: unknown, where: string, p: Problems): void {
     case 'kubeSecretEncrypted':
       needs('name');
       break;
+    case 'mountedFs':
+    case 'bootMount':
+      needs('target');
+      break;
+    case 'lvmVolume':
+      needs('vg');
+      break;
+    case 'fsInfo':
+      needs('device');
+      break;
     case 'diskUsageBelow':
     case 'inodeUsageBelow':
       needs('mount');

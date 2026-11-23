@@ -103,6 +103,8 @@ export interface SimState {
   vault?: import('./vault/types').VaultState;
   /** Set on a managed machine: what reaches it and how. */
   machine?: { ip: string; publicIp?: string; up: boolean; sshUsers: string[]; ec2?: string; keyFile?: string; kubeletVersion?: string };
+  /** Block storage: disks, partitions, filesystems, LVM, mounts and swap (the storage pack). */
+  storage?: import('./storage/types').StorageState;
   /** Set when this state is a container's view of the world (docker exec). */
   context?: ContainerContext;
 }
@@ -197,6 +199,8 @@ export interface Disk {
   /** Total inodes, and inodes used outside the simulated files. */
   inodes?: number;
   inodesUsed?: number;
+  /** Filesystem type for mount/df -T (default ext4, tmpfs for tmpfs). */
+  fstype?: string;
 }
 
 export interface HttpResponse {

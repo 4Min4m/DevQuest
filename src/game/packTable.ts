@@ -10,4 +10,5 @@ export const SEED_KEYS: Record<PackId, (keyof InitialStateSpec)[]> = {
   ops: ['observability', 'crossplane'],
   ml: ['mlflow', 'datasets'],
   platform: ['vault', 'postgres', 'kafka'],
+  storage: ['storage'],
 };

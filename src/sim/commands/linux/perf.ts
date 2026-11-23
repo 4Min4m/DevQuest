@@ -1,4 +1,5 @@
 import type { Process, SimState } from '../../state';
+import { storageHooks } from '../../storagehook';
 import type { CommandContext, CommandDef } from '../../shell/types';
 
 const DEFAULT_PERF = {
@@ -116,6 +117,8 @@ export const free: CommandDef = {
       }
     }
     const m = memNumbers(ctx.state);
+    const extraSwap = storageHooks(ctx.state)?.swapKb(ctx.state) ?? 0;
+    m.swapTotalKb += extraSwap;
     const col = (v: string) => v.padStart(12);
     let out = `${' '.repeat(15)}total        used        free      shared  buff/cache   available\n`;
     out += `Mem:  ${col(fmt(m.memTotalKb))}${col(fmt(m.memUsedKb))}${col(fmt(m.free))}${col(fmt(m.shared))}${col(fmt(m.memBuffCacheKb))}${col(fmt(m.available))}\n`;

@@ -209,6 +209,19 @@ export type Check = CheckBase &
     /** The model server's /metrics at `url` shows scored traffic and |drift z-score| of `feature` ≤ `max`. */
     | { type: 'modelDrift'; url: string; feature: string; max: number }
     | { type: 'not'; check: Check }
+    // ---- Disks, LVM and swap (storage pack). Devices may be given as /dev/sdb1, /dev/VG/LV, /dev/mapper/VG-LV, UUID= or LABEL=.
+    /** A filesystem is mounted on `target` (from `source`, of `fstype`, at least `minSizeMiB` as df sees it, with option `option`). */
+    | { type: 'mountedFs'; target: string; source?: string; fstype?: string; minSizeMiB?: number; option?: string }
+    /** At the next boot /etc/fstab mounts a filesystem on `target` (resolvable source, matching type, existing mount point). */
+    | { type: 'bootMount'; target: string; source?: string; fstype?: string }
+    /** Every /etc/fstab line without nofail/noauto would mount at boot (no emergency mode). */
+    | { type: 'bootClean' }
+    /** Volume group `vg` exists (with these PVs, at least minPvs); with `lv`, that logical volume of at least minSizeMiB. */
+    | { type: 'lvmVolume'; vg: string; lv?: string; minSizeMiB?: number; pvs?: string[]; minPvs?: number }
+    /** Swap is active (on `device`, a device or file), with at least `minSizeMiB` in total. */
+    | { type: 'swapActive'; device?: string; minSizeMiB?: number }
+    /** `device` holds a filesystem of `fstype` (and `label`). */
+    | { type: 'fsInfo'; device: string; fstype?: string; label?: string }
     // ---- Docker
     /** A running container, matched by name and/or image reference. */
     | { type: 'containerRunning'; name?: string; image?: string }
@@ -504,6 +517,8 @@ export interface InitialStateSpec {
    * An Apache Kafka cluster (KRaft) on these machines (node ids 1..n), with topics (records as "value"
    * or "key:value" when keyed) and consumer groups positioned at the start, the end or given offsets.
    */
+  /** Block storage on the workstation: extra empty disks by name and size, e.g. { sdb: 5G, sdc: 5G } (sda holds /). */
+  storage?: { disks: Record<string, string> };
   kafka?: {
     brokers: string[];
     topics?: { name: string; partitions: number; replication: number; config?: Record<string, string>; keyed?: boolean; messages?: string[] }[];
