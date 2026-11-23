@@ -9,6 +9,7 @@ import { clean, kyaml } from '../printers';
 import type { J, KObj } from '../types';
 import { createExtra, CREATE_EXTRA_FLAGS, setCreator } from './admin';
 import { kubectlSetSelector } from './patch';
+import { KustomizeError, kustomizeBuild, kustomizeYaml } from '../kustomize';
 import { authorize, findOne, Flags, groupResource, KCtx, KubectlError, listFor, namespaceOf, parseFlags, resolveResource, targets } from './common';
 
 
@@ -68,6 +69,26 @@ function readManifests(k: KCtx, files: string[], recursive: boolean): Doc[] {
   return out;
 }
 
+/** The resources a kustomization directory builds (kubectl kustomize / apply -k / delete -k). */
+function kustomizeDocs(k: KCtx, dir: string): Doc[] {
+  try {
+    const docs = kustomizeBuild(k.ctx.vfs, resolvePath(k.ctx.state.cwd, dir));
+    if (!docs.length) throw new KubectlError('error: no objects passed to apply');
+    return docs.map((doc) => ({ source: dir, doc }));
+  } catch (e) {
+    if (e instanceof KustomizeError) throw new KubectlError(e.message.replace(/^Error: /, 'error: '));
+    throw e;
+  }
+}
+
+export function kubectlKustomize(k: KCtx, argv: string[]): number {
+  const f = parseFlags('kustomize', argv, { bool: ['enable-helm', 'load-restrictor'], value: ['o', 'output'], alias: { o: 'output' } });
+  const dir = f.args[0] ?? '.';
+  if (/^https?:\/\/|^github\.com\//.test(dir)) throw new KubectlError('devquest: building remote kustomizations is not simulated (no network); clone them into a directory first');
+  k.out(kustomizeYaml(kustomizeDocs(k, dir).map((d) => d.doc)));
+  return 0;
+}
+
 function dryRun(f: Flags): boolean {
   const d = f.flags['dry-run'];
   if (d === undefined || d === 'none') return false;
@@ -75,8 +96,8 @@ function dryRun(f: Flags): boolean {
   throw new KubectlError(`error: Invalid dry-run value (${d}). Must be "none", "server", or "client".`);
 }
 
-function applyDocs(k: KCtx, f: Flags, mode: 'apply' | 'create' | 'replace'): number {
-  const docs = readManifests(k, f.multi.filename ?? [], !!f.flags.recursive);
+function applyDocs(k: KCtx, f: Flags, mode: 'apply' | 'create' | 'replace', given?: Doc[]): number {
+  const docs = given ?? readManifests(k, f.multi.filename ?? [], !!f.flags.recursive);
   let code = 0;
   const ns = f.flags.namespace as string | undefined;
   const printed: KObj[] = [];
@@ -137,10 +158,10 @@ function printObjs(k: KCtx, f: Flags, objs: KObj[]): void {
 
 export function kubectlApply(k: KCtx, argv: string[]): number {
   const f = parseFlags('apply', argv, { bool: ['R', 'recursive', 'force'], value: ['f', 'filename', 'o', 'output', 'dry-run', 'l', 'selector', 'k', 'kustomize'], alias: { f: 'filename', o: 'output', R: 'recursive', l: 'selector', k: 'kustomize' } });
-  if (f.flags.kustomize) throw new KubectlError('devquest: kustomize (-k) arrives in a later step; apply the YAML files with -f');
-  if (!f.multi.filename?.length) throw new KubectlError("error: must specify one of -f and -k\n\nSee 'kubectl apply -h' for help and examples");
+  if (f.flags.kustomize && f.multi.filename?.length) throw new KubectlError('error: only one of -f or -k can be specified');
+  if (!f.flags.kustomize && !f.multi.filename?.length) throw new KubectlError("error: must specify one of -f and -k\n\nSee 'kubectl apply -h' for help and examples");
   if (f.flags['dry-run'] === true) f.flags['dry-run'] = 'client';
-  return applyDocs(k, f, 'apply');
+  return applyDocs(k, f, 'apply', f.flags.kustomize ? kustomizeDocs(k, String(f.flags.kustomize)) : undefined);
 }
 
 export function kubectlReplace(k: KCtx, argv: string[]): number {
@@ -418,14 +439,15 @@ export function setAttach(fn: typeof attachShell): void {
 export function kubectlDelete(k: KCtx, argv: string[]): number {
   const f = parseFlags('delete', argv, {
     bool: ['all', 'force', 'now', 'ignore-not-found', 'R', 'recursive', 'wait'],
-    value: ['f', 'filename', 'l', 'selector', 'grace-period', 'field-selector', 'cascade', 'o', 'output', 'dry-run'],
-    alias: { f: 'filename', l: 'selector', R: 'recursive', o: 'output' },
+    value: ['f', 'filename', 'l', 'selector', 'grace-period', 'field-selector', 'cascade', 'o', 'output', 'dry-run', 'k', 'kustomize'],
+    alias: { f: 'filename', l: 'selector', R: 'recursive', o: 'output', k: 'kustomize' },
   });
+  if (f.flags.kustomize) f.multi.filename = [String(f.flags.kustomize)];
   const ns = namespaceOf(k, f);
   const victims: { res: ResourceInfo | null; obj: KObj }[] = [];
   let code = 0;
   if (f.multi.filename?.length) {
-    for (const { doc } of readManifests(k, f.multi.filename, !!f.flags.recursive)) {
+    for (const { doc } of f.flags.kustomize ? kustomizeDocs(k, String(f.flags.kustomize)) : readManifests(k, f.multi.filename, !!f.flags.recursive)) {
       const res = resolveResource(doc.kind);
       authorize(k, 'delete', res, res.namespaced ? doc.metadata?.namespace ?? ns : undefined, doc.metadata?.name, undefined, `error when deleting "${f.multi.filename[0]}": `);
       const o = getObj(k.ks, doc.kind, doc.metadata?.namespace ?? ns, doc.metadata?.name);

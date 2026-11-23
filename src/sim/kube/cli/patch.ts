@@ -30,7 +30,7 @@ export function mergePatch(target: J, patch: J, strategic: boolean): J {
   return out;
 }
 
-function jsonPatch(doc: J, ops: J[]): J {
+export function jsonPatch(doc: J, ops: J[]): J {
   const out = JSON.parse(JSON.stringify(doc));
   for (const op of ops) {
     const parts = String(op.path ?? '').split('/').slice(1).map((p: string) => p.replace(/~1/g, '/').replace(/~0/g, '~'));

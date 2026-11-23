@@ -7,9 +7,9 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** 55 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 166
-hands-on missions, 49 boss fights and 65 knowledge checks, plus three capstone projects and six practice
-exams — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
+**Content:** 59 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 185
+hands-on missions, 53 boss fights and 69 knowledge checks, plus three capstone projects, six practice
+exams and three exam simulators (CKA, CKAD, CKS) — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
 
 **Continuing the project?** [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
 the last merge; [docs/ROADMAP.md](docs/ROADMAP.md) shows where the project stands and the must-have /
@@ -465,6 +465,15 @@ new working session.
   `netplan apply/get` makes `/etc/netplan/*.yaml` the running configuration. A new lesson *Addresses,
   Routes & Forwarding* (after Network Troubleshooting): bring up an interface, a static route, turn a
   server into a router, make a route survive a reboot, a knowledge check, and the boss "the branch office".
+
+- **Kustomize (second roadmap, step 29):** `kubectl kustomize`, `kubectl apply -k`, `kubectl delete -k`
+  and a standalone `kustomize` (`build`, `create`, `edit set image|namespace|nameprefix|replicas`, `edit add
+  resource`). Bases and overlays, namespace, namePrefix/nameSuffix, labels and commonLabels (selectors
+  too), commonAnnotations, images, replicas, strategic-merge and JSON 6902 patches (also the legacy
+  fields), ConfigMap/Secret generators with content-hash names and merge/replace, and references renamed
+  across the build. A new lesson *Kustomize* (after RBAC & Helm): a base, a production overlay, a config
+  change that rolls out, a patch for one environment, a knowledge check, and the boss "two environments,
+  one base".
 
 ### Roadmap (from the knowledge vault)
 

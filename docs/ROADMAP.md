@@ -73,7 +73,8 @@ verifies them.
   simulated Let's Encrypt, `kubectl wait`, `cmctl`). Still open: certbot/ACME for nginx on servers, and
   DNS-01. ~~**Kubernetes Gateway API**~~ — done in step 22 (Envoy Gateway; still open: GRPCRoute/TLSRoute,
   cert-manager's Gateway support).
-- **More Kubernetes:** ResourceQuota/LimitRange, VPA, Kustomize, `kubectl debug`,
+- **More Kubernetes:** ResourceQuota/LimitRange, VPA, ~~Kustomize~~ (step 29; still open: components,
+  remote bases, replacements), `kubectl debug`,
   CRD authoring, operators.
 - **Observability depth:** Grafana-style dashboards built from your PromQL, OpenTelemetry traces
   (Tempo/Jaeger-style), SLO burn-rate alerting labs.
@@ -123,13 +124,13 @@ simulators are shared)
 4. Two more capstones (Linux server build-out; Kubernetes platform).
 5. ~~cert-manager/ACME~~ (step 21) + ~~Gateway API~~ (step 22), then ~~CKAD and CKS-style exams~~ (step 23),
    ~~everyday-command gaps~~ (step 24: sed, links, tar, diff, jq, hashes, scp, ...). Still missing:
-   `watch`, `rsync`, `zip`, `yq`, `python3 -c`, `kubectl explain/debug/diff/cp/kustomize`.
+   `watch`, `rsync`, `zip`, `yq`, `python3 -c`, `kubectl explain/debug/diff/cp` (~~kustomize~~ done in step 29).
 6. ~~A CKA exam simulator~~ (step 25: three clusters, ssh-able nodes, kubelet/static pods/etcd,
    17 weighted tasks), ~~CKAD and CKS simulators, kubeadm upgrade~~ (step 26: init containers, Pod
    Security Admission, audit logs, encryption at rest, AppArmor). Still open for CKS: Falco, RuntimeClass
    (gVisor), ImagePolicyWebhook/OPA, SBOMs and signing. ~~Lessons on workload security and cluster
-   maintenance~~ (step 27). ~~Linux networking~~ (step 28: routed networks, ip/sysctl/netplan). Next: more lessons (e.g. Kustomize,
-   storage/LVM, observability depth).
+   maintenance~~ (step 27). ~~Linux networking~~ (step 28: routed networks, ip/sysctl/netplan). ~~Kustomize~~ (step 29). Next: more
+   lessons (e.g. storage/LVM, observability depth).
 7. Then the next roadmap (SRE reuses the most).
 
 ## 6. Risks and constraints to keep in mind

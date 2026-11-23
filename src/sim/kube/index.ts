@@ -15,9 +15,10 @@ import { kubectlPatch } from './cli/patch';
 import { runnerClusterAccess } from '../ci/access';
 import { kubectlDescribe, kubectlGet } from './cli/get';
 import { kubectlApiResources, kubectlClusterInfo, kubectlConfig, kubectlExec, kubectlLogs, kubectlPortForward, kubectlTop, kubectlVersion } from './cli/pods';
-import { kubectlApply, kubectlReplace, kubectlCreate, kubectlDelete, kubectlEdit, kubectlExpose, kubectlLabel, kubectlRollout, kubectlRun, kubectlScale, kubectlSet } from './cli/workloads';
+import { kubectlApply, kubectlReplace, kubectlCreate, kubectlDelete, kubectlEdit, kubectlExpose, kubectlLabel, kubectlRollout, kubectlRun, kubectlScale, kubectlSet, kubectlKustomize } from './cli/workloads';
 import './net';
 import { istioctl } from './istioctl';
+import { kustomize } from './kustomize';
 
 export type * from './types';
 export { reconcile, advance } from './controllers';
@@ -59,6 +60,7 @@ Troubleshooting and Debugging Commands:
 
 Advanced Commands:
   apply           Apply a configuration to a resource by file name or stdin
+  kustomize       Build a kustomization target from a directory
 
 Settings Commands:
   label           Update the labels on a resource
@@ -74,7 +76,7 @@ Usage:
   kubectl [flags] [options]
 `;
 
-const NOT_SIMULATED = new Set(['certificate', 'debug', 'attach', 'cp', 'proxy', 'kustomize', 'diff', 'plugin', 'events', 'explain']);
+const NOT_SIMULATED = new Set(['certificate', 'debug', 'attach', 'cp', 'proxy', 'diff', 'plugin', 'events', 'explain']);
 
 /** Pull `--context X` / `--context=X` out of kubectl's arguments (before a `--`). */
 function takeContext(args: string[]): { context?: string; rest: string[] } {
@@ -157,6 +159,8 @@ function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
       const args = imp.args;
       const k = kctx(ctx, imp.as === null ? ADMIN : impersonate(imp.as, imp.groups));
       // A kubeadm cluster whose API server (or etcd) is down refuses every request.
+      // kubectl kustomize only reads files: it works with the API server down.
+      if (sub === 'kustomize') return kubectlKustomize(k, args);
       if (sub !== 'config' && !apiUp(k.ks)) {
         if (sub === 'version') ctx.out('Client Version: v1.31.2\nKustomize Version: v5.4.2\n');
         throw new KubectlError(`The connection to the server ${controlPlaneNode(k.ks).ip}:6443 was refused - did you specify the right host or port?`);
@@ -230,4 +234,4 @@ function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
       return 1;
 }
 
-export const kubeCommands = [kubectl, istioctl, ...nodeCommands];
+export const kubeCommands = [kubectl, istioctl, kustomize, ...nodeCommands];
