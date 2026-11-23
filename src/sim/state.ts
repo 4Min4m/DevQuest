@@ -82,6 +82,8 @@ export interface SimState {
   aptVersions?: Record<string, { versions: string[]; url: string }>;
   /** Packages marked with `apt-mark hold`. */
   aptHolds?: string[];
+  /** AppArmor profiles loaded into the kernel (cluster nodes). */
+  apparmor?: string[];
   /** Observability: metric/log models, Prometheus rules and Alertmanager silences. */
   obs?: import('./obs/types').ObsState;
   /** The mock AWS account (aws CLI, Terraform's aws provider). */

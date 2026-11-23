@@ -2,6 +2,8 @@ import { useContext } from './contexts';
 import { clusterOf } from './cluster';
 import { apiUp, controlPlaneNode } from './nodes/health';
 import './nodes/lifecycle';
+import './podsec-runtime';
+import './nodes/audit';
 import { nodeCommands } from './nodes/tools';
 import { kubectlWait } from './cli/wait';
 import type { CommandContext, CommandDef } from '../shell/types';
@@ -13,7 +15,7 @@ import { kubectlPatch } from './cli/patch';
 import { runnerClusterAccess } from '../ci/access';
 import { kubectlDescribe, kubectlGet } from './cli/get';
 import { kubectlApiResources, kubectlClusterInfo, kubectlConfig, kubectlExec, kubectlLogs, kubectlPortForward, kubectlTop, kubectlVersion } from './cli/pods';
-import { kubectlApply, kubectlCreate, kubectlDelete, kubectlEdit, kubectlExpose, kubectlLabel, kubectlRollout, kubectlRun, kubectlScale, kubectlSet } from './cli/workloads';
+import { kubectlApply, kubectlReplace, kubectlCreate, kubectlDelete, kubectlEdit, kubectlExpose, kubectlLabel, kubectlRollout, kubectlRun, kubectlScale, kubectlSet } from './cli/workloads';
 import './net';
 import { istioctl } from './istioctl';
 
@@ -72,7 +74,7 @@ Usage:
   kubectl [flags] [options]
 `;
 
-const NOT_SIMULATED = new Set(['certificate', 'replace', 'debug', 'attach', 'cp', 'proxy', 'kustomize', 'diff', 'plugin', 'events', 'explain']);
+const NOT_SIMULATED = new Set(['certificate', 'debug', 'attach', 'cp', 'proxy', 'kustomize', 'diff', 'plugin', 'events', 'explain']);
 
 /** Pull `--context X` / `--context=X` out of kubectl's arguments (before a `--`). */
 function takeContext(args: string[]): { context?: string; rest: string[] } {
@@ -215,6 +217,8 @@ function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
           return kubectlAuth(k, args);
         case 'patch':
           return kubectlPatch(k, args);
+        case 'replace':
+          return kubectlReplace(k, args);
       }
       if (NOT_SIMULATED.has(sub)) {
         ctx.err(`devquest: 'kubectl ${sub}' is real, but not simulated (see 'kubectl --help' for the simulated commands)\n`);

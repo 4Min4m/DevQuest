@@ -8,6 +8,8 @@ import { parseCron } from './cron';
 import { validQuantity, memBytes, cpuMilli } from './quantity';
 import type { J, KObj, KubeState } from './types';
 
+import { podSecurity, templateOf } from './podsecurity';
+
 export class AdmissionError extends Error {}
 
 /** Supported kinds and their API versions. */
@@ -665,6 +667,8 @@ function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
 export interface Admitted {
   obj: KObj;
   action: 'created' | 'configured' | 'unchanged';
+  /** Admission warnings kubectl prints on stderr (`Warning: would violate PodSecurity ...`). */
+  warnings?: string[];
 }
 
 function parseManifest(doc: J, source: string): void {
@@ -685,7 +689,20 @@ function parseManifest(doc: J, source: string): void {
  * Create or update an object from a manifest, like `kubectl apply` / `create` would.
  * Throws AdmissionError with kubectl's message.
  */
+/** Admission and storage bookkeeping: Secrets written while encryption at rest is on are stored encrypted. */
 export function admit(ks: KubeState, doc: J, now: number, opts: { source: string; mode: 'apply' | 'create' | 'replace'; namespace?: string; lastApplied?: boolean }): Admitted {
+  const r = admitObject(ks, doc, now, opts);
+  if (r.obj.kind === 'Secret' && (r.action !== 'unchanged' || opts.mode === 'replace')) {
+    const key = `${r.obj.metadata.namespace}/${r.obj.metadata.name}`;
+    const enc = { ...(ks.encrypted ?? {}) };
+    if (ks.encryption) enc[key] = `${ks.encryption.provider}:${ks.encryption.key}`;
+    else delete enc[key];
+    ks.encrypted = enc;
+  }
+  return r;
+}
+
+function admitObject(ks: KubeState, doc: J, now: number, opts: { source: string; mode: 'apply' | 'create' | 'replace'; namespace?: string; lastApplied?: boolean }): Admitted {
   syncKinds(ks);
   parseManifest(doc, opts.source);
   const kind = doc.kind;
@@ -725,6 +742,24 @@ export function admit(ks: KubeState, doc: J, now: number, opts: { source: string
     const head = `The ${kind} "${o.metadata.name ?? ''}" is invalid: `;
     throw new AdmissionError(errs.length === 1 ? head + errs[0] : head + '\n' + errs.map((e) => `* ${e}`).join('\n'));
   }
+  // Pod Security Admission (namespace labels pod-security.kubernetes.io/*).
+  const warnings: string[] = [];
+  if (infoOf(kind).namespaced && o.metadata.namespace) {
+    if (kind === 'Pod') {
+      const ps = podSecurity(ks, o.metadata.namespace, o.spec);
+      if (ps.enforce && !getObj(ks, 'Pod', o.metadata.namespace, o.metadata.name)) {
+        throw new AdmissionError(`Error from server (Forbidden): error when creating "${opts.source}": pods "${o.metadata.name}" is forbidden: violates PodSecurity ${ps.enforce}`);
+      }
+      if (ps.warn) warnings.push(`would violate PodSecurity ${ps.warn}`);
+    } else {
+      const tpl = templateOf(o);
+      if (tpl) {
+        const ps = podSecurity(ks, o.metadata.namespace, tpl);
+        const msg = ps.enforce ?? ps.warn;
+        if (msg) warnings.push(`would violate PodSecurity ${msg}`);
+      }
+    }
+  }
   if (kind === 'Ingress') {
     const conflict = ingressConflict(ks, o);
     if (conflict) throw new AdmissionError(`Error from server (BadRequest): error when ${opts.mode === 'create' ? 'creating' : 'applying patch to'} "${opts.source}": admission webhook "validate.nginx.ingress.kubernetes.io" denied the request: ${conflict}`);
@@ -753,16 +788,16 @@ export function admit(ks: KubeState, doc: J, now: number, opts: { source: string
     const after = JSON.stringify(sortKeys({ t: top(next), l: next.metadata.labels, a: stripLastApplied(next.metadata.annotations) }));
     if (before === after) {
       if (next.metadata.annotations?.['kubectl.kubernetes.io/last-applied-configuration']) existing.metadata.annotations = { ...(existing.metadata.annotations ?? {}), 'kubectl.kubernetes.io/last-applied-configuration': next.metadata.annotations['kubectl.kubernetes.io/last-applied-configuration'] };
-      return { obj: existing, action: 'unchanged' };
+      return { obj: existing, action: 'unchanged', ...(warnings.length ? { warnings } : {}) };
     }
     next.metadata.resourceVersion = String(1000 + nextSeq(ks));
     Object.assign(existing, next);
     for (const k of Object.keys(existing)) if (!(k in next)) delete existing[k];
-    return { obj: existing, action: 'configured' };
+    return { obj: existing, action: 'configured', ...(warnings.length ? { warnings } : {}) };
   }
   const created = withDefaults(ks, o, now);
   if (kind === 'Pod') injectSidecar(ks, created);
-  return { obj: created, action: 'created' };
+  return { obj: created, action: 'created', ...(warnings.length ? { warnings } : {}) };
 }
 
 function stripLastApplied(a: Record<string, string> | undefined): Record<string, string> | undefined {

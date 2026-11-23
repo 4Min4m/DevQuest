@@ -213,6 +213,7 @@ export const SYSTEM_IMAGES: Record<string, AppSpec> = {
   'ghcr.io/dexidp/dex:v2.41.1': { listen: [5556, 5557], logs: ['time="2026-11-03T09:00:00Z" level=info msg="listening (http) on 0.0.0.0:5556"'], memMi: 20, cpuM: 1 },
   'public.ecr.aws/docker/library/redis:7.0.15-alpine': { listen: [6379], logs: ['1:M 03 Nov 2026 09:00:00.000 * Ready to accept connections tcp'], memMi: 8, cpuM: 2 },
   'docker.io/bitnami/nginx:1.27.2-debian-12-r2': {
+    user: 1001,
     listen: [8080],
     portEnv: 'NGINX_HTTP_PORT_NUMBER',
     http: { '/': { body: NGINX_INDEX } },
@@ -221,6 +222,7 @@ export const SYSTEM_IMAGES: Record<string, AppSpec> = {
     cpuM: 1,
   },
   'docker.io/bitnami/nginx:1.27.1-debian-12-r5': {
+    user: 1001,
     listen: [8080],
     portEnv: 'NGINX_HTTP_PORT_NUMBER',
     http: { '/': { body: NGINX_INDEX } },

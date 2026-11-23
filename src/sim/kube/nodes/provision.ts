@@ -24,6 +24,8 @@ const BINARIES: Record<string, { name: string; app?: string }> = {
   '/usr/bin/kubectl': { name: 'kubectl' },
   '/usr/bin/crictl': { name: 'crictl' },
   '/usr/bin/containerd': { name: 'containerd' },
+  '/usr/sbin/apparmor_parser': { name: 'apparmor_parser' },
+  '/usr/sbin/aa-status': { name: 'aa-status' },
 };
 
 function nodeMachine(host: SimState, ks: KubeState, n: NodeSpec): SimState {
@@ -67,6 +69,8 @@ function nodeMachine(host: SimState, ks: KubeState, n: NodeSpec): SimState {
   m.aptVersions = { kubeadm: repo(KUBE_VERSIONS), kubelet: repo(KUBE_VERSIONS), kubectl: repo(KUBE_VERSIONS), 'cri-tools': repo(['1.31.1-1.1', '1.32.0-1.1']) };
   m.aptHolds = ['kubeadm', 'kubectl', 'kubelet'];
   m.aptLists = true;
+  m.apparmor = ['/usr/bin/man', 'cri-containerd.apparmor.d', 'lsb_release', 'nvidia_modprobe', 'tcpdump'];
+  vfs.mkdir('/etc/apparmor.d', { parents: true });
   vfs.mkdir('/etc/apt/sources.list.d', { parents: true });
   vfs.writeFile('/etc/apt/sources.list.d/kubernetes.list', 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.32/deb/ /\n');
   const sd = new Systemd(m);

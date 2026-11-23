@@ -212,7 +212,7 @@ const registryKey = (o: KObj) => {
 
 /** Node tools exist only where they are installed (the nodes; etcdctl/etcdutl on the control plane). */
 function installed(ctx: CommandContext, name: string): boolean {
-  if (ctx.vfs.exists(`/usr/bin/${name}`) || ctx.vfs.exists(`/usr/local/bin/${name}`)) return true;
+  if (['/usr/bin', '/usr/local/bin', '/usr/sbin', '/sbin'].some((d) => ctx.vfs.exists(`${d}/${name}`))) return true;
   ctx.err(`bash: ${name}: command not found\n`);
   return false;
 }
@@ -301,7 +301,9 @@ function etcdRun(ctx: CommandContext, tool: 'etcdctl' | 'etcdutl'): number {
       const rows = objs.map((o) => ({ key: registryKey(o), o })).filter((r) => (f.prefix ? r.key.startsWith(key) : r.key === key)).sort((a, b) => (a.key < b.key ? -1 : 1));
       for (const r of rows) {
         ctx.out(r.key + '\n');
-        if (!f.keysOnly) ctx.out(`k8s\x00\n\x0f\n\x02v1\x12\x09${r.o.kind}${JSON.stringify(r.o.kind === 'Secret' ? { metadata: { name: r.o.metadata.name, namespace: r.o.metadata.namespace }, data: Object.fromEntries(Object.entries(r.o.data ?? {}).map(([k, v]) => [k, atob(String(v))])) } : { metadata: { name: r.o.metadata.name } })}\n`);
+        const enc = r.o.kind === 'Secret' ? c.ks.encrypted?.[`${r.o.metadata.namespace}/${r.o.metadata.name}`] : undefined;
+        if (!f.keysOnly && enc) ctx.out(`k8s:enc:${enc.split(':')[0]}:v1:${enc.split(':')[1]}:${suffix(r.key + enc, 32).replace(/[bdfhk]/g, (ch) => ({ b: '\\', d: '#', f: '%', h: '~', k: '^' })[ch] ?? ch).toUpperCase()}\n`);
+        else if (!f.keysOnly) ctx.out(`k8s\x00\n\x0f\n\x02v1\x12\x09${r.o.kind}${JSON.stringify(r.o.kind === 'Secret' ? { metadata: { name: r.o.metadata.name, namespace: r.o.metadata.namespace }, data: Object.fromEntries(Object.entries(r.o.data ?? {}).map(([k, v]) => [k, atob(String(v))])) } : { metadata: { name: r.o.metadata.name } })}\n`);
         else ctx.out('\n');
       }
       return 0;
@@ -461,4 +463,60 @@ export const kubeadm: CommandDef = {
   },
 };
 
-export const nodeCommands = [etcdctl, etcdutl, crictl, kubeadm];
+// ------------------------------------------------------------------ AppArmor
+
+export const apparmorParser: CommandDef = {
+  name: 'apparmor_parser',
+  summary: 'load (-a/-r, default) or remove (-R) AppArmor profiles on a node',
+  run(ctx) {
+    if (!installed(ctx, 'apparmor_parser')) return 127;
+    const remove = ctx.args.some((a) => a === '-R' || a === '--remove');
+    const files = ctx.args.filter((a) => !a.startsWith('-'));
+    if (!files.length) {
+      ctx.err('apparmor_parser: No profile files given\n');
+      return 1;
+    }
+    if (ctx.state.user !== 'root') {
+      ctx.err(`apparmor_parser: Unable to ${remove ? 'remove' : 'replace'} "${files[0]}".  Permission denied; attempted to load a profile while confined?\n`);
+      return 243;
+    }
+    const loaded = new Set(ctx.state.apparmor ?? []);
+    for (const f of files) {
+      let text: string;
+      try {
+        text = ctx.vfs.readFile(ctx.resolve(f));
+      } catch {
+        ctx.err(`File ${f} not found, skipping...\n`);
+        continue;
+      }
+      const names = [...text.matchAll(/^\s*profile\s+(\S+)/gm)].map((m) => m[1]);
+      if (!names.length) {
+        ctx.err(`AppArmor parser error for ${f} in profile ${f} at line 1: syntax error, unexpected TOK_END_OF_RULE\n`);
+        return 1;
+      }
+      for (const n of names) {
+        if (remove) loaded.delete(n);
+        else loaded.add(n);
+      }
+    }
+    ctx.state.apparmor = [...loaded];
+    return 0;
+  },
+};
+
+export const aaStatus: CommandDef = {
+  name: 'aa-status',
+  summary: 'show the AppArmor profiles loaded on this node',
+  run(ctx) {
+    if (!installed(ctx, 'aa-status')) return 127;
+    if (ctx.state.user !== 'root') {
+      ctx.err("apparmor module is loaded.\nYou do not have enough privilege to read the profile set.\n");
+      return 4;
+    }
+    const loaded = [...(ctx.state.apparmor ?? [])].sort();
+    ctx.out(`apparmor module is loaded.\n${loaded.length} profiles are loaded.\n${loaded.length} profiles are in enforce mode.\n${loaded.map((p) => `   ${p}\n`).join('')}0 profiles are in complain mode.\n0 processes are unconfined but have a profile defined.\n`);
+    return 0;
+  },
+};
+
+export const nodeCommands = [etcdctl, etcdutl, crictl, kubeadm, apparmorParser, aaStatus];

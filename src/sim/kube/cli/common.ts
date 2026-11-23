@@ -107,10 +107,18 @@ export function kctx(ctx: CommandContext, id: Identity = ADMIN): KCtx {
  * RBAC check for one API request; throws the API server's Forbidden error.
  * `sub` is a subresource ("log", "exec", "scale"); `prefix` goes before the message (e.g. `error when creating "x.yaml": `).
  */
+/** Observers of every API request (the API server's audit log). */
+export const requestHooks: ((k: KCtx, verb: string, res: ResourceInfo, ns: string | undefined, name?: string, sub?: string, allowed?: boolean) => void)[] = [];
+
 export function authorize(k: KCtx, verb: string, res: ResourceInfo, ns: string | undefined, name?: string, sub?: string, prefix = ''): void {
-  if (k.id === ADMIN) return;
+  if (k.id === ADMIN) {
+    for (const h of requestHooks) h(k, verb, res, ns, name, sub, true);
+    return;
+  }
   const req = { verb, resource: sub ? `${res.plural}/${sub}` : res.plural, group: groupOf(res), namespace: res.namespaced ? ns : undefined, name };
-  if (!allowed(k.ks, k.id, req)) throw new KubectlError(`Error from server (Forbidden): ${prefix}${forbiddenMessage(k.id, req)}`);
+  const ok = allowed(k.ks, k.id, req);
+  for (const h of requestHooks) h(k, verb, res, ns, name, sub, ok);
+  if (!ok) throw new KubectlError(`Error from server (Forbidden): ${prefix}${forbiddenMessage(k.id, req)}`);
 }
 
 export function namespaceOf(k: KCtx, f: Flags): string {

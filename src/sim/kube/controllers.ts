@@ -4,7 +4,8 @@
  * (image pulls, config, crashes and back-off, OOM, probes), endpoints and GC.
  */
 import { apiUp, componentUp, kubeletUp } from './nodes/health';
-import { runStartChecks } from './extensions';
+import { podSecurity } from './podsecurity';
+import { runContainerGates, runStartChecks } from './extensions';
 import type { SimState } from '../state';
 import { argoController } from './argocd';
 import { chaosController, netChaos, pdbController, underChaos } from './chaos';
@@ -86,6 +87,21 @@ export function isPodReady(p: KObj): boolean {
 }
 
 // ------------------------------------------------------------------ pods from templates
+
+/** When each controller last reported a Pod Security rejection (throttles the events). */
+const psaWarned = new Map<string, number>();
+
+/** Pod Security enforcement for pods a controller creates: a FailedCreate event instead of the pod. */
+function podAllowed(ks: KubeState, now: number, owner: KObj, pod: KObj, source: string): boolean {
+  const ps = podSecurity(ks, pod.metadata.namespace!, pod.spec);
+  if (!ps.enforce) return true;
+  const last = psaWarned.get(owner.metadata.uid);
+  if (last === undefined || now - last >= 30 * SEC || now < last) {
+    psaWarned.set(owner.metadata.uid, now);
+    emit(ks, now, owner, 'Warning', 'FailedCreate', `Error creating: pods "${pod.metadata.name}" is forbidden: violates PodSecurity ${ps.enforce}`, source);
+  }
+  return false;
+}
 
 export function podFromTemplate(ks: KubeState, now: number, owner: KObj, template: J, name: string, extraLabels: Record<string, string>): KObj {
   const meta = newMeta(ks, now, name, owner.metadata.namespace, {
@@ -276,6 +292,7 @@ function replicaSetController(ks: KubeState, now: number): void {
       for (let i = pods.length; i < want; i++) {
         const name = `${rs.metadata.name}-${suffix(`${rs.metadata.uid}/${ks.seq}`, 5)}`;
         const pod = podFromTemplate(ks, now, rs, rs.spec.template, name, {});
+        if (!podAllowed(ks, now, rs, pod, 'replicaset-controller')) break;
         putObj(ks, pod);
         emit(ks, now, rs, 'Normal', 'SuccessfulCreate', `Created pod: ${name}`, 'replicaset-controller');
       }
@@ -1043,6 +1060,17 @@ function kubeletStep(host: SimState, ks: KubeState, pod: KObj, now: number): voi
         cs.message = `back-off ${Math.round((cs.nextAttemptAt - (cs.runs[cs.runs.length - 1].finishedAt ?? now)) / SEC)}s restarting failed container=${c.name} pod=${pod.metadata.name}_${pod.metadata.namespace}(${pod.metadata.uid})`;
         emit(ks, now, pod, 'Warning', 'BackOff', `Back-off restarting failed container ${c.name} in pod ${pod.metadata.name}_${pod.metadata.namespace}(${pod.metadata.uid})`, 'kubelet');
       }
+      continue;
+    }
+    const gate = runContainerGates(host, ks, pod, c, app);
+    if (gate) {
+      if (cs.message !== gate.message || !rt.lastConfigWarn || now - rt.lastConfigWarn >= 30 * SEC) {
+        emit(ks, now, pod, 'Warning', 'Failed', `Error: ${gate.message}`, 'kubelet');
+        rt.lastConfigWarn = now;
+      }
+      cs.state = 'waiting';
+      cs.reason = gate.reason;
+      cs.message = gate.message;
       continue;
     }
     const envOrErr = containerEnv(ks, pod, c, app);

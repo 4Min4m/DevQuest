@@ -64,6 +64,8 @@ export interface AppSpec {
   staticRoot?: string;
   /** Image defaults. */
   env?: Record<string, string>;
+  /** UID the image runs as (Dockerfile USER); unset = root. */
+  user?: number;
   /** Image ENTRYPOINT (replaced by the pod's `command`). */
   entrypoint?: string[];
   /** Image CMD (replaced by the pod's `args`). */
@@ -177,6 +179,14 @@ export interface KubeState {
   cluster?: ClusterSpec;
   /** kubeadm clusters: the node directory etcd keeps its data in (default /var/lib/etcd). */
   etcdDir?: string;
+  /** API server audit logging, as loaded when it last started: the policy and the log file on the node. */
+  audit?: { rules: J[]; logPath: string } | null;
+  /** Encryption at rest for Secrets, as loaded when the API server last started (first provider). */
+  encryption?: { provider: string; key: string } | null;
+  /** Secrets stored encrypted ("ns/name" → "aescbc:key1"), as written last. */
+  encrypted?: Record<string, string>;
+  /** Monotonic counter for audit IDs. */
+  auditSeq?: number;
   /** Namespace of the current context. */
   namespace: string;
   /** Simulation time the controllers have caught up to. */

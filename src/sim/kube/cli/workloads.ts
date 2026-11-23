@@ -93,11 +93,29 @@ function applyDocs(k: KCtx, f: Flags, mode: 'apply' | 'create' | 'replace'): num
         if (getObj(k.ks, res.kind, targetNs, name)) authorize(k, mode === 'apply' ? 'patch' : 'update', res, targetNs, name, undefined, `error when patching "${source}": `);
         else authorize(k, 'create', res, targetNs, undefined, undefined, `error when creating "${source}": `);
       }
+      if (mode === 'replace' && res && typeof doc.metadata?.name === 'string') {
+        const targetNs = res.namespaced ? (doc.metadata.namespace ?? ns ?? k.ks.namespace) : undefined;
+        const cur = getObj(k.ks, res.kind, targetNs, doc.metadata.name);
+        if (!cur && !f.flags.force) throw new KubectlError(`Error from server (NotFound): error when replacing "${source}": ${res.plural}${res.apiVersion.includes('/') ? '.' + res.apiVersion.split('/')[0] : ''} "${doc.metadata.name}" not found`);
+        // A resourceVersion from `kubectl get -o yaml` must still match (optimistic concurrency).
+        const rv = doc.metadata.resourceVersion;
+        if (cur && rv && rv !== cur.metadata.resourceVersion && !f.flags.force) {
+          throw new KubectlError(`Error from server (Conflict): error when replacing "${source}": Operation cannot be fulfilled on ${res.plural} "${doc.metadata.name}": the object has been modified; please apply your changes to the latest version and try again`);
+        }
+        if (cur && f.flags.force) {
+          removeObj(k.ks, cur);
+          k.out(`${qualified(cur.kind, cur.metadata.name)} deleted\n`);
+        }
+        doc.metadata = { ...doc.metadata };
+        for (const key of ['resourceVersion', 'uid', 'creationTimestamp', 'managedFields']) delete doc.metadata[key];
+        delete doc.status;
+      }
       const shadow = dryRun(f) ? JSON.parse(JSON.stringify(k.ks)) : k.ks;
       const r = admit(shadow, doc, k.now, { source, mode, namespace: ns, lastApplied: mode === 'apply' });
+      for (const w of r.warnings ?? []) k.note(`Warning: ${w}\n`);
       if (!dryRun(f) && r.action === 'created') putObj(k.ks, r.obj);
       if (f.flags.output) printed.push(r.obj);
-      else k.out(`${qualified(r.obj.kind, r.obj.metadata.name)} ${r.action}${dryRun(f) ? ` (${f.flags['dry-run'] === 'server' ? 'server' : 'client'} dry run)` : ''}\n`);
+      else k.out(`${qualified(r.obj.kind, r.obj.metadata.name)} ${mode === 'replace' ? (r.action === 'created' ? 'replaced' : 'replaced') : r.action}${dryRun(f) ? ` (${f.flags['dry-run'] === 'server' ? 'server' : 'client'} dry run)` : ''}\n`);
     } catch (e) {
       if (!(e instanceof AdmissionError) && !(e instanceof KubectlError)) throw e;
       k.err(e.message + '\n');
@@ -125,6 +143,12 @@ export function kubectlApply(k: KCtx, argv: string[]): number {
   return applyDocs(k, f, 'apply');
 }
 
+export function kubectlReplace(k: KCtx, argv: string[]): number {
+  const f = parseFlags('replace', argv, { bool: ['force', 'R', 'recursive'], value: ['f', 'filename', 'o', 'output', 'dry-run', 'grace-period'], alias: { f: 'filename', o: 'output', R: 'recursive' } });
+  if (!f.multi.filename?.length) throw new KubectlError("error: must specify --filename to replace\n\nSee 'kubectl replace -h' for help and examples");
+  return applyDocs(k, f, 'replace');
+}
+
 // ------------------------------------------------------------------ create
 
 function dumpOrCreate(k: KCtx, f: Flags, manifest: J, verb = 'created'): number {
@@ -138,6 +162,7 @@ function dumpOrCreate(k: KCtx, f: Flags, manifest: J, verb = 'created'): number 
   authorize(k, 'create', res, res.namespaced ? ((f.flags.namespace as string | undefined) ?? k.ks.namespace) : undefined);
   try {
     const r = admit(k.ks, manifest, k.now, { source: 'STDIN', mode: 'create', namespace: f.flags.namespace as string | undefined });
+    for (const w of r.warnings ?? []) k.note(`Warning: ${w}\n`);
     putObj(k.ks, r.obj);
     if (f.flags.output) printObjs(k, f, [r.obj]);
     else k.out(`${qualified(r.obj.kind, r.obj.metadata.name)} ${verb}\n`);
@@ -333,9 +358,11 @@ export function kubectlRun(k: KCtx, argv: string[]): number {
   authorize(k, 'create', infoOf('Pod'), ns);
   if (getObj(k.ks, 'Pod', ns, name)) throw new KubectlError(`Error from server (AlreadyExists): pods "${name}" already exists`);
   try {
-    putObj(k.ks, admit(k.ks, manifest, k.now, { source: 'STDIN', mode: 'create', namespace: ns }).obj);
+    const r = admit(k.ks, manifest, k.now, { source: 'STDIN', mode: 'create', namespace: ns });
+    for (const w of r.warnings ?? []) k.note(`Warning: ${w}\n`);
+    putObj(k.ks, r.obj);
   } catch (e) {
-    if (e instanceof AdmissionError) throw new KubectlError(e.message);
+    if (e instanceof AdmissionError) throw new KubectlError(e.message.replace(/error when creating "STDIN": /, ''));
     throw e;
   }
   if (!f.flags.stdin) {

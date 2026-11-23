@@ -70,3 +70,19 @@ export function runStartChecks(host: SimState, ks: KubeState, pod: KObj, contain
   }
   return undefined;
 }
+
+/** A container about to be created: return a waiting reason and message to hold it (CreateContainerConfigError...). */
+export type ContainerGate = (host: SimState, ks: KubeState, pod: KObj, container: J, image: import('./types').AppSpec) => { reason: string; message: string } | undefined;
+const gates: ContainerGate[] = [];
+
+export function registerContainerGate(fn: ContainerGate): void {
+  if (!gates.includes(fn)) gates.push(fn);
+}
+
+export function runContainerGates(host: SimState, ks: KubeState, pod: KObj, container: J, image: import('./types').AppSpec): { reason: string; message: string } | undefined {
+  for (const g of gates) {
+    const r = g(host, ks, pod, container, image);
+    if (r) return r;
+  }
+  return undefined;
+}

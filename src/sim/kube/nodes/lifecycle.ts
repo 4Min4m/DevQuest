@@ -229,9 +229,16 @@ registerStartCheck((host, ks, pod, c, now) => {
   const bad = flags.find((f) => !KNOWN_FLAGS[comp].includes(f.name));
   if (bad) return { exitCode: 1, logs: [comp === 'etcd' ? `{"level":"fatal","ts":"${iso(now)}","caller":"etcdmain/etcd.go:204","msg":"error verifying flags","error":"unknown flag: --${bad.name}"}` : `Error: unknown flag: --${bad.name}`] };
   const m = host.machines?.[pod.spec.nodeName];
+  // A static pod only sees the node's files through its hostPath volumes.
+  const onNode = (path: string) => nodePath(pod, c, path);
   for (const f of flags) {
-    if (!PATH_FLAG.test(f.name) || !f.value.startsWith('/')) continue;
-    if (readFile(m, f.value) === null) return { exitCode: 1, logs: [failMessage(comp, now, f.value)] };
+    if (!PATH_FLAG.test(f.name) || !f.value.startsWith('/') || f.name === 'audit-log-path') continue;
+    const p = onNode(f.value);
+    if (!p || readFile(m, p) === null) return { exitCode: 1, logs: [failMessage(comp, now, f.value)] };
+  }
+  if (comp === 'kube-apiserver') {
+    const bad = loadApiserverConfig(ks, m, flags, onNode, now);
+    if (bad) return { exitCode: 1, logs: [bad] };
   }
   if (comp === 'kube-apiserver') {
     const etcd = flags.find((f) => f.name === 'etcd-servers')?.value ?? '';
@@ -246,6 +253,76 @@ registerStartCheck((host, ks, pod, c, now) => {
   if (comp === 'etcd') restoreIfMoved(host, ks, pod, flags, now);
   return undefined;
 });
+
+/** The node file a container path is, through the pod's hostPath volume mounts (or null). */
+export function nodePath(pod: KObj, c: J, path: string): string | null {
+  const mounts: J[] = [...(c.volumeMounts ?? [])].sort((a, b) => String(b.mountPath).length - String(a.mountPath).length);
+  for (const vm of mounts) {
+    const mp = String(vm.mountPath).replace(/\/$/, '');
+    if (path !== mp && !path.startsWith(mp + '/')) continue;
+    const vol = (pod.spec.volumes ?? []).find((v: J) => v.name === vm.name);
+    if (!vol?.hostPath?.path) return null;
+    return String(vol.hostPath.path).replace(/\/$/, '') + path.slice(mp.length);
+  }
+  return null;
+}
+
+const b64len = (s: string) => {
+  try {
+    return atob(s).length;
+  } catch {
+    return -1;
+  }
+};
+
+/** Audit policy and encryption config of the API server: an error line (it exits), or null after loading them into the cluster. */
+function loadApiserverConfig(ks: KubeState, m: SimState | undefined, flags: { name: string; value: string }[], onNode: (p: string) => string | null, now: number): string | null {
+  const flag = (n: string) => flags.find((f) => f.name === n)?.value;
+  const policyFile = flag('audit-policy-file');
+  const logPath = flag('audit-log-path');
+  ks.audit = null;
+  if (policyFile) {
+    let doc: J;
+    try {
+      doc = parseYaml(readFile(m, onNode(policyFile)!) ?? '');
+    } catch (e) {
+      return klog(now, `"command failed" err="loading audit policy file: failed decoding: ${(e as Error).message.split('\n')[0]}: from file ${policyFile}"`);
+    }
+    if (doc?.kind !== 'Policy' || !String(doc?.apiVersion ?? '').startsWith('audit.k8s.io/')) return klog(now, `"command failed" err="loading audit policy file: failed decoding: no kind \"${doc?.kind ?? ''}\" is registered for version \"${doc?.apiVersion ?? ''}\": from file ${policyFile}"`);
+    if (!Array.isArray(doc.rules) || !doc.rules.length) return klog(now, `"command failed" err="loading audit policy file: loaded illegal policy with 0 rules from file ${policyFile}"`);
+    if (logPath && logPath !== '-') {
+      const p = onNode(logPath);
+      if (!p) return klog(now, `"command failed" err="ensure audit log file: open ${logPath}: no such file or directory"`);
+      ks.audit = { rules: doc.rules, logPath: p };
+    }
+  }
+  const enc = flag('encryption-provider-config');
+  ks.encryption = null;
+  if (enc) {
+    let doc: J;
+    try {
+      doc = parseYaml(readFile(m, onNode(enc)!) ?? '');
+    } catch (e) {
+      return klog(now, `"command failed" err="error while parsing file: ${(e as Error).message.split('\n')[0]}"`);
+    }
+    if (doc?.kind !== 'EncryptionConfiguration') return klog(now, `"command failed" err="error while parsing file: no kind \"${doc?.kind ?? ''}\" is registered for version \"${doc?.apiVersion ?? ''}\""`);
+    for (const [ri, r] of (doc.resources ?? []).entries()) {
+      for (const [pi, prov] of (r.providers ?? []).entries()) {
+        const type = Object.keys(prov ?? {})[0];
+        for (const [ki, key] of (prov?.[type]?.keys ?? []).entries()) {
+          const len = b64len(String(key.secret ?? ''));
+          const allowed = type === 'secretbox' ? [32] : [16, 24, 32];
+          if (!allowed.includes(len)) return klog(now, `"command failed" err="error while parsing file: resources[${ri}].providers[${pi}].${type}.keys[${ki}].secret: Invalid value: \"REDACTED\": secret is not of the expected length, got ${Math.max(len, 0)}, expected one of [${allowed.join(' ')}]"`);
+        }
+      }
+    }
+    const forSecrets = (doc.resources ?? []).find((r: J) => (r.resources ?? []).includes('secrets'));
+    const first = forSecrets?.providers?.[0];
+    const type = first ? Object.keys(first)[0] : 'identity';
+    if (type && type !== 'identity') ks.encryption = { provider: type, key: first[type]?.keys?.[0]?.name ?? 'key1' };
+  }
+  return null;
+}
 
 // ------------------------------------------------------------------ etcd data directory
 
