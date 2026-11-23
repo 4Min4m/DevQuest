@@ -55,6 +55,7 @@ const DEVOPS: Roadmap = {
     { id: 'text-processing', title: 'Text Processing', icon: '🔎', track: 'linux' },
     { id: 'systemd', title: 'Services (systemd)', icon: '🛠️', track: 'linux' },
     { id: 'network-tools', title: 'Network Troubleshooting', icon: '📡', track: 'linux' },
+    { id: 'linux-networking', title: 'Addresses, Routes & Forwarding', icon: '🛣️', track: 'linux' },
     { id: 'performance', title: 'Performance & Disks', icon: '💾', track: 'linux' },
     { id: 'bash-scripting', title: 'Bash Scripting', icon: '📝', track: 'linux' },
     { id: 'users-sudo', title: 'Users & sudo', icon: '👥', track: 'linux' },

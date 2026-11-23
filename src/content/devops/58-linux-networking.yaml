@@ -1,0 +1,284 @@
+id: linux-networking
+title: Linux networking
+branch: linux-networking
+prerequisites: [network-tools]
+sources: []
+theory: |
+  Written for DevOps Quest (not from the vault notes): configuring a Linux host's network, as the LFCS
+  and CKA expect it. The missions run on a small routed network: your workstation, a `router`
+  between two subnets, and servers behind it — all reachable with `ssh` when the network allows it.
+
+  **Links and addresses.** `ip link` lists interfaces and whether they are `UP`; `ip addr` (or the short
+  `ip -br addr`) their addresses. An interface needs both an address and the link up to talk:
+
+  ```bash
+  sudo ip addr add 10.0.2.10/24 dev eth1
+  sudo ip link set dev eth1 up
+  ```
+
+  The address also adds a **connected route** for its subnet (`10.0.2.0/24 dev eth1 proto kernel`).
+
+  **Routes.** `ip route` shows the routing table; the most specific matching route wins (`/24` beats
+  `/16` beats `default`). Reach another subnet through a router on yours:
+
+  ```bash
+  sudo ip route add 10.0.3.0/24 via 10.0.1.1
+  ip route get 10.0.3.30          # which route, interface and source address a packet would use
+  ```
+
+  No route at all fails fast (`ping: connect: Network is unreachable`); a route to a router that drops
+  the packet, or a reply that has no way back, times out instead. Taking a link down removes the static
+  routes through it.
+
+  **Routers forward.** A Linux host only passes packets between its interfaces with
+  `net.ipv4.ip_forward = 1`: `sysctl net.ipv4.ip_forward` reads it, `sudo sysctl -w net.ipv4.ip_forward=1`
+  sets it now (it lives in `/proc/sys/net/ipv4/ip_forward`).
+
+  **Everything `ip` and `sysctl -w` do is gone after a reboot.** Persist it:
+
+  | What | Where | Apply now |
+  |---|---|---|
+  | addresses, routes, links | `/etc/netplan/*.yaml` (Ubuntu) | `sudo netplan apply` |
+  | kernel parameters | `/etc/sysctl.d/*.conf` or `/etc/sysctl.conf` | `sudo sysctl --system` / `sudo sysctl -p FILE` |
+
+  ```yaml
+  # /etc/netplan/60-lab.yaml (mode 600)
+  network:
+    version: 2
+    ethernets:
+      eth1:
+        addresses: [10.0.2.10/24]
+      eth0:
+        routes:
+          - to: 10.0.3.0/24
+            via: 10.0.1.1
+  ```
+
+  Netplan files are merged in name order, so a new `60-*.yaml` adds to the `50-cloud-init.yaml` of the
+  image. `netplan get` prints the merged result.
+missions:
+  - id: net-bring-up
+    title: Bring up an interface
+    type: guided
+    prompt: |
+      Your workstation has a second interface, `eth1`, cabled to the `10.0.2.0/24` network where the
+      server `web` (`10.0.2.20`) lives. It has no address and is down.
+
+      **Give `eth1` the address `10.0.2.10/24` and bring it up, so you can `ssh web`.**
+    initialState:
+      routing: &ws
+        links:
+          - {name: eth0, addresses: [10.0.1.10/24]}
+          - {name: eth1, up: false}
+      machines: &machines
+        - {hostname: router, ip: 10.0.1.1, user: student, links: [{name: eth0, addresses: [10.0.1.1/24]}, {name: eth1, addresses: [10.0.3.1/24]}], forwarding: true}
+        - {hostname: db, ip: 10.0.3.30, user: student, links: [{name: eth0, addresses: [10.0.3.30/24]}], routes: [{to: default, via: 10.0.3.1, dev: eth0}]}
+        - {hostname: web, ip: 10.0.2.20, user: student, links: [{name: eth0, addresses: [10.0.2.20/24]}]}
+    hints:
+      - text: "`ip -br link` shows `eth1` as `DOWN`; `ip -br addr` shows it has no address."
+        cost: 5
+      - text: "`sudo ip addr add 10.0.2.10/24 dev eth1`, then `sudo ip link set dev eth1 up`."
+        cost: 10
+    validator:
+      checks:
+        - {type: portState, host: web, port: 22, state: ok}
+    xp: 50
+    par: 5
+    solution:
+      - ip -br addr
+      - sudo ip addr add 10.0.2.10/24 dev eth1
+      - sudo ip link set dev eth1 up
+      - ssh web hostname
+    explain: |
+      With an address on an up link, the kernel adds the connected route `10.0.2.0/24 dev eth1` and
+      `web` is one hop away. Either step alone is not enough: an address on a down link is not used.
+
+  - id: net-static-route
+    title: A route through the router
+    type: guided
+    prompt: |
+      The database server `db` (`10.0.3.30`) sits behind `router`, which is `10.0.1.1` on your network.
+      `ping db` says `Network is unreachable`.
+
+      **Add a route so that your workstation reaches the `10.0.3.0/24` network through the router.**
+    initialState:
+      routing: *ws
+      machines: *machines
+    hints:
+      - text: "`ip route` has no route that matches `10.0.3.30` — `ip route get 10.0.3.30` says so."
+        cost: 5
+      - text: "`sudo ip route add 10.0.3.0/24 via 10.0.1.1`"
+        cost: 10
+    validator:
+      checks:
+        - {type: portState, host: db, port: 22, state: ok}
+    xp: 50
+    par: 4
+    solution:
+      - ip route get 10.0.3.30 || true
+      - sudo ip route add 10.0.3.0/24 via 10.0.1.1
+      - ssh db hostname
+    explain: |
+      The route tells the kernel where to send packets for `10.0.3.0/24`: to `10.0.1.1`, which is on the
+      directly connected network. The router forwards them, and `db`'s default route sends the replies
+      back the same way.
+
+  - id: net-forwarding
+    title: Turn a server into a router
+    type: guided
+    prompt: |
+      This time your route to `10.0.3.0/24` is in place, but `ssh db` times out: `router` was freshly
+      reinstalled and no longer forwards packets.
+
+      **Enable IPv4 forwarding on `router` now, and make it permanent in
+      `/etc/sysctl.d/99-ip-forward.conf` (on the router).**
+    initialState:
+      routing:
+        links:
+          - {name: eth0, addresses: [10.0.1.10/24]}
+          - {name: eth1, up: false}
+        routes:
+          - {to: 10.0.3.0/24, via: 10.0.1.1, dev: eth0}
+      machines:
+        - {hostname: router, ip: 10.0.1.1, user: student, links: [{name: eth0, addresses: [10.0.1.1/24]}, {name: eth1, addresses: [10.0.3.1/24]}], forwarding: false}
+        - {hostname: db, ip: 10.0.3.30, user: student, links: [{name: eth0, addresses: [10.0.3.30/24]}], routes: [{to: default, via: 10.0.3.1, dev: eth0}]}
+    hints:
+      - text: "`ssh router 'sysctl net.ipv4.ip_forward'` — 0 means it drops what isn't for itself."
+        cost: 5
+      - text: "`ssh router 'sudo sysctl -w net.ipv4.ip_forward=1'` for now."
+        cost: 10
+      - text: "`ssh router \"echo 'net.ipv4.ip_forward = 1' | sudo tee /etc/sysctl.d/99-ip-forward.conf\"`, then `sudo sysctl --system` there."
+        cost: 15
+    validator:
+      checks:
+        - {type: portState, host: db, port: 22, state: ok}
+        - type: onHost
+          host: router
+          check: {type: fileContains, path: /etc/sysctl.d/99-ip-forward.conf, regex: 'net\.ipv4\.ip_forward\s*=\s*1'}
+    xp: 60
+    par: 5
+    solution:
+      - ssh router 'sysctl net.ipv4.ip_forward'
+      - >-
+        ssh router "echo 'net.ipv4.ip_forward = 1' | sudo tee /etc/sysctl.d/99-ip-forward.conf > /dev/null"
+      - ssh router 'sudo sysctl --system'
+      - ssh db hostname
+    explain: |
+      `sysctl --system` reads every file in `/etc/sysctl.d` (and `/etc/sysctl.conf`) — what the machine
+      does at boot — so you test the persistent setting and get it applied in one go.
+
+  - id: net-persist
+    title: Make it survive a reboot
+    type: free
+    prompt: |
+      Last week someone fixed your workstation's access to `db` with `ip route add` — so it breaks at
+      every reboot. Right now the route is missing again.
+
+      **Configure the route to `10.0.3.0/24` via `10.0.1.1` persistently in
+      `/etc/netplan/60-routes.yaml` (mode 600) and apply it.** `db` must be reachable.
+    initialState:
+      routing: *ws
+      machines: *machines
+    hints: []
+    validator:
+      checks:
+        - {type: portState, host: db, port: 22, state: ok}
+        - {type: fileContains, path: /etc/netplan/60-routes.yaml, regex: '10\.0\.3\.0/24'}
+        - {type: fileContains, path: /etc/netplan/60-routes.yaml, regex: 'via: *10\.0\.1\.1'}
+        - {type: fileMode, path: /etc/netplan/60-routes.yaml, mode: '600'}
+    xp: 80
+    par: 6
+    solution:
+      - >-
+        printf 'network:\n  version: 2\n  ethernets:\n    eth0:\n      routes:\n        - to: 10.0.3.0/24\n          via: 10.0.1.1\n' | sudo tee /etc/netplan/60-routes.yaml > /dev/null
+      - sudo chmod 600 /etc/netplan/60-routes.yaml
+      - sudo netplan apply
+      - ip route
+      - ssh db hostname
+    explain: |
+      `netplan apply` makes the running configuration match the files — the same thing that happens at
+      boot. `ip route` now shows the route with `proto static`. Netplan warns about files that others can
+      read, because they may contain Wi-Fi passwords or VPN keys.
+
+  - id: linux-networking-check
+    title: "Knowledge check: Linux networking"
+    type: quiz
+    prompt: Four questions on addresses, routes and forwarding.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: "`ping 10.0.3.30` answers `connect: Network is unreachable`. What does that tell you?"
+        options:
+          - This host has no route that matches 10.0.3.30
+          - The target is down
+          - A firewall dropped the packets
+          - DNS failed
+        answer: 0
+      - kind: single
+        prompt: Two routes match 10.0.3.30 — `default via 10.0.1.254` and `10.0.3.0/24 via 10.0.1.1`. Which one is used?
+        options:
+          - 10.0.3.0/24 via 10.0.1.1 — the longest prefix wins
+          - The default route, because it was added first
+          - Both, alternately
+          - Neither; the kernel refuses ambiguous routes
+        answer: 0
+      - kind: single
+        prompt: A Linux box with two interfaces sits between two networks, but traffic does not pass through it. What is the usual cause?
+        options:
+          - net.ipv4.ip_forward is 0
+          - It needs a third interface
+          - Its hostname is not in /etc/hosts
+          - ssh is not running on it
+        answer: 0
+      - kind: single
+        prompt: You added a route with `ip route add` and it worked. What happens after a reboot?
+        options:
+          - It is gone unless it is also in the persistent configuration (netplan)
+          - It stays, ip writes to /etc/network
+          - It stays until the interface is renamed
+          - It is moved into /etc/hosts
+        answer: 0
+
+  - id: boss-branch-office
+    title: "Boss: the branch office"
+    type: boss
+    prompt: |
+      🏢 Your workstation moved to the new branch office. From now on it must reach two networks:
+
+      - `10.0.2.0/24`, cabled to your `eth1` (your address there: `10.0.2.10/24`), where `web` lives;
+      - `10.0.3.0/24` behind `router` (`10.0.1.1`), where `db` lives.
+
+      **Make `web` and `db` reachable, and make every part of the fix survive a reboot:** your side in
+      `/etc/netplan/60-branch.yaml`, the router's in `/etc/sysctl.d/99-ip-forward.conf`.
+    initialState:
+      routing: *ws
+      machines:
+        - {hostname: router, ip: 10.0.1.1, user: student, links: [{name: eth0, addresses: [10.0.1.1/24]}, {name: eth1, addresses: [10.0.3.1/24]}], forwarding: false}
+        - {hostname: db, ip: 10.0.3.30, user: student, links: [{name: eth0, addresses: [10.0.3.30/24]}], routes: [{to: default, via: 10.0.3.1, dev: eth0}]}
+        - {hostname: web, ip: 10.0.2.20, user: student, links: [{name: eth0, addresses: [10.0.2.20/24]}]}
+    hints: []
+    validator:
+      checks:
+        - {type: portState, host: web, port: 22, state: ok}
+        - {type: portState, host: db, port: 22, state: ok}
+        - {type: fileContains, path: /etc/netplan/60-branch.yaml, regex: '10\.0\.2\.10/24'}
+        - {type: fileContains, path: /etc/netplan/60-branch.yaml, regex: '10\.0\.3\.0/24'}
+        - type: onHost
+          host: router
+          check: {type: fileContains, path: /etc/sysctl.d/99-ip-forward.conf, regex: 'net\.ipv4\.ip_forward\s*=\s*1'}
+    xp: 180
+    par: 8
+    solution:
+      - >-
+        printf 'network:\n  version: 2\n  ethernets:\n    eth1:\n      addresses: [10.0.2.10/24]\n    eth0:\n      routes:\n        - to: 10.0.3.0/24\n          via: 10.0.1.1\n' | sudo tee /etc/netplan/60-branch.yaml > /dev/null
+      - sudo chmod 600 /etc/netplan/60-branch.yaml
+      - sudo netplan apply
+      - >-
+        ssh router "echo 'net.ipv4.ip_forward = 1' | sudo tee /etc/sysctl.d/99-ip-forward.conf > /dev/null && sudo sysctl --system"
+      - ssh web hostname
+      - ssh db hostname
+    explain: |
+      Three faults, three layers: a down interface without an address (link), no route to the remote
+      subnet (routing), and a router that does not forward (kernel). Writing the persistent configuration
+      first and applying it from there (`netplan apply`, `sysctl --system`) tests exactly what the next
+      boot will do.

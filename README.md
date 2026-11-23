@@ -458,6 +458,14 @@ new working session.
   check and a boss (a broken scheduler and kubelet, then a backup). Their theory is written for DevOps
   Quest, not taken from the vault notes.
 
+- **Linux networking (second roadmap, step 28):** routed networks in the simulator — every host has
+  links, addresses and a routing table, packets follow the longest matching route hop by hop, routers
+  need `net.ipv4.ip_forward=1` and replies need a way back. `ip addr/link/route` can now change things
+  (with iproute2's errors), `sysctl` reads and writes `/proc/sys` (`-w`, `-p`, `--system`), and
+  `netplan apply/get` makes `/etc/netplan/*.yaml` the running configuration. A new lesson *Addresses,
+  Routes & Forwarding* (after Network Troubleshooting): bring up an interface, a static route, turn a
+  server into a router, make a route survive a reboot, a knowledge check, and the boss "the branch office".
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |
