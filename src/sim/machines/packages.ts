@@ -1,5 +1,6 @@
 /** The packages `apt install` knows (Ubuntu 24.04 names and versions) and what installing them does. */
 import type { BinarySpec } from '../systemd/types';
+import { FALCO_LOCAL, FALCO_RULES, FALCO_VERSION, FALCO_YAML } from '../falco/defaults';
 
 export interface PackageSpec {
   version: string;
@@ -109,6 +110,15 @@ export const PACKAGES: Record<string, PackageSpec> = {
     binaries: { '/usr/bin/prometheus-node-exporter': { name: 'prometheus-node', listen: 9100, http: { '/metrics': { body: '# HELP node_load1 1m load average.\nnode_load1 0.21\n' } } } },
     units: { 'prometheus-node-exporter.service': unit('Prometheus exporter for machine metrics', '/usr/bin/prometheus-node-exporter') },
     start: ['prometheus-node-exporter.service'],
+  },
+  falco: {
+    version: FALCO_VERSION,
+    size: 41820,
+    summary: 'Falco - Cloud Native Runtime Security',
+    files: { '/etc/falco/falco.yaml': FALCO_YAML, '/etc/falco/falco_rules.yaml': FALCO_RULES, '/etc/falco/falco_rules.local.yaml': FALCO_LOCAL, '/etc/falco/rules.d/.keep': '' },
+    binaries: { '/usr/bin/falco': { name: 'falco', app: 'falco', startLog: [] } },
+    units: { 'falco.service': unit('Falco: Container Native Runtime Security with modern ebpf', '/usr/bin/falco -o engine.kind=modern_ebpf', 'Type=simple\nUser=root\n') },
+    start: ['falco.service'],
   },
   htop: { version: '3.3.0-4build1', size: 171, summary: 'interactive processes viewer' },
   tree: { version: '2.1.1-2ubuntu3', size: 47, summary: 'displays an indented directory tree, in color' },

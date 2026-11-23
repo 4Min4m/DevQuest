@@ -5,6 +5,7 @@ import './nodes/lifecycle';
 import './podsec-runtime';
 import './vap';
 import './runtimeclass';
+import { falco } from '../falco';
 import './nodes/audit';
 import { nodeCommands } from './nodes/tools';
 import { kubectlWait } from './cli/wait';
@@ -236,4 +237,4 @@ function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
       return 1;
 }
 
-export const kubeCommands = [kubectl, istioctl, kustomize, ...nodeCommands];
+export const kubeCommands = [kubectl, istioctl, kustomize, falco, ...nodeCommands];

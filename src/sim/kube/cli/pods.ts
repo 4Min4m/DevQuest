@@ -1,3 +1,4 @@
+import { observeExec } from '../../falco';
 import { componentPod, isKubeadm } from '../nodes/health';
 import { clusterFor, contextNames, useContext } from '../contexts';
 import { getObj, infoOf, listObjs, removeObj } from '../cluster';
@@ -143,12 +144,17 @@ export function kubectlExec(k: KCtx, argv: string[]): number {
       // A shell with no terminal reads an empty stdin and exits at once.
       return 0;
     }
+    observeExec(k.ctx.state, k.ks, pod, cname, [[cmd[0]]], [], true, k.now);
     k.ctx.shell.attach(state, () => {});
     return 0;
   }
   if (['bash', '/bin/bash'].includes(cmd[0]) && !state.users[0].shell.endsWith('bash')) throw execNotFound(cmd[0]);
   const line = SHELLS.includes(cmd[0]) && cmd[1] === '-c' ? cmd.slice(2).join(' ') : cmd.map((a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`)).join(' ');
+  const logStart = k.ctx.state.commandLog.length;
+  const t0 = state.clock;
   const r = k.ctx.shell.spawn(state).run(line, k.ctx.stdin);
+  const ran = k.ctx.state.commandLog.slice(logStart).map((e) => e.argv);
+  observeExec(k.ctx.state, k.ks, pod, cname, SHELLS.includes(cmd[0]) && cmd[1] === '-c' ? [[cmd[0], '-c', cmd.slice(2).join(' ')], ...ran] : ran.length ? ran : [cmd], writtenSince(state.fs, t0), !!f.flags.tty, k.now);
   for (const chunk of r.output) {
     if (chunk.stream === 'stdout') k.out(chunk.text);
     else k.err(chunk.text);
@@ -350,3 +356,14 @@ export function kubectlApiResources(k: KCtx): number {
 }
 
 export { isPodReady };
+
+/** Files in a container written at or after `since` (for Falco's open-for-writing events). */
+function writtenSince(fs: import('../../vfs/types').DirNode, since: number): string[] {
+  const out: string[] = [];
+  const walk = (node: import('../../vfs/types').FsNode, path: string) => {
+    if (node.type === 'file' && node.mtime >= since) out.push(path);
+    else if (node.type === 'dir') for (const [n, c] of Object.entries(node.children)) if (n !== 'proc' && n !== 'dev') walk(c, `${path === '/' ? '' : path}/${n}`);
+  };
+  walk(fs, '/');
+  return out;
+}
