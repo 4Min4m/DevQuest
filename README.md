@@ -436,6 +436,19 @@ new working session.
   flags, the sitting saved in IndexedDB so a reload continues it, and a report with every task's
   reference solution and explanation.
 
+- **CKAD and CKS simulators, kubeadm upgrade (second roadmap, step 26):** three exam simulators now.
+  The CKA one gains the classic **cluster upgrade** (versioned packages from a simulated pkgs.k8s.io,
+  `apt-mark hold`, `kubeadm upgrade plan/apply/node`, kubelets that report their new version once
+  restarted). **CKAD** (17 tasks, clusters `dev` and `prod`): sidecars and real **init containers** with a
+  shared `emptyDir`, Jobs, CronJobs, configuration, probes, rolling updates, a canary, Helm, network
+  policies, Ingress, Pod Security, ServiceAccounts, resources, `docker build`/`docker save`, a deprecated
+  API. **CKS** (14 tasks, clusters `cks1` and `cks2`) on new security features: **Pod Security
+  Admission** (baseline/restricted with the real messages), **API server audit logs** (policy rules, JSON
+  events; files must be mounted into the static pod), **encryption at rest** (`etcdctl get` shows
+  `k8s:enc:aescbc:v1:`, `kubectl replace` re-encrypts), **AppArmor** profiles on nodes, runAsNonRoot checks,
+  `trivy` remote scans, Dockerfile hardening, CIS fixes on the kubelet and API server, and audit-log
+  forensics with `jq`.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

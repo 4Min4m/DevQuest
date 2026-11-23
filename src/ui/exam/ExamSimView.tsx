@@ -155,7 +155,7 @@ function Sitting({ exam, session, resumed, onFinish }: SittingProps) {
     onFinish();
   }, [onFinish]);
 
-  /** Save shortly after the last change: a snapshot holds three clusters and their nodes. */
+  /** Save shortly after the last change: a snapshot holds every cluster and its nodes. */
   const save = useCallback(() => {
     if (finished.current) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -194,10 +194,12 @@ function Sitting({ exam, session, resumed, onFinish }: SittingProps) {
       () => undefined,
     );
   };
+  const contexts = (exam.initialState.kubeClusters ?? []).map((c) => c.context);
   const banner =
     `\x1b[1;35m🧪 ${exam.title}\x1b[0m\n` +
-    (resumed ? 'Continuing your saved sitting.\n' : 'One workstation, three clusters: switch context for each task (kubectl config use-context NAME).\n') +
-    'Nodes: ssh <node-name>, e.g. ssh cluster1-node1. Answers go to ~/answers/.\n\n';
+    (resumed ? 'Continuing your saved sitting.\n' : `One workstation, clusters ${contexts.join(', ')}: switch context for each task (kubectl config use-context NAME).\n`) +
+    (contexts.length ? `Nodes: ssh <node-name>, e.g. ssh ${contexts[0]}-node1. ` : '') +
+    'Answers go to ~/answers/.\n\n';
 
   return (
     <div className="workspace interview exam-sim" data-tab={tab}>

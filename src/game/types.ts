@@ -336,6 +336,8 @@ export type Check = CheckBase &
     | { type: 'kubeVolumeFile'; claim: string; namespace?: string; path: string; contains?: string }
     /** RBAC: `kubectl auth can-i VERB RESOURCE --as AS [-n NS]` answers `allowed`. */
     | { type: 'kubeCanI'; as: string; verb: string; resource: string; namespace?: string; allowed: boolean }
+    /** A Secret is stored encrypted in etcd (by `provider`, e.g. aescbc), or in plain text with `encrypted: false`. */
+    | { type: 'kubeSecretEncrypted'; name: string; namespace?: string; provider?: string; encrypted?: boolean }
     /** A Helm release: its latest revision's status (default deployed), revision, chart version, or a computed value. */
     | { type: 'helmRelease'; name: string; namespace?: string; status?: string; minRevision?: number; chartVersion?: string; path?: string; equals?: string; exists?: boolean }
   );

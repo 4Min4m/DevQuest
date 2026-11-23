@@ -59,8 +59,13 @@ function walkFs(node: DirNode, path: string, visit: (p: string, content: string)
 export function scanImage(state: SimState, ref: string): { targets: Target[]; os: string; display: string } | null {
   if (!state.docker) return null;
   const engine = new DockerEngine(state, { silent: true });
-  const img = engine.findImage(ref);
-  if (!img) return null;
+  let img: { repository: string; tag: string; base?: string; fs?: import('../vfs/types').DirNode } | undefined = engine.findImage(ref);
+  if (!img) {
+    // Like trivy's "remote" source: an image the registry has, scanned without pulling it into Docker.
+    const { repository, tag } = parseRef(ref);
+    if (!findCatalog(repository)?.tags.some((t) => t.name === tag)) return null;
+    img = { repository, tag };
+  }
   const base = img.base ?? `${img.repository}:${img.tag}`;
   const { repository, tag } = parseRef(base);
   const known = IMAGE_VULNS[`${repository}:${tag}`];

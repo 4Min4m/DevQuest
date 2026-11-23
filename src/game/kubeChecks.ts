@@ -18,7 +18,7 @@ import { KUBE_CHECK_TYPES } from './checkTypes';
 
 export { KUBE_CHECK_TYPES };
 
-export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' }>;
+export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' }>;
 
 
 const ns = (c: { namespace?: string }) => c.namespace ?? 'default';
@@ -192,6 +192,12 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
         return false;
       }
     }
+    case 'kubeSecretEncrypted': {
+      if (!getObj(ks, 'Secret', ns(check), check.name)) return false;
+      const stored = ks.encrypted?.[`${ns(check)}/${check.name}`];
+      if (check.encrypted === false) return !stored;
+      return !!stored && (!check.provider || stored.startsWith(`${check.provider}:`));
+    }
     case 'kubeCanI': {
       const [type, sub] = check.resource.split('/');
       const info = resourceFor(type);
@@ -245,6 +251,8 @@ export function describeKube(check: KubeCheck): string {
       return `Argo CD application \`${check.name}\` should be ${[check.sync, check.health].filter(Boolean).join(' and ') || 'configured'}${check.atHead ? ` at the head of ${check.atHead}` : ''}${check.automated ? ' with automated sync' : ''}${check.prune ? ' (prune)' : ''}${check.selfHeal ? ' (self-heal)' : ''}`;
     case 'kubeVolumeFile':
       return `the \`${check.claim}\` volume should hold \`${check.path}\`${check.contains ? ` containing \`${check.contains}\`` : ''}`;
+    case 'kubeSecretEncrypted':
+      return `Secret \`${check.name}\` should be stored ${check.encrypted === false ? 'unencrypted' : `encrypted${check.provider ? ` with ${check.provider}` : ''}`} in etcd`;
     case 'kubeCanI':
       return `\`${check.as}\` should ${check.allowed ? '' : 'NOT '}be allowed to ${check.verb} ${check.resource}${check.namespace ? ` in \`${check.namespace}\`` : ''}`;
     case 'helmRelease':

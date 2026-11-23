@@ -26,3 +26,19 @@ describe('kubeClusters starting state and onCluster checks', () => {
     expect(state.kube!.currentContext).toBe('cluster1');
   });
 });
+
+describe('kubeSecretEncrypted', () => {
+  it('follows what the API server stored', async () => {
+    const { makeShell } = await import('../sim/testing');
+    const t = makeShell();
+    t.setup('kubectl create secret generic s --from-literal=a=b');
+    const ctx = { state: t.state, outputs: [] };
+    expect(runCheck({ type: 'kubeSecretEncrypted', name: 's' }, ctx).passed).toBe(false);
+    expect(runCheck({ type: 'kubeSecretEncrypted', name: 's', encrypted: false }, ctx).passed).toBe(true);
+    t.state.kube!.encryption = { provider: 'aescbc', key: 'key1' };
+    t.setup('kubectl get secret s -o yaml | kubectl replace -f -');
+    expect(runCheck({ type: 'kubeSecretEncrypted', name: 's', provider: 'aescbc' }, ctx).passed).toBe(true);
+    expect(runCheck({ type: 'kubeSecretEncrypted', name: 's', provider: 'secretbox' }, ctx).passed).toBe(false);
+    expect(runCheck({ type: 'kubeSecretEncrypted', name: 'nope' }, ctx).passed).toBe(false);
+  });
+});

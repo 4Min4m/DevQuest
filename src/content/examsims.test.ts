@@ -24,7 +24,7 @@ describe('exam simulator catalog', () => {
         tasks: e.tasks.length,
       })),
     );
-    expect(examSimsOf('devops').map((e) => e.id)).toEqual(['cka-sim', 'ckad-sim']);
+    expect(examSimsOf('devops').map((e) => e.id)).toEqual(['cka-sim', 'ckad-sim', 'cks-sim']);
   });
 
   it('loads one simulator on demand', async () => {

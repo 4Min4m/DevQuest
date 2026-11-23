@@ -171,6 +171,7 @@ function checkCheck(c: unknown, where: string, p: Problems): void {
       if (typeof c.allowed !== 'boolean') p.add(where, 'kubeCanI needs allowed: true/false');
       break;
     case 'helmRelease':
+    case 'kubeSecretEncrypted':
       needs('name');
       break;
     case 'diskUsageBelow':

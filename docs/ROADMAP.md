@@ -125,8 +125,9 @@ simulators are shared)
    ~~everyday-command gaps~~ (step 24: sed, links, tar, diff, jq, hashes, scp, ...). Still missing:
    `watch`, `rsync`, `zip`, `yq`, `python3 -c`, `kubectl explain/debug/diff/cp/kustomize`.
 6. ~~A CKA exam simulator~~ (step 25: three clusters, ssh-able nodes, kubelet/static pods/etcd,
-   17 weighted tasks). Next: CKAD and CKS simulators on the same engine; `kubeadm upgrade` (the one
-   classic CKA task still missing), then more lessons.
+   17 weighted tasks), ~~CKAD and CKS simulators, kubeadm upgrade~~ (step 26: init containers, Pod
+   Security Admission, audit logs, encryption at rest, AppArmor). Still open for CKS: Falco, RuntimeClass
+   (gVisor), ImagePolicyWebhook/OPA, SBOMs and signing. Next: more lessons.
 7. Then the next roadmap (SRE reuses the most).
 
 ## 6. Risks and constraints to keep in mind

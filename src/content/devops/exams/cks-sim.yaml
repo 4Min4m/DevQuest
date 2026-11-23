@@ -1,0 +1,681 @@
+id: cks-sim
+title: Kubernetes security specialist — exam simulator
+modelledOn: CKS
+summary: >-
+  A two-hour sitting with two kubeadm clusters: 14 weighted tasks on network policies, RBAC, audit
+  logging, encryption at rest, Pod Security, AppArmor, security contexts, image scanning, Dockerfile
+  hardening, CIS fixes and audit-log forensics, scored at the end with every reference solution.
+minutes: 120
+passPercent: 67
+xp: 450
+intro: |
+  This is an unofficial practice sitting modelled on the **Certified Kubernetes Security Specialist**
+  exam. No hints, no checks while the clock runs, and the tasks are new (not lesson missions).
+
+  **Your environment**
+
+  - One terminal on a workstation with `kubectl`, `trivy`, `jq` and `docker`, and two clusters in your
+    kubeconfig: `cks1` and `cks2` (`kubectl config get-contexts`).
+  - **Every task names its context. Switch to it first** (`kubectl config use-context cks2`).
+  - Nodes are machines you can reach with `ssh <node>` (for example `ssh cks1-controlplane`), with
+    `sudo`. Control-plane components are static pods in `/etc/kubernetes/manifests`; when you change
+    one, the API server may be away for a little while: wait and retry. Files a static pod needs must be
+    mounted into it (`hostPath` volumes).
+  - Write answers to `~/answers/` when a task asks for it.
+
+  **Scoring**
+
+  Each task shows its weight; every requirement you meet earns its share. You pass at **67%**. Your
+  sitting is saved in this browser.
+initialState:
+  kubeClusters:
+    - context: cks1
+      workers: 1
+      manifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: secure}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: db, namespace: secure}
+        spec:
+          selector: {matchLabels: {app: db}}
+          template:
+            metadata: {labels: {app: db}}
+            spec: {containers: [{name: db, image: "nginx:1.27"}]}
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata: {name: db, namespace: secure}
+        spec: {selector: {app: db}, ports: [{port: 80, targetPort: 80}]}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: client, namespace: secure}
+        spec:
+          selector: {matchLabels: {app: client}}
+          template:
+            metadata: {labels: {app: client}}
+            spec: {containers: [{name: client, image: "nginx:1.27"}]}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: web}
+        ---
+        apiVersion: v1
+        kind: Secret
+        metadata: {name: db-pass, namespace: default}
+        stringData: {password: "p4ss-w0rd"}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: finance}
+        ---
+        apiVersion: v1
+        kind: Secret
+        metadata: {name: payroll-db, namespace: finance}
+        stringData: {password: "pay-2026"}
+        ---
+        apiVersion: v1
+        kind: Secret
+        metadata: {name: bank-token, namespace: finance}
+        stringData: {token: "bank-7f3a"}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: team-b}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: legacy-admin, namespace: team-b}
+        spec:
+          selector: {matchLabels: {app: legacy-admin}}
+          template:
+            metadata: {labels: {app: legacy-admin}}
+            spec: {containers: [{name: tool, image: "nginx:1.27", securityContext: {privileged: true}}]}
+    - context: cks2
+      workers: 1
+      manifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: prod-api}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: api, namespace: prod-api}
+        spec:
+          selector: {matchLabels: {app: api}}
+          template:
+            metadata: {labels: {app: api}}
+            spec: {containers: [{name: api, image: "nginx:1.27"}]}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: scan-me}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: web-old, namespace: scan-me}
+        spec:
+          selector: {matchLabels: {app: web-old}}
+          template:
+            metadata: {labels: {app: web-old}}
+            spec: {containers: [{name: web, image: "nginx:1.16.0"}]}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: web, namespace: scan-me}
+        spec:
+          selector: {matchLabels: {app: web}}
+          template:
+            metadata: {labels: {app: web}}
+            spec: {containers: [{name: web, image: "nginx:1.27"}]}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: cache, namespace: scan-me}
+        spec:
+          selector: {matchLabels: {app: cache}}
+          template:
+            metadata: {labels: {app: cache}}
+            spec: {containers: [{name: cache, image: "redis:7"}]}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: finance2}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: payroll, namespace: finance2}
+        spec:
+          selector: {matchLabels: {app: payroll}}
+          template:
+            metadata: {labels: {app: payroll}}
+            spec: {containers: [{name: payroll, image: "nginx:1.27", env: [{name: DB_PASSWORD, value: hunter2}]}]}
+  files:
+    /home/student/build/Dockerfile: |
+      FROM ubuntu:latest
+      RUN apt-get update && apt-get install -y curl
+      COPY app /app
+      CMD ["/app/run.sh"]
+    /home/student/build/app/run.sh: |
+      #!/bin/sh
+      exec sleep infinity
+    /home/student/.cache/audit-archive.log: |
+      {"kind":"Event","apiVersion":"audit.k8s.io/v1","level":"Metadata","auditID":"7d1e2c90-01","stage":"ResponseComplete","requestURI":"/api/v1/namespaces/payments/secrets","verb":"list","user":{"username":"kubernetes-admin","groups":["kubeadm:cluster-admins","system:authenticated"]},"objectRef":{"resource":"secrets","namespace":"payments","apiVersion":"v1"},"responseStatus":{"metadata":{},"code":200},"requestReceivedTimestamp":"2026-11-02T08:12:01.000000Z"}
+      {"kind":"Event","apiVersion":"audit.k8s.io/v1","level":"Metadata","auditID":"7d1e2c90-02","stage":"ResponseComplete","requestURI":"/api/v1/namespaces/payments/secrets/prod-db","verb":"get","user":{"username":"dev-anna","groups":["developers","system:authenticated"]},"objectRef":{"resource":"secrets","namespace":"payments","name":"prod-db","apiVersion":"v1"},"responseStatus":{"metadata":{},"status":"Failure","reason":"Forbidden","code":403},"requestReceivedTimestamp":"2026-11-02T09:40:17.000000Z"}
+      {"kind":"Event","apiVersion":"audit.k8s.io/v1","level":"Metadata","auditID":"7d1e2c90-03","stage":"ResponseComplete","requestURI":"/api/v1/namespaces/payments/secrets/prod-cache","verb":"delete","user":{"username":"system:serviceaccount:ops:janitor","groups":["system:serviceaccounts","system:authenticated"]},"objectRef":{"resource":"secrets","namespace":"payments","name":"prod-cache","apiVersion":"v1"},"responseStatus":{"metadata":{},"code":200},"requestReceivedTimestamp":"2026-11-02T11:03:44.000000Z"}
+      {"kind":"Event","apiVersion":"audit.k8s.io/v1","level":"Metadata","auditID":"7d1e2c90-04","stage":"ResponseComplete","requestURI":"/api/v1/namespaces/payments/secrets/prod-db","verb":"delete","user":{"username":"system:serviceaccount:ci:jenkins","groups":["system:serviceaccounts","system:serviceaccounts:ci","system:authenticated"]},"objectRef":{"resource":"secrets","namespace":"payments","name":"prod-db","apiVersion":"v1"},"responseStatus":{"metadata":{},"code":200},"requestReceivedTimestamp":"2026-11-02T13:27:09.000000Z"}
+      {"kind":"Event","apiVersion":"audit.k8s.io/v1","level":"Metadata","auditID":"7d1e2c90-05","stage":"ResponseComplete","requestURI":"/api/v1/namespaces/payments/secrets","verb":"create","user":{"username":"kubernetes-admin","groups":["kubeadm:cluster-admins","system:authenticated"]},"objectRef":{"resource":"secrets","namespace":"payments","apiVersion":"v1"},"responseStatus":{"metadata":{},"code":201},"requestReceivedTimestamp":"2026-11-02T14:02:51.000000Z"}
+  setup:
+    - mkdir -p ~/answers
+tasks:
+  - id: cks-sim-default-deny
+    title: Default deny
+    context: cks1
+    weight: 6
+    domain: Cluster Setup
+    prompt: |
+      Use context `cks1`.
+
+      Create a NetworkPolicy `default-deny` in namespace `secure` that denies **all incoming and all
+      outgoing** traffic for every pod in the namespace.
+    validator:
+      checks:
+        - {type: kubeHttp, service: db, namespace: secure, fromSelector: app=client, blocked: true}
+        - {type: kubeResource, kind: NetworkPolicy, name: default-deny, namespace: secure, path: spec.podSelector, equals: '{}'}
+        - {type: kubeResource, kind: NetworkPolicy, name: default-deny, namespace: secure, path: spec.policyTypes, regex: '(Ingress.*Egress|Egress.*Ingress)'}
+    solution:
+      - kubectl config use-context cks1
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: networking.k8s.io/v1
+        kind: NetworkPolicy
+        metadata:
+          name: default-deny
+          namespace: secure
+        spec:
+          podSelector: {}
+          policyTypes:
+          - Ingress
+          - Egress
+        EOF
+    explain: |
+      An empty `podSelector` selects every pod; listing both policy types with no rules allows nothing in
+      either direction. Allow what is needed (DNS egress, specific ingress) with further policies.
+
+  - id: cks-sim-rbac
+    title: Least privilege for a CI bot
+    context: cks1
+    weight: 9
+    domain: Cluster Hardening
+    prompt: |
+      Use context `cks1`.
+
+      The ServiceAccount `ci-bot` (namespace `ci`) was made cluster admin through the ClusterRoleBinding
+      `ci-bot-admin`. Remove that, and let it instead **get, list, create, update and patch Deployments in
+      namespace `ci` only**, through a Role and RoleBinding named `ci-bot`.
+    setup:
+      - kubectl create namespace ci
+      - kubectl -n ci create serviceaccount ci-bot
+      - kubectl create clusterrolebinding ci-bot-admin --clusterrole=cluster-admin --serviceaccount=ci:ci-bot
+    validator:
+      checks:
+        - {type: kubeResource, kind: ClusterRoleBinding, name: ci-bot-admin, exists: false}
+        - {type: kubeCanI, as: 'system:serviceaccount:ci:ci-bot', verb: create, resource: deployments, namespace: ci, allowed: true}
+        - {type: kubeCanI, as: 'system:serviceaccount:ci:ci-bot', verb: delete, resource: secrets, namespace: ci, allowed: false}
+        - {type: kubeCanI, as: 'system:serviceaccount:ci:ci-bot', verb: list, resource: nodes, allowed: false}
+    solution:
+      - kubectl config use-context cks1
+      - kubectl delete clusterrolebinding ci-bot-admin
+      - kubectl -n ci create role ci-bot --verb=get,list,create,update,patch --resource=deployments
+      - kubectl -n ci create rolebinding ci-bot --role=ci-bot --serviceaccount=ci:ci-bot
+      - kubectl auth can-i list nodes --as=system:serviceaccount:ci:ci-bot || true
+    explain: |
+      A ClusterRoleBinding to `cluster-admin` gives everything, everywhere. A Role and RoleBinding keep
+      the grant inside one namespace and to the verbs listed. Verify with `kubectl auth can-i ... --as=`.
+
+  - id: cks-sim-automount
+    title: No tokens by default
+    context: cks1
+    weight: 4
+    domain: Cluster Hardening
+    prompt: |
+      Use context `cks1`.
+
+      Pods in namespace `web` should not get a ServiceAccount token unless they ask for one. Configure
+      the `default` ServiceAccount of that namespace accordingly.
+    validator:
+      checks:
+        - {type: kubeResource, kind: ServiceAccount, name: default, namespace: web, path: automountServiceAccountToken, equals: 'false'}
+    solution:
+      - kubectl config use-context cks1
+      - kubectl -n web patch serviceaccount default -p '{"automountServiceAccountToken":false}'
+    explain: |
+      `automountServiceAccountToken: false` on the ServiceAccount is the default for every pod using it;
+      a pod can still opt in with `automountServiceAccountToken: true` in its spec.
+
+  - id: cks-sim-audit
+    title: Turn on audit logging
+    context: cks1
+    weight: 9
+    domain: Monitoring, Logging and Runtime Security
+    prompt: |
+      Use context `cks1`.
+
+      Enable audit logging on the `cks1` API server with the policy that is already at
+      `/etc/kubernetes/audit/policy.yaml` on `cks1-controlplane`. Write the log to
+      `/var/log/kubernetes/audit/audit.log` and keep old log files for **5** days.
+
+      When the API server is back, read the Secret `db-pass` (namespace `default`) once, so the log has an
+      entry for it.
+    setup:
+      - >-
+        ssh cks1-controlplane 'sudo mkdir -p /etc/kubernetes/audit && printf "apiVersion: audit.k8s.io/v1\nkind: Policy\nrules:\n- level: Metadata\n  resources:\n  - group: \"\"\n    resources: [secrets]\n- level: None\n" | sudo tee /etc/kubernetes/audit/policy.yaml > /dev/null' 2> /dev/null
+    validator:
+      checks:
+        - {type: kubeResource, kind: Pod, name: kube-apiserver-cks1-controlplane, namespace: kube-system, path: spec.containers.0.command, regex: '--audit-policy-file=/etc/kubernetes/audit/policy.yaml'}
+        - {type: kubeResource, kind: Pod, name: kube-apiserver-cks1-controlplane, namespace: kube-system, path: spec.containers.0.command, regex: '--audit-log-maxage=5'}
+        - type: onHost
+          host: cks1-controlplane
+          check: {type: fileContains, path: /var/log/kubernetes/audit/audit.log, text: '"name":"db-pass"'}
+    solution:
+      - kubectl config use-context cks1
+      - ssh cks1-controlplane 'sudo sed -i "/- --tls-private-key-file/a\    - --audit-log-maxage=5" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - ssh cks1-controlplane 'sudo sed -i "/- --tls-private-key-file/a\    - --audit-log-path=/var/log/kubernetes/audit/audit.log" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - ssh cks1-controlplane 'sudo sed -i "/- --tls-private-key-file/a\    - --audit-policy-file=/etc/kubernetes/audit/policy.yaml" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - >-
+        ssh cks1-controlplane 'sudo sed -i "/^    volumeMounts:/a\    - {mountPath: /etc/kubernetes/audit, name: audit, readOnly: true}" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - >-
+        ssh cks1-controlplane 'sudo sed -i "/^    volumeMounts:/a\    - {mountPath: /var/log/kubernetes/audit, name: audit-log}" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - >-
+        ssh cks1-controlplane 'sudo sed -i "/^  volumes:/a\  - {hostPath: {path: /etc/kubernetes/audit, type: DirectoryOrCreate}, name: audit}" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - >-
+        ssh cks1-controlplane 'sudo sed -i "/^  volumes:/a\  - {hostPath: {path: /var/log/kubernetes/audit, type: DirectoryOrCreate}, name: audit-log}" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - sleep 40
+      - kubectl get secret db-pass
+      - ssh cks1-controlplane 'sudo tail -1 /var/log/kubernetes/audit/audit.log'
+    explain: |
+      Three flags (`--audit-policy-file`, `--audit-log-path`, `--audit-log-maxage`) **and** two hostPath
+      volumes: the API server runs in a container and sees only what is mounted. If it does not come back,
+      `sudo crictl ps -a` and `sudo crictl logs <id>` on the control plane tell you why.
+
+  - id: cks-sim-encryption
+    title: Encrypt Secrets at rest
+    context: cks1
+    weight: 10
+    domain: Minimize Microservice Vulnerabilities
+    prompt: |
+      Use context `cks1`.
+
+      Secrets of `cks1` are stored in etcd in plain text. Encrypt them:
+
+      1. Create `/etc/kubernetes/enc/enc.yaml` on `cks1-controlplane`: an EncryptionConfiguration for
+         `secrets` with the `aescbc` provider (key name `key1`, secret
+         `MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=`) first and `identity` as the fallback.
+      2. Make the API server use it.
+      3. Make sure the **existing** Secrets in namespace `finance` are stored encrypted too.
+    validator:
+      checks:
+        - {type: kubeResource, kind: Pod, name: kube-apiserver-cks1-controlplane, namespace: kube-system, path: spec.containers.0.command, regex: '--encryption-provider-config=/etc/kubernetes/enc/enc.yaml'}
+        - {type: kubeSecretEncrypted, name: payroll-db, namespace: finance, provider: aescbc}
+        - {type: kubeSecretEncrypted, name: bank-token, namespace: finance, provider: aescbc}
+    solution:
+      - kubectl config use-context cks1
+      - |
+        ssh cks1-controlplane 'sudo mkdir -p /etc/kubernetes/enc && printf "apiVersion: apiserver.config.k8s.io/v1\nkind: EncryptionConfiguration\nresources:\n- resources: [secrets]\n  providers:\n  - aescbc:\n      keys:\n      - name: key1\n        secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\n  - identity: {}\n" | sudo tee /etc/kubernetes/enc/enc.yaml > /dev/null'
+      - ssh cks1-controlplane 'sudo sed -i "/- --tls-private-key-file/a\    - --encryption-provider-config=/etc/kubernetes/enc/enc.yaml" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - >-
+        ssh cks1-controlplane 'sudo sed -i "/^    volumeMounts:/a\    - {mountPath: /etc/kubernetes/enc, name: enc, readOnly: true}" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - >-
+        ssh cks1-controlplane 'sudo sed -i "/^  volumes:/a\  - {hostPath: {path: /etc/kubernetes/enc, type: DirectoryOrCreate}, name: enc}" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - sleep 40
+      - kubectl -n finance get secrets -o json | kubectl replace -f -
+      - ssh cks1-controlplane 'sudo ETCDCTL_API=3 etcdctl get /registry/secrets/finance/payroll-db --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key'
+    explain: |
+      The first provider encrypts new writes; the others can still decrypt old data. Existing Secrets stay
+      as they were stored until they are written again: `kubectl get secrets -o json | kubectl replace -f -`
+      rewrites them through the API server. `etcdctl get` shows `k8s:enc:aescbc:v1:key1:` once it worked.
+
+  - id: cks-sim-psa
+    title: Enforce Pod Security
+    context: cks1
+    weight: 7
+    domain: Minimize Microservice Vulnerabilities
+    prompt: |
+      Use context `cks1`.
+
+      Namespace `team-b` must enforce the **baseline** Pod Security Standard. Its Deployment
+      `legacy-admin` runs a privileged container: change it so that it can still run under the new rule
+      (it does not need privileges).
+    validator:
+      checks:
+        - {type: kubeResource, kind: Namespace, name: team-b, path: 'metadata.labels.pod-security\.kubernetes\.io/enforce', equals: baseline}
+        - {type: kubeResource, kind: Deployment, name: legacy-admin, namespace: team-b, path: spec.template.spec.containers.0.securityContext.privileged, regex: '^(false)?$'}
+        - {type: kubeRollout, name: legacy-admin, namespace: team-b, replicas: 1}
+    solution:
+      - kubectl config use-context cks1
+      - kubectl label namespace team-b pod-security.kubernetes.io/enforce=baseline
+      - >-
+        kubectl -n team-b patch deployment legacy-admin --type=json -p='[{"op":"remove","path":"/spec/template/spec/containers/0/securityContext/privileged"}]'
+      - kubectl -n team-b rollout status deployment legacy-admin
+    explain: |
+      Labels on the namespace switch Pod Security Admission on. Enforcement applies to pods created from
+      now on: running pods are left alone, but the next rollout would fail with `violates PodSecurity
+      "baseline:latest": privileged`. Fix the template first, or the Deployment silently stops working.
+
+  - id: cks-sim-apparmor
+    title: An AppArmor profile
+    context: cks2
+    weight: 8
+    domain: System Hardening
+    prompt: |
+      Use context `cks2`.
+
+      The AppArmor profile `/etc/apparmor.d/k8s-deny-write` exists on `cks2-node1` but is not loaded.
+      Load it (enforce mode), then create a pod `writer-guard` (image `nginx:1.27`, label
+      `run=writer-guard`, namespace `default`) that runs on `cks2-node1` confined by that profile.
+    setup:
+      - >-
+        ssh cks2-node1 'printf "#include <tunables/global>\n\nprofile k8s-deny-write flags=(attach_disconnected) {\n  #include <abstractions/base>\n  file,\n  deny /** w,\n}\n" | sudo tee /etc/apparmor.d/k8s-deny-write > /dev/null' 2> /dev/null
+    validator:
+      checks:
+        - {type: kubePods, selector: run=writer-guard, allReady: true, node: cks2-node1}
+        - type: anyOf
+          checks:
+            - {type: kubeResource, kind: Pod, name: writer-guard, path: spec.securityContext.appArmorProfile.localhostProfile, equals: k8s-deny-write}
+            - {type: kubeResource, kind: Pod, name: writer-guard, path: spec.containers.0.securityContext.appArmorProfile.localhostProfile, equals: k8s-deny-write}
+    solution:
+      - kubectl config use-context cks2
+      - ssh cks2-node1 'sudo apparmor_parser -q /etc/apparmor.d/k8s-deny-write && sudo aa-status | grep k8s-deny-write'
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: writer-guard
+          labels:
+            run: writer-guard
+        spec:
+          nodeName: cks2-node1
+          securityContext:
+            appArmorProfile:
+              type: Localhost
+              localhostProfile: k8s-deny-write
+          containers:
+          - name: writer-guard
+            image: nginx:1.27
+        EOF
+      - kubectl wait --for=condition=Ready pod/writer-guard --timeout=60s
+    explain: |
+      The profile must be loaded on the node the pod runs on (`apparmor_parser`), otherwise the container
+      fails with `apparmor profile not found`. Since 1.30 the profile is a field,
+      `securityContext.appArmorProfile`; older clusters used the annotation
+      `container.apparmor.security.beta.kubernetes.io/<container>: localhost/<profile>`.
+
+  - id: cks-sim-security-context
+    title: An immutable, unprivileged container
+    context: cks2
+    weight: 7
+    domain: Minimize Microservice Vulnerabilities
+    prompt: |
+      Use context `cks2`.
+
+      Harden the Deployment `api` in namespace `prod-api` (container `api`):
+
+      - run as user **1000** and never as root;
+      - a **read-only** root filesystem, with an `emptyDir` mounted at `/tmp` for scratch files;
+      - no privilege escalation, and the `RuntimeDefault` seccomp profile.
+    validator:
+      checks:
+        - {type: kubeResource, kind: Deployment, name: api, namespace: prod-api, path: spec.template.spec.containers.0.securityContext.readOnlyRootFilesystem, equals: 'true'}
+        - {type: kubeResource, kind: Deployment, name: api, namespace: prod-api, path: spec.template.spec.containers.0.securityContext.allowPrivilegeEscalation, equals: 'false'}
+        - type: anyOf
+          checks:
+            - {type: kubeResource, kind: Deployment, name: api, namespace: prod-api, path: spec.template.spec.securityContext.runAsUser, equals: '1000'}
+            - {type: kubeResource, kind: Deployment, name: api, namespace: prod-api, path: spec.template.spec.containers.0.securityContext.runAsUser, equals: '1000'}
+        - type: anyOf
+          checks:
+            - {type: kubeResource, kind: Deployment, name: api, namespace: prod-api, path: spec.template.spec.securityContext.seccompProfile.type, equals: RuntimeDefault}
+            - {type: kubeResource, kind: Deployment, name: api, namespace: prod-api, path: spec.template.spec.containers.0.securityContext.seccompProfile.type, equals: RuntimeDefault}
+        - {type: kubeResource, kind: Deployment, name: api, namespace: prod-api, path: spec.template.spec.containers.0.volumeMounts.0.mountPath, equals: /tmp}
+        - {type: kubeRollout, name: api, namespace: prod-api, replicas: 1}
+    solution:
+      - kubectl config use-context cks2
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: api
+          namespace: prod-api
+        spec:
+          selector:
+            matchLabels:
+              app: api
+          template:
+            metadata:
+              labels:
+                app: api
+            spec:
+              securityContext:
+                runAsUser: 1000
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              containers:
+              - name: api
+                image: nginx:1.27
+                securityContext:
+                  readOnlyRootFilesystem: true
+                  allowPrivilegeEscalation: false
+                volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+              volumes:
+              - name: tmp
+                emptyDir: {}
+        EOF
+      - kubectl -n prod-api rollout status deployment api
+    explain: |
+      A read-only root filesystem stops attackers (and buggy code) from changing the binaries; give the
+      application `emptyDir` volumes for the few paths it must write. `runAsNonRoot` makes the kubelet
+      refuse to start the container as root, and `RuntimeDefault` applies the runtime's syscall filter.
+
+  - id: cks-sim-trivy
+    title: Critical vulnerabilities
+    context: cks2
+    weight: 8
+    domain: Supply Chain Security
+    prompt: |
+      Use context `cks2`.
+
+      Scan the images used by the Deployments in namespace `scan-me` with `trivy`. Scale **every
+      Deployment whose image has CRITICAL vulnerabilities** to 0 replicas, and leave the others running.
+    validator:
+      checks:
+        - {type: kubeResource, kind: Deployment, name: web-old, namespace: scan-me, path: spec.replicas, equals: '0'}
+      guards:
+        - {type: kubeRollout, name: web, namespace: scan-me, replicas: 1}
+        - {type: kubeRollout, name: cache, namespace: scan-me, replicas: 1}
+    solution:
+      - kubectl config use-context cks2
+      - kubectl -n scan-me get deployments -o custom-columns=NAME:.metadata.name,IMAGE:.spec.template.spec.containers[0].image
+      - trivy image --severity CRITICAL --quiet nginx:1.16.0 | grep Total
+      - trivy image --severity CRITICAL --quiet nginx:1.27 | grep Total
+      - trivy image --severity CRITICAL --quiet redis:7 | grep Total
+      - kubectl -n scan-me scale deployment web-old --replicas=0
+    explain: |
+      `trivy image --severity CRITICAL IMAGE` reports only the critical findings; `Total: 0` means clean.
+      Scaling to zero keeps the Deployment (and its history) around while nothing vulnerable runs.
+
+  - id: cks-sim-dockerfile
+    title: Harden a Dockerfile
+    context: cks2
+    weight: 6
+    domain: Supply Chain Security
+    prompt: |
+      `~/build/Dockerfile` (on your workstation) fails the security review. Fix it so that
+      `trivy config ~/build` reports no misconfigurations of severity MEDIUM or higher: pin the base image
+      to `ubuntu:24.04`, install packages without recommended extras, and run as the non-root user ID
+      `10001`.
+    validator:
+      checks:
+        - {type: configClean, path: /home/student/build, severity: [MEDIUM, HIGH, CRITICAL]}
+        - {type: fileContains, path: /home/student/build/Dockerfile, regex: '(^|\n)FROM ubuntu:24\.04'}
+        - {type: fileContains, path: /home/student/build/Dockerfile, regex: '(^|\n)USER 10001'}
+    solution:
+      - trivy config --severity MEDIUM,HIGH,CRITICAL ~/build || true
+      - sed -i 's/^FROM ubuntu:latest$/FROM ubuntu:24.04/' ~/build/Dockerfile
+      - sed -i 's/apt-get install -y curl/apt-get install -y --no-install-recommends curl/' ~/build/Dockerfile
+      - sed -i '/^CMD/i USER 10001' ~/build/Dockerfile
+      - trivy config --severity MEDIUM,HIGH,CRITICAL ~/build
+    explain: |
+      `:latest` is a moving target (supply-chain drift), recommended packages enlarge the attack surface,
+      and a container without `USER` runs as root. `USER 10001` (a numeric ID) also satisfies
+      `runAsNonRoot` checks, which cannot verify user *names*.
+
+  - id: cks-sim-secret-env
+    title: A password in plain sight
+    context: cks2
+    weight: 6
+    domain: Minimize Microservice Vulnerabilities
+    prompt: |
+      Use context `cks2`.
+
+      The Deployment `payroll` in namespace `finance2` has its database password written into the pod
+      spec (`DB_PASSWORD`). Move it to a Secret `payroll-db` (key `password`) and make the Deployment
+      read the variable from it. The value must no longer appear in the Deployment.
+    validator:
+      checks:
+        - {type: kubeResource, kind: Secret, name: payroll-db, namespace: finance2, path: data.password, equals: aHVudGVyMg==}
+        - {type: kubeResource, kind: Deployment, name: payroll, namespace: finance2, path: spec.template.spec.containers.0.env, regex: '"secretKeyRef":\{[^}]*"payroll-db"'}
+        - type: not
+          check: {type: kubeResource, kind: Deployment, name: payroll, namespace: finance2, path: spec.template.spec.containers.0.env, regex: 'hunter2'}
+        - {type: kubeRollout, name: payroll, namespace: finance2, replicas: 1}
+    solution:
+      - kubectl config use-context cks2
+      - kubectl -n finance2 create secret generic payroll-db --from-literal=password=hunter2
+      - >-
+        kubectl -n finance2 patch deployment payroll --type=json -p='[{"op":"replace","path":"/spec/template/spec/containers/0/env/0","value":{"name":"DB_PASSWORD","valueFrom":{"secretKeyRef":{"name":"payroll-db","key":"password"}}}}]'
+      - kubectl -n finance2 rollout status deployment payroll
+    explain: |
+      Anyone who can read the Deployment (or its `kubectl.kubernetes.io/last-applied-configuration`)
+      saw the password. A Secret can be protected with RBAC and encrypted at rest; `secretKeyRef` hands it
+      to the process as an environment variable at start.
+
+  - id: cks-sim-cis
+    title: Two CIS benchmark findings
+    context: cks2
+    weight: 7
+    domain: Cluster Setup
+    prompt: |
+      Use context `cks2`.
+
+      A CIS benchmark run on `cks2` reported:
+
+      - **1.2.15** Ensure that the `--profiling` argument is set to `false` on the API server.
+      - **4.2.1** Ensure that anonymous requests to the kubelet are disabled, on `cks2-node1`.
+
+      Fix both. The kubelet must keep running.
+    setup:
+      - >-
+        ssh cks2-node1 'sudo sed -i "/anonymous:/{n;s/enabled: false/enabled: true/}" /var/lib/kubelet/config.yaml && sudo systemctl restart kubelet' 2> /dev/null
+    validator:
+      checks:
+        - {type: kubeResource, kind: Pod, name: kube-apiserver-cks2-controlplane, namespace: kube-system, path: spec.containers.0.command, regex: '--profiling=false'}
+        - type: onHost
+          host: cks2-node1
+          check: {type: fileContains, path: /var/lib/kubelet/config.yaml, regex: 'anonymous:\n\s+enabled: false'}
+        - type: onHost
+          host: cks2-node1
+          check: {type: fileContains, path: /var/lib/kubelet/config.yaml, regex: 'webhook:\n\s+enabled: true'}
+        - {type: onHost, host: cks2-node1, check: {type: serviceActive, unit: kubelet}}
+    solution:
+      - kubectl config use-context cks2
+      - ssh cks2-controlplane 'sudo sed -i "/- --tls-private-key-file/a\    - --profiling=false" /etc/kubernetes/manifests/kube-apiserver.yaml'
+      - >-
+        ssh cks2-node1 'sudo sed -i "/anonymous:/{n;s/enabled: true/enabled: false/}" /var/lib/kubelet/config.yaml && sudo systemctl restart kubelet'
+      - sleep 40
+      - kubectl get nodes
+    explain: |
+      API server flags live in its static pod manifest; kubelet settings in `/var/lib/kubelet/config.yaml`
+      (restart the kubelet afterwards). Careful with a blanket `s/enabled: true/enabled: false/`: it
+      would also turn off **webhook** authentication and break `kubectl logs` and `exec`.
+
+  - id: cks-sim-forensics
+    title: Who deleted the Secret?
+    context: cks1
+    weight: 7
+    domain: Monitoring, Logging and Runtime Security
+    prompt: |
+      Use context `cks1`.
+
+      Yesterday someone deleted the Secret `prod-db` in namespace `payments`. The archived audit log of
+      that day is `/var/log/kubernetes/audit-archive/2026-11-02.log` on `cks1-controlplane`. Write the
+      **username** that deleted it to `~/answers/secret-deleter`.
+    setup:
+      - scp ~/.cache/audit-archive.log cks1-controlplane:/tmp/archive.log 2> /dev/null
+      - ssh cks1-controlplane 'sudo mkdir -p /var/log/kubernetes/audit-archive && sudo mv /tmp/archive.log /var/log/kubernetes/audit-archive/2026-11-02.log'
+      - rm ~/.cache/audit-archive.log
+    validator:
+      checks:
+        - {type: fileContains, path: /home/student/answers/secret-deleter, regex: '^system:serviceaccount:ci:jenkins\s*$'}
+    solution:
+      - |
+        ssh cks1-controlplane 'sudo cat /var/log/kubernetes/audit-archive/2026-11-02.log' | jq -r 'select(.verb == "delete" and .objectRef.resource == "secrets" and .objectRef.name == "prod-db") | .user.username' > ~/answers/secret-deleter
+      - cat ~/answers/secret-deleter
+    explain: |
+      Audit events are one JSON object per line: filter on `verb`, `objectRef.resource` and
+      `objectRef.name`, then print `user.username`. A `get` that was **Forbidden** (code 403) is not the
+      deletion, and a different Secret deleted by another account is a decoy.
+
+  - id: cks-sim-projected-token
+    title: A bound token for one audience
+    context: cks2
+    weight: 6
+    domain: Cluster Hardening
+    prompt: |
+      Use context `cks2`.
+
+      Create a pod `vault-client` (image `nginx:1.27`, label `run=vault-client`, namespace `default`)
+      that does **not** get the default API token, but a **projected ServiceAccount token** for the
+      audience `vault`, valid for **3600** seconds, at `/var/run/secrets/vault/token`.
+    validator:
+      checks:
+        - {type: kubePods, selector: run=vault-client, allReady: true}
+        - {type: kubeResource, kind: Pod, name: vault-client, path: spec.automountServiceAccountToken, equals: 'false'}
+        - {type: kubeResource, kind: Pod, name: vault-client, path: spec.volumes.0.projected.sources.0.serviceAccountToken.audience, equals: vault}
+        - {type: kubeResource, kind: Pod, name: vault-client, path: spec.volumes.0.projected.sources.0.serviceAccountToken.expirationSeconds, equals: '3600'}
+    solution:
+      - kubectl config use-context cks2
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: vault-client
+          labels:
+            run: vault-client
+        spec:
+          automountServiceAccountToken: false
+          containers:
+          - name: vault-client
+            image: nginx:1.27
+            volumeMounts:
+            - name: vault-token
+              mountPath: /var/run/secrets/vault
+          volumes:
+          - name: vault-token
+            projected:
+              sources:
+              - serviceAccountToken:
+                  audience: vault
+                  expirationSeconds: 3600
+                  path: token
+        EOF
+      - kubectl wait --for=condition=Ready pod/vault-client --timeout=60s
+    explain: |
+      A projected token is bound to the pod, expires, and names its audience, so it is useless to any
+      other service. Turning off `automountServiceAccountToken` removes the general-purpose API token.
