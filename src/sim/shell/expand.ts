@@ -1,8 +1,9 @@
+import type { ShellArray } from '../state';
 import { ArithError, evalArith } from './arith';
 import type { Script, Word, WordPart } from './ast';
 import { expandBraces } from './braces';
 import { expandGlob, GlobFs, hasGlob, MaskedString } from './glob';
-import { expandParam, matchingBrace } from './params';
+import { expandParam, expandParamList, matchingBrace } from './params';
 
 export interface ExpandContext {
   getVar(name: string): string | undefined;
@@ -15,6 +16,10 @@ export interface ExpandContext {
   runSub?(script: Script): string;
   /** Positional parameters, for `"$@"`. */
   args?: string[];
+  /** `<(cmd)`: run it and return the path of a file with its output. */
+  procSub?(script: Script): string;
+  /** Arrays, for `${a[@]}`, `${#a[@]}` and `${!a[@]}`. */
+  getArray?(name: string): ShellArray | undefined;
 }
 
 /** An expansion failed: the command is not run. `message` is the full line bash prints. */
@@ -35,19 +40,24 @@ function expandDollar(text: string, i: number, ctx: ExpandContext): { value: str
   if (rest[0] === '{') {
     const close = matchingBrace(rest, 0);
     if (close < 0) return null;
-    const value = expandParam(rest.slice(1, close), {
-      getVar: ctx.getVar,
-      setVar: ctx.setVar,
-      expand: (t) => expandVars(t, ctx),
-      fail: (message) => {
-        throw new ExpansionError(message);
-      },
-    });
+    const value = expandParam(rest.slice(1, close), paramCtx(ctx));
     return { value, len: close + 2 };
   }
   const m = NAME_RE.exec(rest);
   if (!m) return null;
   return { value: ctx.getVar(m[0]) ?? '', len: m[0].length + 1 };
+}
+
+function paramCtx(ctx: ExpandContext) {
+  return {
+    getVar: ctx.getVar,
+    setVar: ctx.setVar,
+    getArray: ctx.getArray,
+    expand: (t: string) => expandVars(t, ctx),
+    fail: (message: string): never => {
+      throw new ExpansionError(message);
+    },
+  };
 }
 
 /** Expand variables in a plain string (used for double-quoted text and assignments). */
@@ -84,6 +94,7 @@ export function evalArithParts(parts: WordPart[], ctx: ExpandContext): number {
 
 /** Value of a `$(...)` or `$((...))` part. */
 function expandSubstitution(part: WordPart, ctx: ExpandContext): string {
+  if (part.procSub && part.sub) return ctx.procSub?.(part.sub) ?? '/dev/fd/63';
   if (part.sub) return (ctx.runSub?.(part.sub) ?? '').replace(/\n+$/, '');
   return String(evalArithParts(part.arith ?? [], ctx));
 }
@@ -93,7 +104,9 @@ interface Field extends MaskedString {
   keep: boolean;
 }
 
-const AT_RE = /\$@|\$\{@\}/;
+/** `$@`, `${@}` and `${name[@]...}` / `${!name[@]}`: in double quotes, one word per element. */
+const AT_RE = /\$@|\$\{@\}|\$\{!?[A-Za-z_][A-Za-z0-9_]*\[@\][^}]*\}/;
+const AT_RE_G = new RegExp(AT_RE.source, 'g');
 
 /** Tilde, variable, command and arithmetic expansion, and word splitting of unquoted results. */
 function expandFields(word: Word, ctx: ExpandContext, split: boolean): Field[] {
@@ -137,15 +150,19 @@ function expandFields(word: Word, ctx: ExpandContext, split: boolean): Field[] {
         cur.keep = true;
         return;
       }
-      // "$@": one field per positional parameter (none at all when there are no parameters).
-      const args = ctx.args ?? [];
+      // "$@" (and "${a[@]}"): one field per positional parameter / element (none at all when empty).
+      const lists = [...part.text.matchAll(AT_RE_G)].map((m) => {
+        if (m[0] === '$@' || m[0] === '${@}') return ctx.args ?? [];
+        return expandParamList(m[0].slice(2, -1), paramCtx(ctx)) ?? [expandVars(m[0], ctx)];
+      });
       part.text.split(AT_RE).forEach((segment, k) => {
         if (k > 0) {
-          args.forEach((arg, n) => {
+          const items = lists[k - 1];
+          items.forEach((arg, n) => {
             if (n > 0) breakField(true);
             add(arg, false);
           });
-          if (args.length) cur.keep = true;
+          if (items.length) cur.keep = true;
         }
         if (segment) {
           add(expandVars(segment, ctx), false);

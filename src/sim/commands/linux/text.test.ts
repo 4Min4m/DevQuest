@@ -254,3 +254,15 @@ describe('printf', () => {
     expect(bad.err).toBe('bash: printf: abc: invalid number\n');
   });
 });
+
+describe('base64', () => {
+  it('encodes with 76-column wrapping, decodes, and reports errors', () => {
+    const t = makeShell();
+    expect(t.run('echo -n hello | base64').out).toBe('aGVsbG8=\n');
+    expect(t.run('echo aGVsbG8= | base64 -d').out).toBe('hello');
+    expect(t.run('printf "%080d" 0 | base64').out.split('\n')[0]).toHaveLength(76);
+    expect(t.run('printf "%080d" 0 | base64 -w0').out.trim()).not.toContain('\n');
+    expect(t.run('base64 nope')).toMatchObject({ code: 1, err: 'base64: nope: No such file or directory\n' });
+    expect(t.run('echo "%%%" | base64 -d')).toMatchObject({ code: 1, err: 'base64: invalid input\n' });
+  });
+});

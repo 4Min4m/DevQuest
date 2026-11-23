@@ -1,3 +1,4 @@
+import { onContext } from '../sim/kubeContext';
 import { httpRequest, parseUrl } from '../sim/net';
 import { isPackLoaded, PackId } from '../sim/registry';
 import type { SimState } from '../sim/state';
@@ -98,6 +99,8 @@ export function describe(check: Check): string {
       return `not: ${describe(check.check)}`;
     case 'onHost':
       return `on \`${check.host}\`: ${describe(check.check)}`;
+    case 'onCluster':
+      return `in context \`${check.context}\`: ${describe(check.check)}`;
     case 'httpResponds':
       return `${check.url} should respond${check.contains ? ` with \`${check.contains}\`` : ''}`;
     case 'portState':
@@ -177,6 +180,8 @@ function evaluate(check: Check, ctx: ValidationContext): boolean {
       const m = hostState(state, check.host);
       return !!m && evaluate(check.check, { ...ctx, state: m });
     }
+    case 'onCluster':
+      return onContext(state, check.context, (found) => found && evaluate(check.check, ctx));
     case 'httpResponds': {
       const req = parseUrl(check.url);
       if (!req) return false;

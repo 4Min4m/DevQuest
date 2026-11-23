@@ -4,11 +4,16 @@ import { createShell } from '../core';
 import { helmCommands } from '../helm';
 import { kubeCommands, setPodShellFactory } from '../kube';
 import { registerPack } from '../registry';
+import { wireCertManager } from '../certmanager';
+import { wireGatewayApi } from '../gateway';
+import { cmctl } from '../certmanager/cmctl';
 import './docker';
 import { kubeView } from '../kube/view';
 import { registerView } from '../views';
 
-registerPack('kube', [...kubeCommands, ...helmCommands, ...ciCommands, ...argoCommands]);
+registerPack('kube', [...kubeCommands, ...helmCommands, ...ciCommands, ...argoCommands, cmctl]);
+wireCertManager();
+wireGatewayApi();
 
 // Commands inside pods (shell images, kubectl exec) and on CI runner machines run through the same shell.
 setPodShellFactory((state) => createShell(state));

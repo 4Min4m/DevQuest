@@ -1,0 +1,773 @@
+id: cka-sim
+title: Kubernetes administrator — exam simulator
+modelledOn: CKA
+summary: >-
+  A full two-hour sitting on one machine with three kubeadm clusters: 18 weighted tasks across
+  cluster architecture (an upgrade included), workloads, networking, storage and troubleshooting, scored at the end with the
+  reference solution of every task.
+minutes: 120
+passPercent: 66
+xp: 400
+intro: |
+  This is an unofficial practice sitting modelled on the **Certified Kubernetes Administrator** exam.
+  It is harder than the lessons on purpose: no hints, no checks while the clock runs, and the tasks
+  are new (they are not lesson missions).
+
+  **Your environment**
+
+  - One terminal on a workstation with `kubectl` and three clusters in your kubeconfig:
+    `cluster1` (a control plane and two workers), `cluster2` (a control plane and two workers) and
+    `cluster3` (a control plane and one worker). `kubectl config get-contexts` lists them.
+  - **Every task names its context. Switch to it first** (`kubectl config use-context cluster2`):
+    work done in the wrong cluster does not count.
+  - The nodes are machines you can reach with `ssh <node-name>` (for example `ssh cluster1-node1`);
+    you can use `sudo` there. The control-plane nodes have `etcdctl`, `crictl` and `kubeadm`.
+  - Write answers to files in `~/answers/` when a task asks for it.
+  - `alias k=kubectl` and the usual shell tools work.
+
+  **Scoring**
+
+  Each task shows its weight. Every requirement of a task you meet earns its share of the weight;
+  breaking something a task says to keep halves that task. You pass at **66%**. Flag tasks to come back
+  to them, and keep an eye on the clock. Your sitting is saved in this browser: you can reload the page.
+initialState:
+  kubeClusters:
+    - context: cluster1
+      workers: 2
+      manifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: project-a}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: api, namespace: project-a, labels: {app: api}}
+        spec:
+          replicas: 1
+          selector: {matchLabels: {app: api}}
+          template:
+            metadata: {labels: {app: api}}
+            spec: {containers: [{name: nginx, image: "nginx:1.27"}]}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: secure}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: db, namespace: secure}
+        spec:
+          selector: {matchLabels: {app: db}}
+          template:
+            metadata: {labels: {app: db}}
+            spec: {containers: [{name: db, image: "nginx:1.27"}]}
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata: {name: db, namespace: secure}
+        spec: {selector: {app: db}, ports: [{port: 80, targetPort: 80}]}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: backend, namespace: secure}
+        spec:
+          selector: {matchLabels: {app: backend}}
+          template:
+            metadata: {labels: {app: backend}}
+            spec: {containers: [{name: backend, image: "nginx:1.27"}]}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: frontend, namespace: secure}
+        spec:
+          selector: {matchLabels: {app: frontend}}
+          template:
+            metadata: {labels: {app: frontend}}
+            spec: {containers: [{name: frontend, image: "nginx:1.27"}]}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: storage}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: shop, namespace: default}
+        spec:
+          replicas: 3
+          selector: {matchLabels: {app: shop}}
+          template:
+            metadata: {labels: {app: shop}}
+            spec: {containers: [{name: shop, image: "nginx:1.27"}]}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: debug}
+        ---
+        apiVersion: v1
+        kind: Secret
+        metadata: {name: queue-creds, namespace: debug}
+        stringData: {QUEUE_PASSWORD: "q-2f9c1e"}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: worker, namespace: debug}
+        spec:
+          selector: {matchLabels: {app: worker}}
+          template:
+            metadata: {labels: {app: worker}}
+            spec: {containers: [{name: worker, image: "registry.internal/queue-worker:2.1"}]}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: analytics}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: cache, namespace: analytics}
+        spec:
+          selector: {matchLabels: {app: cache}}
+          template:
+            metadata: {labels: {app: cache}}
+            spec: {containers: [{name: redis, image: "redis:7"}]}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: reports, namespace: analytics}
+        spec:
+          selector: {matchLabels: {app: reports}}
+          template:
+            metadata: {labels: {app: reports}}
+            spec: {containers: [{name: postgres, image: "postgres:16", env: [{name: POSTGRES_PASSWORD, value: reports}]}]}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: dashboard, namespace: analytics}
+        spec:
+          selector: {matchLabels: {app: dashboard}}
+          template:
+            metadata: {labels: {app: dashboard}}
+            spec: {containers: [{name: nginx, image: "nginx:1.27"}]}
+    - context: cluster2
+      workers: 2
+      manifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: team-blue}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: api, namespace: team-blue}
+        spec:
+          replicas: 2
+          selector: {matchLabels: {app: api}}
+          template:
+            metadata: {labels: {app: api}}
+            spec: {containers: [{name: api, image: "nginx:1.27", resources: {requests: {cpu: 100m}}}]}
+    - context: cluster3
+      workers: 1
+      manifests: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: frontend, namespace: default}
+        spec:
+          replicas: 3
+          selector: {matchLabels: {app: frontend}}
+          template:
+            metadata: {labels: {app: frontend}}
+            spec: {containers: [{name: nginx, image: "nginx:1.27"}]}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: shop}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: web, namespace: shop}
+        spec:
+          replicas: 2
+          selector: {matchLabels: {app: web}}
+          template:
+            metadata: {labels: {app: web}}
+            spec: {containers: [{name: web, image: "nginx:1.27"}]}
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata: {name: web, namespace: shop}
+        spec: {selector: {app: web}, ports: [{port: 80, targetPort: 80}]}
+  kubeImages:
+    registry.internal/queue-worker:2.1:
+      requireEnv: [QUEUE_PASSWORD]
+      requireEnvMessage: "FATAL: QUEUE_PASSWORD is not set; cannot connect to queue.internal:5672"
+      logs: ["worker 2.1 connected to queue.internal:5672", "consuming from orders"]
+      memMi: 30
+  setup:
+    - mkdir -p ~/answers
+tasks:
+  - id: cka-sim-contexts
+    title: Contexts
+    context: cluster1
+    weight: 2
+    domain: Cluster Architecture
+    prompt: |
+      Write the names of all contexts in your kubeconfig to `~/answers/contexts`, one per line.
+
+      Then write a one-line shell command that prints the **current** context, using `kubectl`, to
+      `~/answers/current-context.sh`.
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/answers/contexts
+          equals: "cluster1\ncluster2\ncluster3\n"
+        - type: fileContains
+          path: /home/student/answers/current-context.sh
+          regex: "kubectl config (current-context|view .*current-context)"
+    solution:
+      - kubectl config get-contexts -o name > ~/answers/contexts
+      - echo 'kubectl config current-context' > ~/answers/current-context.sh
+    explain: |
+      `kubectl config get-contexts -o name` prints just the names. `kubectl config current-context`
+      answers the second part; `kubectl config view -o jsonpath='{.current-context}'` works too.
+
+  - id: cka-sim-cp-pod
+    title: A pod on the control plane
+    context: cluster1
+    weight: 4
+    domain: Workloads & Scheduling
+    prompt: |
+      Use context `cluster1`.
+
+      Create a pod named `cp-pod` (image `nginx:1.27`, container name `cp-pod`, label `run=cp-pod`)
+      in namespace `default` that runs **only on control-plane nodes**. Do not add labels to nodes and
+      do not set `nodeName`.
+    validator:
+      checks:
+        - {type: kubePods, selector: run=cp-pod, allReady: true, node: cluster1-controlplane}
+        - {type: kubeResource, kind: Pod, name: cp-pod, path: spec.tolerations, regex: node-role.kubernetes.io/control-plane}
+        - {type: kubeResource, kind: Pod, name: cp-pod, path: spec.nodeSelector, regex: node-role.kubernetes.io/control-plane}
+    solution:
+      - kubectl config use-context cluster1
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: cp-pod
+          labels:
+            run: cp-pod
+        spec:
+          containers:
+          - name: cp-pod
+            image: nginx:1.27
+          tolerations:
+          - key: node-role.kubernetes.io/control-plane
+            effect: NoSchedule
+          nodeSelector:
+            node-role.kubernetes.io/control-plane: ""
+        EOF
+      - kubectl wait --for=condition=Ready pod/cp-pod --timeout=60s
+    explain: |
+      Control-plane nodes carry the taint `node-role.kubernetes.io/control-plane:NoSchedule`, so the pod
+      needs a **toleration** to be allowed there, and a **nodeSelector** (on the label of the same name)
+      to be kept off the workers. A toleration alone only *allows* the control plane.
+
+  - id: cka-sim-scale-expose
+    title: Scale and expose
+    context: cluster1
+    weight: 4
+    domain: Services & Networking
+    prompt: |
+      Use context `cluster1`.
+
+      In namespace `project-a`, scale the Deployment `api` to **3** replicas and make it reachable inside
+      the cluster as the ClusterIP Service `api-svc` on port **80** (the containers listen on port 80).
+    validator:
+      checks:
+        - {type: kubeRollout, name: api, namespace: project-a, replicas: 3}
+        - {type: kubeEndpoints, service: api-svc, namespace: project-a, min: 3}
+        - {type: kubeHttp, service: api-svc, namespace: project-a, contains: Welcome to nginx}
+      guards:
+        - {type: kubeResource, kind: Deployment, name: api, namespace: project-a}
+    solution:
+      - kubectl config use-context cluster1
+      - kubectl -n project-a scale deployment api --replicas=3
+      - kubectl -n project-a expose deployment api --name=api-svc --port=80 --target-port=80
+      - kubectl -n project-a rollout status deployment api
+    explain: |
+      `kubectl expose` builds the Service from the Deployment's selector, so the three pods become its
+      endpoints. Check with `kubectl -n project-a get endpoints api-svc`.
+
+  - id: cka-sim-etcd-backup
+    title: Back up etcd
+    context: cluster1
+    weight: 7
+    domain: Cluster Architecture
+    prompt: |
+      Use context `cluster1`.
+
+      Take a snapshot of the **etcd** of `cluster1` and save it on `cluster1-controlplane` as
+      `/opt/etcd-backup.db`. etcd listens on `https://127.0.0.1:2379` there; its certificates are in
+      `/etc/kubernetes/pki/etcd/`.
+    validator:
+      checks:
+        - type: onHost
+          host: cluster1-controlplane
+          check: {type: fileContains, path: /opt/etcd-backup.db, text: devquest-etcd-snapshot}
+    solution:
+      - ssh cluster1-controlplane 'sudo ETCDCTL_API=3 etcdctl snapshot save /opt/etcd-backup.db --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key'
+      - ssh cluster1-controlplane 'sudo etcdutl snapshot status /opt/etcd-backup.db -w table'
+    explain: |
+      etcd only talks TLS with client certificates: `--cacert` (the etcd CA), `--cert` and `--key` (a
+      certificate the CA signed; the server certificate works). The paths are in
+      `/etc/kubernetes/manifests/etcd.yaml`. The keys are readable by root only, hence `sudo`.
+      `etcdutl snapshot status` confirms the file is a valid snapshot.
+
+  - id: cka-sim-static-pod
+    title: A static pod
+    context: cluster2
+    weight: 5
+    domain: Workloads & Scheduling
+    prompt: |
+      Use context `cluster2`.
+
+      Create a **static pod** named `static-nginx` (image `nginx:1.27`, label `app=static-nginx`) on
+      node `cluster2-node1`. Its mirror pod should show up in namespace `default`.
+    validator:
+      checks:
+        - {type: kubePods, selector: app=static-nginx, allReady: true, node: cluster2-node1}
+        - {type: kubeResource, kind: Pod, name: static-nginx-cluster2-node1, path: 'metadata.annotations.kubernetes\.io/config\.source', equals: file}
+    solution:
+      - kubectl config use-context cluster2
+      - kubectl run static-nginx --image=nginx:1.27 --labels=app=static-nginx --dry-run=client -o yaml > static-nginx.yaml
+      - scp static-nginx.yaml cluster2-node1:/tmp/static-nginx.yaml
+      - ssh cluster2-node1 'sudo mv /tmp/static-nginx.yaml /etc/kubernetes/manifests/'
+      - sleep 10
+      - kubectl get pod static-nginx-cluster2-node1 -o wide
+    explain: |
+      The kubelet runs every manifest in its `staticPodPath` (see `/var/lib/kubelet/config.yaml`; with
+      kubeadm it is `/etc/kubernetes/manifests`) and creates a **mirror pod** named
+      `<name>-<node>` so the API shows it. Deleting the mirror pod does nothing; deleting the file
+      stops the pod.
+
+  - id: cka-sim-rbac
+    title: A ServiceAccount that deploys
+    context: cluster2
+    weight: 7
+    domain: Cluster Architecture
+    prompt: |
+      Use context `cluster2`.
+
+      In namespace `team-blue`, create a ServiceAccount `deployer` that may **create, get, list, update
+      and patch Deployments** in that namespace, and nothing else. Use a Role and a RoleBinding, both
+      named `deployer`.
+    validator:
+      checks:
+        - {type: kubeCanI, as: 'system:serviceaccount:team-blue:deployer', verb: create, resource: deployments, namespace: team-blue, allowed: true}
+        - {type: kubeCanI, as: 'system:serviceaccount:team-blue:deployer', verb: patch, resource: deployments, namespace: team-blue, allowed: true}
+        - {type: kubeCanI, as: 'system:serviceaccount:team-blue:deployer', verb: delete, resource: deployments, namespace: team-blue, allowed: false}
+        - {type: kubeCanI, as: 'system:serviceaccount:team-blue:deployer', verb: create, resource: deployments, namespace: default, allowed: false}
+        - {type: kubeResource, kind: RoleBinding, name: deployer, namespace: team-blue, path: roleRef.kind, equals: Role}
+    solution:
+      - kubectl config use-context cluster2
+      - kubectl -n team-blue create serviceaccount deployer
+      - kubectl -n team-blue create role deployer --verb=create,get,list,update,patch --resource=deployments
+      - kubectl -n team-blue create rolebinding deployer --role=deployer --serviceaccount=team-blue:deployer
+      - kubectl auth can-i create deployments -n team-blue --as=system:serviceaccount:team-blue:deployer
+    explain: |
+      A Role is namespaced, so the permissions stop at `team-blue`; a ClusterRole bound with a
+      ClusterRoleBinding would grant them everywhere. `kubectl auth can-i ... --as=system:serviceaccount:NS:NAME`
+      tests the result without the account's token.
+
+  - id: cka-sim-scheduler
+    title: Pods stay Pending
+    context: cluster2
+    weight: 7
+    domain: Troubleshooting
+    prompt: |
+      Use context `cluster2`.
+
+      New pods in `cluster2` never start: the pod `pending-pod` in namespace `default` has been
+      `Pending` for a while. Find the cause and fix it so that `pending-pod` runs. Do not delete or
+      recreate `pending-pod`.
+    setup:
+      - ssh cluster2-controlplane 'sudo sed -i "s#--kubeconfig=/etc/kubernetes/scheduler.conf#--kubeconfig=/etc/kubernetes/scheduler.cfg#" /etc/kubernetes/manifests/kube-scheduler.yaml' 2> /dev/null
+      - sleep 30
+      - kubectl run pending-pod --image=nginx:1.27
+    validator:
+      checks:
+        - {type: kubePods, selector: run=pending-pod, allReady: true}
+        - {type: kubePods, selector: component=kube-scheduler, namespace: kube-system, allReady: true}
+    solution:
+      - kubectl config use-context cluster2
+      - kubectl get pods -n kube-system
+      - kubectl logs -n kube-system kube-scheduler-cluster2-controlplane
+      - ssh cluster2-controlplane 'sudo sed -i "s#scheduler.cfg#scheduler.conf#" /etc/kubernetes/manifests/kube-scheduler.yaml'
+      - kubectl wait --for=condition=Ready pod/pending-pod --timeout=120s
+    explain: |
+      A Pending pod with **no events** means nothing is even trying to schedule it: the scheduler is down.
+      `kubectl get pods -n kube-system` shows `kube-scheduler-...` crash-looping, and its log says
+      `stat /etc/kubernetes/scheduler.cfg: no such file or directory`. The scheduler is a static pod: fix
+      `/etc/kubernetes/manifests/kube-scheduler.yaml` on the control-plane node and the kubelet restarts it.
+
+  - id: cka-sim-kubelet
+    title: A NotReady node
+    context: cluster2
+    weight: 7
+    domain: Troubleshooting
+    prompt: |
+      Use context `cluster2`.
+
+      Node `cluster2-node2` is `NotReady`. Find out why and fix it. The fix must survive a reboot of
+      the node.
+    setup:
+      - ssh cluster2-node2 'sudo sed -i "s#ExecStart=/usr/bin/kubelet#ExecStart=/usr/local/bin/kubelet#" /lib/systemd/system/kubelet.service && sudo systemctl daemon-reload && sudo systemctl restart kubelet' 2> /dev/null || true
+      - sleep 45
+    validator:
+      checks:
+        - {type: kubeResource, kind: Node, name: cluster2-node2, path: status.conditions.3.status, equals: 'True'}
+        - {type: onHost, host: cluster2-node2, check: {type: serviceActive, unit: kubelet}}
+        - {type: onHost, host: cluster2-node2, check: {type: serviceEnabled, unit: kubelet}}
+    solution:
+      - kubectl config use-context cluster2
+      - kubectl get nodes
+      - ssh cluster2-node2 'systemctl status kubelet --no-pager' || true
+      - ssh cluster2-node2 'sudo sed -i "s#/usr/local/bin/kubelet#/usr/bin/kubelet#" /lib/systemd/system/kubelet.service && sudo systemctl daemon-reload && sudo systemctl restart kubelet'
+      - sleep 5
+      - kubectl get nodes
+    explain: |
+      A node goes `NotReady` when its kubelet stops posting status. On the node, `systemctl status kubelet`
+      shows `status=203/EXEC`: systemd could not find `/usr/local/bin/kubelet`. The binary is
+      `/usr/bin/kubelet` (`which kubelet`). Fix the unit, `daemon-reload`, restart; the unit is enabled,
+      so it also starts after a reboot.
+
+  - id: cka-sim-netpol
+    title: Lock down the database
+    context: cluster1
+    weight: 7
+    domain: Services & Networking
+    prompt: |
+      Use context `cluster1`.
+
+      In namespace `secure`, the pods with label `app=db` must accept incoming connections **only from
+      pods with label `app=backend`** (in the same namespace), on port 80. Create a NetworkPolicy named
+      `db-access` for it. Other traffic in the namespace must keep working.
+    validator:
+      checks:
+        - {type: kubeHttp, service: db, namespace: secure, fromSelector: app=backend}
+        - {type: kubeHttp, service: db, namespace: secure, fromSelector: app=frontend, blocked: true}
+        - {type: kubeResource, kind: NetworkPolicy, name: db-access, namespace: secure, path: spec.podSelector.matchLabels.app, equals: db}
+    solution:
+      - kubectl config use-context cluster1
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: networking.k8s.io/v1
+        kind: NetworkPolicy
+        metadata:
+          name: db-access
+          namespace: secure
+        spec:
+          podSelector:
+            matchLabels:
+              app: db
+          policyTypes:
+          - Ingress
+          ingress:
+          - from:
+            - podSelector:
+                matchLabels:
+                  app: backend
+            ports:
+            - port: 80
+        EOF
+    explain: |
+      Selecting the `db` pods with `policyTypes: [Ingress]` makes them deny everything that no rule
+      allows; the single rule lets `app=backend` in on port 80. Pods the policy does not select (backend,
+      frontend) are unaffected.
+
+  - id: cka-sim-storage
+    title: Static provisioning
+    context: cluster1
+    weight: 6
+    domain: Storage
+    prompt: |
+      Use context `cluster1`.
+
+      1. Create a PersistentVolume `data-pv`: 1Gi, access mode `ReadWriteOnce`, `hostPath` `/mnt/data`,
+         storageClassName `manual`.
+      2. In namespace `storage`, create a PersistentVolumeClaim `data-pvc` that requests 1Gi
+         `ReadWriteOnce` from class `manual`, and make sure it binds to `data-pv`.
+      3. In namespace `storage`, create a Deployment `data-app` (1 replica, image `nginx:1.27`) that
+         mounts the claim at `/usr/share/nginx/html`.
+    validator:
+      checks:
+        - {type: kubeResource, kind: PersistentVolume, name: data-pv, path: spec.hostPath.path, equals: /mnt/data}
+        - {type: kubeResource, kind: PersistentVolumeClaim, name: data-pvc, namespace: storage, path: status.phase, equals: Bound}
+        - {type: kubeResource, kind: PersistentVolumeClaim, name: data-pvc, namespace: storage, path: spec.volumeName, equals: data-pv}
+        - {type: kubeRollout, name: data-app, namespace: storage, replicas: 1}
+        - {type: kubeResource, kind: Deployment, name: data-app, namespace: storage, path: spec.template.spec.volumes.0.persistentVolumeClaim.claimName, equals: data-pvc}
+    solution:
+      - kubectl config use-context cluster1
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: v1
+        kind: PersistentVolume
+        metadata:
+          name: data-pv
+        spec:
+          capacity:
+            storage: 1Gi
+          accessModes: [ReadWriteOnce]
+          storageClassName: manual
+          hostPath:
+            path: /mnt/data
+        ---
+        apiVersion: v1
+        kind: PersistentVolumeClaim
+        metadata:
+          name: data-pvc
+          namespace: storage
+        spec:
+          accessModes: [ReadWriteOnce]
+          storageClassName: manual
+          resources:
+            requests:
+              storage: 1Gi
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: data-app
+          namespace: storage
+        spec:
+          replicas: 1
+          selector:
+            matchLabels:
+              app: data-app
+          template:
+            metadata:
+              labels:
+                app: data-app
+            spec:
+              containers:
+              - name: nginx
+                image: nginx:1.27
+                volumeMounts:
+                - name: data
+                  mountPath: /usr/share/nginx/html
+              volumes:
+              - name: data
+                persistentVolumeClaim:
+                  claimName: data-pvc
+        EOF
+      - kubectl -n storage rollout status deployment data-app
+    explain: |
+      A claim binds to a PV with the same storageClassName, a compatible access mode and enough
+      capacity. Using a class name no provisioner serves (`manual`) keeps the dynamic provisioner from
+      creating a new volume instead.
+
+  - id: cka-sim-drain
+    title: Node maintenance
+    context: cluster1
+    weight: 5
+    domain: Cluster Architecture
+    prompt: |
+      Use context `cluster1`.
+
+      `cluster1-node1` needs maintenance. Make it unschedulable and move its workloads off it, leaving
+      DaemonSet pods alone. The Deployment `shop` (namespace `default`) must keep its 3 replicas running.
+    validator:
+      checks:
+        - {type: kubeResource, kind: Node, name: cluster1-node1, path: spec.unschedulable, equals: 'true'}
+        - {type: kubePods, selector: app=shop, ready: 3, notNode: cluster1-node1}
+      guards:
+        - {type: kubeResource, kind: Deployment, name: shop}
+    solution:
+      - kubectl config use-context cluster1
+      - kubectl drain cluster1-node1 --ignore-daemonsets --delete-emptydir-data
+      - kubectl rollout status deployment shop
+    explain: |
+      `kubectl drain` cordons the node (`spec.unschedulable: true`) and evicts its pods; their controllers
+      recreate them on other nodes. `--ignore-daemonsets` is required because DaemonSet pods belong on
+      every node. Bare pods (no controller) would block the drain unless you add `--force`.
+
+  - id: cka-sim-rollback
+    title: A bad rollout
+    context: cluster3
+    weight: 6
+    domain: Workloads & Scheduling
+    prompt: |
+      Use context `cluster3`.
+
+      Someone updated the Deployment `frontend` (namespace `default`) and the new pods do not start.
+      Roll it back to the last working version, and write the image of the broken version to
+      `~/answers/broken-image`.
+    setup:
+      - kubectl set image deployment/frontend nginx=nginx:1.99-alpine-broken
+      - sleep 20
+    validator:
+      checks:
+        - {type: kubeRollout, name: frontend, image: 'nginx:1.27', replicas: 3}
+        - {type: fileContains, path: /home/student/answers/broken-image, text: 'nginx:1.99-alpine-broken'}
+    solution:
+      - kubectl config use-context cluster3
+      - kubectl get pods
+      - kubectl rollout history deployment frontend
+      - kubectl get deployment frontend -o jsonpath='{.spec.template.spec.containers[0].image}' > ~/answers/broken-image
+      - kubectl rollout undo deployment frontend
+      - kubectl rollout status deployment frontend
+    explain: |
+      The new ReplicaSet's pods are stuck in `ImagePullBackOff`. `kubectl rollout undo` goes back to the
+      previous revision's pod template; save the broken image name *before* undoing it.
+
+  - id: cka-sim-ingress
+    title: An Ingress
+    context: cluster3
+    weight: 6
+    domain: Services & Networking
+    prompt: |
+      Use context `cluster3`.
+
+      In namespace `shop`, create an Ingress named `web` (class `nginx`) that sends requests for host
+      `shop.example.com`, path `/` (prefix), to the Service `web` on port 80.
+    validator:
+      checks:
+        - {type: kubeIngress, host: shop.example.com, contains: Welcome to nginx}
+        - {type: kubeResource, kind: Ingress, name: web, namespace: shop, path: spec.ingressClassName, equals: nginx}
+    solution:
+      - kubectl config use-context cluster3
+      - kubectl -n shop create ingress web --class=nginx --rule="shop.example.com/*=web:80"
+      - sleep 5
+    explain: |
+      `kubectl create ingress` writes the rule for you: `host/path*` makes a Prefix path. The
+      ingress-nginx controller picks it up because of `ingressClassName: nginx`.
+
+  - id: cka-sim-worker
+    title: A crash-looping worker
+    context: cluster1
+    weight: 6
+    domain: Troubleshooting
+    prompt: |
+      Use context `cluster1`.
+
+      The Deployment `worker` in namespace `debug` keeps crashing.
+
+      1. Write the error line the container prints to `~/answers/worker-error`.
+      2. Fix it: the value it needs is in the Secret `queue-creds` (same namespace). Pass it as an
+         environment variable **from the Secret**; do not copy the value into the Deployment.
+    validator:
+      checks:
+        - {type: fileContains, path: /home/student/answers/worker-error, text: QUEUE_PASSWORD is not set}
+        - {type: kubePods, selector: app=worker, namespace: debug, allReady: true}
+        - {type: kubeResource, kind: Deployment, name: worker, namespace: debug, path: spec.template.spec.containers.0.env.0.valueFrom.secretKeyRef.name, equals: queue-creds}
+    solution:
+      - kubectl config use-context cluster1
+      - kubectl -n debug get pods
+      - kubectl -n debug logs deployment/worker > ~/answers/worker-error
+      - kubectl -n debug set env deployment/worker --from=secret/queue-creds
+      - kubectl -n debug rollout status deployment worker
+    explain: |
+      `kubectl logs` (add `--previous` while it is between restarts) shows why the process exits.
+      `kubectl set env --from=secret/NAME` adds one `valueFrom.secretKeyRef` variable per key of the
+      Secret, so the value never appears in the Deployment.
+
+  - id: cka-sim-hpa
+    title: Autoscaling
+    context: cluster2
+    weight: 5
+    domain: Workloads & Scheduling
+    prompt: |
+      Use context `cluster2`.
+
+      Create a HorizontalPodAutoscaler for the Deployment `api` in namespace `team-blue`: between **2**
+      and **6** replicas, targeting **60%** average CPU utilization. Name it `api`.
+    validator:
+      checks:
+        - {type: kubeResource, kind: HorizontalPodAutoscaler, name: api, namespace: team-blue, path: spec.minReplicas, equals: '2'}
+        - {type: kubeResource, kind: HorizontalPodAutoscaler, name: api, namespace: team-blue, path: spec.maxReplicas, equals: '6'}
+        - {type: kubeResource, kind: HorizontalPodAutoscaler, name: api, namespace: team-blue, path: spec.metrics.0.resource.target.averageUtilization, equals: '60'}
+    solution:
+      - kubectl config use-context cluster2
+      - kubectl -n team-blue autoscale deployment api --min=2 --max=6 --cpu-percent=60
+    explain: |
+      `kubectl autoscale` creates an `autoscaling/v2` HPA with a CPU utilization target. It works only
+      because the containers declare a CPU **request**: utilization is measured against it.
+
+  - id: cka-sim-top
+    title: The hungriest pod
+    context: cluster1
+    weight: 4
+    domain: Troubleshooting
+    prompt: |
+      Use context `cluster1`.
+
+      Write the name of the pod in namespace `analytics` that uses the **most memory** to
+      `~/answers/top-pod` (just the name).
+    validator:
+      checks:
+        - {type: fileContains, path: /home/student/answers/top-pod, regex: '^reports-[a-z0-9]+-[a-z0-9]+\s*$'}
+    solution:
+      - kubectl config use-context cluster1
+      - kubectl -n analytics top pod --sort-by=memory
+      - kubectl -n analytics top pod --sort-by=memory --no-headers | head -1 | awk '{print $1}' > ~/answers/top-pod
+    explain: |
+      `kubectl top pod --sort-by=memory` (or `cpu`) uses the metrics-server. `--no-headers`, `head` and
+      `awk` turn the table into just the name.
+
+  - id: cka-sim-join
+    title: A join command
+    context: cluster3
+    weight: 4
+    domain: Cluster Architecture
+    prompt: |
+      Use context `cluster3`.
+
+      A new worker will join `cluster3`. Write the complete `kubeadm join` command it would run (with a
+      fresh token) to `~/answers/join-cluster3.sh` on your workstation.
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/answers/join-cluster3.sh
+          regex: 'kubeadm join 192\.168\.102\.10:6443 --token [a-z0-9]{6}\.[a-z0-9]{16} --discovery-token-ca-cert-hash sha256:[0-9a-f]{64}'
+    solution:
+      - ssh cluster3-controlplane 'sudo kubeadm token create --print-join-command' > ~/answers/join-cluster3.sh
+    explain: |
+      `kubeadm token create --print-join-command` on a control-plane node creates a bootstrap token and
+      prints the whole command, including the hash of the cluster CA that the new node checks.
+
+  - id: cka-sim-upgrade
+    title: Upgrade a cluster
+    context: cluster3
+    weight: 8
+    domain: Cluster Architecture
+    prompt: |
+      Use context `cluster3`.
+
+      Upgrade `cluster3` from Kubernetes **v1.31.2** to **v1.32.0**: the control plane first, then the
+      kubelets of both nodes (`cluster3-controlplane` and `cluster3-node1`). The packages come from the
+      configured `pkgs.k8s.io` repository (version `1.32.0-1.1`) and are held, as kubeadm recommends.
+      Drain each node before upgrading its kubelet and make it schedulable again afterwards.
+    validator:
+      checks:
+        - {type: kubeResource, kind: Pod, name: kube-apiserver-cluster3-controlplane, namespace: kube-system, path: spec.containers.0.image, equals: 'registry.k8s.io/kube-apiserver:v1.32.0'}
+        - {type: kubeResource, kind: Node, name: cluster3-controlplane, path: status.nodeInfo.kubeletVersion, equals: v1.32.0}
+        - {type: kubeResource, kind: Node, name: cluster3-node1, path: status.nodeInfo.kubeletVersion, equals: v1.32.0}
+        - {type: kubeResource, kind: Node, name: cluster3-node1, path: spec.unschedulable, equals: ''}
+        - {type: kubeResource, kind: Node, name: cluster3-controlplane, path: spec.unschedulable, equals: ''}
+    solution:
+      - kubectl config use-context cluster3
+      - ssh cluster3-controlplane 'sudo apt-mark unhold kubeadm && sudo apt-get install -y kubeadm=1.32.0-1.1 && sudo apt-mark hold kubeadm'
+      - ssh cluster3-controlplane 'sudo kubeadm upgrade plan'
+      - ssh cluster3-controlplane 'sudo kubeadm upgrade apply v1.32.0 -y'
+      - kubectl drain cluster3-controlplane --ignore-daemonsets
+      - ssh cluster3-controlplane 'sudo apt-mark unhold kubelet kubectl && sudo apt-get install -y kubelet=1.32.0-1.1 kubectl=1.32.0-1.1 && sudo apt-mark hold kubelet kubectl && sudo systemctl daemon-reload && sudo systemctl restart kubelet'
+      - kubectl uncordon cluster3-controlplane
+      - kubectl drain cluster3-node1 --ignore-daemonsets
+      - ssh cluster3-node1 'sudo apt-mark unhold kubeadm kubelet kubectl && sudo apt-get install -y kubeadm=1.32.0-1.1 && sudo kubeadm upgrade node && sudo apt-get install -y kubelet=1.32.0-1.1 kubectl=1.32.0-1.1 && sudo apt-mark hold kubeadm kubelet kubectl && sudo systemctl daemon-reload && sudo systemctl restart kubelet'
+      - kubectl uncordon cluster3-node1
+      - sleep 10
+      - kubectl get nodes
+    explain: |
+      The order matters: **kubeadm first** (it can only upgrade to its own version), then `kubeadm upgrade
+      apply` on the control plane (it rewrites the static pod manifests and kube-proxy), then the
+      **kubelet** of each node — drained, upgraded with apt, restarted, uncordoned. Worker nodes run
+      `kubeadm upgrade node` instead of `apply`. The packages are held so a routine `apt upgrade` cannot
+      change versions behind your back: `apt-mark unhold`, install the exact version, `apt-mark hold`.

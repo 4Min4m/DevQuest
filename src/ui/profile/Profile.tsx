@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
 import { BADGES } from '../../game/badges';
 import { formatClock } from '../../game/interview';
-import { activeStreak, dayKey, levelInfo } from '../../game/progress';
+import { useStore } from 'zustand';
+import { activeStreak, levelInfo } from '../../game/progress';
 import { weakAreas } from '../../game/recommend';
 import { totalReviews } from '../../game/review';
-import { actions, useProgress, useRoadmap } from '../state';
+import { actions, progressStore, useProgress, useRoadmap } from '../state';
+import { downloadProgress } from './download';
 
 export function Profile() {
   const progress = useProgress();
@@ -19,14 +21,9 @@ export function Profile() {
   const records = Object.values(progress.missions);
   const done = allMissions.filter((m) => m.id in progress.missions).length;
 
+  const lastExport = useStore(progressStore, (s) => s.backup.lastExport);
   const download = () => {
-    const blob = new Blob([actions().exportJson()], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `devops-quest-progress-${dayKey(new Date())}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadProgress();
     setMessage({ kind: 'ok', text: 'Progress exported.' });
   };
 
@@ -143,7 +140,8 @@ export function Profile() {
         <h2>Your data</h2>
         <p className="muted">
           Progress is saved in this browser only. Export it to back it up or move it to another device (the file holds every
-          roadmap; resetting only clears the {roadmap.title} roadmap).
+          roadmap; resetting only clears the {roadmap.title} roadmap).{' '}
+          {lastExport ? `Last exported ${new Date(lastExport).toLocaleDateString()}.` : 'Not exported yet.'}
         </p>
         <div className="actions">
           <button className="primary" onClick={download}>

@@ -5,9 +5,10 @@ import type { InitialStateSpec } from './types';
 export const SEED_KEYS: Record<PackId, (keyof InitialStateSpec)[]> = {
   git: ['gitHosted'],
   docker: ['forge', 'registryImages'],
-  kube: ['projects', 'kubeImages', 'kubeManifests', 'kubeLoad', 'argocd', 'argoApps', 'chaosMesh', 'istio'],
+  kube: ['projects', 'kubeClusters', 'kubeImages', 'kubeManifests', 'kubeLoad', 'argocd', 'argoApps', 'chaosMesh', 'istio', 'certManager', 'gatewayApi'],
   cloud: ['aws'],
   ops: ['observability', 'crossplane'],
   ml: ['mlflow', 'datasets'],
   platform: ['vault', 'postgres', 'kafka'],
+  storage: ['storage'],
 };

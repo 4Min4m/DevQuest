@@ -3,7 +3,7 @@ import { dockerLogin, dockerLogout, dockerPush, dockerTag } from './registry';
 import { dockerExec, dockerKill, dockerLogs, dockerPort, dockerPs, dockerRestart, dockerRm, dockerStart, dockerStop } from './containers';
 import { dockerBuild } from './build';
 import { dockerCompose } from './compose';
-import { dockerImages, dockerPull, dockerRmi } from './images';
+import { dockerImages, dockerLoad, dockerPull, dockerRmi, dockerSave } from './images';
 import { dockerInspect, dockerNetwork, dockerVolume } from './objects';
 import { dockerCreate, dockerRun } from './run';
 
@@ -25,6 +25,8 @@ const TOP: Record<string, Handler> = {
   images: dockerImages,
   pull: dockerPull,
   rmi: dockerRmi,
+  save: dockerSave,
+  load: dockerLoad,
   volume: dockerVolume,
   network: dockerNetwork,
   build: dockerBuild,
@@ -60,6 +62,8 @@ const IMAGE: Record<string, Handler> = {
   pull: dockerPull,
   rm: dockerRmi,
   remove: dockerRmi,
+  save: dockerSave,
+  load: dockerLoad,
   build: dockerBuild,
   tag: dockerTag,
   push: dockerPush,

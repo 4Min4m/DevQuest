@@ -1,0 +1,330 @@
+id: cluster-maintenance
+title: Cluster maintenance
+branch: cluster-maintenance
+prerequisites: [k8s-troubleshooting]
+sources: []
+theory: |
+  Written for DevOps Quest (not from the vault notes): looking after a **kubeadm** cluster, as the CKA
+  expects it. These missions run on a cluster whose nodes are machines you can `ssh` to
+  (`lab-controlplane`, `lab-node1`, `lab-node2`), with `sudo`.
+
+  **A node is a kubelet.** The kubelet is a systemd service (`systemctl status kubelet`, logs in
+  `journalctl -u kubelet`) that registers the node, reports its status and runs its pods. If it stops,
+  the node turns `NotReady` after ~40 seconds, gets the taint `node.kubernetes.io/unreachable`, and its
+  pods are evicted after their 300-second toleration — their controllers recreate them elsewhere. Common
+  causes: the service is stopped or disabled, its unit points at a wrong binary (`status=203/EXEC`) or
+  config file, or the config is broken. Its settings: `/lib/systemd/system/kubelet.service` (flags) and
+  `/var/lib/kubelet/config.yaml` (KubeletConfiguration).
+
+  **Maintenance:** `kubectl cordon` marks a node unschedulable; `kubectl drain` cordons it and evicts its
+  pods (`--ignore-daemonsets` because DaemonSet pods belong on every node; `--delete-emptydir-data` for
+  scratch volumes; pods without a controller need `--force`). `kubectl uncordon` brings it back.
+
+  **The control plane is static pods.** The kubelet on the control-plane node runs every manifest in
+  `/etc/kubernetes/manifests` (etcd, kube-apiserver, kube-controller-manager, kube-scheduler) and shows
+  a read-only **mirror pod** named `<name>-<node>`. Edit the file and the kubelet replaces the pod;
+  delete the mirror pod and it comes back. A broken scheduler leaves new pods `Pending` with no events; a
+  broken controller-manager stops ReplicaSets from creating pods; a broken API server makes every kubectl
+  command fail with "connection refused" — then use `crictl ps -a` and `crictl logs <id>` on the node.
+
+  **etcd holds the cluster's state.** Back it up from the control plane:
+
+  ```bash
+  ETCDCTL_API=3 etcdctl snapshot save /opt/backup/etcd.db \
+    --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+    --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key
+  etcdutl snapshot status /opt/backup/etcd.db -w table
+  ```
+
+  To restore, write the snapshot into a **new** data directory (`etcdutl snapshot restore FILE
+  --data-dir /var/lib/etcd-restored`) and point the `etcd-data` hostPath in
+  `/etc/kubernetes/manifests/etcd.yaml` at it; the kubelet restarts etcd and the cluster is back at the
+  snapshot's state.
+
+  **Upgrades** go one minor version at a time, control plane first: on the control plane `apt-mark
+  unhold kubeadm`, install the new `kubeadm`, `kubeadm upgrade plan`, `kubeadm upgrade apply vX.Y.Z`; then
+  drain it, upgrade `kubelet` and `kubectl`, `systemctl daemon-reload && systemctl restart kubelet`,
+  uncordon. Workers run `kubeadm upgrade node` instead of `apply`.
+missions:
+  - id: maint-drain
+    title: Drain a node
+    type: guided
+    prompt: |
+      `lab-node1` needs a kernel update. **Make it unschedulable and move its workloads off it**,
+      leaving DaemonSet pods alone. The Deployment `web` must keep its 3 replicas running.
+    initialState:
+      kubeClusters: &lab
+        - context: lab
+          workers: 2
+          manifests: |
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: {name: web}
+            spec:
+              replicas: 3
+              selector: {matchLabels: {app: web}}
+              template:
+                metadata: {labels: {app: web}}
+                spec: {containers: [{name: web, image: "nginx:1.27"}]}
+    hints:
+      - text: "`kubectl get pods -o wide` shows where the pods run."
+        cost: 5
+      - text: "`kubectl drain lab-node1 --ignore-daemonsets`"
+        cost: 10
+    validator:
+      checks:
+        - {type: kubeResource, kind: Node, name: lab-node1, path: spec.unschedulable, equals: 'true'}
+        - {type: kubePods, selector: app=web, ready: 3, notNode: lab-node1}
+      guards:
+        - {type: kubeResource, kind: Deployment, name: web, message: "keep the web Deployment"}
+    xp: 50
+    par: 4
+    solution:
+      - kubectl get pods -o wide
+      - kubectl drain lab-node1 --ignore-daemonsets
+      - kubectl get pods -o wide
+    explain: |
+      The node is cordoned (`SchedulingDisabled`) and its `web` pods were evicted and recreated on
+      `lab-node2`. After the update, `kubectl uncordon lab-node1` makes it schedulable again — the pods do
+      not move back by themselves.
+
+  - id: maint-notready
+    title: A NotReady node
+    type: guided
+    prompt: |
+      `lab-node2` has been `NotReady` since its last reboot. **Bring it back, and make sure it survives
+      the next reboot.**
+    initialState:
+      kubeClusters: *lab
+      setup:
+        - ssh lab-node2 'sudo systemctl disable kubelet && sudo systemctl stop kubelet' 2> /dev/null
+        - sleep 60
+    hints:
+      - text: "`ssh lab-node2 'systemctl status kubelet'` — is it running? Is it enabled?"
+        cost: 5
+      - text: "`ssh lab-node2 'sudo systemctl enable --now kubelet'`"
+        cost: 10
+    validator:
+      checks:
+        - {type: kubeResource, kind: Node, name: lab-node2, path: status.conditions.3.status, equals: 'True'}
+        - {type: onHost, host: lab-node2, check: {type: serviceActive, unit: kubelet}}
+        - {type: onHost, host: lab-node2, check: {type: serviceEnabled, unit: kubelet}}
+    xp: 60
+    par: 5
+    solution:
+      - kubectl get nodes
+      - ssh lab-node2 'systemctl status kubelet --no-pager' || true
+      - ssh lab-node2 'sudo systemctl enable kubelet && sudo systemctl start kubelet'
+      - sleep 5
+      - kubectl get nodes
+    explain: |
+      The kubelet was stopped **and disabled**, so it did not come back at boot. `enable` makes it start
+      at boot, `start` (or `enable --now`) starts it now; the node reports Ready on its next heartbeat.
+
+  - id: maint-static-pod
+    title: A static pod
+    type: guided
+    prompt: |
+      **Run a static pod `static-web` (image `nginx:1.27`) on `lab-node1`.** Its mirror pod should show up
+      in namespace `default` as `static-web-lab-node1`.
+    initialState:
+      kubeClusters: *lab
+    hints:
+      - text: "The kubelet's `staticPodPath` is in `/var/lib/kubelet/config.yaml` (on kubeadm: `/etc/kubernetes/manifests`)."
+        cost: 5
+      - text: "`kubectl run static-web --image=nginx:1.27 --dry-run=client -o yaml > static-web.yaml`, copy it with `scp` and move it into place with `sudo`."
+        cost: 10
+    validator:
+      checks:
+        - {type: kubePods, selector: run=static-web, allReady: true, node: lab-node1}
+        - {type: kubeResource, kind: Pod, name: static-web-lab-node1, path: 'metadata.annotations.kubernetes\.io/config\.source', equals: file}
+    xp: 60
+    par: 6
+    solution:
+      - kubectl run static-web --image=nginx:1.27 --dry-run=client -o yaml > static-web.yaml
+      - scp static-web.yaml lab-node1:/tmp/static-web.yaml
+      - ssh lab-node1 'sudo mv /tmp/static-web.yaml /etc/kubernetes/manifests/'
+      - sleep 10
+      - kubectl get pod static-web-lab-node1 -o wide
+    explain: |
+      No scheduler and no API object behind it: the kubelet runs the file and reports a mirror pod.
+      `kubectl delete pod static-web-lab-node1` would only recreate the mirror; deleting the file stops it.
+      The control plane itself runs this way.
+
+  - id: maint-etcd-backup
+    title: Back up etcd
+    type: guided
+    prompt: |
+      **Take a snapshot of the cluster's etcd and save it on `lab-controlplane` as
+      `/opt/backup/etcd.db`**, then check it with `etcdutl snapshot status`.
+    initialState:
+      kubeClusters: *lab
+    hints:
+      - text: "The certificate paths are in `/etc/kubernetes/manifests/etcd.yaml`: `--cacert /etc/kubernetes/pki/etcd/ca.crt --cert /etc/kubernetes/pki/etcd/server.crt --key /etc/kubernetes/pki/etcd/server.key`."
+        cost: 5
+      - text: "The keys are readable by root only: run `etcdctl` with `sudo` on the control plane; create `/opt/backup` first."
+        cost: 10
+    validator:
+      checks:
+        - type: onHost
+          host: lab-controlplane
+          check: {type: fileContains, path: /opt/backup/etcd.db, text: devquest-etcd-snapshot}
+    xp: 60
+    par: 4
+    solution:
+      - ssh lab-controlplane 'sudo mkdir -p /opt/backup && sudo ETCDCTL_API=3 etcdctl snapshot save /opt/backup/etcd.db --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key'
+      - ssh lab-controlplane 'sudo etcdutl snapshot status /opt/backup/etcd.db -w table'
+    explain: |
+      Without the client certificate etcd answers nothing (`context deadline exceeded`). A snapshot is
+      only useful off the machine too: copy it somewhere safe, and remember it contains every Secret.
+
+  - id: maint-etcd-restore
+    title: Restore etcd
+    type: free
+    prompt: |
+      Someone deleted the Deployment `orders`. A snapshot taken just before is at
+      `/opt/backup/before.db` on `lab-controlplane`.
+
+      **Restore the cluster from that snapshot so that `orders` runs again with its 2 replicas.**
+    initialState:
+      kubeClusters: *lab
+      setup:
+        - kubectl create deployment orders --image=nginx:1.27 --replicas=2
+        - sleep 20
+        - ssh lab-controlplane 'sudo mkdir -p /opt/backup && sudo ETCDCTL_API=3 etcdctl snapshot save /opt/backup/before.db --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key' > /dev/null 2>&1
+        - kubectl delete deployment orders
+    hints: []
+    validator:
+      checks:
+        - {type: kubeRollout, name: orders, replicas: 2}
+    xp: 90
+    par: 6
+    solution:
+      - ssh lab-controlplane 'sudo etcdutl snapshot restore /opt/backup/before.db --data-dir /var/lib/etcd-restored'
+      - >-
+        ssh lab-controlplane 'sudo sed -i "s#path: /var/lib/etcd\$#path: /var/lib/etcd-restored#" /etc/kubernetes/manifests/etcd.yaml'
+      - sleep 40
+      - kubectl get deployment orders
+      - kubectl rollout status deployment orders
+    explain: |
+      Restoring into a **new** directory keeps the broken data around, and switching the `etcd-data`
+      hostPath makes the kubelet restart etcd on it. Everything after the snapshot is gone — which is why
+      restores are rare and backups regular.
+
+  - id: maint-upgrade-cp
+    title: Upgrade the control plane
+    type: guided
+    prompt: |
+      **Upgrade the control plane of this cluster from v1.31.2 to v1.32.0**: the control-plane components
+      and the kubelet of `lab-controlplane`. The packages (`1.32.0-1.1`) come from the configured
+      `pkgs.k8s.io` repository and are held. Leave the node schedulable as it was.
+    initialState:
+      kubeClusters: *lab
+    hints:
+      - text: "kubeadm first: `sudo apt-mark unhold kubeadm && sudo apt-get install -y kubeadm=1.32.0-1.1 && sudo apt-mark hold kubeadm`."
+        cost: 5
+      - text: "`sudo kubeadm upgrade plan`, then `sudo kubeadm upgrade apply v1.32.0 -y`."
+        cost: 10
+      - text: "Drain the node, upgrade `kubelet` and `kubectl` the same way, `daemon-reload`, restart the kubelet, uncordon."
+        cost: 15
+    validator:
+      checks:
+        - {type: kubeResource, kind: Pod, name: kube-apiserver-lab-controlplane, namespace: kube-system, path: spec.containers.0.image, equals: 'registry.k8s.io/kube-apiserver:v1.32.0'}
+        - {type: kubeResource, kind: Node, name: lab-controlplane, path: status.nodeInfo.kubeletVersion, equals: v1.32.0}
+        - {type: kubeResource, kind: Node, name: lab-controlplane, path: spec.unschedulable, equals: ''}
+    xp: 90
+    par: 8
+    solution:
+      - ssh lab-controlplane 'sudo apt-mark unhold kubeadm && sudo apt-get install -y kubeadm=1.32.0-1.1 && sudo apt-mark hold kubeadm'
+      - ssh lab-controlplane 'sudo kubeadm upgrade plan'
+      - ssh lab-controlplane 'sudo kubeadm upgrade apply v1.32.0 -y'
+      - kubectl drain lab-controlplane --ignore-daemonsets
+      - ssh lab-controlplane 'sudo apt-mark unhold kubelet kubectl && sudo apt-get install -y kubelet=1.32.0-1.1 kubectl=1.32.0-1.1 && sudo apt-mark hold kubelet kubectl && sudo systemctl daemon-reload && sudo systemctl restart kubelet'
+      - kubectl uncordon lab-controlplane
+      - kubectl get nodes
+    explain: |
+      `kubectl get nodes` now shows `v1.32.0` for the control plane and `v1.31.2` for the workers — a
+      supported skew while you upgrade them one by one (`kubeadm upgrade node` instead of `apply`).
+
+  - id: cluster-maintenance-check
+    title: "Knowledge check: cluster maintenance"
+    type: quiz
+    prompt: Four questions on keeping a cluster healthy.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: New pods stay `Pending` and `kubectl describe pod` shows no events at all. What is the first thing to check?
+        options:
+          - Whether the kube-scheduler static pod is running
+          - Whether the image exists
+          - The node's disk space
+          - The pod's readiness probe
+        answer: 0
+      - kind: single
+        prompt: How do you change the flags of the kube-apiserver on a kubeadm cluster?
+        options:
+          - Edit /etc/kubernetes/manifests/kube-apiserver.yaml on the control plane; the kubelet restarts it
+          - kubectl edit pod kube-apiserver-<node> -n kube-system
+          - systemctl edit kube-apiserver
+          - kubeadm config apiserver --flag
+        answer: 0
+      - kind: single
+        prompt: Why restore an etcd snapshot into a new data directory?
+        options:
+          - The restore refuses an existing directory, and the old data stays available if something goes wrong
+          - etcd can only read directories under /tmp
+          - A new directory is faster
+          - The snapshot contains the directory name
+        answer: 0
+      - kind: single
+        prompt: In which order do you upgrade a kubeadm cluster?
+        options:
+          - kubeadm and the control plane first, then each node's kubelet (drained, one at a time)
+          - All kubelets first, then the control plane
+          - Workers first, the control plane last
+          - Everything at once with apt upgrade
+        answer: 0
+
+  - id: boss-monday-incident
+    title: "Boss: the Monday incident"
+    type: boss
+    prompt: |
+      🔥 Monday morning: the team deployed `api` (2 replicas) over the weekend and it never started.
+      Since then someone "tried a few things" on the nodes.
+
+      **Get `api` running with both replicas, make every node Ready, and — once the cluster is healthy —
+      take an etcd snapshot to `/opt/backup/after-incident.db` on `lab-controlplane`.**
+    initialState:
+      kubeClusters: *lab
+      setup:
+        - ssh lab-controlplane 'sudo sed -i "s#--kubeconfig=/etc/kubernetes/scheduler.conf#--kubeconfig=/etc/kubernetes/scheduler.cfg#" /etc/kubernetes/manifests/kube-scheduler.yaml' 2> /dev/null
+        - ssh lab-node2 'sudo sed -i "s#--config=/var/lib/kubelet/config.yaml#--config=/var/lib/kubelet/kubelet.yaml#" /lib/systemd/system/kubelet.service && sudo systemctl daemon-reload && sudo systemctl restart kubelet' 2> /dev/null || true
+        - sleep 60
+        - kubectl create deployment api --image=nginx:1.27 --replicas=2
+    hints: []
+    validator:
+      checks:
+        - {type: kubeRollout, name: api, replicas: 2}
+        - {type: kubePods, selector: component=kube-scheduler, namespace: kube-system, allReady: true}
+        - {type: kubeResource, kind: Node, name: lab-node2, path: status.conditions.3.status, equals: 'True'}
+        - type: onHost
+          host: lab-controlplane
+          check: {type: fileContains, path: /opt/backup/after-incident.db, text: devquest-etcd-snapshot}
+      guards:
+        - {type: kubeResource, kind: Deployment, name: api, message: "keep the api Deployment — fix the cluster, not the app"}
+    xp: 200
+    par: 10
+    solution:
+      - kubectl get nodes
+      - kubectl get pods -n kube-system
+      - kubectl logs -n kube-system kube-scheduler-lab-controlplane
+      - ssh lab-controlplane 'sudo sed -i "s#scheduler.cfg#scheduler.conf#" /etc/kubernetes/manifests/kube-scheduler.yaml'
+      - ssh lab-node2 'sudo journalctl -u kubelet --no-pager | tail -2'
+      - ssh lab-node2 'sudo sed -i "s#/var/lib/kubelet/kubelet.yaml#/var/lib/kubelet/config.yaml#" /lib/systemd/system/kubelet.service && sudo systemctl daemon-reload && sudo systemctl restart kubelet'
+      - kubectl rollout status deployment api
+      - ssh lab-controlplane 'sudo mkdir -p /opt/backup && sudo ETCDCTL_API=3 etcdctl snapshot save /opt/backup/after-incident.db --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key'
+    explain: |
+      Two independent faults: the scheduler's static pod pointed at a kubeconfig that does not exist
+      (its log says `stat /etc/kubernetes/scheduler.cfg: no such file or directory`), and the kubelet on
+      `lab-node2` was started with a config file that does not exist (the journal says so). Fix the files,
+      let the kubelet and systemd restart things — and only then take the backup you want to keep.

@@ -1,9 +1,12 @@
+import type { ShellArray } from '../state';
+import { keysOf, valuesOf } from './arrays';
 import { patternToRegExp } from './glob';
 
 /** What `${...}` needs from the shell. */
 export interface ParamContext {
   getVar(name: string): string | undefined;
   setVar?(name: string, value: string): void;
+  getArray?(name: string): ShellArray | undefined;
   /** Expand `$var` references inside an operand (`${a:-$b}`). */
   expand(text: string): string;
   /** Raise an expansion error; `message` is the full line bash prints. */
@@ -46,18 +49,95 @@ function replace(value: string, pattern: string, replacement: string, all: boole
   return value.replace(re, () => replacement);
 }
 
+/** `name[sub]rest` at the start of `inner`, with the subscript as typed; null when there is none. */
+function splitSubscript(inner: string): { name: string; sub: string; rest: string } | null {
+  const m = /^([A-Za-z_][A-Za-z0-9_]*)\[/.exec(inner);
+  if (!m) return null;
+  let depth = 0;
+  for (let i = m[0].length - 1; i < inner.length; i++) {
+    if (inner[i] === '\\') i++;
+    else if (inner[i] === '[') depth++;
+    else if (inner[i] === ']' && --depth === 0) return { name: m[1], sub: inner.slice(m[0].length, i), rest: inner.slice(i + 1) };
+  }
+  return null;
+}
+
+/** The elements (or, with `keys`, the indexes) of `name[@]`; a scalar acts as a one-element array. */
+function listOf(name: string, keys: boolean, ctx: ParamContext): string[] {
+  const arr = ctx.getArray?.(name);
+  if (arr) return keys ? keysOf(arr) : valuesOf(arr);
+  const v = ctx.getVar(name);
+  return v === undefined ? [] : [keys ? '0' : v];
+}
+
+/** Operators on a whole list (`${a[@]:1:2}`, `${a[@]:-none}`) or on each element (`${a[@]/x/y}`). */
+function listOps(list: string[], rest: string, name: string, inner: string, ctx: ParamContext): string[] {
+  if (rest === '') return list;
+  const sub = /^:\s*(-?\d+)(?::(-?\d+))?$/.exec(rest);
+  if (sub) {
+    let start = Number(sub[1]);
+    if (start < 0) start = Math.max(0, list.length + start);
+    if (sub[2] === undefined) return list.slice(start);
+    const len = Number(sub[2]);
+    if (len < 0) return ctx.fail(`bash: ${sub[2]}: substring expression < 0`);
+    return list.slice(start, start + len);
+  }
+  const test = /^(:?)([-+])/.exec(rest);
+  if (test) {
+    const empty = !list.length || (test[1] === ':' && list.every((v) => v === ''));
+    const word = ctx.expand(rest.slice(test[0].length));
+    return test[2] === '-' ? (empty ? [word] : list) : empty ? [] : [word];
+  }
+  return list.map((v) => applyOps(v, rest, name, inner, ctx));
+}
+
+/**
+ * `"${a[@]}"` and `"${!a[@]}"`: one word per element (or index), after the operators. Null when
+ * `inner` is not such a list, so the caller expands it as one string.
+ */
+export function expandParamList(inner: string, ctx: ParamContext): string[] | null {
+  const keys = inner.startsWith('!');
+  const s = splitSubscript(keys ? inner.slice(1) : inner);
+  if (!s || s.sub !== '@' || (keys && s.rest !== '')) return null;
+  return listOps(listOf(s.name, keys, ctx), s.rest, s.name, inner, ctx);
+}
+
 /** Expand the inside of `${...}`. */
 export function expandParam(inner: string, ctx: ParamContext): string {
+  if (inner.startsWith('#') && inner.length > 1) {
+    const s = splitSubscript(inner.slice(1));
+    if (s && s.rest === '') {
+      if (s.sub === '@' || s.sub === '*') return String(listOf(s.name, false, ctx).length);
+      return String((ctx.getVar(`${s.name}[${ctx.expand(s.sub)}]`) ?? '').length);
+    }
+  }
   if (inner.startsWith('#') && inner.length > 1 && PARAM_RE.exec(inner.slice(1))?.[0] === inner.slice(1)) {
     return String((ctx.getVar(inner.slice(1)) ?? '').length);
+  }
+  if (inner.startsWith('!') && inner.length > 1) {
+    const s = splitSubscript(inner.slice(1));
+    if (s && (s.sub === '@' || s.sub === '*') && s.rest === '') return listOf(s.name, true, ctx).join(' ');
+    // `${!ref}`: indirection, the variable whose name is in `ref`.
+    const m = /^([A-Za-z_][A-Za-z0-9_]*)$/.exec(inner.slice(1));
+    if (m) {
+      const target = ctx.getVar(m[1]) ?? '';
+      return /^[A-Za-z_][A-Za-z0-9_]*(\[.*\])?$|^\d+$/s.test(target) ? ctx.getVar(target) ?? '' : ctx.fail(`bash: ${target}: invalid variable name`);
+    }
+  }
+  const s = splitSubscript(inner);
+  if (s) {
+    if (s.sub === '@' || s.sub === '*') return listOps(listOf(s.name, false, ctx), s.rest, s.name, inner, ctx).join(' ');
+    return applyOps(ctx.getVar(`${s.name}[${ctx.expand(s.sub)}]`), s.rest, s.name, inner, ctx);
   }
   const m = PARAM_RE.exec(inner);
   if (!m) return ctx.fail(`bash: \${${inner}}: bad substitution`);
   const name = m[1];
-  const rest = inner.slice(name.length);
-  const value = ctx.getVar(name);
-  if (rest === '') return value ?? '';
+  return applyOps(ctx.getVar(name), inner.slice(name.length), name, inner, ctx);
+}
 
+/** The operator part of `${name...}` applied to the variable's value. */
+function applyOps(value: string | undefined, rest: string, name: string, inner: string, ctx: ParamContext): string {
+  if (rest === '') return value ?? '';
   const test = /^(:?)([-=+?])/.exec(rest);
   if (test) {
     const missing = value === undefined || (test[1] === ':' && value === '');

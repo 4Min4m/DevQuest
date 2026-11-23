@@ -6,11 +6,15 @@
 import { LOCAL_HOSTS, registerHttpProvider } from '../net';
 import type { HttpResult, Request } from '../net';
 import { resolveHost } from '../netsim/resolve';
-import { getObj, listObjs, NODES } from './cluster';
+import { getObj, listObjs, nodesOf } from './cluster';
 import { containerPort, isPodReady, podHttp, reconcile } from './controllers';
 import { isNginxClass } from './extra';
 import { connectionAllowed, dnsAllowed, Source } from './netpol';
+import { netChaos } from './chaos';
 import type { J, KObj, KubeState } from './types';
+import type { SimState } from '../state';
+import { curlTlsMessage, verifyCert } from '../security/tls';
+import { ingressCert, sslRedirect } from './ingresstls';
 import { hasSidecar, istioInstalled, meshRequest, meshSeq, mtlsRejects, RESET } from './mesh';
 
 let rr = 0;
@@ -18,6 +22,12 @@ let rr = 0;
 function answer(r: ReturnType<typeof podHttp>): HttpResult {
   if (r.error) return { kind: 'error', code: r.errorCode ?? 7, message: r.errorCode === 52 ? 'Empty reply from server' : r.error };
   return { kind: 'response', res: { status: r.status ?? 200, body: r.body ?? '', headers: { 'Content-Type': 'text/html' } } };
+}
+
+/** NetworkChaos delay on the way between `src` and `dst`: the answer arrives that much later. */
+function delayed(ks: KubeState, src: Source, dst: KObj, r: HttpResult): HttpResult {
+  const { delayMs } = netChaos(ks, 'pod' in src ? src.pod : null, dst, false);
+  return delayMs && r.kind === 'response' ? { kind: 'response', res: { ...r.res, latencyMs: (r.res.latencyMs ?? 0) + delayMs } } : r;
 }
 
 const timedOut = (host: string, port: number): HttpResult => ({ kind: 'error', code: 28, message: `Failed to connect to ${host} port ${port} after 130000 ms: Connection timed out` });
@@ -36,10 +46,10 @@ export function viaService(ks: KubeState, svc: KObj, port: number, path: string,
   const target = containerPort(pod, sp.targetPort ?? sp.port) ?? port;
   if (!connectionAllowed(ks, src, pod, target)) return timedOut(host, port);
   if (mtlsRejects(ks, src, pod)) return RESET;
-  return answer(podHttp(ks, pod, target, path, now, { log: silent ? undefined : 'pod' in src ? src.pod.status?.podIP : src.ip }));
+  return delayed(ks, src, pod, answer(podHttp(ks, pod, target, path, now, { log: silent ? undefined : 'pod' in src ? src.pod.status?.podIP : src.ip })));
 }
 
-function pickEndpoint(ks: KubeState, svc: KObj, silent: boolean): KObj | undefined {
+export function pickEndpoint(ks: KubeState, svc: KObj, silent: boolean): KObj | undefined {
   const ep = getObj(ks, 'Endpoints', svc.metadata.namespace, svc.metadata.name);
   const addrs = (ep?.subsets ?? []).flatMap((s: { addresses?: { ip: string; targetRef: { name: string } }[] }) => s.addresses ?? []);
   if (!addrs.length) return undefined;
@@ -165,10 +175,16 @@ function controllerPod(ks: KubeState): KObj | undefined {
   return listObjs(ks, 'Pod', 'ingress-nginx').find((p) => p.metadata.labels?.['app.kubernetes.io/component'] === 'controller' && p.status?.phase === 'Running' && isPodReady(p) && !p.metadata.deletionTimestamp);
 }
 
-function viaIngress(ks: KubeState, req: Request, now: number, silent: boolean): HttpResult {
+function viaIngress(ks: KubeState, req: Request, now: number, silent: boolean, https = false): HttpResult {
   const ctrl = controllerPod(ks);
   if (!ctrl) return { kind: 'error', code: 7, message: `Failed to connect to ${req.host} port ${req.port} after 0 ms: Couldn't connect to server` };
   const hostHeader = (req.headers?.host ?? req.host).replace(/:\d+$/, '').toLowerCase();
+  const redirect = https ? null : sslRedirect(ks, hostHeader, req.path || '/');
+  if (redirect) {
+    const r = nginxPage(308, 'Permanent Redirect');
+    if (r.kind === 'response') r.res.headers = { ...r.res.headers, Location: redirect };
+    return r;
+  }
   const route = ingressRoute(ks, hostHeader, req.path || '/', req.headers ?? {}, silent);
   if (!route?.backend?.service) return nginxPage(404, 'Not Found');
   const svc = getObj(ks, 'Service', route.ing.metadata.namespace, route.backend.service.name);
@@ -187,9 +203,23 @@ function viaIngress(ks: KubeState, req: Request, now: number, silent: boolean): 
 }
 
 /** A request to the ingress controller with this Host header (for validators). */
-export function ingressRequest(ks: KubeState, host: string, path: string, now: number, headers: Record<string, string> = {}): HttpResult {
+export function ingressRequest(ks: KubeState, host: string, path: string, now: number, headers: Record<string, string> = {}, https = false): HttpResult {
   const h = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
-  return viaIngress(ks, { key: `http://${host}${path}`, host: 'localhost', port: 80, path, method: 'GET', headers: { ...h, host } }, now, true);
+  return viaIngress(ks, { key: `${https ? 'https' : 'http'}://${host}${path}`, host: 'localhost', port: https ? 443 : 80, path, method: 'GET', headers: { ...h, host } }, now, true, https);
+}
+
+/** HTTPS to the controller on port 443: the certificate is picked by SNI and checked by the client. */
+function viaIngressTls(client: SimState, ks: KubeState, req: Request, now: number, silent: boolean): HttpResult {
+  if (!req.key.startsWith('https:')) {
+    return { kind: 'response', res: { status: 400, body: page('400 The plain HTTP request was sent to HTTPS port').replace('<center><h1>400 The plain HTTP request was sent to HTTPS port</h1></center>', '<center><h1>400 Bad Request</h1></center>\r\n<center>The plain HTTP request was sent to HTTPS port</center>'), headers: { 'Content-Type': 'text/html' } } };
+  }
+  if (!controllerPod(ks)) return { kind: 'error', code: 7, message: `Failed to connect to ${req.host} port ${req.port} after 0 ms: Couldn't connect to server` };
+  const sni = req.host.toLowerCase();
+  if (!req.insecure) {
+    const err = verifyCert(client, ingressCert(ks, sni, now), sni, req.cacert);
+    if (err) return { kind: 'error', code: err.code, message: curlTlsMessage(err, req.host) };
+  }
+  return viaIngress(ks, req, now, silent, true);
 }
 
 // ------------------------------------------------------------------ provider
@@ -201,7 +231,7 @@ registerHttpProvider((state, req, opts) => {
   const pod = state.context?.kubePod;
   // From the host machine: kubectl port-forward, NodePorts, and the ingress controller on port 80.
   if (!state.context) {
-    const ip = LOCAL_HOSTS.has(req.host) ? '127.0.0.1' : resolveHost(state, req.host);
+    const ip = LOCAL_HOSTS.has(req.host) ? '127.0.0.1' : req.resolved ?? resolveHost(state, req.host);
     if (ip && (LOCAL_HOSTS.has(ip) || ip.startsWith('127.'))) {
       const fwd = ks.forwards.find((f) => f.localPort === req.port);
       if (fwd) {
@@ -215,11 +245,16 @@ registerHttpProvider((state, req, opts) => {
       }
       if (req.port === 80 && getObj(ks, 'Deployment', 'ingress-nginx', 'ingress-nginx-controller')) {
         reconcile(host);
+        if (req.key.startsWith('https:')) return { kind: 'error', code: 35, message: 'OpenSSL/3.0.13: error:0A00010B:SSL routines::wrong version number' };
         return viaIngress(ks, req, host.clock, !!opts.silent);
+      }
+      if (req.port === 443 && getObj(ks, 'Deployment', 'ingress-nginx', 'ingress-nginx-controller')) {
+        reconcile(host);
+        return viaIngressTls(state, ks, req, host.clock, !!opts.silent);
       }
       return undefined;
     }
-    if (NODES.some((n) => n.ip === req.host)) {
+    if (nodesOf(ks).some((n) => n.ip === req.host)) {
       reconcile(host);
       const svc = listObjs(ks, 'Service').find((s) => (s.spec.ports ?? []).some((p: { nodePort?: number }) => p.nodePort === req.port));
       if (!svc) return { kind: 'error', code: 7, message: `Failed to connect to ${req.host} port ${req.port} after 0 ms: Couldn't connect to server` };
@@ -240,7 +275,7 @@ registerHttpProvider((state, req, opts) => {
   if (target) {
     if (!connectionAllowed(ks, src, target, req.port)) return timedOut(req.host, req.port);
     if (mtlsRejects(ks, src, target)) return RESET;
-    return answer(podHttp(ks, target, req.port, req.path, host.clock, { log: opts.silent ? undefined : self?.status?.podIP ?? '10.244.0.1' }));
+    return delayed(ks, src, target, answer(podHttp(ks, target, req.port, req.path, host.clock, { log: opts.silent ? undefined : self?.status?.podIP ?? '10.244.0.1' })));
   }
   if (LOCAL_HOSTS.has(req.host)) {
     if (self) return answer(podHttp(ks, self, req.port, req.path, host.clock, {}));

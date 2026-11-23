@@ -4,8 +4,12 @@ import '../../sim/packs/kube';
 import { parseAllDocuments } from 'yaml';
 import { installArgo } from '../../sim/kube/argocd';
 import { installChaosMesh } from '../../sim/kube/chaos';
+import { installCertManager, isrgRootPem } from '../../sim/certmanager';
+import { installGatewayApi } from '../../sim/gateway';
+import { Vfs } from '../../sim/vfs/vfs';
 import { installIstio } from '../../sim/kube/mesh';
-import { clusterOf, putObj } from '../../sim/kube/cluster';
+import { clusterOf, clusterSpec, createKubeState, putObj } from '../../sim/kube/cluster';
+import { addCluster, withContext } from '../../sim/kube/contexts';
 import { reconcile } from '../../sim/kube/controllers';
 import { admit } from '../../sim/kube/manifest';
 import { CiCheck, describeCi, evaluateCi } from '../ciChecks';
@@ -26,11 +30,42 @@ registerSeeder('kube', {
   keys: SEED_KEYS.kube,
   before(state, spec) {
     if (spec.projects) state.projects = { ...(state.projects ?? {}), ...spec.projects };
-    if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd || spec.chaosMesh || spec.istio) {
+    if (spec.kubeClusters?.length) {
+      spec.kubeClusters.forEach((c, i) => {
+        const ks = createKubeState(state.clock, clusterSpec(c.context, c.workers ?? 2, 100 + i));
+        // Mission images are in the registry every cluster pulls from.
+        Object.assign(ks.images, spec.kubeImages ?? {});
+        addCluster(state, ks);
+      });
+      reconcile(state);
+      for (const c of spec.kubeClusters) {
+        if (!c.manifests) continue;
+        withContext(state, c.context, () => {
+          const ks = clusterOf(state);
+          reconcile(state);
+          for (const doc of parseAllDocuments(c.manifests!).map((d) => d.toJS()).filter(Boolean)) {
+            const r = admit(ks, doc, state.clock, { source: 'mission', mode: 'apply', lastApplied: true });
+            if (r.action === 'created') putObj(ks, r.obj);
+          }
+        });
+      }
+      // Let every cluster run for a while (settle the workloads) before the candidate arrives.
+      state.clock += 300_000;
+      for (const c of spec.kubeClusters) withContext(state, c.context, () => reconcile(state));
+    }
+    if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd || spec.chaosMesh || spec.istio || spec.certManager || spec.gatewayApi) {
       const ks = clusterOf(state);
       Object.assign(ks.images, spec.kubeImages ?? {});
       if (spec.argocd) installArgo(ks, state.clock);
       if (spec.chaosMesh) installChaosMesh(ks, state.clock);
+      if (spec.gatewayApi) installGatewayApi(ks, state.clock);
+      if (spec.certManager) {
+        installCertManager(ks, state.clock);
+        // Every distribution's trust store carries the Let's Encrypt root.
+        const v = new Vfs(state.fs, { name: 'root', groups: ['root'] }, () => state.clock);
+        v.mkdir('/etc/ssl/certs', { parents: true });
+        v.writeFile('/etc/ssl/certs/ISRG_Root_X1.pem', isrgRootPem(state.clock));
+      }
       if (spec.istio) installIstio(ks, state.clock, typeof spec.istio === 'string' ? spec.istio : 'default');
       if (spec.kubeLoad) ks.load = { ...(ks.load ?? {}), ...spec.kubeLoad };
       reconcile(state);
@@ -51,7 +86,7 @@ registerSeeder('kube', {
         reconcile(state);
       }
       // Without setup commands the cluster still runs for `setupAge` before the learner arrives.
-      if ((spec.kubeManifests || spec.argocd || spec.chaosMesh || spec.istio) && !spec.setup?.length) {
+      if ((spec.kubeManifests || spec.argocd || spec.chaosMesh || spec.istio || spec.certManager || spec.gatewayApi) && !spec.setup?.length) {
         state.clock += (spec.setupAge ?? 300) * 1000;
         reconcile(state);
       }

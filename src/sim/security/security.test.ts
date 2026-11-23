@@ -133,3 +133,11 @@ describe('hardening', () => {
     expect(t.run('aws sts get-caller-identity').code).toBe(0);
   });
 });
+
+describe('trivy image: remote images', () => {
+  it('scans an image the registry has without pulling it', () => {
+    const t = makeShell();
+    expect(t.run('trivy image --severity CRITICAL --quiet nginx:1.16.0 | grep Total').out).toBe('Total: 1 (UNKNOWN: 0, LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 1)\n');
+    expect(t.run('trivy image --quiet nosuch:1').err).toContain('unable to find the specified image "nosuch:1"');
+  });
+});

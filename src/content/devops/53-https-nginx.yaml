@@ -366,7 +366,7 @@ missions:
           EOF
         - sudo systemctl reload nginx
         - sudo sed -i 's/shop-2025.crt/shop.crt/' /etc/nginx/sites-enabled/shop
-        - sudo systemctl restart nginx
+        - sudo systemctl restart nginx 2> /dev/null || true
     hints: []
     validator:
       checks:

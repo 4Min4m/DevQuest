@@ -134,6 +134,8 @@ export function describe2(ks: KubeState, o: KObj, now: number): string {
     case 'PodDisruptionBudget':
       return describePdb(o, sel(o.spec.selector), eventsSection(ks, o, now));
     case 'PodChaos':
+    case 'NetworkChaos':
+    case 'StressChaos':
     case 'VirtualService':
     case 'DestinationRule':
     case 'PeerAuthentication':
@@ -219,6 +221,7 @@ export function describe2(ks: KubeState, o: KObj, now: number): string {
       let out = head([['Name', m.name]], 18);
       out += multiline('Labels', m.labels, 18);
       out += head([['Namespace', m.namespace!], ['Address', (o.status?.loadBalancer?.ingress ?? []).map((x: J) => x.hostname ?? x.ip).join(',')], ['Ingress Class', o.spec.ingressClassName ?? '<none>'], ['Default backend', '<default>']], 18);
+      if (o.spec.tls?.length) out += 'TLS:\n' + o.spec.tls.map((t: J) => `  ${t.secretName ?? 'SNI routes'} terminates ${(t.hosts ?? []).join(',')}\n`).join('');
       out += 'Rules:\n  Host        Path  Backends\n  ----        ----  --------\n';
       for (const rule of o.spec.rules ?? []) {
         out += `  ${rule.host ?? '*'}\n`;
@@ -295,6 +298,8 @@ export function describe2(ks: KubeState, o: KObj, now: number): string {
       return out + 'Events:                <none>\n';
     }
   }
-  if (extKind(o.kind)) return describeCustom(o, eventsSection(ks, o, now));
+  const ext = extKind(o.kind);
+  if (ext?.describe) return ext.describe(o, ks, now);
+  if (ext) return describeCustom(o, eventsSection(ks, o, now));
   return kv([['Name', m.name]]);
 }

@@ -9,7 +9,7 @@ import { Vfs } from '../vfs/vfs';
 import { aptInstall } from './apt';
 import { BASE_PACKAGES } from './packages';
 
-export { apt, aptGet, aptInstall, aptRemove, isInstalled } from './apt';
+export { apt, aptCache, aptGet, aptInstall, aptMark, aptRemove, isInstalled } from './apt';
 export { PACKAGES } from './packages';
 
 interface ShellLike {
@@ -152,7 +152,7 @@ export function findMachine(state: SimState, name: string): SimState | undefined
 }
 
 /** Network policy hook (EC2 security groups, routes): a reason the port is unreachable, or null. */
-type Gate = (state: SimState, m: SimState, port: number, via: 'public' | 'private', from?: string, proto?: 'tcp' | 'udp') => 'timeout' | 'refused' | null;
+type Gate = (state: SimState, m: SimState, port: number, via: 'public' | 'private', from?: string, proto?: 'tcp' | 'udp', ip?: string) => 'timeout' | 'refused' | null;
 const gates: Gate[] = [];
 export function registerMachineGate(g: Gate): void {
   if (!gates.includes(g)) gates.push(g);
@@ -163,10 +163,11 @@ export function reach(state: SimState, m: SimState, ip: string, port: number, fr
   if (!m.machine?.up) return 'timeout';
   const via = ip === m.machine.publicIp ? 'public' : 'private';
   for (const g of gates) {
-    const r = g(state, m, port, via, from, proto);
+    const r = g(state, m, port, via, from, proto, ip);
     if (r) return r;
   }
-  return m.processes.some((p) => p.ports?.includes(port)) ? 'ok' : 'refused';
+  // A port bound to loopback (or to another address) can't be reached through this IP.
+  return m.processes.some((p) => p.ports?.includes(port) && (!p.bind?.[port] || p.bind[port].some((a) => a === '0.0.0.0' || a === ip))) ? 'ok' : 'refused';
 }
 
 // curl to a managed machine: its own services answer (nginx installed with apt or Ansible...).
@@ -178,5 +179,5 @@ registerHttpProvider((state, req): HttpResult | undefined => {
   const r = reach(state, m, ip, req.port);
   if (r === 'timeout') return { kind: 'error', code: 28, message: `Failed to connect to ${req.host} port ${req.port} after 130000 ms: Couldn't connect to server` };
   if (r === 'refused') return { kind: 'error', code: 7, message: `Failed to connect to ${req.host} port ${req.port} after 1 ms: Couldn't connect to server` };
-  return answerOnMachine(m, req.port, req.path, req) ?? { kind: 'error', code: 52, message: 'Empty reply from server' };
+  return answerOnMachine(m, req.port, req.path, req, state) ?? { kind: 'error', code: 52, message: 'Empty reply from server' };
 }, 5);

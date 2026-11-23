@@ -13,6 +13,13 @@ export interface CondContext {
 
 function fileTest(op: string, path: string, c: CondContext): boolean {
   const abs = resolvePath(c.cwd, path);
+  if (op === '-L' || op === '-h') {
+    try {
+      return c.vfs.lstat(abs).type === 'link';
+    } catch {
+      return false;
+    }
+  }
   if (!c.vfs.exists(abs)) return false;
   const node = c.vfs.stat(abs);
   switch (op) {

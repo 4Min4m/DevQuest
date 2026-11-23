@@ -18,6 +18,8 @@ export interface SessionStats {
   failedChecks: number;
   /** Guards broken (destructive mistakes). */
   mistakes: number;
+  /** The worked solution was shown: no bonus XP, the mission counts as assisted. */
+  walkthrough?: boolean;
 }
 
 /**
@@ -30,6 +32,7 @@ export class MissionSession {
   status: 'active' | 'passed' | 'failed' = 'active';
   hintsRevealed = 0;
   failedChecks = 0;
+  walkthroughShown = false;
   commands = 0;
   readonly brokenGuardList: CheckResult[] = [];
   lastValidation: ValidationResult | null = null;
@@ -115,6 +118,21 @@ export class MissionSession {
     return this.mission.hints[this.hintsRevealed++];
   }
 
+  /**
+   * The walkthrough (the reference solution, step by step) is offered to a learner who is stuck: on a
+   * guided mission once every hint is used, otherwise after two failed checks or twice the par in commands.
+   */
+  get walkthroughAvailable(): boolean {
+    if (this.status !== 'active' || this.walkthroughShown || !this.mission.solution?.length || this.mission.type === 'quiz') return false;
+    if (this.mission.hints.length && this.hintsRevealed >= this.mission.hints.length) return true;
+    return this.failedChecks >= 2 || this.commands >= 2 * this.mission.par;
+  }
+
+  showWalkthrough(): string[] {
+    if (this.walkthroughAvailable) this.walkthroughShown = true;
+    return this.walkthroughShown ? this.mission.solution ?? [] : [];
+  }
+
   get stats(): SessionStats {
     return {
       commands: this.commands,
@@ -123,6 +141,7 @@ export class MissionSession {
       hintXpCost: this.revealedHints.reduce((s, h) => s + h.cost, 0),
       failedChecks: this.failedChecks,
       mistakes: this.brokenGuardList.length,
+      ...(this.walkthroughShown ? { walkthrough: true } : {}),
     };
   }
 }

@@ -1,3 +1,7 @@
+import { worldOf } from '../machines';
+import { ip } from './ipcmd';
+import { netplan } from './netplan';
+import { hostWithIp, isRouted, pathBetween } from './routing';
 import type { CommandDef } from '../shell/types';
 import type { Process, SimState } from '../state';
 import { askDnsServer, dnsLookup, isIp, isLocalIp, pingable, remoteFor, resolveHost } from './resolve';
@@ -247,7 +251,18 @@ export const ping: CommandDef = {
       return 2;
     }
     const n = count ?? 4;
-    const reach = pingable(ctx.state, ip);
+    let reach = pingable(ctx.state, ip);
+    // Machines on the network answer too; in routed networks only along a working path (and back).
+    const world = worldOf(ctx.state) ?? ctx.state;
+    if (isRouted(world.net) || isRouted(ctx.state.net)) {
+      const path = pathBetween(world, ctx.state, ip);
+      if (path === 'unreachable') {
+        ctx.err('ping: connect: Network is unreachable\n');
+        return 2;
+      }
+      const remote = remoteFor(ctx.state, ip);
+      reach = path === 'ok' && (hostWithIp(world, ip) || remote?.up) ? { ok: true, latency: hostWithIp(world, ip) ? 0.6 : remote!.latency } : { ok: false, latency: 0 };
+    } else if (!reach.ok && hostWithIp(world, ip)?.machine?.up !== false && hostWithIp(world, ip)) reach = { ok: true, latency: 0.5 };
     ctx.out(`PING ${target} (${ip}) 56(84) bytes of data.\n`);
     const times: number[] = [];
     if (reach.ok) {
@@ -323,7 +338,7 @@ interface Listener {
 /** Everything listening on this host: processes with ports and docker-proxy for published container ports. */
 export function listeners(state: SimState): Listener[] {
   const out: Listener[] = [];
-  for (const p of state.processes) for (const port of p.ports ?? []) out.push({ proto: 'tcp', addr: '0.0.0.0', port, proc: p });
+  for (const p of state.processes) for (const port of p.ports ?? []) for (const addr of p.bind?.[port] ?? ['0.0.0.0']) out.push({ proto: 'tcp', addr, port, proc: p });
   let fakePid = 3100;
   for (const c of state.docker?.containers ?? []) {
     if (c.status !== 'running') continue;
@@ -400,38 +415,6 @@ export const netstat: CommandDef = {
   },
 };
 
-export const ip: CommandDef = {
-  name: 'ip',
-  summary: 'show addresses (ip addr) and routes (ip route)',
-  run(ctx) {
-    const [obj] = ctx.args;
-    const net = ctx.state.net;
-    if (!net) return 1;
-    if (obj && 'address'.startsWith(obj)) {
-      net.interfaces.forEach((iface, i) => {
-        const lo = iface.name === 'lo';
-        ctx.out(
-          `${i + 1}: ${iface.name}: <${lo ? 'LOOPBACK' : 'BROADCAST,MULTICAST'},UP,LOWER_UP> mtu ${lo ? 65536 : 1500} qdisc ${lo ? 'noqueue' : 'mq'} state ${lo ? 'UNKNOWN' : 'UP'} group default qlen 1000\n`,
-        );
-        ctx.out(`    link/${lo ? 'loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00' : `ether ${iface.mac ?? '02:00:00:00:00:01'} brd ff:ff:ff:ff:ff:ff`}\n`);
-        const brd = lo ? '' : ` brd ${iface.ip.split('.').slice(0, 3).join('.')}.255`;
-        ctx.out(`    inet ${iface.ip}/${iface.prefix}${brd} scope ${lo ? 'host' : 'global'} ${iface.name}\n       valid_lft forever preferred_lft forever\n`);
-      });
-      return 0;
-    }
-    if (obj && 'route'.startsWith(obj)) {
-      const eth = net.interfaces.find((i) => i.name !== 'lo');
-      if (eth) {
-        const subnet = eth.ip.split('.').slice(0, 3).join('.') + '.0';
-        ctx.out(`default via ${net.gateway} dev ${eth.name} proto dhcp src ${eth.ip} metric 100\n${subnet}/${eth.prefix} dev ${eth.name} proto kernel scope link src ${eth.ip} metric 100\n`);
-      }
-      return 0;
-    }
-    ctx.err('devquest: ip supports `ip addr` and `ip route`\n');
-    return 1;
-  },
-};
-
 export const hostname: CommandDef = {
   name: 'hostname',
   summary: 'show the host name (-I: its IP addresses)',
@@ -449,4 +432,4 @@ export const hostname: CommandDef = {
   },
 };
 
-export const netCommands: CommandDef[] = [dig, nslookup, host, ping, traceroute, ss, netstat, ip, hostname];
+export const netCommands: CommandDef[] = [dig, nslookup, host, ping, traceroute, ss, netstat, ip, hostname, netplan];

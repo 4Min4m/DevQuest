@@ -1,3 +1,4 @@
+import { configureRouted } from '../sim/netsim/lab';
 import { createShell } from '../sim/core';
 import { createMachine } from '../sim/machines';
 import { isPackLoaded, PACK_IDS, PackId } from '../sim/registry';
@@ -135,11 +136,13 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
 
   if (spec.binaries && state.systemd) Object.assign(state.systemd.binaries, spec.binaries);
   if (spec.dns && state.net) state.net.records.push(...spec.dns);
+  if (spec.routing) configureRouted(state, spec.routing.links, spec.routing.routes ?? [], { netplan: spec.routing.netplan });
   if (spec.machines?.length) {
     const hosts: string[] = [];
     for (const m of spec.machines) {
       const ms = createMachine({ hostname: m.hostname, ip: m.ip, user: m.user, sshUsers: m.sshUsers, keyFile: m.keyFile, packages: m.packages, files: m.files, up: m.up }, state.clock);
       if (m.aptUpdated) ms.aptLists = true;
+      if (m.links) configureRouted(ms, m.links, m.routes ?? [], { forwarding: m.forwarding ?? false, netplan: m.netplan });
       (state.machines ??= {})[m.hostname] = ms;
       if (m.hosts !== false) hosts.push(`${m.ip}\t${m.hostname}`);
     }
@@ -153,6 +156,11 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
       vfs.mkdir(dirname(p), { parents: true });
       vfs.writeFile(p, c);
       vfs.chmod(p, mode);
+      // Files handed to the learner in their home directory are theirs.
+      if (p.startsWith('/home/student/')) {
+        vfs.chown(p, 'student', 'student');
+        if (dirname(p) !== '/home/student') vfs.chown(dirname(p), 'student', 'student');
+      }
     };
     if (spec.pki.caCert) put(spec.pki.caCert, pem('cert', ca));
     if (spec.pki.caKey) put(spec.pki.caKey, keyPem(caKeyId), 0o600);

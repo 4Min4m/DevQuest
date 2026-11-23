@@ -1,3 +1,15 @@
+import { useContext } from './contexts';
+import { clusterOf } from './cluster';
+import { apiUp, controlPlaneNode } from './nodes/health';
+import './nodes/lifecycle';
+import './podsec-runtime';
+import './vap';
+import './quota';
+import './runtimeclass';
+import { falco } from '../falco';
+import './nodes/audit';
+import { nodeCommands } from './nodes/tools';
+import { kubectlWait } from './cli/wait';
 import type { CommandContext, CommandDef } from '../shell/types';
 import { settle } from './controllers';
 import { KubectlError, kctx } from './cli/common';
@@ -7,9 +19,10 @@ import { kubectlPatch } from './cli/patch';
 import { runnerClusterAccess } from '../ci/access';
 import { kubectlDescribe, kubectlGet } from './cli/get';
 import { kubectlApiResources, kubectlClusterInfo, kubectlConfig, kubectlExec, kubectlLogs, kubectlPortForward, kubectlTop, kubectlVersion } from './cli/pods';
-import { kubectlApply, kubectlCreate, kubectlDelete, kubectlEdit, kubectlExpose, kubectlLabel, kubectlRollout, kubectlRun, kubectlScale, kubectlSet } from './cli/workloads';
+import { kubectlApply, kubectlReplace, kubectlCreate, kubectlDelete, kubectlEdit, kubectlExpose, kubectlLabel, kubectlRollout, kubectlRun, kubectlScale, kubectlSet, kubectlKustomize } from './cli/workloads';
 import './net';
 import { istioctl } from './istioctl';
+import { kustomize } from './kustomize';
 
 export type * from './types';
 export { reconcile, advance } from './controllers';
@@ -47,9 +60,11 @@ Troubleshooting and Debugging Commands:
   logs            Print the logs for a container in a pod
   exec            Execute a command in a container
   port-forward    Forward one or more local ports to a pod
+  wait            Experimental: Wait for a specific condition on one or many resources
 
 Advanced Commands:
   apply           Apply a configuration to a resource by file name or stdin
+  kustomize       Build a kustomization target from a directory
 
 Settings Commands:
   label           Update the labels on a resource
@@ -65,23 +80,66 @@ Usage:
   kubectl [flags] [options]
 `;
 
-const LATER = new Set(['certificate', 'replace', 'wait', 'debug', 'attach', 'cp', 'proxy', 'kustomize', 'diff', 'plugin', 'events', 'explain']);
+const NOT_SIMULATED = new Set(['certificate', 'debug', 'attach', 'cp', 'proxy', 'diff', 'plugin', 'events', 'explain']);
+
+/** Pull `--context X` / `--context=X` out of kubectl's arguments (before a `--`). */
+function takeContext(args: string[]): { context?: string; rest: string[] } {
+  const rest: string[] = [];
+  let context: string | undefined;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--') {
+      rest.push(...args.slice(i));
+      break;
+    }
+    if (a === '--context') context = args[++i] ?? '';
+    else if (a.startsWith('--context=')) context = a.slice(10);
+    else rest.push(a);
+  }
+  return { context, rest };
+}
 
 export const kubectl: CommandDef = {
   name: 'kubectl',
   summary: 'control the (simulated) Kubernetes cluster',
   run(ctx) {
-    const [sub, ...args] = ctx.args;
+    // --context NAME (anywhere) runs this one command against another cluster of the kubeconfig.
+    const { context, rest: all } = takeContext(ctx.args);
+    // Global flags may come before the subcommand (`kubectl -n prod get pods`): move them after it.
+    const lead: string[] = [];
+    while (all.length && all[0].startsWith('-') && !['-h', '--help'].includes(all[0])) {
+      const f = all.shift()!;
+      lead.push(f);
+      if (['-n', '--namespace', '--kubeconfig', '--cluster', '--user', '-s', '--server', '--as', '--as-group', '--request-timeout', '-v'].includes(f) && all.length) lead.push(all.shift()!);
+    }
+    const [sub, ...afterSub] = all;
+    // ...at the end, but before a `--` (kubectl -n x exec pod -- cmd; kubectl -n x rollout status ...).
+    const dash = afterSub.indexOf('--');
+    const rest = dash < 0 ? [...afterSub, ...lead] : [...afterSub.slice(0, dash), ...lead, ...afterSub.slice(dash)];
     if (!sub || sub === 'help' || sub === '--help' || sub === '-h') {
       ctx.out(HELP);
       return 0;
     }
-    if (sub === 'version' && args.includes('--client')) {
+    if (sub === 'version' && rest.includes('--client')) {
       ctx.out('Client Version: v1.31.2\nKustomize Version: v5.4.2\n');
       return 0;
     }
+    let switched: string | undefined;
     try {
-      return dispatch(ctx, sub, args);
+      if (context !== undefined) {
+        if (!context) throw new KubectlError('error: flag needs an argument: --context');
+        switched = clusterOf(ctx.state.context?.host ?? ctx.state).currentContext;
+        if (switched === context) switched = undefined;
+        else {
+          try {
+            useContext(ctx.state, context);
+          } catch {
+            switched = undefined;
+            throw new KubectlError(`error: context was not found for specified context: ${context}`);
+          }
+        }
+      }
+      return dispatch(ctx, sub, rest);
     } catch (e) {
       if (e instanceof KubectlError) {
         ctx.err(e.message.endsWith('\n') ? e.message : e.message + '\n');
@@ -90,6 +148,7 @@ export const kubectl: CommandDef = {
       throw e;
     } finally {
       if (ctx.state.kube || ctx.state.context?.host?.kube) settle(ctx.state);
+      if (switched) useContext(ctx.state, switched);
     }
   },
 };
@@ -103,6 +162,13 @@ function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
       const imp = takeImpersonation(rawArgs);
       const args = imp.args;
       const k = kctx(ctx, imp.as === null ? ADMIN : impersonate(imp.as, imp.groups));
+      // A kubeadm cluster whose API server (or etcd) is down refuses every request.
+      // kubectl kustomize only reads files: it works with the API server down.
+      if (sub === 'kustomize') return kubectlKustomize(k, args);
+      if (sub !== 'config' && !apiUp(k.ks)) {
+        if (sub === 'version') ctx.out('Client Version: v1.31.2\nKustomize Version: v5.4.2\n');
+        throw new KubectlError(`The connection to the server ${controlPlaneNode(k.ks).ip}:6443 was refused - did you specify the right host or port?`);
+      }
       switch (sub) {
         case 'get':
           return kubectlGet(k, args);
@@ -126,6 +192,8 @@ function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
           return kubectlSet(k, args);
         case 'rollout':
           return kubectlRollout(k, args);
+        case 'wait':
+          return kubectlWait(k, args);
         case 'label':
           return kubectlLabel(k, args);
         case 'annotate':
@@ -159,13 +227,15 @@ function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
           return kubectlAuth(k, args);
         case 'patch':
           return kubectlPatch(k, args);
+        case 'replace':
+          return kubectlReplace(k, args);
       }
-      if (LATER.has(sub)) {
-        ctx.err(`devquest: 'kubectl ${sub}' is real, but not simulated yet (it arrives in the next Kubernetes step)\n`);
+      if (NOT_SIMULATED.has(sub)) {
+        ctx.err(`devquest: 'kubectl ${sub}' is real, but not simulated (see 'kubectl --help' for the simulated commands)\n`);
         return 1;
       }
       ctx.err(`error: unknown command "${sub}" for "kubectl"\n\nDid you mean this?\n\t${['get', 'describe', 'apply', 'logs', 'exec', 'delete'].find((c) => c[0] === sub[0]) ?? 'get'}\n`);
       return 1;
 }
 
-export const kubeCommands = [kubectl, istioctl];
+export const kubeCommands = [kubectl, istioctl, kustomize, falco, ...nodeCommands];

@@ -91,7 +91,11 @@ missions:
       **Add rules on `db1` that accept 5432 from `10.0.2.0/24` and reject it from everywhere else.**
     initialState:
       machines:
-        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+        - hostname: db1
+          ip: 10.0.2.21
+          packages: [postgresql]
+          files:
+            /etc/postgresql/16/main/postgresql.conf: "listen_addresses = '*'\nport = 5432\n"
         - { hostname: app1, ip: 10.0.2.11 }
     hints:
       - text: "Two rules, in this order: `-p tcp --dport 5432 -s 10.0.2.0/24 -j ACCEPT`, then `-p tcp --dport 5432 -j REJECT`."

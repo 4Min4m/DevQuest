@@ -5,6 +5,7 @@ import { sshdEffective } from '../sim/security/hardening';
 import { secretFindings } from '../sim/security/gitleaks';
 import { Cert, unpem } from '../sim/security/tls';
 import { configFindings, scanImage } from '../sim/security/trivy';
+import { readPublic, resolve as resolveImage } from '../sim/security/cosign';
 import { commitTree, findRepo, revList } from '../sim/git/repo';
 import type { SimState } from '../sim/state';
 import { Vfs } from '../sim/vfs/vfs';
@@ -17,7 +18,7 @@ import { getObj, resourceFor } from '../sim/kube/cluster';
 import { reconcile } from '../sim/kube/controllers';
 import { syncKinds } from '../sim/kube/extensions';
 
-export type OpsCheck = Extract<Check, { type: 'promqlMatches' | 'alertState' | 'ruleLoaded' | 'trivyClean' | 'configClean' | 'secretsClean' | 'awsKey' | 'reachable' | 'sshdSetting' | 'certFile' | 'crossplaneReady' }>;
+export type OpsCheck = Extract<Check, { type: 'promqlMatches' | 'alertState' | 'ruleLoaded' | 'trivyClean' | 'configClean' | 'secretsClean' | 'awsKey' | 'reachable' | 'sshdSetting' | 'certFile' | 'imageSigned' | 'crossplaneReady' }>;
 
 
 const rootVfs = (s: SimState) => new Vfs(s.fs, { name: 'root', groups: ['root'] });
@@ -126,6 +127,15 @@ export function evaluateOps(check: OpsCheck, state: SimState): boolean {
     }
     case 'sshdSetting':
       return (sshdEffective(state)[check.key.toLowerCase()] ?? '').toLowerCase() === String(check.value).toLowerCase();
+    case 'imageSigned': {
+      const img = resolveImage(state, check.ref);
+      const pub = read(state, check.publicKey);
+      const keyId = pub ? readPublic(pub) : undefined;
+      if (typeof img === 'string' || !keyId) return false;
+      const key = `${img.repo}@sha256:${img.digest}`;
+      if (check.attestation) return (state.registry?.attestations?.[key] ?? []).some((e) => e.keyId === keyId && e.type === check.attestation);
+      return (state.registry?.signatures?.[key] ?? []).some((e) => e.keyId === keyId);
+    }
     case 'certFile': {
       const text = read(state, check.path);
       const c = text ? unpem<Cert>('cert', text)[0] : undefined;
@@ -159,6 +169,8 @@ export function describeOps(check: OpsCheck): string {
       return `port ${check.port} on \`${check.host}\` should be ${check.open ? 'reachable' : 'blocked'} from your workstation`;
     case 'sshdSetting':
       return `the running sshd should use \`${check.key} ${check.value}\``;
+    case 'imageSigned':
+      return `\`${check.ref}\` should be ${check.attestation ? `attested (${check.attestation})` : 'signed'} with the key in \`${check.publicKey}\``;
     case 'certFile':
       return `\`${check.path}\` should hold a certificate valid for at least ${check.minDays ?? 1} more days${check.san ? ` covering ${check.san}` : ''}`;
   }

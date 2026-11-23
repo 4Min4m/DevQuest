@@ -178,7 +178,10 @@ export const CATALOG: CatalogImage[] = [
   {
     repository: 'busybox',
     lacks: ['curl'],
-    tags: [{ name: 'latest', size: 4_269_183, ageDays: 60, alpine: true }],
+    tags: [
+      { name: 'latest', size: 4_269_183, ageDays: 60, alpine: true },
+      { name: '1.37', size: 4_269_183, ageDays: 60, alpine: true },
+    ],
     config: { entrypoint: [], cmd: ['sh'], env: [PATH], workdir: '/', exposedPorts: [] },
     os: 'BusyBox',
     files: {},
@@ -282,6 +285,7 @@ export function catalogFs(image: CatalogImage, tag: CatalogTag): DirNode {
         hostname: 'localhost\n',
         hosts: '127.0.0.1\tlocalhost\n',
         passwd: 'root:x:0:0:root:/root:/bin/sh\n',
+        shadow: 'root:*:19000:0:99999:7:::\n',
         group: 'root:x:0:\n',
         ...(image.os ? { 'os-release': `PRETTY_NAME="${image.os}"\n` } : {}),
       },

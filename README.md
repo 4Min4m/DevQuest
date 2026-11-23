@@ -7,9 +7,9 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** 53 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 160
-hands-on missions, 47 boss fights and 63 knowledge checks, plus a capstone project and four practice
-exams — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
+**Content:** 62 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 199
+hands-on missions, 56 boss fights and 72 knowledge checks, plus three capstone projects, six practice
+exams and three exam simulators (CKA, CKAD, CKS) — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
 
 **Continuing the project?** [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
 the last merge; [docs/ROADMAP.md](docs/ROADMAP.md) shows where the project stands and the must-have /
@@ -335,6 +335,179 @@ new working session.
   API). The draft is checked like a published lesson — schema, unique ids, and every reference solution
   played in the simulator (`src/content/verify.ts`) — and the problems go back to Claude for up to
   three rounds. The result lands in `drafts/<id>.yaml` for review before it moves into `src/content/`.
+
+- **Fidelity pass (second roadmap, step 17):** the gaps found while building step 16. nginx is
+  `Type=forking` with `ExecStartPre=nginx -t` like Ubuntu's unit, and `systemctl start/restart` of a
+  forking/notify/oneshot unit waits for the job: a failed start prints `Job for nginx.service failed…`
+  and exits 1. curl to a name that resolves to this machine where nothing listens is `(7) Failed to
+  connect`. PostgreSQL's `listen_addresses` decides which sockets exist (`ss`, `lsof`, other machines,
+  port checks); new `pg_isready` and `nc -z[v]`. Crossplane providers poll for drift once a minute
+  (spec changes and errors are handled at once), and background controllers catch up after `sleep` in
+  the middle of a command line. Istio injects run-to-completion pods too, which then stay `NotReady`
+  (1/2) as with real classic sidecars. Chaos Mesh: PodChaos `container-kill` (`containerNames`),
+  **NetworkChaos** `delay` (curl timings and `-m` timeouts, probe timeouts), `loss` and `partition`
+  (with `target` and `direction`), and **StressChaos** `cpu`/`memory` stressors (`kubectl top`, and so
+  the HPA, capped by the container's limits).
+
+- **Shell and backups (second roadmap, step 18):** bash **arrays** — `a=(x "y z")`, `a+=()`, `a[i]=v`,
+  `${a[i]}`, `"${a[@]}"` (one word per element), `${#a[@]}`, `${!a[@]}`, slices and per-element
+  operators, `a[i]` in arithmetic, `unset 'a[1]'`, `declare -a/-A/-p`, `local` arrays, associative
+  arrays with quoted keys, `read -a`, `mapfile`/`readarray`; `x+=more`; `${!ref}` indirection.
+  **`getopts`** (bundles, `-ofile`, silent mode, bash's errors with `$0`, `OPTIND` reset per script).
+  **Process substitution** `<(cmd)` (a file in /dev/fd, so `while read …; done < <(cmd)` keeps its
+  variables). **Background jobs**: `cmd &` runs at once in a subshell but off the clock, so
+  `sleep 5 & sleep 3 & wait` takes 5 seconds; `[1] PID`, `$!`, `jobs [-l|-p]`, `wait [pid|%n|-n]` with
+  the job's status, `fg`, and bash's `[1]+  Done` notices. The app reminds you to **export your
+  progress** every 10 missions, offers an import on a fresh browser, and warns when the browser can't
+  keep data; the header's tabs scroll sideways on phones.
+
+- **Capstone: Stand up a server (second roadmap, step 19):** a second project, for the Linux track. A
+  fresh VM `web1` becomes the server for the docs site in six stages on one network: a `deploy`
+  account with exactly one sudo right; SSH hardening and a ufw firewall without locking yourself out;
+  nginx with its own server block (files piped through ssh — there is no `scp`); HTTPS with a key born
+  on web1 and a certificate signed by the internal CA on the workstation, plus a 301 redirect; a
+  backup script run nightly by root's cron; and a 2 AM incident where a key rotation broke nginx
+  (`Job for nginx.service failed`, `nginx -t` says `key values mismatch`). Fix: HTTPS to a managed
+  server is verified against the client's trust store, not the server's.
+
+- **Capstone: Run a Kubernetes platform (second roadmap, step 20):** a third project, for the
+  Kubernetes track, on one cluster: a `payments` namespace with the built-in `edit` role bound for one
+  developer; the team's Deployment made production-ready (readiness probe, requests and limits); an
+  Ingress plus a default-deny NetworkPolicy that only lets ingress-nginx in; an HPA (3–10) and a
+  PodDisruptionBudget under launch load; a StatefulSet whose `volumeClaimTemplates` keep the ledger's
+  data across a deleted pod; and a stuck 1.5 release (readiness failing on a pending migration) rolled
+  back with `kubectl rollout undo` while customers keep being served. The offline catalog gained
+  `busybox:1.37`.
+
+- **Certificates with cert-manager (second roadmap, step 21):** TLS at the ingress controller —
+  `spec.tls` with `kubernetes.io/tls` Secrets picked by SNI, the controller's fake certificate as the
+  fallback, the 308 redirect, `kubectl create secret tls` (key pair checked), `create ingress
+  --rule=…,tls=secret`, curl `--resolve`. **cert-manager**: Issuers and ClusterIssuers (selfSigned, CA,
+  ACME), Certificates → CertificateRequests → Orders → Challenges with kubectl printers and webhook
+  validation, the ingress-shim annotation, renewal (default at two thirds of the lifetime, or
+  `renewBefore`), re-issue on a deleted Secret or changed names, and `cmctl status | renew | check api`.
+  A simulated **Let's Encrypt** (production trusted through ISRG Root X1, staging not) validates HTTP-01
+  through a real solver pod, Service and Ingress, with cert-manager's self-check messages for missing
+  DNS, a wrong address, a 504 from a NetworkPolicy or a wrong body; wildcards need DNS-01. Also new:
+  `kubectl wait --for=condition|delete|jsonpath`, `base64`, escaped dots in kubectl JSONPath. A new lesson
+  *Certificates with cert-manager* (3 missions, a knowledge check, and a boss: a launch-day certificate
+  held back by a missing DNS record and a default-deny policy), placeholder theory until the owner's notes.
+
+- **Gateway API (second roadmap, step 22):** the successor of Ingress, with Envoy Gateway as the
+  implementation (`gatewayApi` initial state, GatewayClass `eg`). Gateways get an address
+  (172.18.255.200 and up), an Envoy proxy Deployment and a LoadBalancer Service, and report
+  `Accepted`/`Programmed` plus per-listener `attachedRoutes` and certificate problems. HTTPRoutes match
+  hostnames, paths (Exact, PathPrefix, RegularExpression), methods, headers and query parameters, split
+  traffic by weight, and use RequestRedirect, URLRewrite and ResponseHeaderModifier filters; their status
+  says `NotAllowedByListeners`, `NoMatchingListenerHostname`, `BackendNotFound` or `RefNotPermitted`.
+  Cross-namespace routes need the listener's `allowedRoutes`, backends and certificates in other
+  namespaces need a ReferenceGrant; Envoy answers 404 / 500 / 503 like the real one, and NetworkPolicies
+  apply to the proxy. New check `gatewayHttp` (status, body, headers, traffic share). A new lesson
+  *Gateway API* (3 missions, a knowledge check, and a boss: a half-finished Ingress-to-Gateway migration
+  blocked by three missing permissions), placeholder theory until the owner's notes.
+
+- **More exams (second roadmap, step 23):** two new practice exams — *Kubernetes application
+  developer* (CKAD-style: workloads, configuration, probes, Services, Ingress and network policies,
+  deployment strategies, Gateway API) and *Kubernetes security specialist* (CKS-style: network
+  policies, RBAC, cert-manager, mTLS, Vault, image and secret scanning) — next to the CKA-style
+  administrator exam. Every exam keeps the last 20 attempts: a trend line with the pass mark on its card
+  and the change since the previous attempt in the report.
+
+- **Everyday commands (second roadmap, step 24):** a sweep of the commands people type without
+  thinking. `sed` rewritten as a real GNU sed engine (pattern and hold space, `a`/`i`/`c`/`r`/`w`, `N`/`D`/`P`,
+  labels and branches, ranges like `0,/re/` and `first~step`, `-n -i -E -s`). Symbolic links in the
+  filesystem (`ln -s`, `readlink`, `realpath`, `ls -l` arrows, `test -L`, `find -type l`; nginx's
+  `sites-enabled/default` is now a link), plus `stat`, `diff` (normal and `-u`), `tar`, `gzip`/`gunzip`/`zcat`
+  and `file`. Then `md5sum`/`sha1sum`/`sha256sum` (real digests, `-c`), a `jq` with a real filter language
+  (paths, `select`, `map`, `|=`, `del`, `@csv`, `--arg`, `-r -c -s -n -e`), `alias`/`unalias`, `nohup`,
+  `uname`, `lscpu`, `lsblk`, `mount`, `dpkg -l/-s`, `paste`, `bc`, `less`/`more`/`man`, `ssh-keygen` and `scp`
+  to and from managed machines.
+
+- **CKA exam simulator (second roadmap, step 25):** a sitting modelled on the real exam rather than on
+  the lessons. One workstation with **three kubeadm clusters** in the kubeconfig (`kubectl config
+  use-context`, `--context`, `-n` before the subcommand) whose **nodes are machines** you can ssh to: the
+  kubelet is a systemd service (stop or break it and the node goes NotReady, its pods are evicted after
+  their 300 s toleration), the control plane runs as **static pods** (edit a manifest and the kubelet
+  replaces the pod; a broken scheduler stops scheduling, a broken controller-manager stops the controllers,
+  a broken API server makes kubectl refuse), and the control-plane node has **etcdctl** (TLS client
+  certificates required; snapshot save, status and restore that really rolls the cluster back), **crictl**
+  and **kubeadm** (join command, certificate expiry). 17 new tasks, 120 minutes, weighted scoring with
+  partial credit (checks that already hold at the start only count once the task is done), a notes pad,
+  flags, the sitting saved in IndexedDB so a reload continues it, and a report with every task's
+  reference solution and explanation.
+
+- **CKAD and CKS simulators, kubeadm upgrade (second roadmap, step 26):** three exam simulators now.
+  The CKA one gains the classic **cluster upgrade** (versioned packages from a simulated pkgs.k8s.io,
+  `apt-mark hold`, `kubeadm upgrade plan/apply/node`, kubelets that report their new version once
+  restarted). **CKAD** (17 tasks, clusters `dev` and `prod`): sidecars and real **init containers** with a
+  shared `emptyDir`, Jobs, CronJobs, configuration, probes, rolling updates, a canary, Helm, network
+  policies, Ingress, Pod Security, ServiceAccounts, resources, `docker build`/`docker save`, a deprecated
+  API. **CKS** (14 tasks, clusters `cks1` and `cks2`) on new security features: **Pod Security
+  Admission** (baseline/restricted with the real messages), **API server audit logs** (policy rules, JSON
+  events; files must be mounted into the static pod), **encryption at rest** (`etcdctl get` shows
+  `k8s:enc:aescbc:v1:`, `kubectl replace` re-encrypts), **AppArmor** profiles on nodes, runAsNonRoot checks,
+  `trivy` remote scans, Dockerfile hardening, CIS fixes on the kubelet and API server, and audit-log
+  forensics with `jq`.
+
+- **Two Kubernetes lessons (second roadmap, step 27):** *Workload security* (branch `k8s-security`, after
+  RBAC & Helm): Pod Security levels, a Deployment the restricted level accepts, runAsNonRoot, an AppArmor
+  profile on a node, Secrets encrypted at rest, a knowledge check and a boss (a security review: audit
+  logs, a restricted namespace, a key moved into a Secret). *Cluster maintenance* (branch
+  `cluster-maintenance`, after troubleshooting) on a kubeadm cluster whose nodes you ssh to: drain a
+  node, a NotReady node, a static pod, etcd backup, etcd restore, a control-plane upgrade, a knowledge
+  check and a boss (a broken scheduler and kubelet, then a backup). Their theory is written for DevOps
+  Quest, not taken from the vault notes.
+
+- **Linux networking (second roadmap, step 28):** routed networks in the simulator — every host has
+  links, addresses and a routing table, packets follow the longest matching route hop by hop, routers
+  need `net.ipv4.ip_forward=1` and replies need a way back. `ip addr/link/route` can now change things
+  (with iproute2's errors), `sysctl` reads and writes `/proc/sys` (`-w`, `-p`, `--system`), and
+  `netplan apply/get` makes `/etc/netplan/*.yaml` the running configuration. A new lesson *Addresses,
+  Routes & Forwarding* (after Network Troubleshooting): bring up an interface, a static route, turn a
+  server into a router, make a route survive a reboot, a knowledge check, and the boss "the branch office".
+
+- **Kustomize (second roadmap, step 29):** `kubectl kustomize`, `kubectl apply -k`, `kubectl delete -k`
+  and a standalone `kustomize` (`build`, `create`, `edit set image|namespace|nameprefix|replicas`, `edit add
+  resource`). Bases and overlays, namespace, namePrefix/nameSuffix, labels and commonLabels (selectors
+  too), commonAnnotations, images, replicas, strategic-merge and JSON 6902 patches (also the legacy
+  fields), ConfigMap/Secret generators with content-hash names and merge/replace, and references renamed
+  across the build. A new lesson *Kustomize* (after RBAC & Helm): a base, a production overlay, a config
+  change that rolls out, a patch for one environment, a knowledge check, and the boss "two environments,
+  one base".
+
+- **Disks, LVM & swap (second roadmap, step 30):** a new `storage` pack with disks, GPT/MBR partition
+  tables, filesystems that keep their own files (mounting swaps them into the tree, `umount` brings the
+  old directory back), LVM with 4 MiB extents and swap. `parted`, `fdisk -l` and `fdisk` with answers on
+  stdin, `wipefs`, `mkfs.ext4/xfs`, `blkid`, `mount`/`umount`/`findmnt` with `/etc/fstab`, `mount -a` and
+  `findmnt --verify`, `pvcreate`/`vgcreate`/`vgextend`/`lvcreate`/`lvextend -r` and the reports,
+  `resize2fs`, `e2fsck`, `xfs_growfs`, `mkswap`/`swapon`, `fallocate`; `lsblk`, `df` and `free` follow
+  along. A new lesson *Disks, LVM & Swap* (after Performance & Disks): a new disk, surviving the reboot,
+  a volume group over two disks, growing a full volume, a swap file, a knowledge check, and the boss "the
+  server that would not boot".
+
+- **Runtime & supply-chain security (second roadmap, step 31):** RuntimeClass with gVisor (`runsc` handler
+  on the nodes' containerd, `dmesg` in a sandboxed pod), ValidatingAdmissionPolicy with a CEL engine
+  (bindings with Deny/Warn/Audit, namespace selectors, variables, messages; also for pods that
+  controllers create), Falco on cluster nodes (rules files with lists/macros/overrides, alerts in the
+  journal and `file_output`, container ids that lead to pods via `crictl`), and the supply chain:
+  `syft` SBOMs (CycloneDX, SPDX), `trivy sbom`, `cosign` key pairs, signatures and attestations by digest.
+  A new lesson *Runtime & supply-chain security* (after Workload security): a pod in gVisor, guardrails
+  for prod, finding a pod with Falco, Falco in your own format, signing a release, a knowledge check and
+  the boss "lock down the shop".
+
+- **Quotas & limits (second roadmap, step 32):** LimitRange (default requests/limits as a mutating admission
+  step with the limit-ranger annotation; min/max/ratio per Container, Pod and PVC) and ResourceQuota (object
+  counts, `count/<resource>.<group>`, CPU/memory requests and limits, storage; "must specify" and
+  "exceeded quota" in Kubernetes' wording; FailedCreate on ReplicaSets; `kubectl create quota`, get and
+  describe). A new lesson *Quotas & limits* (after Scheduling & Autoscaling): sensible defaults, a budget
+  for the namespace, a rollout stuck on a full quota, a small sandbox, a knowledge check and the boss "the
+  analytics namespace".
+
+- **Walkthrough (second roadmap, step 33):** "🧭 Stuck? Show walkthrough" appears on guided missions after the
+  last hint and on free missions and bosses after two failed checks or twice the par. It shows the reference
+  solution step by step with the explanation; the mission still counts (base XP, no bonuses), is marked
+  assisted, and weighs as a struggle in the recommendations. The docs (`docs/`) were updated for a fresh
+  start in a new chat.
 
 ### Roadmap (from the knowledge vault)
 

@@ -9,5 +9,6 @@ import './packs/cloud';
 import './packs/ops';
 import './packs/ml';
 import './packs/platform';
+import './packs/storage';
 
 export * from './core';

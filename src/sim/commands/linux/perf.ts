@@ -1,4 +1,5 @@
 import type { Process, SimState } from '../../state';
+import { storageHooks } from '../../storagehook';
 import type { CommandContext, CommandDef } from '../../shell/types';
 
 const DEFAULT_PERF = {
@@ -13,7 +14,7 @@ const DEFAULT_PERF = {
   cpu: { us: 0, sy: 0, id: 100, wa: 0 },
 };
 
-const perfOf = (state: SimState) => state.perf ?? DEFAULT_PERF;
+export const perfOf = (state: SimState) => state.perf ?? DEFAULT_PERF;
 
 function clockTime(ms: number): string {
   const d = new Date(ms);
@@ -116,6 +117,8 @@ export const free: CommandDef = {
       }
     }
     const m = memNumbers(ctx.state);
+    const extraSwap = storageHooks(ctx.state)?.swapKb(ctx.state) ?? 0;
+    m.swapTotalKb += extraSwap;
     const col = (v: string) => v.padStart(12);
     let out = `${' '.repeat(15)}total        used        free      shared  buff/cache   available\n`;
     out += `Mem:  ${col(fmt(m.memTotalKb))}${col(fmt(m.memUsedKb))}${col(fmt(m.free))}${col(fmt(m.shared))}${col(fmt(m.memBuffCacheKb))}${col(fmt(m.available))}\n`;
@@ -255,7 +258,10 @@ function lsofRows(p: Process, numericPorts: boolean): LsofRow[] {
   let fd = 3;
   for (const f of p.files ?? []) rows.push({ p, fd: `${fd++}w`, type: 'REG', size: '0', node: String(4000 + fd), name: f });
   for (const port of p.ports ?? []) {
-    rows.push({ p, port, fd: `${fd++}u`, type: 'IPv4', size: '0t0', node: 'TCP', name: `*:${numericPorts ? port : SERVICE_NAMES[port] ?? port} (LISTEN)` });
+    for (const addr of p.bind?.[port] ?? ['0.0.0.0']) {
+      const host = addr === '0.0.0.0' ? '*' : addr === '127.0.0.1' && !numericPorts ? 'localhost' : addr;
+      rows.push({ p, port, fd: `${fd++}u`, type: 'IPv4', size: '0t0', node: 'TCP', name: `${host}:${numericPorts ? port : SERVICE_NAMES[port] ?? port} (LISTEN)` });
+    }
   }
   return rows;
 }

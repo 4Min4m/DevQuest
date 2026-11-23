@@ -127,6 +127,8 @@ export type Check = CheckBase &
     | { type: 'anyOf'; checks: Check[] }
     /** Evaluate a check on another machine (state.machines key, hostname, or an EC2 instance's Name tag). */
     | { type: 'onHost'; host: string; check: Check }
+    /** The check, evaluated with this kubeconfig context active (several clusters, as in the exams). */
+    | { type: 'onCluster'; context: string; check: Check }
     /** An apt package is (not) installed (wrap in onHost for servers). */
     | { type: 'packageInstalled'; package: string; installed?: boolean }
     /** The latest ansible-playbook run (of `playbook`): no failed/unreachable hosts; `changed: 0` = idempotent rerun. */
@@ -169,6 +171,8 @@ export type Check = CheckBase &
     /** A setting of the running sshd (as loaded at its last start/reload). */
     | { type: 'sshdSetting'; key: string; value: string }
     /** A certificate file that is valid for at least minDays more days (and covers san). */
+    /** Image `ref` (tag or @digest) in the registry is signed (or, with `attestation`, has an attestation of that --type) by the key whose public half is in file `publicKey`. */
+    | { type: 'imageSigned'; ref: string; publicKey: string; attestation?: string }
     | { type: 'certFile'; path: string; minDays?: number; san?: string }
     // ---- ML (MLflow, DVC, model serving)
     /** At least `minRuns` (default 1) runs in tracking store `store` ("host:port" of a server, or an mlruns path) match: experiment, a metric within min/max, params. */
@@ -207,6 +211,19 @@ export type Check = CheckBase &
     /** The model server's /metrics at `url` shows scored traffic and |drift z-score| of `feature` ≤ `max`. */
     | { type: 'modelDrift'; url: string; feature: string; max: number }
     | { type: 'not'; check: Check }
+    // ---- Disks, LVM and swap (storage pack). Devices may be given as /dev/sdb1, /dev/VG/LV, /dev/mapper/VG-LV, UUID= or LABEL=.
+    /** A filesystem is mounted on `target` (from `source`, of `fstype`, at least `minSizeMiB` as df sees it, with option `option`). */
+    | { type: 'mountedFs'; target: string; source?: string; fstype?: string; minSizeMiB?: number; option?: string }
+    /** At the next boot /etc/fstab mounts a filesystem on `target` (resolvable source, matching type, existing mount point). */
+    | { type: 'bootMount'; target: string; source?: string; fstype?: string }
+    /** Every /etc/fstab line without nofail/noauto would mount at boot (no emergency mode). */
+    | { type: 'bootClean' }
+    /** Volume group `vg` exists (with these PVs, at least minPvs); with `lv`, that logical volume of at least minSizeMiB. */
+    | { type: 'lvmVolume'; vg: string; lv?: string; minSizeMiB?: number; pvs?: string[]; minPvs?: number }
+    /** Swap is active (on `device`, a device or file), with at least `minSizeMiB` in total. */
+    | { type: 'swapActive'; device?: string; minSizeMiB?: number }
+    /** `device` holds a filesystem of `fstype` (and `label`). */
+    | { type: 'fsInfo'; device: string; fstype?: string; label?: string }
     // ---- Docker
     /** A running container, matched by name and/or image reference. */
     | { type: 'containerRunning'; name?: string; image?: string }
@@ -313,7 +330,13 @@ export type Check = CheckBase &
         blocked?: boolean;
       }
     /** A request through the ingress-nginx controller for this Host (and path) returns `status` (default: < 400) / contains text. */
-    | { type: 'kubeIngress'; host: string; path?: string; status?: number; contains?: string; headers?: Record<string, string> }
+    | { type: 'kubeIngress'; host: string; path?: string; status?: number; contains?: string; headers?: Record<string, string>; https?: boolean }
+    /**
+     * A request through the Gateway `gateway` (Gateway API) for this Host (and path, method, headers) returns
+     * `status` (default < 400) / contains text / these response headers. `https`: on its HTTPS listener, with a
+     * certificate the workstation trusts. `share`: of 100 requests, the percentage whose body contains each key.
+     */
+    | { type: 'gatewayHttp'; gateway: string; namespace?: string; host: string; path?: string; method?: string; port?: number; https?: boolean; status?: number; contains?: string; headers?: Record<string, string>; requestHeaders?: Record<string, string>; share?: Record<string, number>; tolerance?: number }
     /**
      * The latest CI run (GitHub Actions workflow or GitLab pipeline) on a hosted repo, filtered by
      * workflow / branch / event: its conclusion, a job's result. By default it must be for the
@@ -328,6 +351,10 @@ export type Check = CheckBase &
     | { type: 'kubeVolumeFile'; claim: string; namespace?: string; path: string; contains?: string }
     /** RBAC: `kubectl auth can-i VERB RESOURCE --as AS [-n NS]` answers `allowed`. */
     | { type: 'kubeCanI'; as: string; verb: string; resource: string; namespace?: string; allowed: boolean }
+    /** A Secret is stored encrypted in etcd (by `provider`, e.g. aescbc), or in plain text with `encrypted: false`. */
+    /** The cluster's admission (ValidatingAdmissionPolicies, RuntimeClass) would (allowed: true) or would not admit `manifest` (YAML) created in `namespace`. */
+    | { type: 'kubeAdmission'; manifest: string; namespace?: string; allowed: boolean }
+    | { type: 'kubeSecretEncrypted'; name: string; namespace?: string; provider?: string; encrypted?: boolean }
     /** A Helm release: its latest revision's status (default deployed), revision, chart version, or a computed value. */
     | { type: 'helmRelease'; name: string; namespace?: string; status?: string; minRevision?: number; chartVersion?: string; path?: string; equals?: string; exists?: boolean }
   );
@@ -409,7 +436,29 @@ export interface InitialStateSpec {
   /** An internal CA (optionally trusted) and certificates issued by it: path → {cn, sans, daysLeft, key}. */
   pki?: { ca?: string; caCert?: string; caKey?: string; trusted?: boolean; certs?: Record<string, { cn: string; sans?: string[]; daysLeft: number; validDays?: number; key: string; selfSigned?: boolean }> };
   /** Servers on the network for ssh / Ansible (added to /etc/hosts unless hosts: false). */
-  machines?: { hostname: string; ip: string; user?: string; sshUsers?: string[]; keyFile?: string; packages?: string[]; files?: Record<string, string>; up?: boolean; hosts?: boolean; aptUpdated?: boolean }[];
+  machines?: {
+    hostname: string;
+    ip: string;
+    user?: string;
+    sshUsers?: string[];
+    keyFile?: string;
+    packages?: string[];
+    files?: Record<string, string>;
+    up?: boolean;
+    hosts?: boolean;
+    aptUpdated?: boolean;
+    /** Routed networks: the machine's links (name, CIDR addresses, up), routes and IPv4 forwarding. */
+    links?: import('../sim/netsim/lab').LinkSpec[];
+    routes?: import('../sim/netsim/lab').RouteSpec[];
+    forwarding?: boolean;
+    /** What /etc/netplan describes when it differs from the running configuration. */
+    netplan?: { links: import('../sim/netsim/lab').LinkSpec[]; routes: import('../sim/netsim/lab').RouteSpec[] };
+  }[];
+  /**
+   * The workstation in a routed network (see sim/netsim/routing.ts): its links, routes and the netplan
+   * configuration when it differs from the running one. Hosts then reach each other only along routes.
+   */
+  routing?: { links: import('../sim/netsim/lab').LinkSpec[]; routes?: import('../sim/netsim/lab').RouteSpec[]; netplan?: { links: import('../sim/netsim/lab').LinkSpec[]; routes: import('../sim/netsim/lab').RouteSpec[] } };
   /** A mock AWS account; `configured` (default true) writes ~/.aws credentials for the first IAM user. */
   aws?: {
     configured?: boolean;
@@ -434,12 +483,29 @@ export interface InitialStateSpec {
   crossplane?: boolean | { provider?: boolean; providerConfig?: boolean; manifests?: string };
   /** Install Chaos Mesh into the cluster (namespace chaos-mesh, the PodChaos CRD). */
   chaosMesh?: boolean;
+  /**
+   * Install cert-manager (namespace cert-manager, its CRDs). The workstation trusts the simulated
+   * Let's Encrypt root (ISRG Root X1); DNS names for HTTP-01 must point at 203.0.113.10, the ingress
+   * controller's public address.
+   */
+  certManager?: boolean;
+  /**
+   * Install the Gateway API CRDs and Envoy Gateway (namespace envoy-gateway-system) with the GatewayClass
+   * `eg`. Gateways get addresses 172.18.255.200 and up.
+   */
+  gatewayApi?: boolean;
   /** Argo CD Applications to create once it is installed (YAML). */
   argoApps?: string;
   /** Mission-defined container images in the cluster registry, by reference. */
   kubeImages?: Record<string, AppSpec>;
   /** YAML applied to the cluster before setup (hidden from the learner). */
   kubeManifests?: string;
+  /**
+   * Several kubeadm-style clusters in the kubeconfig, as in the Kubernetes exams. The first is the
+   * current context. Each has `<context>-controlplane` and `<context>-node1..workers` (default 2),
+   * and optional YAML applied to it. kubeImages, kubeManifests etc. then apply to the first one.
+   */
+  kubeClusters?: { context: string; workers?: number; manifests?: string }[];
   /** Extra CPU demand (millicores) on workloads, "namespace/deployment" → m (traffic for HPA missions). */
   kubeLoad?: Record<string, number>;
   /** MLflow tracking servers on the network ("host:port", e.g. "mlflow.internal:5000"), empty at the start. */
@@ -455,6 +521,8 @@ export interface InitialStateSpec {
    * An Apache Kafka cluster (KRaft) on these machines (node ids 1..n), with topics (records as "value"
    * or "key:value" when keyed) and consumer groups positioned at the start, the end or given offsets.
    */
+  /** Block storage on the workstation: extra empty disks by name and size, e.g. { sdb: 5G, sdc: 5G } (sda holds /). */
+  storage?: { disks: Record<string, string> };
   kafka?: {
     brokers: string[];
     topics?: { name: string; partitions: number; replication: number; config?: Record<string, string>; keyed?: boolean; messages?: string[] }[];

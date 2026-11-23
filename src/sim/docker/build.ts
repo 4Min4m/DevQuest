@@ -334,7 +334,7 @@ export function buildImage(ctx: BuildContext, req: BuildRequest): BuildOutput {
                 // The cache key covers what was copied, as Docker checksums every file.
                 content.push(name + '\u0001' + treeContent(child));
               }
-            } else {
+            } else if (node.type === 'file') {
               const target = intoDir ? joinPath(destAbs, basename(abs)) : destAbs;
               vfs.mkdir(target.replace(/\/[^/]+$/, '') || '/', { parents: true });
               vfs.writeFile(target, node.content);

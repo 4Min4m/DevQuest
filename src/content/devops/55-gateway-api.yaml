@@ -1,0 +1,658 @@
+id: gateway-api
+title: Gateway API
+branch: gateway-api
+prerequisites: [k8s-ingress-netpol]
+sources:
+  - 05-Networking/04-Load-balancing
+theory: |
+  Placeholder theory until the owner's notes for this chapter are in.
+
+  The **Gateway API** is the successor of Ingress. Ingress put everything in one object and pushed
+  the rest into controller-specific annotations; the Gateway API splits the job by **role**:
+
+  | Kind | Owned by | What it says |
+  |---|---|---|
+  | `GatewayClass` | the infrastructure provider | which controller implements Gateways (`controllerName`) — like a StorageClass |
+  | `Gateway` | the platform team | an actual load balancer: **listeners** (port, protocol, hostname, TLS) and *who may attach* (`allowedRoutes`) |
+  | `HTTPRoute` | the application team | routing rules for their hostnames, attached to a Gateway through `parentRefs` |
+  | `ReferenceGrant` | the owner of the target namespace | permission for objects in another namespace to point at theirs |
+
+  An **HTTPRoute** rule has `matches` (path `PathPrefix`/`Exact`/`RegularExpression`, headers,
+  method, query parameters), `filters` (`RequestRedirect`, `URLRewrite`, header modifiers) and
+  `backendRefs` with **weights** — canaries and blue/green without annotations. The most specific
+  match wins: exact hostnames before wildcards, exact paths before prefixes, longer prefixes first.
+
+  **Status tells you what happened.** A Gateway is `Accepted` and `Programmed` once it has an address.
+  Each listener reports `attachedRoutes`. Each HTTPRoute reports, per parent, `Accepted` (or why not:
+  `NotAllowedByListeners`, `NoMatchingListenerHostname`) and `ResolvedRefs` (or `BackendNotFound`,
+  `RefNotPermitted`). `kubectl get httproute x -o yaml` is the first debugging step.
+
+  **Crossing namespaces is opt-in on both sides.** A Gateway only accepts routes from its own namespace
+  unless a listener says `allowedRoutes.namespaces.from: All` or `Selector` (namespaces with a label).
+  A route (or a Gateway's `certificateRefs`) pointing into another namespace needs a
+  **ReferenceGrant** *in that namespace*. Without one, Envoy answers `500`.
+
+  The missions use **Envoy Gateway** (GatewayClass `eg`): each Gateway gets an Envoy proxy and an
+  address such as `172.18.255.200`; test with `curl --resolve shop.example.com:80:172.18.255.200
+  http://shop.example.com/`. Envoy's own answers: `404` with an empty body (no route matched), `500`
+  (a broken backend reference), `503 no healthy upstream` (no ready endpoints).
+missions:
+  - id: gw-first-route
+    title: A Gateway and a first route
+    type: guided
+    prompt: |
+      Envoy Gateway is installed (GatewayClass `eg`). The `shop` app runs in the `infra` namespace
+      behind the Service `shop` (port 80).
+
+      **Create a Gateway `web` in `infra` (class `eg`, an HTTP listener `http` on port 80) and an
+      HTTPRoute `shop` that sends `shop.example.com` to the `shop` Service.** Find the Gateway's
+      address with `kubectl get gateway -n infra` and test with curl `--resolve`.
+    initialState:
+      gatewayApi: true
+      kubeImages: &images
+        ghcr.io/acme/shop:1.0:
+          listen: [8080]
+          http: { "/": { body: "Acme shop v1\n" } }
+        ghcr.io/acme/shop:2.0:
+          listen: [8080]
+          http: { "/": { body: "Acme shop v2\n" } }
+        ghcr.io/acme/blog:1.0:
+          listen: [8080]
+          http: { "/": { body: "Acme blog\n" } }
+        ghcr.io/acme/payments:1.0:
+          listen: [8080]
+          http: { "/pay": { body: "payments ok\n" } }
+      kubeManifests: &infra |
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: infra
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: shop
+          namespace: infra
+        spec:
+          replicas: 2
+          selector:
+            matchLabels: { app: shop }
+          template:
+            metadata:
+              labels: { app: shop }
+            spec:
+              containers:
+              - name: shop
+                image: ghcr.io/acme/shop:1.0
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: shop
+          namespace: infra
+        spec:
+          selector: { app: shop }
+          ports:
+          - port: 80
+            targetPort: 8080
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: shop-v2
+          namespace: infra
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: shop-v2 }
+          template:
+            metadata:
+              labels: { app: shop-v2 }
+            spec:
+              containers:
+              - name: shop
+                image: ghcr.io/acme/shop:2.0
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: shop-v2
+          namespace: infra
+        spec:
+          selector: { app: shop-v2 }
+          ports:
+          - port: 80
+            targetPort: 8080
+    hints:
+      - text: "Gateway: `spec: { gatewayClassName: eg, listeners: [ { name: http, protocol: HTTP, port: 80 } ] }`."
+        cost: 10
+      - text: "HTTPRoute: `spec: { parentRefs: [ { name: web } ], hostnames: [shop.example.com], rules: [ { backendRefs: [ { name: shop, port: 80 } ] } ] }`."
+        cost: 10
+      - text: "`kubectl wait --for=condition=Programmed gateway/web -n infra`, then `curl --resolve shop.example.com:80:172.18.255.200 http://shop.example.com/`."
+        cost: 5
+    validator:
+      checks:
+        - type: kubeResource
+          kind: Gateway
+          name: web
+          namespace: infra
+          path: spec.gatewayClassName
+          equals: eg
+          message: A Gateway `web` of class `eg` should exist in infra.
+        - type: gatewayHttp
+          gateway: web
+          namespace: infra
+          host: shop.example.com
+          contains: Acme shop
+          message: shop.example.com through the Gateway should reach the shop.
+    xp: 60
+    par: 5
+    solution:
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: Gateway
+        metadata:
+          name: web
+          namespace: infra
+        spec:
+          gatewayClassName: eg
+          listeners:
+          - name: http
+            protocol: HTTP
+            port: 80
+        ---
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata:
+          name: shop
+          namespace: infra
+        spec:
+          parentRefs:
+          - name: web
+          hostnames:
+          - shop.example.com
+          rules:
+          - backendRefs:
+            - name: shop
+              port: 80
+        EOF
+      - kubectl wait --for=condition=Programmed gateway/web -n infra
+      - kubectl get gateway web -n infra
+      - curl -s --resolve shop.example.com:80:172.18.255.200 http://shop.example.com/
+    explain: |
+      Envoy Gateway saw a Gateway of its class, started an Envoy proxy for it and gave it an address;
+      the route attached to the `http` listener (`kubectl get gateway web -n infra -o yaml` shows
+      `attachedRoutes: 1`). Other hostnames get Envoy's empty `404`.
+
+  - id: gw-canary
+    title: A canary by weight and by header
+    type: guided
+    prompt: |
+      The Gateway `web` and the route `shop` exist. Version 2 of the shop runs as `shop-v2`.
+
+      **Change the route so that 10% of `shop.example.com` traffic goes to `shop-v2` and 90% to
+      `shop` — and requests with the header `x-canary: true` always go to `shop-v2`**, so the team can
+      test it on purpose.
+    initialState:
+      gatewayApi: true
+      kubeImages: *images
+      kubeManifests: *infra
+      setup:
+        - |
+          kubectl apply -f - > /dev/null <<'EOF'
+          apiVersion: gateway.networking.k8s.io/v1
+          kind: Gateway
+          metadata:
+            name: web
+            namespace: infra
+          spec:
+            gatewayClassName: eg
+            listeners:
+            - name: http
+              protocol: HTTP
+              port: 80
+          ---
+          apiVersion: gateway.networking.k8s.io/v1
+          kind: HTTPRoute
+          metadata:
+            name: shop
+            namespace: infra
+          spec:
+            parentRefs:
+            - name: web
+            hostnames:
+            - shop.example.com
+            rules:
+            - backendRefs:
+              - name: shop
+                port: 80
+          EOF
+        - sleep 30
+    hints:
+      - text: "Two `backendRefs` in one rule, with `weight: 90` and `weight: 10`."
+        cost: 10
+      - text: "A second rule with `matches: [ { headers: [ { name: x-canary, value: \"true\" } ] } ]` and only `shop-v2` — a header match is more specific, so it wins."
+        cost: 10
+      - text: "`for i in $(seq 20); do curl -s --resolve shop.example.com:80:172.18.255.200 http://shop.example.com/; done | sort | uniq -c`"
+        cost: 5
+    validator:
+      checks:
+        - type: gatewayHttp
+          gateway: web
+          namespace: infra
+          host: shop.example.com
+          share: { "v1": 90, "v2": 10 }
+          message: About 90% of requests should reach v1 and 10% v2.
+        - type: gatewayHttp
+          gateway: web
+          namespace: infra
+          host: shop.example.com
+          requestHeaders: { x-canary: "true" }
+          share: { "v2": 100 }
+          message: "Requests with `x-canary: true` should always reach v2."
+    xp: 70
+    par: 4
+    solution:
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata:
+          name: shop
+          namespace: infra
+        spec:
+          parentRefs:
+          - name: web
+          hostnames:
+          - shop.example.com
+          rules:
+          - matches:
+            - headers:
+              - name: x-canary
+                value: "true"
+            backendRefs:
+            - name: shop-v2
+              port: 80
+          - backendRefs:
+            - name: shop
+              port: 80
+              weight: 90
+            - name: shop-v2
+              port: 80
+              weight: 10
+        EOF
+      - for i in $(seq 20); do curl -s --resolve shop.example.com:80:172.18.255.200 http://shop.example.com/; done | sort | uniq -c
+      - 'curl -s -H "x-canary: true" --resolve shop.example.com:80:172.18.255.200 http://shop.example.com/'
+    explain: |
+      Weights are relative (90 and 10, or 9 and 1, mean the same), and moving the canary forward is a
+      one-line change. Without a service mesh, the split happens at the edge only: calls between
+      services inside the cluster still go straight to a Service.
+
+  - id: gw-team-routes
+    title: Let another team attach
+    type: guided
+    prompt: |
+      The platform team's Gateway `web` lives in `infra`. The blog team deployed their app and an
+      HTTPRoute `blog` (for `blog.example.com`) in their own namespace `blog` — but the route is not
+      accepted.
+
+      **Find out why, then let the blog's route attach — but only namespaces labelled
+      `shared-gateway-access: "true"` may attach to `web` from outside `infra`.** Don't open the
+      Gateway to every namespace.
+    initialState:
+      gatewayApi: true
+      kubeImages: *images
+      kubeManifests: *infra
+      setup:
+        - |
+          kubectl apply -f - > /dev/null <<'EOF'
+          apiVersion: gateway.networking.k8s.io/v1
+          kind: Gateway
+          metadata:
+            name: web
+            namespace: infra
+          spec:
+            gatewayClassName: eg
+            listeners:
+            - name: http
+              protocol: HTTP
+              port: 80
+          ---
+          apiVersion: v1
+          kind: Namespace
+          metadata:
+            name: blog
+          ---
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: blog
+            namespace: blog
+          spec:
+            replicas: 1
+            selector:
+              matchLabels: { app: blog }
+            template:
+              metadata:
+                labels: { app: blog }
+              spec:
+                containers:
+                - name: blog
+                  image: ghcr.io/acme/blog:1.0
+          ---
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: blog
+            namespace: blog
+          spec:
+            selector: { app: blog }
+            ports:
+            - port: 80
+              targetPort: 8080
+          ---
+          apiVersion: gateway.networking.k8s.io/v1
+          kind: HTTPRoute
+          metadata:
+            name: blog
+            namespace: blog
+          spec:
+            parentRefs:
+            - name: web
+              namespace: infra
+            hostnames:
+            - blog.example.com
+            rules:
+            - backendRefs:
+              - name: blog
+                port: 80
+          EOF
+        - sleep 30
+    hints:
+      - text: "`kubectl get httproute blog -n blog -o yaml` — look at `status.parents[].conditions`."
+        cost: 5
+      - text: "`NotAllowedByListeners`: the listener's `allowedRoutes.namespaces.from` defaults to `Same`. Set it to `Selector` with `selector: { matchLabels: { shared-gateway-access: \"true\" } }`."
+        cost: 10
+      - text: "`kubectl label namespace blog shared-gateway-access=true` — the label is the blog team's ticket in."
+        cost: 5
+    validator:
+      checks:
+        - type: gatewayHttp
+          gateway: web
+          namespace: infra
+          host: blog.example.com
+          contains: Acme blog
+          message: blog.example.com should reach the blog through the shared Gateway.
+        - type: kubeResource
+          kind: Gateway
+          name: web
+          namespace: infra
+          path: spec.listeners.0.allowedRoutes.namespaces.from
+          equals: Selector
+          message: The listener should admit labelled namespaces (from Selector), not every namespace.
+    xp: 70
+    par: 5
+    solution:
+      - kubectl get httproute blog -n blog -o jsonpath='{.status.parents[0].conditions[0].reason}'
+      - kubectl label namespace blog shared-gateway-access=true
+      - "kubectl patch gateway web -n infra --type=merge -p '{\"spec\":{\"listeners\":[{\"name\":\"http\",\"protocol\":\"HTTP\",\"port\":80,\"allowedRoutes\":{\"namespaces\":{\"from\":\"Selector\",\"selector\":{\"matchLabels\":{\"shared-gateway-access\":\"true\"}}}}}]}}'"
+      - curl -s --resolve blog.example.com:80:172.18.255.200 http://blog.example.com/
+    explain: |
+      The Gateway owner decides *which* namespaces may attach; the namespace label is how a team opts
+      in. `from: All` would also have worked — and would have let any namespace grab any hostname on
+      the company's load balancer.
+
+  - id: gateway-api-check
+    title: "Knowledge check: Gateway API"
+    type: quiz
+    prompt: Four questions on Gateways and routes.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: Which object does an application team usually own?
+        options:
+          - The HTTPRoute for their hostnames
+          - The GatewayClass
+          - The Gateway's listeners
+          - The controller's Deployment
+        answer: 0
+      - kind: single
+        prompt: An HTTPRoute in namespace `shop` sends traffic to a Service in `payments`, and Envoy answers 500. What is missing?
+        options:
+          - A ReferenceGrant in `payments` that allows HTTPRoutes from `shop` to refer to Services
+          - A ReferenceGrant in `shop`
+          - A NetworkPolicy in `shop`
+          - A second Gateway in `payments`
+        answer: 0
+      - kind: single
+        prompt: "A route has two rules: `PathPrefix /` and `PathPrefix /api`. Where does `/api/orders` go?"
+        options:
+          - To the `/api` rule — the longer prefix is more specific
+          - To the `/` rule, because it comes first
+          - To both, alternating
+          - "Nowhere: overlapping rules are rejected"
+        answer: 0
+      - kind: single
+        prompt: What does `NotAllowedByListeners` on an HTTPRoute mean?
+        options:
+          - No listener of that Gateway accepts routes from the route's namespace (allowedRoutes)
+          - The route's backend Service doesn't exist
+          - The route's hostname is already taken by another route
+          - The GatewayClass isn't accepted
+        answer: 0
+
+  - id: boss-gateway-migration
+    title: "Boss: the half-finished migration"
+    type: boss
+    prompt: |
+      🚨 The move from Ingress to the Gateway API was "almost done" when its owner went on holiday.
+      DNS for `shop.example.com` already points at the new Gateway `web` (in `infra`). The shop
+      team's route lives in `shop`, the payments API in `payments`, and the TLS certificate in `certs`.
+      Customers get nothing.
+
+      **Make `https://shop.example.com/` serve the shop and `https://shop.example.com/pay` reach
+      payments, with the trusted certificate from `certs`. Only namespaces labelled
+      `shared-gateway-access: "true"` may attach to `web`.**
+    initialState:
+      gatewayApi: true
+      pki:
+        ca: Acme Internal CA
+        caCert: /etc/ssl/acme-ca/ca.pem
+        certs:
+          /home/student/handover/shop.crt: { cn: shop.example.com, sans: [shop.example.com], daysLeft: 80, key: /home/student/handover/shop.key }
+      kubeImages: *images
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: infra
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: certs
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: shop
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: payments
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: shop
+          namespace: shop
+        spec:
+          replicas: 2
+          selector:
+            matchLabels: { app: shop }
+          template:
+            metadata:
+              labels: { app: shop }
+            spec:
+              containers:
+              - name: shop
+                image: ghcr.io/acme/shop:1.0
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: shop
+          namespace: shop
+        spec:
+          selector: { app: shop }
+          ports:
+          - port: 80
+            targetPort: 8080
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: payments
+          namespace: payments
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: payments }
+          template:
+            metadata:
+              labels: { app: payments }
+            spec:
+              containers:
+              - name: payments
+                image: ghcr.io/acme/payments:1.0
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: payments
+          namespace: payments
+        spec:
+          selector: { app: payments }
+          ports:
+          - port: 80
+            targetPort: 8080
+      setup:
+        - kubectl create secret tls shop-tls -n certs --cert=/home/student/handover/shop.crt --key=/home/student/handover/shop.key > /dev/null
+        - |
+          kubectl apply -f - > /dev/null <<'EOF'
+          apiVersion: gateway.networking.k8s.io/v1
+          kind: Gateway
+          metadata:
+            name: web
+            namespace: infra
+          spec:
+            gatewayClassName: eg
+            listeners:
+            - name: https
+              protocol: HTTPS
+              port: 443
+              hostname: shop.example.com
+              tls:
+                certificateRefs:
+                - name: shop-tls
+                  namespace: certs
+              allowedRoutes:
+                namespaces:
+                  from: Selector
+                  selector:
+                    matchLabels:
+                      shared-gateway-access: "true"
+          ---
+          apiVersion: gateway.networking.k8s.io/v1
+          kind: HTTPRoute
+          metadata:
+            name: shop
+            namespace: shop
+          spec:
+            parentRefs:
+            - name: web
+              namespace: infra
+            hostnames:
+            - shop.example.com
+            rules:
+            - matches:
+              - path: { type: PathPrefix, value: /pay }
+              backendRefs:
+              - name: payments
+                namespace: payments
+                port: 80
+            - backendRefs:
+              - name: shop
+                port: 80
+          EOF
+        - sleep 60
+    hints: []
+    validator:
+      checks:
+        - type: gatewayHttp
+          gateway: web
+          namespace: infra
+          host: shop.example.com
+          https: true
+          contains: Acme shop
+          message: https://shop.example.com/ should serve the shop with the trusted certificate.
+        - type: gatewayHttp
+          gateway: web
+          namespace: infra
+          host: shop.example.com
+          path: /pay
+          https: true
+          contains: payments ok
+          message: https://shop.example.com/pay should reach the payments API.
+      guards:
+        - type: not
+          check: { type: kubeResource, kind: Gateway, name: web, namespace: infra, path: spec.listeners.0.allowedRoutes.namespaces.from, equals: All }
+          message: Don't open the Gateway to every namespace — only labelled ones may attach.
+    xp: 180
+    par: 9
+    solution:
+      - kubectl get gateway web -n infra -o jsonpath='{.status.listeners[0].conditions[?(@.type=="ResolvedRefs")].message}'
+      - kubectl get httproute shop -n shop -o jsonpath='{.status.parents[0].conditions[*].reason}'
+      - kubectl label namespace shop shared-gateway-access=true
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: gateway.networking.k8s.io/v1beta1
+        kind: ReferenceGrant
+        metadata:
+          name: gateway-certs
+          namespace: certs
+        spec:
+          from:
+          - group: gateway.networking.k8s.io
+            kind: Gateway
+            namespace: infra
+          to:
+          - group: ""
+            kind: Secret
+            name: shop-tls
+        ---
+        apiVersion: gateway.networking.k8s.io/v1beta1
+        kind: ReferenceGrant
+        metadata:
+          name: shop-routes
+          namespace: payments
+        spec:
+          from:
+          - group: gateway.networking.k8s.io
+            kind: HTTPRoute
+            namespace: shop
+          to:
+          - group: ""
+            kind: Service
+            name: payments
+        EOF
+      - curl -s --resolve shop.example.com:443:172.18.255.200 https://shop.example.com/
+      - curl -s --resolve shop.example.com:443:172.18.255.200 https://shop.example.com/pay
+    explain: |
+      Three "permission" problems, each visible in a status: the listener couldn't use a Secret from
+      `certs` (no ReferenceGrant there — so TLS failed outright), the route's namespace lacked the
+      label the listener asks for (`NotAllowedByListeners`), and the route pointed into `payments`
+      without that namespace's consent (`RefNotPermitted`, Envoy's `500`). In the Gateway API both
+      sides of every cross-namespace reference agree — the owner of the target grants it.

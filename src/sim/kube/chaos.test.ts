@@ -80,7 +80,23 @@ describe('PodChaos (Chaos Mesh)', () => {
     t.vfs().writeFile('/home/student/c.yaml', chaos('pod-failure', 'one', '  duration: 2 minutes\n'));
     expect(t.run('kubectl apply -f c.yaml').err).toMatch(/time: invalid duration "2 minutes"/);
     t.vfs().writeFile('/home/student/d.yaml', chaos('container-kill'));
-    expect(t.run('kubectl apply -f d.yaml').err).toMatch(/devquest: container-kill is not simulated/);
+    expect(t.run('kubectl apply -f d.yaml').err).toMatch(/spec\.containerNames: Invalid value: "null": the name of container is required on container-kill action/);
+  });
+
+  it('container-kill restarts one container and leaves the pod in place', () => {
+    const t = cluster(2);
+    const before = t.run('kubectl get pods -l app=web -o name').out;
+    t.vfs().writeFile('/home/student/ck.yaml', chaos('container-kill', 'one', '  containerNames: [app]\n'));
+    t.setup('kubectl apply -f ck.yaml', 'sleep 15');
+    expect(t.run('kubectl get pods -l app=web -o name').out).toBe(before);
+    expect(t.run('kubectl get pods -l app=web').out.match(/1\/1 {5}Running {3}1 /g)).toHaveLength(1);
+    const pod = t.run('kubectl get podchaos web-container-kill -o jsonpath={.status.experiment.containerRecords[0].id}').out;
+    expect(pod).toMatch(/^default\/web-[a-z0-9-]+\/app$/);
+    expect(t.run(`kubectl get pod ${pod.split('/')[1]} -o jsonpath={.status.containerStatuses[0].lastState.terminated.exitCode}`).out).toBe('137');
+    expect(t.run('kubectl get podchaos web-container-kill -o jsonpath={.status.experiment.desiredPhase}').out).toBe('Stop');
+    t.vfs().writeFile('/home/student/ck2.yaml', chaos('container-kill', 'one', '  containerNames: [sidecar]\n').replace('web-container-kill', 'web-ck2'));
+    t.setup('kubectl apply -f ck2.yaml', 'sleep 2');
+    expect(t.run('kubectl describe podchaos web-ck2').out).toMatch(/Warning +Failed .*container not found: sidecar/);
   });
 
   it('does nothing while the controller manager is down', () => {
@@ -122,5 +138,76 @@ describe('PodDisruptionBudget', () => {
     t.setup('kubectl create pdb web --selector=app=web --min-available=2');
     expect(t.run('kubectl drain devquest-worker --ignore-daemonsets').out).toMatch(/node\/devquest-worker drained\n$/);
     expect(t.run('kubectl get pods -l app=web -o wide').out.match(/devquest-worker2/g)).toHaveLength(3);
+  });
+});
+
+const net = (name: string, spec: string) => `apiVersion: chaos-mesh.org/v1alpha1\nkind: NetworkChaos\nmetadata:\n  name: ${name}\nspec:\n  mode: all\n  selector:\n    labelSelectors:\n      app: web\n${spec}`;
+
+describe('NetworkChaos (Chaos Mesh)', () => {
+  it('delay makes answers slow: curl -w shows it and -m gives up', () => {
+    const t = cluster(2);
+    t.vfs().writeFile('/home/student/d.yaml', net('web-delay', '  action: delay\n  delay:\n    latency: 2s\n  duration: 5m\n'));
+    expect(t.run('kubectl apply -f d.yaml').out).toBe('networkchaos.chaos-mesh.org/web-delay created\n');
+    t.setup('kubectl run other --image=curlimages/curl --labels=app=other --command -- sleep infinity', 'sleep 10');
+    expect(t.run("kubectl exec other -- curl -s -o /dev/null -w '%{time_total}' http://web").out).toBe('2.012000');
+    expect(t.run('kubectl exec other -- curl -sS -m 1 http://web').err).toBe('curl: (28) Operation timed out after 1000 milliseconds with 0 bytes received\ncommand terminated with exit code 28\n');
+    t.setup('sleep 300');
+    expect(t.run("kubectl exec other -- curl -s -o /dev/null -w '%{time_total}' http://web").out).toBe('0.012000');
+  });
+
+  it('a delay longer than a probe timeout fails the probe: the pods leave the Service', () => {
+    const t = cluster(2, PROBE);
+    t.vfs().writeFile('/home/student/d.yaml', net('web-delay', '  action: delay\n  delay:\n    latency: 2s\n'));
+    t.setup('kubectl apply -f d.yaml', 'sleep 10');
+    expect(t.run('kubectl get pods -l app=web').out.match(/0\/1 {5}Running/g)).toHaveLength(2);
+    expect(t.run('kubectl describe pod -l app=web').out).toMatch(/Readiness probe failed: Get "http:\/\/[\d.]+:8080\/": context deadline exceeded/);
+    t.setup('kubectl delete -f d.yaml', 'sleep 10');
+    expect(t.run('kubectl get pods -l app=web').out.match(/1\/1 {5}Running/g)).toHaveLength(2);
+  });
+
+  it('partition towards a target cuts only that path; loss drops a share of connections', () => {
+    const t = cluster(2);
+    t.setup('kubectl run client --image=curlimages/curl --labels=app=client --command -- sleep infinity', 'kubectl run other --image=curlimages/curl --labels=app=other --command -- sleep infinity', 'sleep 10');
+    t.vfs().writeFile('/home/student/p.yaml', net('cut-client', '  action: partition\n  direction: both\n  target:\n    mode: all\n    selector:\n      labelSelectors:\n        app: client\n'));
+    t.setup('kubectl apply -f p.yaml', 'sleep 1');
+    expect(t.run('kubectl exec client -- curl -sS -m 2 http://web').err).toMatch(/curl: \(28\)/);
+    expect(t.run('kubectl exec other -- curl -s http://web').out).toBe('web ok\n');
+    t.setup('kubectl delete -f p.yaml', 'sleep 1');
+    expect(t.run('kubectl exec client -- curl -s http://web').out).toBe('web ok\n');
+    t.vfs().writeFile('/home/student/l.yaml', net('lossy', '  action: loss\n  loss:\n    loss: "50"\n'));
+    t.setup('kubectl apply -f l.yaml', 'sleep 1');
+    const answers = t.run(`kubectl exec other -- curl -s -m 1 ${Array(10).fill('http://web').join(' ')}`).out.match(/web ok/g) ?? [];
+    expect(answers.length).toBe(5);
+  });
+
+  it('validates actions, directions and what is not simulated', () => {
+    const t = cluster(1);
+    const bad: [string, RegExp][] = [
+      ['  action: delay\n', /spec\.delay\.latency: Invalid value: "": time: invalid duration ""/],
+      ['  action: loss\n  loss:\n    loss: "150"\n', /loss should be a percentage between 0 and 100/],
+      ['  action: bandwidth\n', /devquest: NetworkChaos bandwidth is not simulated/],
+      ['  action: partition\n  direction: from\n', /direction from needs a target/],
+    ];
+    for (const [spec, err] of bad) {
+      t.vfs().writeFile('/home/student/x.yaml', net('x', spec));
+      expect(t.run('kubectl apply -f x.yaml').err).toMatch(err);
+    }
+  });
+});
+
+describe('StressChaos (Chaos Mesh)', () => {
+  it('burns CPU and memory inside the pod, up to its limits, until it ends', () => {
+    const t = cluster(1);
+    t.setup('kubectl set resources deploy/web --limits=cpu=500m,memory=256Mi --requests=cpu=100m,memory=64Mi', 'kubectl rollout status deploy/web');
+    const stress = 'apiVersion: chaos-mesh.org/v1alpha1\nkind: StressChaos\nmetadata:\n  name: burn\nspec:\n  mode: one\n  selector:\n    labelSelectors:\n      app: web\n  stressors:\n    cpu:\n      workers: 2\n      load: 100\n    memory:\n      workers: 1\n      size: 100MB\n  duration: 2m\n';
+    t.vfs().writeFile('/home/student/s.yaml', stress);
+    expect(t.run('kubectl apply -f s.yaml').out).toBe('stresschaos.chaos-mesh.org/burn created\n');
+    t.setup('sleep 30');
+    const top = t.run('kubectl top pod -l app=web --no-headers').out;
+    expect(top).toMatch(/ 500m +(9\d|1\d\d)Mi/);
+    t.setup('sleep 120');
+    expect(Number(/ (\d+)m /.exec(t.run('kubectl top pod -l app=web --no-headers').out)![1])).toBeLessThan(100);
+    t.vfs().writeFile('/home/student/s2.yaml', stress.replace(/  stressors:[\s\S]*?  duration/, '  stressors: {}\n  duration'));
+    expect(t.run('kubectl apply -f s2.yaml').err).toMatch(/spec\.stressors: Invalid value: "null": missing stressors/);
   });
 });

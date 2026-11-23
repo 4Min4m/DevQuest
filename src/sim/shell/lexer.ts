@@ -45,7 +45,7 @@ class Parts {
   parts: WordPart[] = [];
   push(text: string, quote: WordPart['quote']): void {
     const last = this.parts[this.parts.length - 1];
-    if (last && last.quote === quote && !last.sub && !last.arith) last.text += text;
+    if (last && last.quote === quote && !last.sub && !last.arith && !last.array) last.text += text;
     else this.parts.push({ text, quote });
   }
   add(part: WordPart): void {
@@ -162,9 +162,16 @@ export function lexArith(src: string, parseSub: ParseSub): WordPart[] {
 }
 
 const RESERVED_BEFORE_COMMAND = new Set(['if', 'then', 'elif', 'else', 'do', 'while', 'until', '{', '!', 'for']);
-const OPS_BEFORE_COMMAND = new Set([';', '\n', '&&', '||', '|', '(', ')', ';;']);
+const OPS_BEFORE_COMMAND = new Set([';', '\n', '&&', '||', '|', '(', ')', ';;', '&']);
 
 const plainText = (w: Word): string | null => (w.parts.length === 1 && w.parts[0].quote === 'none' && !w.parts[0].sub && !w.parts[0].arith ? w.parts[0].text : null);
+
+/** The word so far is `name=` or `name+=` (or `name[sub]=`), so a `(` starts an array literal. */
+function isArrayAssignStart(parts: WordPart[]): boolean {
+  if (!parts.length || parts.some((p) => p.sub || p.arith || p.array)) return false;
+  const text = parts.map((p) => p.text).join('');
+  return parts[0].quote === 'none' && /^[A-Za-z_][A-Za-z0-9_]*\+?=$/.test(text);
+}
 
 export function tokenize(input: string, parseSub: ParseSub): LexResult {
   const tokens: Token[] = [];
@@ -362,7 +369,8 @@ export function tokenize(input: string, parseSub: ParseSub): LexResult {
           i += 2;
         }
       } else {
-        throw unsupported("background jobs ('&')");
+        op('&');
+        i++;
       }
     } else if (c === ';') {
       if (next === ';') {
@@ -372,6 +380,8 @@ export function tokenize(input: string, parseSub: ParseSub): LexResult {
         op(';');
         i++;
       }
+    } else if (c === '>' && next === '(') {
+      throw unsupported("process substitution '>(...)'");
     } else if (c === '>') {
       const fd = takeFd();
       if (next === '>') {
@@ -384,6 +394,11 @@ export function tokenize(input: string, parseSub: ParseSub): LexResult {
         op('>', fd ?? 1);
         i += next === '|' ? 2 : 1;
       }
+    } else if (c === '<' && next === '(') {
+      // `<(cmd)`: a word that becomes the path of a file with the command's output.
+      const end = skipParen(input, i + 2);
+      cur().add({ text: input.slice(i, end + 1), quote: 'none', sub: parseSub(input.slice(i + 2, end)), procSub: true });
+      i = end + 1;
     } else if (c === '<') {
       const fd = takeFd();
       if (next === '<' && input[i + 2] === '<') {
@@ -397,6 +412,17 @@ export function tokenize(input: string, parseSub: ParseSub): LexResult {
         op('<', fd ?? 0);
         i++;
       }
+    } else if (c === '(' && word !== null && isArrayAssignStart((word as Parts).parts)) {
+      // `name=(a b c)`: a compound array assignment; its elements are words of their own.
+      const end = skipParen(input, i + 1);
+      const inner = input.slice(i + 1, end);
+      const elems: Word[] = [];
+      for (const t of tokenize(inner, parseSub).tokens) {
+        if (t.kind === 'word') elems.push(t.word);
+        else if (!(t.kind === 'op' && t.op === '\n')) throw nearToken(t.kind === 'op' ? t.op : '((');
+      }
+      (word as Parts).add({ text: input.slice(i, end + 1), quote: 'none', array: elems });
+      i = end + 1;
     } else if (c === '(' || c === ')') {
       op(c);
       i++;

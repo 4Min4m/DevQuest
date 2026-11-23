@@ -6,9 +6,9 @@
 import type { CommandDef, ShellLike } from './shell/types';
 import type { SimState } from './state';
 
-export type PackId = 'git' | 'docker' | 'kube' | 'cloud' | 'ops' | 'ml' | 'platform';
+export type PackId = 'git' | 'docker' | 'kube' | 'cloud' | 'ops' | 'ml' | 'platform' | 'storage';
 
-export const PACK_IDS: PackId[] = ['git', 'docker', 'kube', 'cloud', 'ops', 'ml', 'platform'];
+export const PACK_IDS: PackId[] = ['git', 'docker', 'kube', 'cloud', 'ops', 'ml', 'platform', 'storage'];
 
 /** Packs a pack needs (its simulators call into theirs). */
 export const PACK_REQUIRES: Record<PackId, PackId[]> = {
@@ -19,17 +19,19 @@ export const PACK_REQUIRES: Record<PackId, PackId[]> = {
   ops: ['kube', 'docker', 'git', 'cloud'],
   ml: ['docker', 'git'],
   platform: [],
+  storage: [],
 };
 
 /** The commands each pack provides: known before the pack is loaded, so typing one can load it. */
 export const PACK_COMMANDS: Record<PackId, string[]> = {
   git: ['git'],
   docker: ['docker'],
-  kube: ['kubectl', 'helm', 'gh', 'glab', 'npm', 'node', 'argocd', 'istioctl'],
+  kube: ['kubectl', 'helm', 'gh', 'glab', 'npm', 'node', 'argocd', 'istioctl', 'kustomize', 'falco', 'cmctl', 'etcdctl', 'etcdutl', 'crictl', 'kubeadm', 'apparmor_parser', 'aa-status'],
   cloud: ['ansible', 'ansible-playbook', 'ansible-inventory', 'aws', 'terraform', 'packer'],
   ml: ['python3', 'mlflow', 'dvc'],
-  platform: ['vault', 'psql', 'pg_dump', 'pg_restore', 'createdb', 'dropdb', 'createuser', 'pg_lsclusters', 'kafka-topics.sh', 'kafka-console-producer.sh', 'kafka-console-consumer.sh', 'kafka-consumer-groups.sh', 'kafka-configs.sh'],
-  ops: ['promtool', 'amtool', 'logcli', 'openssl', 'update-ca-certificates', 'trivy', 'gitleaks', 'ufw', 'sshd', 'crossplane'],
+  platform: ['vault', 'psql', 'pg_dump', 'pg_restore', 'createdb', 'dropdb', 'createuser', 'pg_lsclusters', 'pg_isready', 'kafka-topics.sh', 'kafka-console-producer.sh', 'kafka-console-consumer.sh', 'kafka-consumer-groups.sh', 'kafka-configs.sh'],
+  storage: ['parted', 'fdisk', 'partprobe', 'wipefs', 'mkfs', 'mkfs.ext4', 'mkfs.xfs', 'mke2fs', 'mkfs.ext2', 'mkfs.ext3', 'mkfs.btrfs', 'mkfs.vfat', 'mkswap', 'swapon', 'swapoff', 'blkid', 'resize2fs', 'e2fsck', 'xfs_growfs', 'e2label', 'fallocate', 'dd', 'umount', 'findmnt', 'pvcreate', 'pvs', 'pvdisplay', 'pvremove', 'vgcreate', 'vgextend', 'vgs', 'vgdisplay', 'vgremove', 'lvcreate', 'lvextend', 'lvresize', 'lvreduce', 'lvs', 'lvdisplay', 'lvremove', 'vgreduce', 'pvmove', 'lvconvert', 'vgrename', 'lvrename', 'vgchange', 'lvchange'],
+  ops: ['promtool', 'amtool', 'logcli', 'openssl', 'update-ca-certificates', 'trivy', 'syft', 'cosign', 'gitleaks', 'ufw', 'sshd', 'crossplane'],
 };
 
 /** Something that follows simulated time (the cron daemon): called after commands with a way to run a shell as another user. */

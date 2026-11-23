@@ -41,7 +41,7 @@ export function kubectlCordon(k: KCtx, argv: string[], on: boolean): number {
   return 0;
 }
 
-const isMirror = (p: KObj) => !p.metadata.ownerReferences?.length && p.metadata.labels?.tier === 'control-plane';
+const isMirror = (p: KObj) => p.metadata.annotations?.['kubernetes.io/config.mirror'] !== undefined || (!p.metadata.ownerReferences?.length && p.metadata.labels?.tier === 'control-plane');
 
 export function kubectlDrain(k: KCtx, argv: string[]): number {
   const f = parseFlags('drain', argv, {
@@ -70,7 +70,7 @@ export function kubectlDrain(k: KCtx, argv: string[]): number {
     const warnings: string[] = [];
     if (ds.length) warnings.push(`ignoring DaemonSet-managed Pods: ${ds.map(ref).join(', ')}`);
     if (bare.length) warnings.push(`deleting Pods that declare no controller: ${bare.map(ref).join(', ')}`);
-    if (warnings.length) k.err(`Warning: ${warnings.join('; ')}\n`);
+    if (warnings.length) k.note(`Warning: ${warnings.join('; ')}\n`);
     const victims = pods.filter((p) => !ds.includes(p));
     const timeout = f.flags.timeout ? goDuration(String(f.flags.timeout)) : null;
     const start = k.ctx.state.clock;
@@ -318,7 +318,7 @@ function subjectsFromFlags(f: Flags): J[] {
   return subs;
 }
 
-export const CREATE_EXTRA_FLAGS = ['verb', 'resource', 'resource-name', 'non-resource-url', 'role', 'clusterrole', 'user', 'group', 'serviceaccount', 'class', 'rule', 'default-backend', 'annotation', 'min-available', 'max-unavailable', 'selector'];
+export const CREATE_EXTRA_FLAGS = ['verb', 'resource', 'resource-name', 'non-resource-url', 'role', 'clusterrole', 'user', 'group', 'serviceaccount', 'class', 'rule', 'default-backend', 'annotation', 'min-available', 'max-unavailable', 'selector', 'hard'];
 
 /** `kubectl create role|rolebinding|clusterrole|clusterrolebinding|serviceaccount|cronjob|ingress`; null when `what` is not one of them. */
 export function createExtra(f: Flags, what: string, name: string | undefined): J | null {
@@ -328,6 +328,17 @@ export function createExtra(f: Flags, what: string, name: string | undefined): J
     return name;
   };
   switch (what) {
+    case 'quota':
+    case 'resourcequota': {
+      need();
+      const hard: Record<string, string> = {};
+      for (const pair of String(f.flags.hard ?? '').split(',').filter(Boolean)) {
+        const eq = pair.indexOf('=');
+        if (eq <= 0) throw new KubectlError(`error: invalid argument "${pair}" for --hard: must be key=value`);
+        hard[pair.slice(0, eq)] = pair.slice(eq + 1);
+      }
+      return { apiVersion: 'v1', kind: 'ResourceQuota', metadata: { creationTimestamp: null, name, ...ns }, spec: { hard } };
+    }
     case 'role':
     case 'clusterrole':
       need();
@@ -388,10 +399,17 @@ export function createExtra(f: Flags, what: string, name: string | undefined): J
     case 'ing': {
       need();
       const rules: J[] = [];
+      const tls: { hosts: string[]; secretName?: string }[] = [];
       for (const spec of f.multi.rule ?? []) {
         const m = /^([^/=]*)(\/[^=]*)=([^:,]+):([^,]+)(,tls(=.*)?)?$/.exec(spec);
         if (!m) throw new KubectlError(`error: rule ${spec} is invalid and should be in format host/path=svcname:svcport[,tls[=secret]]`);
-        const [, host, rawPath, svc, port] = m;
+        const [, host, rawPath, svc, port, tlsPart, tlsSecret] = m;
+        if (tlsPart) {
+          const entry = tls.find((t) => (t.secretName ?? '') === (tlsSecret?.slice(1) ?? ''));
+          if (entry) {
+            if (host && !entry.hosts.includes(host)) entry.hosts.push(host);
+          } else tls.push({ hosts: host ? [host] : [], ...(tlsSecret ? { secretName: tlsSecret.slice(1) } : {}) });
+        }
         const prefix = rawPath.endsWith('*');
         const path = prefix ? rawPath.slice(0, -1) || '/' : rawPath;
         const backend = { service: { name: svc, port: /^\d+$/.test(port) ? { number: Number(port) } : { name: port } } };
@@ -408,7 +426,7 @@ export function createExtra(f: Flags, what: string, name: string | undefined): J
         apiVersion: 'networking.k8s.io/v1',
         kind: 'Ingress',
         metadata: { ...(Object.keys(annotations).length ? { annotations } : {}), creationTimestamp: null, name, ...ns },
-        spec: { ...(f.flags.class ? { ingressClassName: f.flags.class } : {}), rules },
+        spec: { ...(f.flags.class ? { ingressClassName: f.flags.class } : {}), rules, ...(tls.length ? { tls } : {}) },
         status: { loadBalancer: {} },
       };
     }

@@ -27,7 +27,7 @@ describe('roadmaps', () => {
   });
 
   it('group the lessons by content folder', () => {
-    expect(lessonsOf('devops')).toHaveLength(53);
+    expect(lessonsOf('devops')).toHaveLength(62);
     expect(lessons.every((l) => l.roadmap === 'devops' || l.roadmap === 'ml-engineer')).toBe(true);
     expect(P.skillTree(P.initialProgress(), lessonsOf('ml-engineer'), ROADMAPS[1]).every((b) => b.status === 'coming-soon')).toBe(lessonsOf('ml-engineer').length === 0);
   });

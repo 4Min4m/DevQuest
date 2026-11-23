@@ -3,8 +3,9 @@
  * provisioning), StatefulSets, CronJobs, the HorizontalPodAutoscaler, ServiceAccounts,
  * NoExecute taint eviction — plus the CPU/memory usage model behind `kubectl top` and HPA.
  */
+import { stressOf } from './chaos';
 import { makeDir } from '../vfs/vfs';
-import { bump, emit, getObj, iso, listObjs, matches, newMeta, ownedBy, ownerRef, parseIso, putObj, removeObj, suffix } from './cluster';
+import { bump, emit, getObj, iso, listObjs, matches, newMeta, nodesOf, ownedBy, ownerRef, parseIso, putObj, removeObj, suffix } from './cluster';
 import { scheduleTimes, parseCron } from './cron';
 import { resolveImage } from './images';
 import { cpuMilli, memBytes } from './quantity';
@@ -126,14 +127,24 @@ export function storageController(ks: KubeState, now: number): void {
     }
     if (pvc.status.phase === 'Bound') continue;
     const className = pvc.spec.storageClassName;
+    // Static binding first: an available PersistentVolume of the same class (none = ""), big enough,
+    // with the access modes; `spec.volumeName` asks for one PV by name. A class needs no StorageClass object for this.
+    const want = memBytes(pvcRequest(pvc));
+    const pv = listObjs(ks, 'PersistentVolume').find(
+      (v) =>
+        v.status?.phase === 'Available' &&
+        (v.spec.storageClassName ?? '') === (className ?? '') &&
+        (!pvc.spec.volumeName || pvc.spec.volumeName === v.metadata.name) &&
+        (!v.spec.claimRef || (v.spec.claimRef.name === pvc.metadata.name && v.spec.claimRef.namespace === pvc.metadata.namespace)) &&
+        memBytes(v.spec.capacity?.storage) >= want &&
+        (pvc.spec.accessModes ?? []).every((m: string) => (v.spec.accessModes ?? []).includes(m)),
+    );
+    if (pv) {
+      bindClaim(ks, now, pvc, pv);
+      continue;
+    }
     if (!className) {
-      // Static binding to an available PersistentVolume.
-      const want = memBytes(pvcRequest(pvc));
-      const pv = listObjs(ks, 'PersistentVolume').find(
-        (v) => v.status?.phase === 'Available' && (v.spec.storageClassName ?? '') === '' && memBytes(v.spec.capacity?.storage) >= want && (pvc.spec.accessModes ?? []).every((m: string) => (v.spec.accessModes ?? []).includes(m)),
-      );
-      if (pv) bindClaim(ks, now, pvc, pv);
-      else if (rate(pvc.status, 'nopv', now, 60 * SEC)) emit(ks, now, pvc, 'Normal', 'FailedBinding', 'no persistent volumes available for this claim and no storage class is set', 'persistentvolume-controller');
+      if (rate(pvc.status, 'nopv', now, 60 * SEC)) emit(ks, now, pvc, 'Normal', 'FailedBinding', 'no persistent volumes available for this claim and no storage class is set', 'persistentvolume-controller');
       continue;
     }
     const sc = getObj(ks, 'StorageClass', undefined, className);
@@ -149,7 +160,7 @@ export function storageController(ks: KubeState, now: number): void {
     if (rate(pvc.status, 'ext', now, 60 * SEC)) {
       emit(ks, now, pvc, 'Normal', 'ExternalProvisioning', `Waiting for a volume to be created either by the external provisioner '${sc.provisioner}' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.`, 'persistentvolume-controller');
     }
-    provision(ks, now, pvc, sc, selected ?? 'devquest-worker');
+    provision(ks, now, pvc, sc, selected ?? nodesOf(ks).find((n) => !n.controlPlane)?.name ?? nodesOf(ks)[0].name);
   }
 }
 
@@ -220,7 +231,15 @@ export function taintEviction(ks: KubeState, now: number): void {
     const taints = (n.spec.taints ?? []).filter((t: J) => t.effect === 'NoExecute');
     if (!taints.length) continue;
     for (const p of listObjs(ks, 'Pod').filter((x) => x.spec.nodeName === n.metadata.name && !h.isTerminating(x))) {
-      if (taints.some((t: J) => !h.tolerates(p, t))) {
+      // A toleration with tolerationSeconds only tolerates the taint for that long after it was added.
+      const evict = taints.some((t: J) => {
+        const tols = (p.spec.tolerations ?? []).filter((tol: J) => h.tolerates({ spec: { tolerations: [tol] } }, t));
+        if (!tols.length) return true;
+        if (tols.some((tol: J) => tol.tolerationSeconds === undefined)) return false;
+        const added = t.timeAdded ? parseIso(t.timeAdded) : now;
+        return now >= added + Math.max(...tols.map((tol: J) => Number(tol.tolerationSeconds))) * 1000;
+      });
+      if (evict) {
         emit(ks, now, p, 'Normal', 'TaintManagerEviction', `Marking for deletion Pod ${p.metadata.namespace}/${p.metadata.name}`, 'taint-eviction-controller');
         h.deletePod(ks, now, p);
       }
@@ -444,8 +463,11 @@ export function podUsage(ks: KubeState, pod: KObj): { cpu: number; mem: number }
     const img = resolveImage(ks, c.image);
     if (!img.ok) continue;
     const limit = cpuMilli(c.resources?.limits?.cpu) || Infinity;
-    cpu += Math.min(limit, (img.image.spec.cpuM ?? 1) + (i === 0 ? share : 0));
-    mem += (img.image.spec.memMi ?? 5) + (i === 0 ? Math.round(share / 20) : 0);
+    // StressChaos runs stress-ng inside the (first) container's cgroup: capped by its limits.
+    const stress = i === 0 ? stressOf(ks, pod) : { cpuM: 0, memMi: 0 };
+    const memLimit = c.resources?.limits?.memory ? memBytes(c.resources.limits.memory) / 1024 ** 2 : Infinity;
+    cpu += Math.min(limit, (img.image.spec.cpuM ?? 1) + (i === 0 ? share : 0) + stress.cpuM);
+    mem += Math.min(memLimit, (img.image.spec.memMi ?? 5) + (i === 0 ? Math.round(share / 20) : 0) + stress.memMi);
   }
   return { cpu: Math.round(cpu), mem };
 }

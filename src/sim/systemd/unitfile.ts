@@ -5,6 +5,7 @@ export interface UnitConfig {
   after: string[];
   execStart: string;
   execReload?: string;
+  execStartPre?: string;
   type: string;
   user?: string;
   group?: string;
@@ -23,7 +24,7 @@ export interface UnitConfig {
 const KNOWN: Record<string, string[]> = {
   Unit: ['Description', 'After', 'Before', 'Requires', 'Wants', 'Documentation'],
   Service: [
-    'ExecStart', 'ExecReload', 'ExecStop', 'Type', 'User', 'Group', 'Restart', 'RestartSec', 'Environment',
+    'ExecStart', 'ExecStartPre', 'ExecReload', 'PIDFile', 'ExecStop', 'Type', 'User', 'Group', 'Restart', 'RestartSec', 'Environment',
     'EnvironmentFile', 'WorkingDirectory', 'LimitNOFILE', 'TimeoutStopSec', 'StandardOutput', 'StandardError',
   ],
   Install: ['WantedBy', 'RequiredBy', 'Alias'],
@@ -84,6 +85,9 @@ export function parseUnit(name: string, text: string, path = `/etc/systemd/syste
         break;
       case 'ExecStart':
         cfg.execStart = value.replace(/^[-@+!]+/, '');
+        break;
+      case 'ExecStartPre':
+        cfg.execStartPre = value.replace(/^[-@+!]+/, '');
         break;
       case 'ExecReload':
         cfg.execReload = value;

@@ -13,7 +13,7 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
 ## Stack
 - Vite + React + TypeScript (strict), xterm.js terminal, Zustand store persisted to localStorage
   (export/import progress as JSON), `yaml` for content and manifests.
-- Vitest: ~1360 tests. The simulators **and every lesson's reference solution** are tested.
+- Vitest: ~1550 tests. The simulators **and every lesson's reference solution** are tested.
 - Static hosting: `.github/workflows/deploy.yml` publishes `main` to GitHub Pages; `ci.yml` runs tests.
 - Scripts: `npm run dev | test | typecheck | build | preview | check:bundle` (first-load budget, also in CI), `npm run sim -- 'cmd' 'cmd'` (drive the
   simulator from a real terminal), `npm run draft:lesson -- note.md --branch x --id y` (authoring-time
@@ -26,7 +26,8 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
    - `vfs/` filesystem (modes, owners, mtimes) · `shell/` lexer/parser/executor (pipes, redirects,
      `&& || ;`, quotes, expansions, here-docs, control flow, functions, builtins; registry; tab completion) · `commands/linux/` (one module
      per command group) · `systemd/` (units, journal, failure modes; `hooks.ts` = start/reload hooks and
-     `appHandlers` for programs with their own HTTP API) · `netsim/` (DNS, /etc/hosts, remotes, dig/ss/ip)
+     `appHandlers` for programs with their own HTTP API) · `netsim/` (DNS, /etc/hosts, remotes, dig/ss; `routing.ts` = opt-in
+     routed networks (links, routes, forwarding; `initialState.routing` + machine `links`), `ipcmd.ts`, `netplan.ts`)
      · `net.ts` (HTTP for curl: providers register by priority) · `disk.ts` · `users/` (accounts,
      sudoers, visudo) · `cron/` (schedules, crontab, the cron daemon via `registerTick`, date, logrotate)
      · `web/` (nginx config parser + reverse proxy/load balancer + TLS per server block) · `fw/` (iptables) · `dns/` (BIND zones,
@@ -34,7 +35,7 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
      `appStart` in `systemd/hooks.ts`; machines reach neighbours through `worldOf(m)` (hidden link).
    - `docker/` engine, catalog (offline images), Dockerfile builder, compose · `git/` real SHA-1 objects,
      porcelain · `kube/` time-stepped cluster (controllers, storage, HPA, ingress, netpol, RBAC, Argo CD
-     controller; `chaos.ts` = PodDisruptionBudgets + Chaos Mesh PodChaos; `mesh.ts` + `istioctl.ts` = Istio sidecars, routing, mTLS; `extensions.ts` = hooks for kinds and controllers from other packs) · `helm/` · `forge/` + `ci/` GitHub Actions & GitLab CI on runner machines, registry,
+     controller; `kustomize.ts` = kustomize build for `kubectl kustomize/apply -k/delete -k` and the `kustomize` CLI; `cel.ts` + `vap.ts` = ValidatingAdmissionPolicy (admission hooks: `registerAdmission` in `extensions.ts`); `runtimeclass.ts` = RuntimeClass/gVisor; `quota.ts` = ResourceQuota + LimitRange (mutating admission hook); `chaos.ts` = PodDisruptionBudgets + Chaos Mesh PodChaos; `mesh.ts` + `istioctl.ts` = Istio sidecars, routing, mTLS; `extensions.ts` = hooks for kinds and controllers from other packs) · `helm/` · `forge/` + `ci/` GitHub Actions & GitLab CI on runner machines, registry,
      gh/glab/npm · `argocd/`.
    - `machines/` other servers (`state.machines`), `apt` package catalog, `ssh` · `ansible/` (inventory,
      Jinja subset, modules, playbook runner) · `aws/` mock account (`api.ts` is the single API used by
@@ -42,13 +43,20 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
      `finops.ts` = Cost Explorer, Budgets, tagging API; `images.ts` = custom AMIs as machine snapshots) ·
      `packer/` (templates on the Terraform HCL parser, amazon-ebs builds into the mock account) · `terraform/` (HCL parser/evaluator, engine, plan renderer,
      providers, state/backends, fmt).
+   - `certmanager/` cert-manager on the kube core through `kube/extensions.ts` (Issuer/ClusterIssuer: selfSigned, CA, ACME;
+     Certificate → CertificateRequest → Order → Challenge; ingress-shim; renewal; simulated Let's Encrypt production/staging
+     with HTTP-01 solver pods and the self-check; `cmctl`); `kube/ingresstls.ts` = TLS at ingress-nginx (SNI, fake
+     certificate, 308 redirect). Loaded by the `kube` pack (`certManager` initial state).
+   - `gateway/` Kubernetes Gateway API with Envoy Gateway (GatewayClass/Gateway/HTTPRoute/ReferenceGrant; `attach.ts` =
+     allowedRoutes, hostnames, ReferenceGrants; `controller.ts` = status, addresses 172.18.255.200+, Envoy proxy pods;
+     `data.ts` = listener/route matching, weights, filters, TLS listeners). Loaded by the `kube` pack (`gatewayApi`).
    - `crossplane/` Crossplane on the kube core through `kube/extensions.ts` (packages, ProviderConfig, managed
      S3 resources reconciled against the mock AWS account, XRDs with schema validation, Compositions with
      patch-and-transform, claims, `crossplane beta trace`); loaded by the `ops` pack (needs kube + cloud).
    - `obs/` metric **models** (computed on demand; phases can depend on live state via predicates so
      fixes show in metrics), PromQL engine, Prometheus rules/alerts/HTTP API, promtool, amtool, Loki +
      LogQL + logcli · `security/` X.509 + openssl + curl TLS verification, trivy (+ offline vulndb),
-     gitleaks, ufw, sshd.
+     gitleaks, ufw, sshd; `sbom.ts` (syft, trivy SBOMs), `cosign.ts` (keys, signatures and attestations on the registry by digest).
    - `ml/` training scripts (`trainer.ts` reads a scikit-learn script and fits a real small model to the
      CSV), MLflow tracking stores + registry + REST API (`server.ts`), `mlflow` CLI, model server program
      (`serve.ts`, via docker's `extraPrograms`; `/metrics` with drift z-scores), drift scripts (`drift.ts`,
@@ -59,13 +67,20 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
    - `kafka/` Kafka: `cluster.ts` (cluster on the workstation state, brokers on machines, ISR/leaders from
      running services, murmur2, retention, `bootstrap`), `cli.ts` (the five tools), `install.ts` (brokers,
      KRaft config, node.id check at start).
+   - `falco/` Falco on kubeadm nodes (kube pack): `rules.ts` (rules files, condition language, outputs), `engine.ts` (rules
+     loaded at service start via `appStart.falco`, events from container scripts and `kubectl exec`, alerts to the journal
+     and `file_output`), `cli.ts`; installed with `apt-get install falco`.
+   - `storage/` (the `storage` pack) block storage on `state.storage`: `model.ts` (devices, UUID=/LABEL= resolution,
+     LVM allocation, `attach`/`detach` = a filesystem's files replace the mount point's, /dev nodes, fstab), `partition.ts`
+     (parted, fdisk), `fs.ts` (mkfs, swap, blkid, resize2fs, xfs_growfs), `lvm.ts`, `mount.ts` (mount -a, findmnt --verify,
+     `bootReport` = what the next boot would mount), `lsblk.ts`. The core `lsblk`/`mount`/`free` hand over via `storagehook.ts`.
    - `vault/` HashiCorp Vault: `api.ts` is the one HTTP API (KV, policies, tokens, AppRole, userpass,
      seal/unseal) used by the CLI (`cli.ts`, `client.ts`) and curl (`http.ts`); `policy.ts` = ACL engine.
    - **Views:** `views.ts` (registry + plain view models); each simulator has a `view.ts` builder
      (docker, kube, aws topologies; obs PromQL chart) registered by its pack; `src/ui/views/` only draws.
    - **Packs:** `src/sim/core.ts` is the always-loaded core (`createShell`); `registry.ts` lists the packs
      (`git`, `docker`, `kube` = kubectl/istioctl/Helm/Argo CD/CI, `cloud` = AWS/Terraform/Ansible/Packer, `ops` =
-     observability/security/Crossplane, `ml` = python3 training/MLflow/DVC, `platform` = Vault, PostgreSQL, Kafka and later platform tools), what they require and their command names; `packs/*.ts` register them.
+     observability/security/Crossplane, `ml` = python3 training/MLflow/DVC, `platform` = Vault, PostgreSQL, Kafka and later platform tools, `storage` = partitions, filesystems, LVM, swap), what they require and their command names; `packs/*.ts` register them.
      `src/sim/index.ts` = core + every pack (tests and tools). App code imports `core`, never `index`.
 2. `src/game/` — mission engine: `packs.ts` (loads packs on demand; `packsForMission` derives them from
    checks, `initialState` fields and commands), `packs/*.ts` (each pack's checks and starting-state seeders),
@@ -93,6 +108,11 @@ Quiz missions: `questions[]` (kind single, options, answer index), no validator/
 Capstones (`src/content/<roadmap>/capstones/*.yaml`): `id, title, summary, intro, initialState, stages[]`;
 a stage is `id, title, prompt, hints[] (strings), validator, xp, setup[] (hidden commands), solution[],
 explain`. `capstones.test.ts` plays every stage on the one machine, with a save/restore between stages.
+Exam simulators (`src/content/<roadmap>/exams/*.yaml`, engine `src/game/examSim.ts`): `id, title, modelledOn,
+summary, intro, minutes, passPercent, xp, initialState, tasks[]`; a task is `id, title, context (kubeconfig
+context its checks run in), weight (all add up to 100), domain, prompt, setup[], validator, solution[],
+explain`. `examsims.test.ts` plays every solution in order on one machine: each task starts at 0, ends at
+100%, and no task undoes another. Checks that already hold at the start count only once the rest of the task is done.
 
 Rules enforced by tests: every mission starts unsolved; the reference solution passes within `par`;
 solution lines print nothing on stderr (notes are fine; end a line with `|| true` when it is meant to
@@ -118,19 +138,23 @@ literally in the repository.
 - The shell is a bash subset (`src/sim/shell/`): `$(...)`, `$(( ))`, `${var%...}` forms, brace expansion,
   here-documents, `if`/`case`/`for`/`while`/`until`, `[[ ]]`, `(( ))`, functions with `local`/`return`,
   `read`, `set -euo pipefail`/`-x`, `trap ... EXIT`, scripts (`bash file`, `./file`, `source`, `bash -c`).
-  Text tools include `awk` (no user functions/getline), `xargs`, `cut`, `tr`, `seq`.
-  Each command of a pipeline runs in a subshell (as in bash). Known gaps: arrays, background jobs (`&`), `select`, `getopts`, process substitution. Loops stop after
-  10 000 iterations; `read` cannot prompt (the shell is synchronous).
+  Text tools include `awk` (no user functions/getline), `xargs`, `cut`, `tr`, `seq`, `paste`, `bc`, GNU `sed`, `jq`; aliases expand at the interactive prompt only.
+  Indexed and associative arrays (`declare -a/-A`, `mapfile`, `read -a`), `getopts`, process substitution
+  `<(cmd)` (files in /dev/fd), background jobs (`&`, `wait`, `jobs`, `fg`; they run at once but off the
+  clock, so `wait` takes as long as the longest job). Each command of a pipeline runs in a subshell (as in
+  bash). Known gaps: `select`, `>(cmd)`, `coproc`, job control signals. Loops stop after 10 000 iterations;
+  `read` cannot prompt (the shell is synchronous).
 
 ## Gamification (done)
 Skill tree with tracks (theory, linux, containers, git, kubernetes, delivery, cloud, operations) and
 locked branches; XP + bonuses (no hints, within par); levels; daily streak; 3 hearts per lesson (failed
 checks and broken guards cost one); badges; daily mission; spaced-review recall challenges; recommendations; timed
-Interview Mode; practice exams (LFCS, CKA, Terraform, AWS style).
+Interview Mode; practice exams (LFCS, CKA, CKAD, CKS, Terraform, AWS style) with score history; exam simulators (CKA, CKAD, CKS).
+Stuck learners get a walkthrough (`MissionSession.walkthroughAvailable/showWalkthrough`; base XP only, the record is `assisted`).
 
 ## Current content
-53 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 160 guided/free missions, 47 boss fights, 63 knowledge checks, built
-from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–53 have placeholder theory; 1 capstone project; 4 practice exams.
+62 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 199 guided/free missions, 56 boss fights, 72 knowledge checks, built
+from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; lessons 56–62 (workload security, cluster maintenance, Linux networking, Kustomize, disks/LVM, runtime & supply chain, quotas & limits) are written for DevOps Quest; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 3 exam simulators (CKA 18 tasks, CKAD 17, CKS 14).
 Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
 
 ## Working rules (the owner's)

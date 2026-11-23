@@ -80,7 +80,26 @@ function resolveBucket(ks: KubeState, mr: KObj): string | { error: string } {
   return externalName(target);
 }
 
+/** Providers poll every managed resource for drift once a minute (the providers' default `--poll=1m`). */
+export const POLL_INTERVAL = 60_000;
+
+/**
+ * Should the provider look at this resource now? Watch events (a new or changed spec, a deletion)
+ * and failed syncs are handled right away; a resource that is in sync is only re-observed when its
+ * poll interval has passed, so drift made outside Kubernetes lasts up to a minute.
+ */
+export function dueForSync(ks: KubeState, now: number, mr: KObj): boolean {
+  const last = ks.xpSync?.[mr.metadata.uid ?? mr.metadata.name];
+  if (!last || mr.metadata.deletionTimestamp || !isTrue(mr, 'Synced') || !isTrue(mr, 'Ready')) return true;
+  return last.spec !== JSON.stringify(mr.spec) || now - last.at >= POLL_INTERVAL;
+}
+
+function synced(ks: KubeState, now: number, mr: KObj): void {
+  (ks.xpSync ??= {})[mr.metadata.uid ?? mr.metadata.name] = { at: now, spec: JSON.stringify(mr.spec) };
+}
+
 export function reconcileManaged(host: SimState, ks: KubeState, now: number, mr: KObj): void {
+  if (!dueForSync(ks, now, mr)) return;
   const terminating = !!mr.metadata.deletionTimestamp;
   if (!terminating && !(mr.metadata.finalizers ?? []).includes(FINALIZER)) mr.metadata.finalizers = [...(mr.metadata.finalizers ?? []), FINALIZER];
   const conn = connect(host, ks, mr);
@@ -119,6 +138,7 @@ export function reconcileManaged(host: SimState, ks: KubeState, now: number, mr:
     const tags = { ...(fp.tags ?? {}), 'crossplane-kind': 'bucket.s3.aws.upbound.io', 'crossplane-name': mr.metadata.name, 'crossplane-providerconfig': mr.spec.providerConfigRef?.name ?? 'default' };
     if (JSON.stringify(b.tags ?? {}) !== JSON.stringify(tags)) b.tags = tags;
     mr.status.atProvider = { arn: `arn:aws:s3:::${name}`, bucketDomainName: `${name}.s3.amazonaws.com`, id: name, region: b.region, tags: fp.tags ?? {}, tagsAll: tags };
+    synced(ks, now, mr);
     return ok(mr, now);
   }
   if (mr.kind === 'BucketVersioning') {
@@ -139,6 +159,7 @@ export function reconcileManaged(host: SimState, ks: KubeState, now: number, mr:
     if (b.versioning !== want) b.versioning = want;
     mr.metadata.annotations = { ...(mr.metadata.annotations ?? {}), 'crossplane.io/external-name': bucket };
     mr.status.atProvider = { id: bucket, versioningConfiguration: [{ status: want }] };
+    synced(ks, now, mr);
     return ok(mr, now);
   }
 }

@@ -1,5 +1,5 @@
 /** Admission: validate manifests (strict fields, required values, types) and apply API-server defaults. */
-import { validatePodChaos } from './chaos';
+import { validateChaos } from './chaos';
 import { extKind, syncKinds } from './extensions';
 import { injectSidecar, MESH_KINDS, MESH_VERSIONS, validateMesh } from './mesh';
 import { allocateClusterIP, allocateNodePort, qosClass, templateHash } from './controllers';
@@ -7,6 +7,9 @@ import { getObj, infoOf, iso, listObjs, newMeta, nextSeq, uid } from './cluster'
 import { parseCron } from './cron';
 import { validQuantity, memBytes, cpuMilli } from './quantity';
 import type { J, KObj, KubeState } from './types';
+
+import { podSecurity, templateOf } from './podsecurity';
+import { runAdmission } from './extensions';
 
 export class AdmissionError extends Error {}
 
@@ -39,6 +42,8 @@ export const KINDS: Record<string, string> = {
   AppProject: 'argoproj.io/v1alpha1',
   PodDisruptionBudget: 'policy/v1',
   PodChaos: 'chaos-mesh.org/v1alpha1',
+  NetworkChaos: 'chaos-mesh.org/v1alpha1',
+  StressChaos: 'chaos-mesh.org/v1alpha1',
   VirtualService: 'networking.istio.io/v1',
   DestinationRule: 'networking.istio.io/v1',
   PeerAuthentication: 'security.istio.io/v1',
@@ -46,8 +51,6 @@ export const KINDS: Record<string, string> = {
 
 /** Real kinds DevOps Quest doesn't simulate. */
 const LATER: Record<string, string> = {
-  ResourceQuota: 'v1',
-  LimitRange: 'v1',
   VerticalPodAutoscaler: 'autoscaling.k8s.io/v1',
   CustomResourceDefinition: 'apiextensions.k8s.io/v1',
 };
@@ -169,6 +172,8 @@ const SCHEMAS: Record<string, Schema> = {
   DestinationRule: { apiVersion: ANY, kind: ANY, metadata: META, spec: ANY },
   PeerAuthentication: { apiVersion: ANY, kind: ANY, metadata: META, spec: ANY },
   PodChaos: TOP({ action: ANY, mode: ANY, value: ANY, selector: ANY, duration: ANY, gracePeriod: ANY, containerNames: ANY, remoteCluster: ANY }),
+  NetworkChaos: TOP({ action: ANY, mode: ANY, value: ANY, selector: ANY, duration: ANY, direction: ANY, target: ANY, delay: ANY, loss: ANY, duplicate: ANY, corrupt: ANY, bandwidth: ANY, externalTargets: ANY, device: ANY, remoteCluster: ANY }),
+  StressChaos: TOP({ mode: ANY, value: ANY, selector: ANY, duration: ANY, stressors: ANY, stressngStressors: ANY, containerNames: ANY, remoteCluster: ANY }),
 };
 
 function unknownFields(v: J, schema: Schema | true, path: string, out: string[]): void {
@@ -360,7 +365,9 @@ function validate(o: J): string[] {
       if (o.spec?.minAvailable !== undefined && o.spec?.maxUnavailable !== undefined) errs.push('spec: Invalid value: policy.PodDisruptionBudgetSpec{...}: minAvailable and maxUnavailable cannot be both set');
       break;
     case 'PodChaos':
-      errs.push(...validatePodChaos(o));
+    case 'NetworkChaos':
+    case 'StressChaos':
+      errs.push(...validateChaos(o));
       break;
     case 'HorizontalPodAutoscaler':
       if (!o.spec?.scaleTargetRef?.name) errs.push('spec.scaleTargetRef.name: Required value');
@@ -460,6 +467,8 @@ function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
   meta.annotations = o.metadata.annotations;
   if (!meta.labels) delete meta.labels;
   if (!meta.annotations) delete meta.annotations;
+  // Controllers (and manifests) may say who owns an object; kubectl apply of a manifest without them keeps the old ones.
+  if (o.metadata.ownerReferences) meta.ownerReferences = o.metadata.ownerReferences;
   const out: KObj = { apiVersion: o.apiVersion, kind, metadata: meta };
   switch (kind) {
     case 'Deployment': {
@@ -602,6 +611,8 @@ function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
       out.status = existing?.status ?? { currentHealthy: 0, desiredHealthy: 0, disruptionsAllowed: 0, expectedPods: 0 };
       break;
     case 'PodChaos':
+    case 'NetworkChaos':
+    case 'StressChaos':
       out.spec = o.spec ?? {};
       out.status = existing?.status ?? {};
       break;
@@ -655,6 +666,8 @@ function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
 export interface Admitted {
   obj: KObj;
   action: 'created' | 'configured' | 'unchanged';
+  /** Admission warnings kubectl prints on stderr (`Warning: would violate PodSecurity ...`). */
+  warnings?: string[];
 }
 
 function parseManifest(doc: J, source: string): void {
@@ -675,7 +688,20 @@ function parseManifest(doc: J, source: string): void {
  * Create or update an object from a manifest, like `kubectl apply` / `create` would.
  * Throws AdmissionError with kubectl's message.
  */
+/** Admission and storage bookkeeping: Secrets written while encryption at rest is on are stored encrypted. */
 export function admit(ks: KubeState, doc: J, now: number, opts: { source: string; mode: 'apply' | 'create' | 'replace'; namespace?: string; lastApplied?: boolean }): Admitted {
+  const r = admitObject(ks, doc, now, opts);
+  if (r.obj.kind === 'Secret' && (r.action !== 'unchanged' || opts.mode === 'replace')) {
+    const key = `${r.obj.metadata.namespace}/${r.obj.metadata.name}`;
+    const enc = { ...(ks.encrypted ?? {}) };
+    if (ks.encryption) enc[key] = `${ks.encryption.provider}:${ks.encryption.key}`;
+    else delete enc[key];
+    ks.encrypted = enc;
+  }
+  return r;
+}
+
+function admitObject(ks: KubeState, doc: J, now: number, opts: { source: string; mode: 'apply' | 'create' | 'replace'; namespace?: string; lastApplied?: boolean }): Admitted {
   syncKinds(ks);
   parseManifest(doc, opts.source);
   const kind = doc.kind;
@@ -715,6 +741,34 @@ export function admit(ks: KubeState, doc: J, now: number, opts: { source: string
     const head = `The ${kind} "${o.metadata.name ?? ''}" is invalid: `;
     throw new AdmissionError(errs.length === 1 ? head + errs[0] : head + '\n' + errs.map((e) => `* ${e}`).join('\n'));
   }
+  // Pod Security Admission (namespace labels pod-security.kubernetes.io/*).
+  const warnings: string[] = [];
+  if (infoOf(kind).namespaced && o.metadata.namespace) {
+    if (kind === 'Pod') {
+      const ps = podSecurity(ks, o.metadata.namespace, o.spec);
+      if (ps.enforce && !getObj(ks, 'Pod', o.metadata.namespace, o.metadata.name)) {
+        throw new AdmissionError(`Error from server (Forbidden): error when creating "${opts.source}": pods "${o.metadata.name}" is forbidden: violates PodSecurity ${ps.enforce}`);
+      }
+      if (ps.warn) warnings.push(`would violate PodSecurity ${ps.warn}`);
+    } else {
+      const tpl = templateOf(o);
+      if (tpl) {
+        const ps = podSecurity(ks, o.metadata.namespace, tpl);
+        const msg = ps.enforce ?? ps.warn;
+        if (msg) warnings.push(`would violate PodSecurity ${msg}`);
+      }
+    }
+  }
+  {
+    const before = getObj(ks, kind, o.metadata.namespace, o.metadata.name);
+    const v = runAdmission(ks, { operation: before ? 'UPDATE' : 'CREATE', obj: o, old: before, user: 'kubernetes-admin' });
+    warnings.push(...(v.warnings ?? []));
+    if (v.deny) {
+      const r = infoOf(kind);
+      if (v.deny.reason === 'Forbidden') throw new AdmissionError(`Error from server (Forbidden): error when ${before ? 'applying patch to' : 'creating'} "${opts.source}": ${r.plural}${r.apiVersion.includes('/') ? '.' + r.apiVersion.split('/')[0] : ''} "${o.metadata.name}" is forbidden: ${v.deny.message}`);
+      throw new AdmissionError(`The ${r.plural} "${o.metadata.name}" is invalid: : ${v.deny.message}`);
+    }
+  }
   if (kind === 'Ingress') {
     const conflict = ingressConflict(ks, o);
     if (conflict) throw new AdmissionError(`Error from server (BadRequest): error when ${opts.mode === 'create' ? 'creating' : 'applying patch to'} "${opts.source}": admission webhook "validate.nginx.ingress.kubernetes.io" denied the request: ${conflict}`);
@@ -743,16 +797,16 @@ export function admit(ks: KubeState, doc: J, now: number, opts: { source: string
     const after = JSON.stringify(sortKeys({ t: top(next), l: next.metadata.labels, a: stripLastApplied(next.metadata.annotations) }));
     if (before === after) {
       if (next.metadata.annotations?.['kubectl.kubernetes.io/last-applied-configuration']) existing.metadata.annotations = { ...(existing.metadata.annotations ?? {}), 'kubectl.kubernetes.io/last-applied-configuration': next.metadata.annotations['kubectl.kubernetes.io/last-applied-configuration'] };
-      return { obj: existing, action: 'unchanged' };
+      return { obj: existing, action: 'unchanged', ...(warnings.length ? { warnings } : {}) };
     }
     next.metadata.resourceVersion = String(1000 + nextSeq(ks));
     Object.assign(existing, next);
     for (const k of Object.keys(existing)) if (!(k in next)) delete existing[k];
-    return { obj: existing, action: 'configured' };
+    return { obj: existing, action: 'configured', ...(warnings.length ? { warnings } : {}) };
   }
   const created = withDefaults(ks, o, now);
   if (kind === 'Pod') injectSidecar(ks, created);
-  return { obj: created, action: 'created' };
+  return { obj: created, action: 'created', ...(warnings.length ? { warnings } : {}) };
 }
 
 function stripLastApplied(a: Record<string, string> | undefined): Record<string, string> | undefined {

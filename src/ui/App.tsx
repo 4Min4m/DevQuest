@@ -3,6 +3,7 @@ import { findLessonMeta, lessonOfMission } from '../content/catalog';
 import { loadAllPacks } from '../game/packs';
 import { CapstoneList } from './capstone/CapstoneList';
 import { ExamList } from './exam/ExamList';
+import { BackupBanner } from './BackupBanner';
 import { Header } from './Header';
 import { Profile } from './profile/Profile';
 import { useRoute } from './router';
@@ -17,6 +18,7 @@ const ReviewView = lazy(() => import('./lesson/LessonView').then((m) => ({ defau
 const Sandbox = lazy(() => Promise.all([import('./sandbox/Sandbox'), loadAllPacks()]).then(([m]) => ({ default: m.Sandbox })));
 const CapstoneView = lazy(() => import('./capstone/CapstoneView').then((m) => ({ default: m.CapstoneView })));
 const ExamView = lazy(() => import('./exam/ExamView').then((m) => ({ default: m.ExamView })));
+const ExamSimView = lazy(() => import('./exam/ExamSimView').then((m) => ({ default: m.ExamSimView })));
 const InterviewView = lazy(() => import('./interview/InterviewView').then((m) => ({ default: m.InterviewView })));
 
 export function App() {
@@ -37,6 +39,8 @@ export function App() {
     body = route.projectId ? <CapstoneView key={route.projectId} projectId={route.projectId} /> : <CapstoneList />;
   } else if (route.view === 'exams') {
     body = route.examId ? <ExamView key={route.examId} examId={route.examId} /> : <ExamList />;
+  } else if (route.view === 'exam-sim') {
+    body = <ExamSimView key={route.id} examId={route.id} />;
   } else if (route.view === 'interview') {
     body = <InterviewView />;
   } else if (route.view === 'review') {
@@ -47,6 +51,7 @@ export function App() {
   return (
     <div className="app">
       <Header route={route} />
+      {route.view !== 'lesson' && route.view !== 'review' && <BackupBanner />}
       <Suspense fallback={<div className="loading-screen">Loading the terminal…</div>}>{body}</Suspense>
     </div>
   );

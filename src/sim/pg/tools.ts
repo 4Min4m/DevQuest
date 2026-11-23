@@ -3,7 +3,7 @@ import type { CommandContext, CommandDef } from '../shell/types';
 import { execute, hasTablePriv, Session } from './engine';
 import { cell } from './format';
 import { connOpts, open, parseFlags, runScript, sessionOf } from './psql';
-import { clusterOf, PG_VERSION, running } from './server';
+import { clusterOf, connect, PG_VERSION, running } from './server';
 import { SqlError } from './sql';
 import type { Database } from './types';
 
@@ -256,3 +256,37 @@ export const pgLsclusters: CommandDef = {
   },
 };
 
+
+/** pg_isready: is the server accepting connections? (No authentication is attempted.) */
+export const pgIsready: CommandDef = {
+  name: 'pg_isready',
+  summary: 'check the connection status of a PostgreSQL server',
+  run(ctx) {
+    let host: string | undefined;
+    let port = 5432;
+    let quiet = false;
+    for (let i = 0; i < ctx.args.length; i++) {
+      const a = ctx.args[i];
+      const val = () => ctx.args[++i];
+      if (a === '-h' || a === '--host') host = val();
+      else if (a.startsWith('--host=')) host = a.slice(7);
+      else if (a === '-p' || a === '--port') port = Number(val());
+      else if (a.startsWith('--port=')) port = Number(a.slice(7));
+      else if (a === '-U' || a === '-d' || a === '-t' || a === '--username' || a === '--dbname' || a === '--timeout') val();
+      else if (a === '-q' || a === '--quiet') quiet = true;
+      else {
+        ctx.err(`pg_isready: error: devquest: option ${a} is not simulated\n`);
+        return 3;
+      }
+    }
+    const where = `${host && !host.startsWith('/') ? host : '/var/run/postgresql'}:${port}`;
+    const r = connect(ctx.state, { host, port, user: 'postgres', db: 'postgres', osUser: ctx.state.user });
+    const say = (s: string) => {
+      if (!quiet) ctx.out(`${where} - ${s}\n`);
+    };
+    // Any answer from the server (even an authentication error) means it accepts connections.
+    if (r.ok || /FATAL|fe_sendauth/.test(r.error)) return say('accepting connections'), 0;
+    if (/could not translate host name/.test(r.error)) return say('no attempt'), 3;
+    return say('no response'), 2;
+  },
+};

@@ -64,6 +64,8 @@ export interface AppSpec {
   staticRoot?: string;
   /** Image defaults. */
   env?: Record<string, string>;
+  /** UID the image runs as (Dockerfile USER); unset = root. */
+  user?: number;
   /** Image ENTRYPOINT (replaced by the pod's `command`). */
   entrypoint?: string[];
   /** Image CMD (replaced by the pod's `args`). */
@@ -122,6 +124,31 @@ export interface PodRuntime {
   lastConfigWarn?: number;
   /** Chaos Mesh pod-failure: the container runs pause instead of the app until `until` (null: until the experiment is deleted). */
   chaos?: { experiment: string; until: number | null };
+  /** Chaos Mesh NetworkChaos on this pod's interface: delay, loss or partition (towards `targets` pod uids, or every peer). */
+  netChaos?: { experiment: string; action: 'delay' | 'loss' | 'partition'; latencyMs: number; lossPct: number; targets?: string[] };
+  /** Chaos Mesh StressChaos: extra CPU (millicores) and memory (MiB) that stress-ng burns in the pod. */
+  stress?: { experiment: string; cpuM: number; memMi: number };
+  /** emptyDir volumes: one directory per volume, linked at every container's mount path. */
+  emptyDirs?: Record<string, DirNode>;
+  /** Init containers, by name, run in order before the app containers. */
+  init?: Record<string, InitRun>;
+  /** All init containers completed successfully. */
+  initDone?: boolean;
+}
+
+export interface InitRun {
+  state: 'waiting' | 'running' | 'terminated';
+  reason: string;
+  message?: string;
+  exitCode?: number;
+  restartCount: number;
+  nextAttemptAt: number;
+  startedAt?: number;
+  finishedAt?: number;
+  /** A long-running init container exits at this time. */
+  exitAt?: number;
+  logs: LogLine[];
+  imagePulled?: boolean;
 }
 
 export interface KEvent {
@@ -145,6 +172,20 @@ export interface PortForward {
   remotePort: number;
 }
 
+export interface NodeSpec {
+  name: string;
+  ip: string;
+  cidr: string;
+  controlPlane: boolean;
+}
+
+export interface ClusterSpec {
+  name: string;
+  nodes: NodeSpec[];
+  /** kind clusters (the default) or kubeadm clusters on VMs (exam clusters: node machines you can ssh to). */
+  flavor?: 'kind' | 'kubeadm';
+}
+
 export interface KubeState {
   /** All API objects by kind, keyed "namespace/name" (or "name" when cluster-scoped). */
   objects: Record<string, Record<string, KObj>>;
@@ -155,6 +196,18 @@ export interface KubeState {
   /** Mission-defined images in the registry (beyond the Docker catalog). */
   images: Record<string, AppSpec>;
   currentContext: string;
+  /** Name and nodes of this cluster; unset = the kind cluster `devquest` (NODES). */
+  cluster?: ClusterSpec;
+  /** kubeadm clusters: the node directory etcd keeps its data in (default /var/lib/etcd). */
+  etcdDir?: string;
+  /** API server audit logging, as loaded when it last started: the policy and the log file on the node. */
+  audit?: { rules: J[]; logPath: string } | null;
+  /** Encryption at rest for Secrets, as loaded when the API server last started (first provider). */
+  encryption?: { provider: string; key: string } | null;
+  /** Secrets stored encrypted ("ns/name" → "aescbc:key1"), as written last. */
+  encrypted?: Record<string, string>;
+  /** Monotonic counter for audit IDs. */
+  auditSeq?: number;
   /** Namespace of the current context. */
   namespace: string;
   /** Simulation time the controllers have caught up to. */
@@ -173,4 +226,8 @@ export interface KubeState {
   meshSeq?: number;
   /** Argo CD's controller cache per Application ("ns/name"). */
   argo?: Record<string, J>;
+  /** Crossplane providers' last successful sync per managed resource uid: when, and the spec it saw. */
+  xpSync?: Record<string, { at: number; spec: string }>;
+  /** Connections tried through NetworkChaos loss so far (a deterministic stand-in for random drops). */
+  chaosSeq?: number;
 }

@@ -1,5 +1,6 @@
 /** The packages `apt install` knows (Ubuntu 24.04 names and versions) and what installing them does. */
 import type { BinarySpec } from '../systemd/types';
+import { FALCO_LOCAL, FALCO_RULES, FALCO_VERSION, FALCO_YAML } from '../falco/defaults';
 
 export interface PackageSpec {
   version: string;
@@ -51,12 +52,12 @@ export const PACKAGES: Record<string, PackageSpec> = {
     files: {
       '/etc/nginx/nginx.conf': 'user www-data;\nworker_processes auto;\npid /run/nginx.pid;\n\nevents {\n\tworker_connections 768;\n}\n\nhttp {\n\tsendfile on;\n\tinclude /etc/nginx/mime.types;\n\taccess_log /var/log/nginx/access.log;\n\terror_log /var/log/nginx/error.log;\n\tinclude /etc/nginx/conf.d/*.conf;\n\tinclude /etc/nginx/sites-enabled/*;\n}\n',
       '/etc/nginx/sites-available/default': 'server {\n\tlisten 80 default_server;\n\tlisten [::]:80 default_server;\n\troot /var/www/html;\n\tindex index.html index.htm index.nginx-debian.html;\n\tserver_name _;\n\tlocation / {\n\t\ttry_files $uri $uri/ =404;\n\t}\n}\n',
-      '/etc/nginx/sites-enabled/default': 'server {\n\tlisten 80 default_server;\n\troot /var/www/html;\n\tindex index.html index.htm index.nginx-debian.html;\n}\n',
+      '/etc/nginx/sites-enabled/default': '@link:/etc/nginx/sites-available/default',
       '/var/www/html/index.nginx-debian.html': NGINX_DEFAULT,
       '/var/log/nginx/access.log': '',
     },
     binaries: { '/usr/sbin/nginx': { name: 'nginx', listen: 80, app: 'nginx', staticRoot: '/var/www/html', server: 'nginx/1.24.0 (Ubuntu)', startLog: [] } },
-    units: { 'nginx.service': unit('A high performance web server and a reverse proxy server', "/usr/sbin/nginx -g 'daemon off;'", 'Type=simple\nExecReload=/usr/sbin/nginx -s reload\n') },
+    units: { 'nginx.service': unit('A high performance web server and a reverse proxy server', "/usr/sbin/nginx -g 'daemon on; master_process on;'", "Type=forking\nPIDFile=/run/nginx.pid\nExecStartPre=/usr/sbin/nginx -t -q -g 'daemon on; master_process on;'\nExecReload=/usr/sbin/nginx -g 'daemon on; master_process on;' -s reload\n") },
     start: ['nginx.service'],
   },
   bind9: {
@@ -109,6 +110,15 @@ export const PACKAGES: Record<string, PackageSpec> = {
     binaries: { '/usr/bin/prometheus-node-exporter': { name: 'prometheus-node', listen: 9100, http: { '/metrics': { body: '# HELP node_load1 1m load average.\nnode_load1 0.21\n' } } } },
     units: { 'prometheus-node-exporter.service': unit('Prometheus exporter for machine metrics', '/usr/bin/prometheus-node-exporter') },
     start: ['prometheus-node-exporter.service'],
+  },
+  falco: {
+    version: FALCO_VERSION,
+    size: 41820,
+    summary: 'Falco - Cloud Native Runtime Security',
+    files: { '/etc/falco/falco.yaml': FALCO_YAML, '/etc/falco/falco_rules.yaml': FALCO_RULES, '/etc/falco/falco_rules.local.yaml': FALCO_LOCAL, '/etc/falco/rules.d/.keep': '' },
+    binaries: { '/usr/bin/falco': { name: 'falco', app: 'falco', startLog: [] } },
+    units: { 'falco.service': unit('Falco: Container Native Runtime Security with modern ebpf', '/usr/bin/falco -o engine.kind=modern_ebpf', 'Type=simple\nUser=root\n') },
+    start: ['falco.service'],
   },
   htop: { version: '3.3.0-4build1', size: 171, summary: 'interactive processes viewer' },
   tree: { version: '2.1.1-2ubuntu3', size: 47, summary: 'displays an indented directory tree, in color' },

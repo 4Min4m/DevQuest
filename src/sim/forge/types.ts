@@ -113,6 +113,10 @@ export interface RegistryImage {
 
 export interface RegistryState {
   images: Record<string, RegistryImage>;
+  /** cosign signatures by "repo@sha256:digest". */
+  signatures?: Record<string, { keyId: string; at: number }[]>;
+  /** cosign attestations (e.g. an SBOM) by "repo@sha256:digest". */
+  attestations?: Record<string, { keyId: string; type: string; predicate: unknown; at: number }[]>;
 }
 
 /** How a project's simulated toolchain behaves (`npm test`, `npm run lint`, `npm run build`). */

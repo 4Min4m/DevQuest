@@ -1,4 +1,5 @@
 /** NetworkPolicy evaluation (what a policy-enforcing CNI like Calico or kindnet ≥0.21 decides). */
+import { netChaos } from './chaos';
 import { getObj, listObjs, matches } from './cluster';
 import type { J, KObj, KubeState } from './types';
 
@@ -78,6 +79,8 @@ export function egressAllowed(ks: KubeState, src: KObj, dst: Source, port: numbe
 /** Both directions: what a CNI enforces for one pod-to-pod connection. */
 export function connectionAllowed(ks: KubeState, src: Source, dst: KObj, port: number): boolean {
   if ('pod' in src && !egressAllowed(ks, src.pod, { pod: dst }, port)) return false;
+  // Chaos Mesh NetworkChaos: a partition (or a lost connection) times out like a dropping firewall.
+  if (netChaos(ks, 'pod' in src ? src.pod : null, dst).drop) return false;
   return ingressAllowed(ks, src, dst, port);
 }
 

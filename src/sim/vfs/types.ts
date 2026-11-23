@@ -27,7 +27,13 @@ export interface DirNode extends NodeMeta {
   children: Record<string, FsNode>;
 }
 
-export type FsNode = FileNode | DirNode;
+/** A symbolic link: `target` is stored as given (absolute, or relative to the link's directory). */
+export interface LinkNode extends NodeMeta {
+  type: 'link';
+  target: string;
+}
+
+export type FsNode = FileNode | DirNode | LinkNode;
 
 export type VfsErrorCode =
   | 'ENOENT'
@@ -38,7 +44,8 @@ export type VfsErrorCode =
   | 'EPERM'
   | 'ENOTEMPTY'
   | 'EINVAL'
-  | 'ENOSPC';
+  | 'ENOSPC'
+  | 'ELOOP';
 
 /** Human messages exactly as libc's strerror() prints them. */
 export const ERROR_MESSAGES: Record<VfsErrorCode, string> = {
@@ -51,6 +58,7 @@ export const ERROR_MESSAGES: Record<VfsErrorCode, string> = {
   ENOTEMPTY: 'Directory not empty',
   EINVAL: 'Invalid argument',
   ENOSPC: 'No space left on device',
+  ELOOP: 'Too many levels of symbolic links',
 };
 
 export class VfsError extends Error {

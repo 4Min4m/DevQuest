@@ -22,6 +22,8 @@ interface Props {
   mistakes: string[];
   onCheck: () => void;
   onHint: () => void;
+  /** Show the reference solution (stuck learners; no bonus XP). */
+  onWalkthrough?: () => void;
   onReset: () => void;
   /** Out of hearts: refill and start the mission again. */
   onRetry: () => void;
@@ -79,7 +81,7 @@ function RewardPanel({ reward }: { reward: RewardView }) {
 }
 
 export function MissionPane(props: Props) {
-  const { lesson, missionIndex, session, hearts, reward, feedback, mistakes, onCheck, onHint, onReset, onRetry, onNext, nextLabel, mode } = props;
+  const { lesson, missionIndex, session, hearts, reward, feedback, mistakes, onCheck, onHint, onWalkthrough, onReset, onRetry, onNext, nextLabel, mode } = props;
   const mission = session.mission;
   const review = mode === 'review';
   const [theoryOpen, setTheoryOpen] = useState(missionIndex === 0 && !review);
@@ -87,6 +89,7 @@ export function MissionPane(props: Props) {
   const failed = session.status === 'failed';
   const stats = session.stats;
   const hints = session.revealedHints;
+  const walk = 'walkthroughShown' in session ? session : null;
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (passed || failed) endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -151,6 +154,28 @@ export function MissionPane(props: Props) {
           </ol>
         )}
 
+        {walk?.walkthroughShown && (
+          <div className="walkthrough" aria-label="Walkthrough">
+            <h3>🧭 Walkthrough</h3>
+            <p className="stats">One way to solve it. Type the steps yourself and read what each one prints — that is where the learning happens. The mission still counts, without bonus XP.</p>
+            <ol>
+              {(mission.solution ?? []).map((step, i) => (
+                <li key={i}>
+                  <pre>
+                    <code>{step.replace(/\n$/, '')}</code>
+                  </pre>
+                </li>
+              ))}
+            </ol>
+            {mission.explain && (
+              <>
+                <h4>Why it works</h4>
+                <Markdown text={mission.explain} />
+              </>
+            )}
+          </div>
+        )}
+
         {mistakes.length > 0 && !failed && (
           <div className="notice warn" role="alert">
             {mistakes.map((m, i) => (
@@ -192,12 +217,12 @@ export function MissionPane(props: Props) {
             <p className="stats">
               {mission.type === 'quiz'
                 ? `${stats.par} questions · ${stats.failedChecks} wrong answer${stats.failedChecks === 1 ? '' : 's'}`
-                : `${stats.commands} command${stats.commands === 1 ? '' : 's'} (par ${stats.par}) · `}
+                : `${stats.commands} command${stats.commands === 1 ? '' : 's'} (par ${stats.par}) · ${stats.walkthrough ? 'walkthrough · ' : ''}`}
               {mission.type !== 'quiz' && <>{stats.hintsUsed} hint
               {stats.hintsUsed === 1 ? '' : 's'} · {stats.failedChecks + stats.mistakes} mistake
               {stats.failedChecks + stats.mistakes === 1 ? '' : 's'}</>}
             </p>
-            {mission.explain && <Markdown text={mission.explain} />}
+            {mission.explain && !walk?.walkthroughShown && <Markdown text={mission.explain} />}
             <div className="actions">
               {onNext && (
                 <button className="primary" onClick={onNext}>
@@ -225,6 +250,11 @@ export function MissionPane(props: Props) {
             {session.hasMoreHints && !review && (
               <button onClick={onHint}>
                 Hint ({hints.length + 1}/{mission.hints.length}, −{mission.hints[hints.length].cost} XP)
+              </button>
+            )}
+            {walk?.walkthroughAvailable && !review && onWalkthrough && (
+              <button onClick={onWalkthrough} title="Shows the reference solution step by step. The mission still counts, without the bonus XP.">
+                🧭 Stuck? Show walkthrough
               </button>
             )}
             <button onClick={onReset} title="Restore the starting machine">

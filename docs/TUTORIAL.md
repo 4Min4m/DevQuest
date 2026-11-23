@@ -70,17 +70,21 @@ current mission; the right pane is your terminal on that mission's machine.
 4. **Check** asks "what's still missing?" and lists each unmet goal. A failed check costs a heart, so
    use it when you think you're done, not as a probe.
 5. **Hint** reveals the next hint (they get more concrete) and costs a little XP.
-6. **Reset machine** restores the starting state (your mission progress — hints, hearts — stays).
-7. After success, the **explanation** tells you why it worked and what professionals do in practice.
+6. **🧭 Stuck? Show walkthrough** appears when you have used every hint (guided missions), or after two
+   failed checks or twice the par in commands (free missions and bosses). It shows the reference
+   solution step by step and why it works. Type the steps yourself and read their output — the mission
+   still counts, but without the bonus XP, and it comes back as a recall challenge later.
+7. **Reset machine** restores the starting state (your mission progress — hints, hearts — stays).
+8. After success, the **explanation** tells you why it worked and what professionals do in practice.
    **Next mission** moves on; **Replay** starts it again.
 
 **Mission types**
 
 | Type | Hints | What to expect |
 |---|---|---|
-| Guided | yes | One concept at a time, with progressive hints. |
-| Free | no | Same kind of task, you're on your own. |
-| Boss fight | no | A broken, realistic system ("payments is down", "the canary is burning the budget"). Diagnose first, then fix. |
+| Guided | yes (then the walkthrough) | One concept at a time, with progressive hints. |
+| Free | no (walkthrough when stuck) | Same kind of task, you're on your own. |
+| Boss fight | no (walkthrough when stuck) | A broken, realistic system ("payments is down", "the canary is burning the budget"). Diagnose first, then fix. |
 | Knowledge check | — | Multiple-choice questions; you can skip, but skipped counts as unsolved. |
 
 **Guards.** Some missions also list things you must *not* break ("keep the receipts bucket", "don't
@@ -90,7 +94,8 @@ success until you reset.
 ## 4. XP, hearts, streaks and badges
 
 - **XP** for each mission, plus bonuses for **no hints** and for finishing **within par** (the number
-  of commands an experienced engineer needs). Levels come from total XP.
+  of commands an experienced engineer needs). A mission solved with the walkthrough earns its base XP
+  only; solve it again on your own later to collect the bonuses. Levels come from total XP.
 - **Hearts:** 3 per lesson. Failed checks and broken guards cost one. At zero the mission stops; retry
   and your hearts refill — it's a nudge to slow down and reread, not a punishment.
 - **Streak:** complete at least one mission a day.
@@ -126,14 +131,14 @@ Kubernetes pods: `kubectl exec -it POD -- sh`. Containers: `docker exec -it NAME
 
 | Area | Tools in the simulator |
 |---|---|
-| Linux | files, permissions, users and sudo, processes, text processing (grep, sed, awk, sort, uniq, wc, find, xargs…), bash scripting, cron and logrotate, systemd (`systemctl`, `journalctl`, unit files), networking (`ss`, `ip`, `dig`, `ping`, `curl`), nginx (reverse proxy, load balancing, HTTPS/TLS with SNI and redirects), iptables/ufw, BIND DNS servers, disks and performance (`df`, `du`, `lsof`, `top`, `free`), `apt`, PostgreSQL (`psql`, `pg_dump`/`pg_restore`, pg_hba.conf) |
+| Linux | files, permissions, users and sudo, processes, text processing (grep, sed, awk, sort, uniq, wc, find, xargs, jq…), bash scripting, cron and logrotate, systemd (`systemctl`, `journalctl`, unit files), networking (`ss`, `ip`, `dig`, `ping`, `curl`), routing between networks (`ip addr/route`, `sysctl`, `netplan`), nginx (reverse proxy, load balancing, HTTPS/TLS with SNI and redirects), iptables/ufw, BIND DNS servers, disks (`parted`, `fdisk`, `mkfs`, `mount`, `/etc/fstab`, LVM, swap) and performance (`df`, `du`, `lsof`, `top`, `free`), `apt`, PostgreSQL (`psql`, `pg_dump`/`pg_restore`, pg_hba.conf) |
 | Containers | `docker` run/ps/logs/exec/build/volumes/networks/ports, Dockerfiles, `docker compose` |
 | Git | the full local workflow, branches, merges and conflicts, rebase, stash, remotes with push/pull/PRs |
-| Kubernetes | a 3-node cluster: Deployments, Services, ConfigMaps/Secrets, probes, storage, StatefulSets, Jobs, HPA, Ingress, NetworkPolicies, RBAC, Helm, PodDisruptionBudgets and `kubectl drain`, Chaos Mesh experiments, an Istio service mesh (`istioctl`, VirtualServices, DestinationRules, mTLS) |
+| Kubernetes | a 3-node cluster: Deployments, Services, ConfigMaps/Secrets, probes, storage, StatefulSets, Jobs, HPA, Ingress, NetworkPolicies, RBAC, Helm, PodDisruptionBudgets and `kubectl drain`, Chaos Mesh experiments, an Istio service mesh (`istioctl`, VirtualServices, DestinationRules, mTLS), TLS at the Ingress and cert-manager with a simulated Let's Encrypt (`cmctl`, `kubectl wait`), the Gateway API (Envoy Gateway: Gateways, HTTPRoutes, ReferenceGrants), Kustomize (`kubectl apply -k`), ResourceQuota/LimitRange; kubeadm clusters with nodes you `ssh` to (kubelet, static pods, etcd backup/restore, `kubeadm upgrade`, `crictl`); security: Pod Security Admission, audit logs, encryption at rest, AppArmor, ValidatingAdmissionPolicy, RuntimeClass/gVisor, Falco |
 | Delivery | GitHub Actions and GitLab CI pipelines (`gh`, `glab`), a container registry, deployment strategies, Argo CD |
 | Cloud & IaC | a mock AWS account (`aws` CLI: IAM, S3, EC2/VPC, Cost Explorer, Budgets, tagging) that bills every resource, Terraform (init/plan/apply, modules, remote state), Ansible (inventories, playbooks, roles), Packer golden images, Crossplane (providers, XRDs, Compositions, claims — an internal developer platform) |
 | Observability | Prometheus/PromQL (`promtool`), alert rules, Alertmanager (`amtool`), Loki logs (`logcli`) |
-| Security | `trivy` (images, IaC, secrets), `gitleaks`, `openssl` and TLS, `ufw`, `sshd`, key rotation, HashiCorp Vault (KV, policies, AppRole, seal/unseal) |
+| Security | `trivy` (images, IaC, secrets, SBOMs), `gitleaks`, `syft` SBOMs, `cosign` signatures and attestations, `openssl` and TLS, `ufw`, `sshd`, key rotation, HashiCorp Vault (KV, policies, AppRole, seal/unseal) |
 | Data & streaming | PostgreSQL operations, Kafka (topics, partitions, consumer groups, brokers) |
 | ML Engineer (sample roadmap) | Python notebooks (Pyodide), training scripts, MLflow tracking and registry, DVC, model serving and drift monitoring |
 
@@ -154,13 +159,19 @@ Clearing site data for the page also erases progress, so export now and then.
 
 1. Linux Basics → Files & Permissions → Processes → Text Processing (the foundation for everything).
 2. Docker Basics → Images & Dockerfile → Volumes & Networks → Compose → Troubleshooting.
-3. Services (systemd), Network Troubleshooting, Performance & Disks.
+3. Services (systemd), Network Troubleshooting, Addresses/Routes & Forwarding, Performance & Disks,
+   Disks/LVM & Swap, then Bash scripting, users, cron and the server topics (web servers, HTTPS,
+   firewalls, DNS).
 4. Git (fundamentals, branching, remotes).
-5. Kubernetes (seven lessons), then CI/CD, deployment strategies and GitOps.
-6. AWS → Terraform basics → Terraform patterns → Ansible.
-7. Observability → Security → Incident Response.
-8. Platform topics, in any order: Vault, PostgreSQL, Kafka, FinOps, Packer, Crossplane, chaos
-   engineering, service mesh, HTTPS with nginx.
+5. Kubernetes: Pods & Deployments → Services & Config → Probes & Debugging → Storage → Scheduling →
+   Quotas & Limits → Ingress & Network Policies → RBAC & Helm → Kustomize → Workload Security →
+   Runtime & Supply Chain → Cluster Maintenance (plus service mesh, cert-manager, Gateway API).
+6. CI/CD, deployment strategies and GitOps.
+7. AWS → Terraform basics → Terraform patterns → Ansible → Packer → Crossplane → FinOps.
+8. Observability → Security → Incident Response, then Vault, PostgreSQL, Kafka and chaos engineering.
+
+**For an exam:** LFCS → the Linux track and the LFCS practice exam. CKA/CKAD/CKS → the Kubernetes track,
+the practice exams, then the **exam simulators** (*Exams → Simulators*), which run in exam conditions.
 
 Do the theory knowledge checks alongside (they're short), take the daily mission, and run an Interview
 Mode session once a week. Aim for "no hints, within par" on the second pass.
@@ -173,6 +184,8 @@ Mode session once a week. Aim for "no hints, within par" on the second pass.
   `kubectl describe` / `logs`, `terraform plan`, `amtool alert`.
 - A command "isn't simulated"? The simulator says so explicitly — use the tool the lesson teaches.
 - Took a wrong turn? **Reset machine** and start clean.
+- Really stuck? Open the **walkthrough** (it appears after the last hint, or after two failed checks).
+  Don't just copy it: type each step, read its output, then **Replay** the mission later without it.
 
 ## 10. Writing your own lessons
 
@@ -234,12 +247,28 @@ machine is saved in this browser after every command, so you can close the tab a
 
 ### Practice exams
 
-**Exams** in the header lists timed exams modelled on LFCS, CKA/CKAD, Terraform Associate and AWS. Each
+**Exams** in the header lists timed exams modelled on LFCS, CKA, CKAD, CKS, Terraform Associate and AWS. Each
 sitting draws different tasks from that exam's domains. Every task has its own machine; switch between
 tasks with the numbered buttons (your work is kept, the terminal screen is not), flag the ones you want
 to revisit, and press **Finish exam** when done or let the clock run out. There are no hints and no
 "mission complete" messages. The report shows what each task and domain scored and links to the lessons
-worth repeating.
+worth repeating. Each exam card keeps your last 20 scores as a small trend line (the dashed line is the
+pass mark) with the change since the previous attempt.
+
+### Exam simulators
+
+At the top of **Exams**, the **exam simulators** come closest to the real thing: CKA (18 tasks, three
+clusters, including a cluster upgrade), CKAD (17 tasks, clusters `dev` and `prod`) and CKS (14 tasks,
+clusters `cks1` and `cks2`). Each is one two-hour sitting on a single workstation with several
+**clusters** in your kubeconfig (`kubectl config get-contexts`) and new tasks that are not lesson missions. Each task shows its **weight** and the
+**context** it is about: switch to it first (`kubectl config use-context cluster2`, or press *copy
+use-context*), because work in the wrong cluster does not count. The clusters' nodes are machines you can
+`ssh` to (`ssh cluster1-node1`; `sudo` works there): the kubelet is a systemd service, the control plane runs
+as static pods from `/etc/kubernetes/manifests`, and the control-plane node has `etcdctl`, `crictl` and
+`kubeadm`. Write answers to `~/answers/` when a task asks for it. A **Notes** pad and flags help you plan.
+Requirements you meet earn their share of a task's weight; the report lists every task with what was
+asked, the **reference solution** and why it works. The sitting is saved in your browser after each
+command, so a reload continues it (until the time is up).
 
 ### Views above the terminal
 
@@ -284,8 +313,10 @@ next key, so Ctrl then `c` cancels), Esc, the arrows (history and cursor), `|`, 
 - The shell is a subset of bash. It has command substitution, arithmetic, `${var}` forms, brace
   expansion, here-documents, `if`/`case`/loops, `[[ ]]`, functions and scripts (`bash deploy.sh`,
   `./deploy.sh`, `source`, `set -euo pipefail`, `bash -x`). Commands may continue over several lines: the
-  terminal shows a `> ` prompt until the command is complete (Ctrl+C cancels). It has no arrays or
-  background jobs, `read` cannot wait for typed input (pipe or redirect it), and a loop is stopped after
+  terminal shows a `> ` prompt until the command is complete (Ctrl+C cancels). Arrays (`a=(x y)`,
+  `declare -A`), `getopts`, `<(cmd)` and background jobs (`cmd &`, `wait`, `jobs`) work; a background
+  job runs at once but off the clock, so `wait` takes as long as the longest job. `read` cannot wait for
+  typed input (pipe or redirect it), `select` and `>(cmd)` aren't simulated, and a loop is stopped after
   10 000 iterations.
 - Tools implement the commonly used subset of their commands and flags; anything else says it isn't
   simulated rather than failing silently.

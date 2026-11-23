@@ -125,7 +125,8 @@ describe('ip / hostname', () => {
     expect(t.run('ip addr').out).toContain('inet 10.0.1.15/24 brd 10.0.1.255 scope global eth0');
     expect(t.run('ip a').out).toContain('inet 127.0.0.1/8 scope host lo');
     expect(t.run('ip route').out).toMatch(/^default via 10\.0\.1\.1 dev eth0/);
-    expect(t.run('ip link').code).toBe(1);
+    expect(t.run('ip link').out).toContain('2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT');
+    expect(t.run('ip neigh').code).toBe(1);
     expect(t.run('hostname').out).toBe('devquest\n');
     expect(t.run('hostname -I').out).toBe('10.0.1.15 \n');
   });
@@ -165,5 +166,29 @@ describe('curl over the simulated network', () => {
     const t = makeShell();
     expect(t.run('curl localhost:22').err).toBe('curl: (1) Received HTTP/0.9 when not allowed\n');
     expect(t.run('curl 10.0.1.15:22').code).toBe(1);
+  });
+});
+
+describe('curl to this machine where nothing listens', () => {
+  it('is "connection refused" (7) for names that resolve locally, (6) only for unknown names', () => {
+    const t = makeShell();
+    t.setup('echo "127.0.0.1 shop.local" | sudo tee -a /etc/hosts > /dev/null');
+    const refused = (host: string) => `curl: (7) Failed to connect to ${host} port 9999 after 0 ms: Couldn't connect to server\n`;
+    expect(t.run('curl -sS shop.local:9999')).toMatchObject({ code: 7, err: refused('shop.local') });
+    expect(t.run('curl -sS http://devquest:9999')).toMatchObject({ code: 7, err: refused('devquest') });
+    expect(t.run('curl -sS localhost:9999')).toMatchObject({ code: 7, err: refused('localhost') });
+    expect(t.run('curl -sS nope.example:9999')).toMatchObject({ code: 6, err: 'curl: (6) Could not resolve host: nope.example\n' });
+  });
+});
+
+describe('nc -z', () => {
+  it('checks ports on this machine and says what is not simulated', () => {
+    const t = makeShell();
+    expect(t.run('nc -zv localhost 9999')).toMatchObject({ code: 1, err: 'nc: connect to localhost (127.0.0.1) port 9999 (tcp) failed: Connection refused\n' });
+    expect(t.run('nc -z localhost 9999')).toMatchObject({ code: 1, err: '' });
+    expect(t.run('nc -zv nope.invalid 80')).toMatchObject({ code: 1, err: 'nc: getaddrinfo for host "nope.invalid" port 80: Temporary failure in name resolution\n' });
+    expect(t.run('nc localhost 80').err).toMatch(/devquest: nc without -z .* not simulated/);
+    expect(t.run('nc -l 8080').err).toMatch(/nc -l \(listening\) is not simulated/);
+    expect(t.run('nc -zv example.com 443')).toMatchObject({ code: 0, err: 'Connection to example.com (93.184.216.34) 443 port [tcp/https] succeeded!\n' });
   });
 });

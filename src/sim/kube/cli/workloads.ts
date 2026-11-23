@@ -1,3 +1,4 @@
+import { unpem, type Cert } from '../../security/tls';
 import { parseAllDocuments } from 'yaml';
 import { joinPath, resolvePath } from '../../vfs/path';
 import { isVfsError } from '../../vfs/types';
@@ -8,6 +9,8 @@ import { clean, kyaml } from '../printers';
 import type { J, KObj } from '../types';
 import { createExtra, CREATE_EXTRA_FLAGS, setCreator } from './admin';
 import { kubectlSetSelector } from './patch';
+import { runAdmission } from '../extensions';
+import { KustomizeError, kustomizeBuild, kustomizeYaml } from '../kustomize';
 import { authorize, findOne, Flags, groupResource, KCtx, KubectlError, listFor, namespaceOf, parseFlags, resolveResource, targets } from './common';
 
 
@@ -67,6 +70,26 @@ function readManifests(k: KCtx, files: string[], recursive: boolean): Doc[] {
   return out;
 }
 
+/** The resources a kustomization directory builds (kubectl kustomize / apply -k / delete -k). */
+function kustomizeDocs(k: KCtx, dir: string): Doc[] {
+  try {
+    const docs = kustomizeBuild(k.ctx.vfs, resolvePath(k.ctx.state.cwd, dir));
+    if (!docs.length) throw new KubectlError('error: no objects passed to apply');
+    return docs.map((doc) => ({ source: dir, doc }));
+  } catch (e) {
+    if (e instanceof KustomizeError) throw new KubectlError(e.message.replace(/^Error: /, 'error: '));
+    throw e;
+  }
+}
+
+export function kubectlKustomize(k: KCtx, argv: string[]): number {
+  const f = parseFlags('kustomize', argv, { bool: ['enable-helm', 'load-restrictor'], value: ['o', 'output'], alias: { o: 'output' } });
+  const dir = f.args[0] ?? '.';
+  if (/^https?:\/\/|^github\.com\//.test(dir)) throw new KubectlError('devquest: building remote kustomizations is not simulated (no network); clone them into a directory first');
+  k.out(kustomizeYaml(kustomizeDocs(k, dir).map((d) => d.doc)));
+  return 0;
+}
+
 function dryRun(f: Flags): boolean {
   const d = f.flags['dry-run'];
   if (d === undefined || d === 'none') return false;
@@ -74,8 +97,8 @@ function dryRun(f: Flags): boolean {
   throw new KubectlError(`error: Invalid dry-run value (${d}). Must be "none", "server", or "client".`);
 }
 
-function applyDocs(k: KCtx, f: Flags, mode: 'apply' | 'create' | 'replace'): number {
-  const docs = readManifests(k, f.multi.filename ?? [], !!f.flags.recursive);
+function applyDocs(k: KCtx, f: Flags, mode: 'apply' | 'create' | 'replace', given?: Doc[]): number {
+  const docs = given ?? readManifests(k, f.multi.filename ?? [], !!f.flags.recursive);
   let code = 0;
   const ns = f.flags.namespace as string | undefined;
   const printed: KObj[] = [];
@@ -92,11 +115,29 @@ function applyDocs(k: KCtx, f: Flags, mode: 'apply' | 'create' | 'replace'): num
         if (getObj(k.ks, res.kind, targetNs, name)) authorize(k, mode === 'apply' ? 'patch' : 'update', res, targetNs, name, undefined, `error when patching "${source}": `);
         else authorize(k, 'create', res, targetNs, undefined, undefined, `error when creating "${source}": `);
       }
+      if (mode === 'replace' && res && typeof doc.metadata?.name === 'string') {
+        const targetNs = res.namespaced ? (doc.metadata.namespace ?? ns ?? k.ks.namespace) : undefined;
+        const cur = getObj(k.ks, res.kind, targetNs, doc.metadata.name);
+        if (!cur && !f.flags.force) throw new KubectlError(`Error from server (NotFound): error when replacing "${source}": ${res.plural}${res.apiVersion.includes('/') ? '.' + res.apiVersion.split('/')[0] : ''} "${doc.metadata.name}" not found`);
+        // A resourceVersion from `kubectl get -o yaml` must still match (optimistic concurrency).
+        const rv = doc.metadata.resourceVersion;
+        if (cur && rv && rv !== cur.metadata.resourceVersion && !f.flags.force) {
+          throw new KubectlError(`Error from server (Conflict): error when replacing "${source}": Operation cannot be fulfilled on ${res.plural} "${doc.metadata.name}": the object has been modified; please apply your changes to the latest version and try again`);
+        }
+        if (cur && f.flags.force) {
+          removeObj(k.ks, cur);
+          k.out(`${qualified(cur.kind, cur.metadata.name)} deleted\n`);
+        }
+        doc.metadata = { ...doc.metadata };
+        for (const key of ['resourceVersion', 'uid', 'creationTimestamp', 'managedFields']) delete doc.metadata[key];
+        delete doc.status;
+      }
       const shadow = dryRun(f) ? JSON.parse(JSON.stringify(k.ks)) : k.ks;
       const r = admit(shadow, doc, k.now, { source, mode, namespace: ns, lastApplied: mode === 'apply' });
+      for (const w of r.warnings ?? []) k.note(`Warning: ${w}\n`);
       if (!dryRun(f) && r.action === 'created') putObj(k.ks, r.obj);
       if (f.flags.output) printed.push(r.obj);
-      else k.out(`${qualified(r.obj.kind, r.obj.metadata.name)} ${r.action}${dryRun(f) ? ` (${f.flags['dry-run'] === 'server' ? 'server' : 'client'} dry run)` : ''}\n`);
+      else k.out(`${qualified(r.obj.kind, r.obj.metadata.name)} ${mode === 'replace' ? (r.action === 'created' ? 'replaced' : 'replaced') : r.action}${dryRun(f) ? ` (${f.flags['dry-run'] === 'server' ? 'server' : 'client'} dry run)` : ''}\n`);
     } catch (e) {
       if (!(e instanceof AdmissionError) && !(e instanceof KubectlError)) throw e;
       k.err(e.message + '\n');
@@ -118,10 +159,16 @@ function printObjs(k: KCtx, f: Flags, objs: KObj[]): void {
 
 export function kubectlApply(k: KCtx, argv: string[]): number {
   const f = parseFlags('apply', argv, { bool: ['R', 'recursive', 'force'], value: ['f', 'filename', 'o', 'output', 'dry-run', 'l', 'selector', 'k', 'kustomize'], alias: { f: 'filename', o: 'output', R: 'recursive', l: 'selector', k: 'kustomize' } });
-  if (f.flags.kustomize) throw new KubectlError('devquest: kustomize (-k) arrives in a later step; apply the YAML files with -f');
-  if (!f.multi.filename?.length) throw new KubectlError("error: must specify one of -f and -k\n\nSee 'kubectl apply -h' for help and examples");
+  if (f.flags.kustomize && f.multi.filename?.length) throw new KubectlError('error: only one of -f or -k can be specified');
+  if (!f.flags.kustomize && !f.multi.filename?.length) throw new KubectlError("error: must specify one of -f and -k\n\nSee 'kubectl apply -h' for help and examples");
   if (f.flags['dry-run'] === true) f.flags['dry-run'] = 'client';
-  return applyDocs(k, f, 'apply');
+  return applyDocs(k, f, 'apply', f.flags.kustomize ? kustomizeDocs(k, String(f.flags.kustomize)) : undefined);
+}
+
+export function kubectlReplace(k: KCtx, argv: string[]): number {
+  const f = parseFlags('replace', argv, { bool: ['force', 'R', 'recursive'], value: ['f', 'filename', 'o', 'output', 'dry-run', 'grace-period'], alias: { f: 'filename', o: 'output', R: 'recursive' } });
+  if (!f.multi.filename?.length) throw new KubectlError("error: must specify --filename to replace\n\nSee 'kubectl replace -h' for help and examples");
+  return applyDocs(k, f, 'replace');
 }
 
 // ------------------------------------------------------------------ create
@@ -137,6 +184,7 @@ function dumpOrCreate(k: KCtx, f: Flags, manifest: J, verb = 'created'): number 
   authorize(k, 'create', res, res.namespaced ? ((f.flags.namespace as string | undefined) ?? k.ks.namespace) : undefined);
   try {
     const r = admit(k.ks, manifest, k.now, { source: 'STDIN', mode: 'create', namespace: f.flags.namespace as string | undefined });
+    for (const w of r.warnings ?? []) k.note(`Warning: ${w}\n`);
     putObj(k.ks, r.obj);
     if (f.flags.output) printObjs(k, f, [r.obj]);
     else k.out(`${qualified(r.obj.kind, r.obj.metadata.name)} ${verb}\n`);
@@ -188,7 +236,7 @@ function literalPairs(k: KCtx, f: Flags, decode: boolean): Record<string, string
 export function kubectlCreate(k: KCtx, argv: string[]): number {
   const f = parseFlags('create', argv, {
     bool: ['R', 'recursive', 'save-config'],
-    value: ['f', 'filename', 'o', 'output', 'dry-run', 'image', 'replicas', 'port', 'from-literal', 'from-file', 'from-env-file', 'tcp', 'node-port', 'type', 'schedule', 'restart', 'from', ...CREATE_EXTRA_FLAGS],
+    value: ['f', 'filename', 'o', 'output', 'dry-run', 'image', 'replicas', 'port', 'from-literal', 'from-file', 'from-env-file', 'cert', 'key', 'tcp', 'node-port', 'type', 'schedule', 'restart', 'from', ...CREATE_EXTRA_FLAGS],
     alias: { f: 'filename', o: 'output', R: 'recursive', r: 'replicas' },
   });
   if (f.flags['dry-run'] === true) f.flags['dry-run'] = 'client';
@@ -219,7 +267,29 @@ export function kubectlCreate(k: KCtx, argv: string[]): number {
       return dumpOrCreate(k, f, { apiVersion: 'v1', data: literalPairs(k, f, false), kind: 'ConfigMap', metadata: { creationTimestamp: null, ...nsMeta(a1) } });
     }
     case 'secret': {
-      if (a1 !== 'generic') throw new KubectlError(a1 === 'docker-registry' || a1 === 'tls' ? `devquest: kubectl create secret ${a1} is not simulated; use "generic"` : 'error: you must specify the type of secret (generic, docker-registry, tls)');
+      if (a1 === 'tls') {
+        if (!a2) throw new KubectlError('error: exactly one NAME is required, got 0');
+        const read = (flag: string) => {
+          const path = f.flags[flag];
+          if (typeof path !== 'string' || !path) throw new KubectlError(`error: required flag(s) "cert", "key" not set`);
+          try {
+            return k.ctx.vfs.readFile(resolvePath(k.ctx.state.cwd, path));
+          } catch {
+            throw new KubectlError(`error: open ${path}: no such file or directory`);
+          }
+        };
+        const crt = read('cert');
+        const key = read('key');
+        // kubectl loads the pair (tls.X509KeyPair) before sending it.
+        const c = unpem<Cert>('cert', crt)[0];
+        const kk = unpem<{ keyId: string }>('key', key)[0];
+        if (!c) throw new KubectlError('error: failed to load key pair tls: failed to find any PEM data in certificate input');
+        if (!kk) throw new KubectlError('error: failed to load key pair tls: failed to find any PEM data in key input');
+        if (c.keyId !== kk.keyId) throw new KubectlError('error: failed to load key pair tls: private key does not match public key');
+        const b = (v: string) => btoa(unescape(encodeURIComponent(v)));
+        return dumpOrCreate(k, f, { apiVersion: 'v1', data: { 'tls.crt': b(crt), 'tls.key': b(key) }, kind: 'Secret', metadata: { creationTimestamp: null, ...nsMeta(a2) }, type: 'kubernetes.io/tls' });
+      }
+      if (a1 !== 'generic') throw new KubectlError(a1 === 'docker-registry' ? `devquest: kubectl create secret ${a1} is not simulated; use "generic"` : 'error: you must specify the type of secret (generic, docker-registry, tls)');
       if (!a2) throw new KubectlError('error: exactly one NAME is required, got 0');
       const data = Object.fromEntries(Object.entries(literalPairs(k, f, false)).map(([key, v]) => [key, btoa(unescape(encodeURIComponent(v)))]));
       return dumpOrCreate(k, f, { apiVersion: 'v1', data, kind: 'Secret', metadata: { creationTimestamp: null, ...nsMeta(a2) } });
@@ -310,9 +380,11 @@ export function kubectlRun(k: KCtx, argv: string[]): number {
   authorize(k, 'create', infoOf('Pod'), ns);
   if (getObj(k.ks, 'Pod', ns, name)) throw new KubectlError(`Error from server (AlreadyExists): pods "${name}" already exists`);
   try {
-    putObj(k.ks, admit(k.ks, manifest, k.now, { source: 'STDIN', mode: 'create', namespace: ns }).obj);
+    const r = admit(k.ks, manifest, k.now, { source: 'STDIN', mode: 'create', namespace: ns });
+    for (const w of r.warnings ?? []) k.note(`Warning: ${w}\n`);
+    putObj(k.ks, r.obj);
   } catch (e) {
-    if (e instanceof AdmissionError) throw new KubectlError(e.message);
+    if (e instanceof AdmissionError) throw new KubectlError(e.message.replace(/error when creating "STDIN": /, ''));
     throw e;
   }
   if (!f.flags.stdin) {
@@ -368,14 +440,15 @@ export function setAttach(fn: typeof attachShell): void {
 export function kubectlDelete(k: KCtx, argv: string[]): number {
   const f = parseFlags('delete', argv, {
     bool: ['all', 'force', 'now', 'ignore-not-found', 'R', 'recursive', 'wait'],
-    value: ['f', 'filename', 'l', 'selector', 'grace-period', 'field-selector', 'cascade', 'o', 'output', 'dry-run'],
-    alias: { f: 'filename', l: 'selector', R: 'recursive', o: 'output' },
+    value: ['f', 'filename', 'l', 'selector', 'grace-period', 'field-selector', 'cascade', 'o', 'output', 'dry-run', 'k', 'kustomize'],
+    alias: { f: 'filename', l: 'selector', R: 'recursive', o: 'output', k: 'kustomize' },
   });
+  if (f.flags.kustomize) f.multi.filename = [String(f.flags.kustomize)];
   const ns = namespaceOf(k, f);
   const victims: { res: ResourceInfo | null; obj: KObj }[] = [];
   let code = 0;
   if (f.multi.filename?.length) {
-    for (const { doc } of readManifests(k, f.multi.filename, !!f.flags.recursive)) {
+    for (const { doc } of f.flags.kustomize ? kustomizeDocs(k, String(f.flags.kustomize)) : readManifests(k, f.multi.filename, !!f.flags.recursive)) {
       const res = resolveResource(doc.kind);
       authorize(k, 'delete', res, res.namespaced ? doc.metadata?.namespace ?? ns : undefined, doc.metadata?.name, undefined, `error when deleting "${f.multi.filename[0]}": `);
       const o = getObj(k.ks, doc.kind, doc.metadata?.namespace ?? ns, doc.metadata?.name);
@@ -576,13 +649,21 @@ export function kubectlSet(k: KCtx, argv: string[]): number {
     f.args = f.args.filter((a) => !a.includes('='));
     if (!assigns.length) throw new KubectlError('error: at least one image update is required');
     for (const o of workload(k, f, 'set image')) {
-      const t = templateOf(o);
+      const next = JSON.parse(JSON.stringify(o));
+      const t = templateOf(next);
       for (const a of assigns) {
         const [cname, image] = a.split('=');
         const cs = (t.spec.containers as J[]).filter((c) => cname === '*' || c.name === cname);
         if (!cs.length) throw new KubectlError(`error: unable to find container named "${cname}"`);
         for (const c of cs) c.image = image;
       }
+      const v = runAdmission(k.ks, { operation: 'UPDATE', obj: next, old: o, user: 'kubernetes-admin' });
+      for (const w of v.warnings ?? []) k.note(`Warning: ${w}\n`);
+      if (v.deny) {
+        const r = infoOf(o.kind);
+        throw new KubectlError(v.deny.reason === 'Forbidden' ? `error: failed to patch image update to pod template: ${r.plural}.${r.apiVersion.split('/')[0]} "${o.metadata.name}" is forbidden: ${v.deny.message}` : `error: failed to patch image update to pod template: ${r.plural}${r.apiVersion.includes('/') ? '.' + r.apiVersion.split('/')[0] : ''} "${o.metadata.name}" is invalid: : ${v.deny.message}`);
+      }
+      Object.assign(templateOf(o).spec, t.spec);
       if (o.kind !== 'Pod') changed(o);
       k.out(`${qualified(o.kind, o.metadata.name)} image updated\n`);
     }

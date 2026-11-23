@@ -1,0 +1,381 @@
+id: build-a-server
+title: Stand up a server
+summary: >-
+  Turn a fresh Ubuntu VM into the server for the team's docs site: accounts and sudo, SSH hardening
+  and a firewall, nginx, HTTPS from the internal CA, nightly backups, and the 2 AM page that follows.
+intro: |
+  Acme's docs site needs a home. IT handed you a brand-new VM, **`web1`** (10.0.2.11), with nothing
+  on it but a metrics exporter and the default SSH settings. By the end of the project it serves
+  **https://docs.acme.internal** with a certificate your workstation trusts, nobody can log in as
+  root, a backup runs every night — and you will have fixed it at 2 AM once.
+
+  Everything happens on **one network that keeps its state**: the account you create in stage 1 is
+  the one cron uses in stage 5, and the certificate from stage 4 is the one that breaks in stage 6.
+  You can leave and come back; the project is saved in this browser.
+
+  - You work from your workstation. `ssh ubuntu@web1` logs you in (as `ubuntu`, with sudo); `exit`
+    comes back.
+  - `~/site` holds the docs site. There is no `scp` here: pipe files through ssh
+    (`ssh ubuntu@web1 'cat > file' < local-file`).
+  - The internal CA lives on your workstation in `/etc/ssl/acme-ca/` (key readable with sudo), and the
+    workstation already trusts it. `docs.acme.internal` resolves to web1.
+initialState:
+  pki:
+    ca: Acme Internal CA
+    caCert: /etc/ssl/acme-ca/ca.pem
+    caKey: /etc/ssl/acme-ca/ca.key
+  dns:
+    - { name: docs.acme.internal, type: A, value: 10.0.2.11, ttl: 300 }
+  machines:
+    - hostname: web1
+      ip: 10.0.2.11
+      packages: [prometheus-node-exporter]
+      aptUpdated: true
+      files:
+        /etc/ssh/sshd_config: |
+          Include /etc/ssh/sshd_config.d/*.conf
+          PermitRootLogin yes
+          PasswordAuthentication yes
+          KbdInteractiveAuthentication no
+          UsePAM yes
+          X11Forwarding yes
+          PrintMotd no
+          AcceptEnv LANG LC_*
+          Subsystem sftp /usr/lib/openssh/sftp-server
+  files:
+    /home/student/site/index.html: |
+      <!doctype html>
+      <title>Acme docs</title>
+      <h1>Acme docs</h1>
+      <p>Runbooks, architecture notes and the on-call guide.</p>
+  setup:
+    - ssh -o StrictHostKeyChecking=accept-new ubuntu@web1 true 2> /dev/null
+  cwd: /home/student
+
+stages:
+  - id: accounts
+    title: Accounts and sudo
+    prompt: |
+      Deployments will run as their own account, not as `ubuntu`, and that account must not get a
+      root shell.
+
+      **On web1, create the user `deploy` (with a home directory and bash as its shell) and give it
+      exactly one sudo right, without a password: reloading nginx (`systemctl reload nginx`).** The
+      rule goes in its own file under `/etc/sudoers.d/`, and `visudo -c` must be happy.
+    hints:
+      - "`ssh ubuntu@web1`, then `sudo useradd -m -s /bin/bash deploy`."
+      - "The rule: `deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload nginx`. Write it with `echo '...' | sudo tee /etc/sudoers.d/deploy`, then `sudo chmod 440 /etc/sudoers.d/deploy` and `sudo visudo -c`."
+      - "`sudo -l -U deploy` shows what deploy may run."
+    validator:
+      checks:
+        - type: onHost
+          host: web1
+          check: { type: fileExists, path: /home/deploy }
+          message: web1 should have a user `deploy` with a home directory.
+        - type: onHost
+          host: web1
+          check: { type: sudoCan, user: deploy, command: systemctl reload nginx }
+          message: "`deploy` should be allowed to run `systemctl reload nginx` with sudo."
+        - type: onHost
+          host: web1
+          check: { type: sudoCan, user: deploy, command: systemctl stop nginx, allowed: false }
+          message: "`deploy` should not be able to do anything else as root (not even stop nginx)."
+        - type: onHost
+          host: web1
+          check: { type: sudoCan, user: deploy, command: bash, allowed: false }
+          message: "`deploy` must not get a root shell."
+    xp: 60
+    solution:
+      - ssh ubuntu@web1
+      - sudo useradd -m -s /bin/bash deploy
+      - "echo 'deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload nginx' | sudo tee /etc/sudoers.d/deploy > /dev/null"
+      - sudo chmod 440 /etc/sudoers.d/deploy
+      - sudo visudo -c
+      - sudo -l -U deploy
+      - exit
+    explain: |
+      Least privilege written down: the arguments are part of the rule, so `deploy` can reload nginx
+      and nothing else. A separate file per role in `sudoers.d` is easy to review and to remove.
+
+  - id: harden
+    title: Lock the doors
+    prompt: |
+      web1 still accepts root logins and passwords over SSH, and its metrics exporter (port 9100) is
+      open to the whole network.
+
+      **Disable root login and password authentication in sshd (applied, not just edited), and turn
+      on a firewall that only lets in SSH, HTTP (80) and HTTPS (443) — without locking yourself
+      out.**
+    hints:
+      - "In `/etc/ssh/sshd_config`: `PermitRootLogin no` and `PasswordAuthentication no` (`sudo sed -i 's/^PermitRootLogin yes/PermitRootLogin no/' ...`). Check with `sudo sshd -t`, apply with `sudo systemctl reload ssh`."
+      - "ufw: allow first, then enable — `sudo ufw allow OpenSSH`, `sudo ufw allow 80/tcp`, `sudo ufw allow 443/tcp`, `sudo ufw --force enable`. `sudo ufw status verbose` shows the result."
+    validator:
+      checks:
+        - type: onHost
+          host: web1
+          check: { type: sshdSetting, key: PermitRootLogin, value: "no" }
+          message: sshd should refuse root logins (and be reloaded).
+        - type: onHost
+          host: web1
+          check: { type: sshdSetting, key: PasswordAuthentication, value: "no" }
+          message: sshd should refuse passwords (and be reloaded).
+        - type: reachable
+          host: web1
+          port: 9100
+          open: false
+          message: Port 9100 should not be reachable from the network any more.
+      guards:
+        - type: reachable
+          host: web1
+          port: 22
+          open: true
+          message: SSH must stay reachable — you locked yourself out!
+    xp: 80
+    solution:
+      - ssh ubuntu@web1
+      - sudo sed -i 's/^PermitRootLogin yes/PermitRootLogin no/' /etc/ssh/sshd_config
+      - sudo sed -i 's/^PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config
+      - sudo sshd -t
+      - sudo systemctl reload ssh
+      - sudo ufw allow OpenSSH
+      - sudo ufw allow 80/tcp
+      - sudo ufw allow 443/tcp
+      - sudo ufw --force enable
+      - sudo ufw status verbose
+      - exit
+    explain: |
+      The order is the whole lesson: `sshd -t` before a reload, and the SSH rule before `ufw enable`.
+      The exporter still runs; it is just no longer everyone's business. (Prometheus would get its own
+      rule from its own address.)
+
+  - id: web
+    title: Serve the site
+    prompt: |
+      Time to put something on port 80.
+
+      **Install nginx on web1 and serve `~/site` (from your workstation) at
+      `http://docs.acme.internal`, from `/var/www/docs` with its own server block. nginx must also
+      start at boot.** The default "Welcome to nginx" site should go.
+    hints:
+      - "`sudo apt-get install -y nginx` on web1. Copy the site through ssh from your workstation: `ssh ubuntu@web1 'sudo mkdir -p /var/www/docs && sudo tee /var/www/docs/index.html > /dev/null' < ~/site/index.html`."
+      - "A server block in `/etc/nginx/sites-enabled/docs`: `server { listen 80; server_name docs.acme.internal; root /var/www/docs; }`. Remove `/etc/nginx/sites-enabled/default`, then `sudo nginx -t` and `sudo systemctl reload nginx`."
+      - "`systemctl is-enabled nginx` (and `sudo systemctl enable nginx` if needed); `curl http://docs.acme.internal` from the workstation."
+    validator:
+      checks:
+        - type: httpResponds
+          url: http://docs.acme.internal
+          contains: Acme docs
+          message: http://docs.acme.internal should serve the docs site.
+        - type: onHost
+          host: web1
+          check: { type: serviceEnabled, unit: nginx.service }
+          message: nginx should be enabled at boot.
+        - type: onHost
+          host: web1
+          check: { type: fileMissing, path: /etc/nginx/sites-enabled/default }
+          message: The default site should be disabled.
+      guards:
+        - type: reachable
+          host: web1
+          port: 22
+          open: true
+          message: SSH must stay reachable — you locked yourself out!
+    xp: 80
+    solution:
+      - ssh ubuntu@web1 sudo apt-get install -y -qq nginx > /dev/null
+      - ssh ubuntu@web1 'sudo mkdir -p /var/www/docs && sudo tee /var/www/docs/index.html > /dev/null' < ~/site/index.html
+      - ssh ubuntu@web1
+      - |
+        sudo tee /etc/nginx/sites-enabled/docs > /dev/null <<'EOF'
+        server {
+            listen 80;
+            server_name docs.acme.internal;
+            root /var/www/docs;
+        }
+        EOF
+      - sudo rm /etc/nginx/sites-enabled/default
+      - sudo nginx -t
+      - sudo systemctl reload nginx
+      - sudo systemctl enable nginx
+      - exit
+      - curl -s http://docs.acme.internal
+    explain: |
+      `nginx -t` then `reload` is the safe rhythm: a reload with a broken file keeps the old
+      configuration running, a restart would take the site down.
+
+  - id: https
+    title: HTTPS from the internal CA
+    prompt: |
+      The site carries the on-call guide; it should not travel in clear text.
+
+      **Serve `https://docs.acme.internal` with a certificate from the internal CA (key at
+      `/etc/ssl/docs/docs.key` and certificate at `/etc/ssl/docs/docs.crt` on web1), and redirect
+      plain HTTP to HTTPS (301).** The private key never leaves web1.
+    hints:
+      - "On web1: `sudo mkdir -p /etc/ssl/docs`, then `sudo openssl req -new -newkey rsa:2048 -nodes -keyout /etc/ssl/docs/docs.key -subj /CN=docs.acme.internal -addext subjectAltName=DNS:docs.acme.internal -out /tmp/docs.csr`."
+      - "Bring the CSR to the workstation (`ssh ubuntu@web1 cat /tmp/docs.csr > docs.csr`), sign it (`sudo openssl x509 -req -in docs.csr -CA /etc/ssl/acme-ca/ca.pem -CAkey /etc/ssl/acme-ca/ca.key -copy_extensions copy -days 90 -out docs.crt`) and send the certificate back (`ssh ubuntu@web1 'sudo tee /etc/ssl/docs/docs.crt > /dev/null' < docs.crt`)."
+      - "Two server blocks: port 80 with `return 301 https://$host$request_uri;`, and `listen 443 ssl;` with `ssl_certificate` / `ssl_certificate_key` and the `root`. `sudo nginx -t`, `sudo systemctl reload nginx`."
+    validator:
+      checks:
+        - type: httpResponds
+          url: https://docs.acme.internal
+          contains: Acme docs
+          message: https://docs.acme.internal should serve the site with a certificate the workstation trusts.
+        - type: httpResponds
+          url: http://docs.acme.internal
+          status: 301
+          headers: { Location: "https://docs.acme.internal/" }
+          message: Plain HTTP should redirect (301) to https://docs.acme.internal/.
+        - type: onHost
+          host: web1
+          check: { type: fileExists, path: /etc/ssl/docs/docs.key }
+          message: The key should be at /etc/ssl/docs/docs.key on web1.
+        - type: fileMissing
+          path: /home/student/docs.key
+          message: The private key should stay on web1, not be copied to your workstation.
+      guards:
+        - type: reachable
+          host: web1
+          port: 22
+          open: true
+          message: SSH must stay reachable — you locked yourself out!
+    xp: 120
+    solution:
+      - ssh ubuntu@web1 sudo mkdir -p /etc/ssl/docs
+      - ssh ubuntu@web1 sudo openssl req -new -newkey rsa:2048 -nodes -keyout /etc/ssl/docs/docs.key -subj /CN=docs.acme.internal -addext subjectAltName=DNS:docs.acme.internal -out /tmp/docs.csr
+      - ssh ubuntu@web1 cat /tmp/docs.csr > docs.csr
+      - sudo openssl x509 -req -in docs.csr -CA /etc/ssl/acme-ca/ca.pem -CAkey /etc/ssl/acme-ca/ca.key -copy_extensions copy -days 90 -out docs.crt
+      - ssh ubuntu@web1 'sudo tee /etc/ssl/docs/docs.crt > /dev/null' < docs.crt
+      - ssh ubuntu@web1
+      - |
+        sudo tee /etc/nginx/sites-enabled/docs > /dev/null <<'EOF'
+        server {
+            listen 80;
+            server_name docs.acme.internal;
+            return 301 https://$host$request_uri;
+        }
+
+        server {
+            listen 443 ssl;
+            server_name docs.acme.internal;
+            ssl_certificate     /etc/ssl/docs/docs.crt;
+            ssl_certificate_key /etc/ssl/docs/docs.key;
+            root /var/www/docs;
+        }
+        EOF
+      - sudo nginx -t
+      - sudo systemctl reload nginx
+      - exit
+      - curl -sI http://docs.acme.internal
+      - curl -s https://docs.acme.internal
+    explain: |
+      Only the CSR and the certificate crossed the network — both public. The key was born on web1
+      and stays there, which is exactly what an ACME client like certbot does for you automatically.
+
+  - id: backups
+    title: Nightly backups
+    prompt: |
+      If web1 dies tonight, the docs die with it.
+
+      **On web1, write an executable script `/usr/local/bin/backup-docs` that copies `/var/www/docs`
+      to `/var/backups/docs-<date>` (`date +%F`) and appends a line containing `backup ok` to
+      `/var/log/backup-docs.log`. Schedule it in root's crontab at 02:15 every night, and let it run
+      once (`sleep 1d` moves the clock).**
+    hints:
+      - "Start the script with `#!/bin/bash` and `set -euo pipefail`; `dest=/var/backups/docs-$(date +%F)`, then `cp -r /var/www/docs \"$dest\"` and `echo \"$(date '+%F %T') backup ok $dest\" >> /var/log/backup-docs.log`."
+      - "Write it with `sudo tee /usr/local/bin/backup-docs <<'EOF' ... EOF` and `sudo chmod 755` it. Try it by hand once with `sudo backup-docs`."
+      - "`echo '15 2 * * * /usr/local/bin/backup-docs' | sudo crontab -`, then `sudo crontab -l`. Cron runs with a short PATH: use full paths."
+    validator:
+      checks:
+        - type: onHost
+          host: web1
+          check: { type: fileMode, path: /usr/local/bin/backup-docs, mode: "755" }
+          message: /usr/local/bin/backup-docs should exist and be executable (755).
+        - type: onHost
+          host: web1
+          check: { type: fileContains, path: /var/spool/cron/crontabs/root, regex: "^15 2 \\* \\* \\* .*backup-docs" }
+          message: Root's crontab should run backup-docs at 02:15 every day.
+        - type: onHost
+          host: web1
+          check: { type: fileContains, path: /var/log/backup-docs.log, regex: "backup ok" }
+          message: The backup should have run (look in /var/log/backup-docs.log).
+        - type: onHost
+          host: web1
+          check: { type: fileContains, path: /var/log/syslog, regex: "\\(root\\) CMD \\(.*backup-docs" }
+          message: Cron should have run the backup (let the night pass with `sleep 1d`; `sudo grep CRON /var/log/syslog`).
+    xp: 100
+    solution:
+      - ssh ubuntu@web1
+      - |
+        sudo tee /usr/local/bin/backup-docs > /dev/null <<'EOF'
+        #!/bin/bash
+        set -euo pipefail
+        dest=/var/backups/docs-$(date +%F)
+        mkdir -p /var/backups
+        cp -r /var/www/docs "$dest"
+        # Keep the seven newest backups.
+        backups=(/var/backups/docs-*)
+        if (( ${#backups[@]} > 7 )); then
+          rm -rf "${backups[@]:0:${#backups[@]}-7}"
+        fi
+        echo "$(date '+%F %T') backup ok $dest" >> /var/log/backup-docs.log
+        EOF
+      - sudo chmod 755 /usr/local/bin/backup-docs
+      - echo '15 2 * * * /usr/local/bin/backup-docs' | sudo crontab -
+      - sudo crontab -l
+      - sleep 1d
+      - cat /var/log/backup-docs.log
+      - exit
+    explain: |
+      Cron needs full paths and an executable script; the log line is how tomorrow-you knows the
+      backup actually ran. A real setup would also copy the backup off the machine — a backup on the
+      same disk only protects against mistakes, not against losing the disk.
+
+  - id: incident
+    title: The 2 AM page
+    prompt: |
+      📟 **docs.acme.internal is down** — HTTP and HTTPS. A colleague ran a "key rotation" script on
+      web1 an hour ago and went to bed.
+
+      **Find out why nginx is not running and get `https://docs.acme.internal` back with a valid
+      certificate. Keep the new key: the old one is considered leaked.**
+    setup:
+      - ssh ubuntu@web1 sudo openssl genrsa -out /etc/ssl/docs/docs.key 2048
+      - ssh ubuntu@web1 sudo systemctl restart nginx 2> /dev/null || true
+      - sleep 1h
+    hints:
+      - "`systemctl status nginx` and `sudo journalctl -u nginx` on web1, then `sudo nginx -t`: what does it say about the key?"
+      - "The key changed, so the certificate no longer matches it. Make a CSR from the new key (`sudo openssl req -new -key /etc/ssl/docs/docs.key -subj /CN=docs.acme.internal -addext subjectAltName=DNS:docs.acme.internal -out /tmp/docs.csr`), sign it on the workstation as in stage 4, and install it."
+      - "`sudo nginx -t` must pass before `sudo systemctl restart nginx` (a reload is not enough: nginx is not running)."
+    validator:
+      checks:
+        - type: httpResponds
+          url: https://docs.acme.internal
+          contains: Acme docs
+          message: https://docs.acme.internal should be back, with a trusted certificate.
+        - type: onHost
+          host: web1
+          check: { type: serviceActive, unit: nginx.service }
+          message: nginx should be running on web1.
+      guards:
+        - type: reachable
+          host: web1
+          port: 22
+          open: true
+          message: SSH must stay reachable — you locked yourself out!
+    xp: 150
+    solution:
+      - ssh ubuntu@web1 systemctl is-active nginx || true
+      - ssh ubuntu@web1 sudo nginx -t || true
+      - ssh ubuntu@web1 sudo openssl req -new -key /etc/ssl/docs/docs.key -subj /CN=docs.acme.internal -addext subjectAltName=DNS:docs.acme.internal -out /tmp/docs.csr
+      - ssh ubuntu@web1 cat /tmp/docs.csr > docs.csr
+      - sudo openssl x509 -req -in docs.csr -CA /etc/ssl/acme-ca/ca.pem -CAkey /etc/ssl/acme-ca/ca.key -copy_extensions copy -days 90 -out docs.crt
+      - ssh ubuntu@web1 'sudo tee /etc/ssl/docs/docs.crt > /dev/null' < docs.crt
+      - ssh ubuntu@web1 sudo nginx -t
+      - ssh ubuntu@web1 sudo systemctl restart nginx
+      - curl -s https://docs.acme.internal
+    explain: |
+      `Job for nginx.service failed` was the symptom; `nginx -t` named the cause — `key values
+      mismatch`. A certificate is bound to one key, so rotating the key means issuing a new
+      certificate, *then* restarting. Next morning's action item: the rotation script should run
+      `nginx -t` and refuse to restart on failure.

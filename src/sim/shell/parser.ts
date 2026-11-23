@@ -23,20 +23,40 @@ const REDIRECT_OPS = new Set(['>', '>>', '<', '>&', '&>', '&>>', '<<<']);
 /** Words that are keywords where a command may start. */
 const RESERVED = new Set(['if', 'then', 'elif', 'else', 'fi', 'for', 'while', 'until', 'do', 'done', 'case', 'esac', 'function', '{', '}', '[[', '!', 'in']);
 
-const ASSIGN_RE = /^([A-Za-z_][A-Za-z0-9_]*)=/;
+const ASSIGN_RE = /^([A-Za-z_][A-Za-z0-9_]*)(\+?)=/;
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 const COND_UNARY = /^-[a-zA-Z]$/;
 const COND_BINARY = new Set(['=', '==', '!=', '=~', '<', '>', '-eq', '-ne', '-lt', '-le', '-gt', '-ge', '-nt', '-ot']);
 
-function asAssignment(word: Word): Assignment | null {
+const plainPart = (p: WordPart | undefined) => !!p && p.quote === 'none' && !p.sub && !p.arith && !p.array;
+
+/** `name=value`, `name+=value`, `name[sub]=value` (the subscript may be quoted: `m["a key"]=v`). */
+export function asAssignment(word: Word): Assignment | null {
   const first = word.parts[0];
-  if (!first || first.quote !== 'none' || first.sub || first.arith) return null;
+  if (!plainPart(first)) return null;
   const m = ASSIGN_RE.exec(first.text);
-  if (!m) return null;
-  const rest = first.text.slice(m[0].length);
-  const parts = [...(rest ? [{ text: rest, quote: 'none' as const }] : []), ...word.parts.slice(1)];
-  return { name: m[1], value: { parts } };
+  if (m) {
+    const rest = first.text.slice(m[0].length);
+    const parts = [...(rest ? [{ text: rest, quote: 'none' as const }] : []), ...word.parts.slice(1)];
+    return { name: m[1], value: { parts }, ...(m[2] ? { append: true } : {}) };
+  }
+  const s = /^([A-Za-z_][A-Za-z0-9_]*)\[/.exec(first.text);
+  if (!s) return null;
+  const index: WordPart[] = [];
+  for (let i = 0; i < word.parts.length; i++) {
+    const part = i === 0 ? { ...first, text: first.text.slice(s[0].length) } : word.parts[i];
+    const close = plainPart(part) ? /\](\+?)=/.exec(part.text) : null;
+    if (!close) {
+      index.push(part);
+      continue;
+    }
+    if (close.index > 0) index.push({ text: part.text.slice(0, close.index), quote: 'none' });
+    const rest = part.text.slice(close.index + close[0].length);
+    const value = [...(rest ? [{ text: rest, quote: 'none' as const }] : []), ...word.parts.slice(i + 1)];
+    return { name: s[1], index: { parts: index }, value: { parts: value }, ...(close[1] ? { append: true } : {}) };
+  }
+  return null;
 }
 
 /** The text of an unquoted, expansion-free word (the only kind that can be a keyword), else null. */
@@ -377,7 +397,10 @@ export function parse(input: string): Script {
       items.push({ op, pipeline: parsePipeline() });
       const next = peek();
       if (!next) break;
-      if (next.kind === 'op' && (next.op === ';' || next.op === '\n')) op = ';';
+      if (next.kind === 'op' && next.op === '&') {
+        items[items.length - 1].background = true;
+        op = ';';
+      } else if (next.kind === 'op' && (next.op === ';' || next.op === '\n')) op = ';';
       else if (next.kind === 'op' && (next.op === '&&' || next.op === '||')) op = next.op;
       else if (isOp(')') || isOp(';;')) break;
       else throw nearToken(describe(next));

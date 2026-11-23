@@ -17,6 +17,8 @@ export interface KindExt {
   unknown?: (o: J, ks: KubeState) => string[];
   /** Older API versions also served. */
   altVersions?: string[];
+  /** `kubectl describe` text (default: a generic dump). */
+  describe?: (o: KObj, ks: KubeState, now: number) => string;
 }
 
 const kinds = new Map<string, KindExt>();
@@ -53,4 +55,72 @@ export function registerController(fn: Controller): void {
 
 export function runExtensions(host: SimState, ks: KubeState, now: number): void {
   for (const c of controllers) c(host, ks, now);
+}
+
+/** A container about to start: return an outcome to stop it (a broken control-plane command), or undefined. */
+export type StartCheck = (host: SimState, ks: KubeState, pod: KObj, container: J, now: number) => { exitCode: number; logs: string[] } | undefined;
+const startChecks: StartCheck[] = [];
+
+export function registerStartCheck(fn: StartCheck): void {
+  if (!startChecks.includes(fn)) startChecks.push(fn);
+}
+
+export function runStartChecks(host: SimState, ks: KubeState, pod: KObj, container: J, now: number): { exitCode: number; logs: string[] } | undefined {
+  for (const c of startChecks) {
+    const r = c(host, ks, pod, container, now);
+    if (r) return r;
+  }
+  return undefined;
+}
+
+/** A container about to be created: return a waiting reason and message to hold it (CreateContainerConfigError...). */
+export type ContainerGate = (host: SimState, ks: KubeState, pod: KObj, container: J, image: import('./types').AppSpec) => { reason: string; message: string } | undefined;
+const gates: ContainerGate[] = [];
+
+export function registerContainerGate(fn: ContainerGate): void {
+  if (!gates.includes(fn)) gates.push(fn);
+}
+
+export function runContainerGates(host: SimState, ks: KubeState, pod: KObj, container: J, image: import('./types').AppSpec): { reason: string; message: string } | undefined {
+  for (const g of gates) {
+    const r = g(host, ks, pod, container, image);
+    if (r) return r;
+  }
+  return undefined;
+}
+
+/** An admission request as policies see it. */
+export interface AdmissionRequest {
+  operation: 'CREATE' | 'UPDATE';
+  obj: J;
+  old?: J;
+  user: string;
+}
+
+/** What an admission plugin decides: deny (with how kubectl reports it) and/or warnings. */
+export interface AdmissionVerdict {
+  deny?: { message: string; reason: 'Invalid' | 'Forbidden' };
+  warnings?: string[];
+}
+
+export type AdmissionHook = (ks: KubeState, req: AdmissionRequest) => AdmissionVerdict | undefined;
+const mutatingHooks: AdmissionHook[] = [];
+const admissionHooks: AdmissionHook[] = [];
+
+/** Mutating plugins (LimitRanger) run first and may change `req.obj`; validating ones see the result. */
+export function registerAdmission(fn: AdmissionHook, kind: 'validating' | 'mutating' = 'validating'): void {
+  const list = kind === 'mutating' ? mutatingHooks : admissionHooks;
+  if (!list.includes(fn)) list.push(fn);
+}
+
+/** Every admission plugin's verdict: the first denial wins, warnings add up. */
+export function runAdmission(ks: KubeState, req: AdmissionRequest): AdmissionVerdict {
+  const warnings: string[] = [];
+  for (const h of [...mutatingHooks, ...admissionHooks]) {
+    const v = h(ks, req);
+    if (!v) continue;
+    warnings.push(...(v.warnings ?? []));
+    if (v.deny) return { deny: v.deny, warnings };
+  }
+  return warnings.length ? { warnings } : {};
 }

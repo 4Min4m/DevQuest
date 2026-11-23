@@ -3,9 +3,13 @@
  * deployment / replicaset / daemonset / job controllers, the scheduler, kubelets
  * (image pulls, config, crashes and back-off, OOM, probes), endpoints and GC.
  */
+import { apiUp, componentUp, kubeletUp } from './nodes/health';
+import { podSecurity } from './podsecurity';
+import { runAdmission, runContainerGates, runStartChecks } from './extensions';
+import { runInitContainers } from './initcontainers';
 import type { SimState } from '../state';
 import { argoController } from './argocd';
-import { chaosController, pdbController, underChaos } from './chaos';
+import { chaosController, netChaos, pdbController, underChaos } from './chaos';
 import { injectSidecar } from './mesh';
 import { runExtensions } from './extensions';
 import { joinPath, normalize } from '../vfs/path';
@@ -21,7 +25,7 @@ import {
   listObjs,
   matches,
   newMeta,
-  NODES,
+  nodesOf,
   ownedBy,
   ownerRef,
   parseIso,
@@ -84,6 +88,22 @@ export function isPodReady(p: KObj): boolean {
 }
 
 // ------------------------------------------------------------------ pods from templates
+
+/** When each controller last reported a Pod Security rejection (throttles the events). */
+const psaWarned = new Map<string, number>();
+
+/** Pod Security enforcement for pods a controller creates: a FailedCreate event instead of the pod. */
+function podAllowed(ks: KubeState, now: number, owner: KObj, pod: KObj, source: string): boolean {
+  const ps = podSecurity(ks, pod.metadata.namespace!, pod.spec);
+  const denied = ps.enforce ? `violates PodSecurity ${ps.enforce}` : runAdmission(ks, { operation: 'CREATE', obj: pod, user: 'system:serviceaccount:kube-system:replicaset-controller' }).deny?.message;
+  if (!denied) return true;
+  const last = psaWarned.get(owner.metadata.uid);
+  if (last === undefined || now - last >= 30 * SEC || now < last) {
+    psaWarned.set(owner.metadata.uid, now);
+    emit(ks, now, owner, 'Warning', 'FailedCreate', `Error creating: pods "${pod.metadata.name}" is forbidden: ${denied}`, source);
+  }
+  return false;
+}
 
 export function podFromTemplate(ks: KubeState, now: number, owner: KObj, template: J, name: string, extraLabels: Record<string, string>): KObj {
   const meta = newMeta(ks, now, name, owner.metadata.namespace, {
@@ -274,6 +294,7 @@ function replicaSetController(ks: KubeState, now: number): void {
       for (let i = pods.length; i < want; i++) {
         const name = `${rs.metadata.name}-${suffix(`${rs.metadata.uid}/${ks.seq}`, 5)}`;
         const pod = podFromTemplate(ks, now, rs, rs.spec.template, name, {});
+        if (!podAllowed(ks, now, rs, pod, 'replicaset-controller')) break;
         putObj(ks, pod);
         emit(ks, now, rs, 'Normal', 'SuccessfulCreate', `Created pod: ${name}`, 'replicaset-controller');
       }
@@ -621,8 +642,10 @@ function syncMounts(ks: KubeState, pod: KObj, c: J, fs: DirNode): void {
   for (const m of c.volumeMounts ?? []) {
     const v = (pod.spec.volumes ?? []).find((x: J) => x.name === m.name);
     if (!v) continue;
-    if (v.persistentVolumeClaim) {
-      const data = claimData(ks, pod, v.persistentVolumeClaim.claimName);
+    if (v.persistentVolumeClaim || v.emptyDir) {
+      // PVC data and emptyDir volumes are directories linked (by reference) at every mount path.
+      const rtp = (ks.runtime[pod.metadata.uid] ??= { containers: {} });
+      const data = v.emptyDir ? ((rtp.emptyDirs ??= {})[v.name] ??= makeDir('root', 'root', 0, 0o777)) : claimData(ks, pod, v.persistentVolumeClaim.claimName);
       if (!data) continue;
       const target = normalize(m.mountPath);
       const parentPath = target.replace(/\/[^/]+$/, '') || '/';
@@ -696,7 +719,9 @@ interface StartOutcome {
 const SHELLS = new Set(['sh', '/bin/sh', 'bash', '/bin/bash', 'ash', 'python3', 'python', 'node', '/bin/ash']);
 
 /** Decide what the container's main process does. */
-function startProcess(host: SimState, _ks: KubeState, pod: KObj, c: J, image: ResolvedImage, env: Record<string, string>, fs: DirNode, now: number): StartOutcome {
+function startProcess(host: SimState, ks: KubeState, pod: KObj, c: J, image: ResolvedImage, env: Record<string, string>, fs: DirNode, now: number): StartOutcome {
+  const blocked = runStartChecks(host, ks, pod, c, now);
+  if (blocked) return { running: false, exitCode: blocked.exitCode, listen: [], logs: blocked.logs };
   const app = image.spec;
   const extra = { time: nginxTime(now), ip: pod.status?.podIP ?? '', pod: pod.metadata.name, tag: imageTag(String(c.image)) };
   if (app.shellImage) {
@@ -824,6 +849,14 @@ function clfTime(ms: number): string {
 
 function runProbe(ks: KubeState, pod: KObj, _c: J, cs: ContainerRuntime, probe: J, now: number): { ok: boolean; message: string } {
   const ip = pod.status?.podIP ?? '';
+  // NetworkChaos on the pod's interface hits the kubelet's probes too (unless it only targets other pods).
+  if (probe.httpGet || probe.tcpSocket) {
+    const nc = netChaos(ks, null, pod);
+    if (nc.drop || nc.delayMs >= Number(probe.timeoutSeconds ?? 1) * 1000) {
+      const port = containerPort(pod, (probe.httpGet ?? probe.tcpSocket).port);
+      return { ok: false, message: probe.httpGet ? `Get "http://${ip}:${port}${probe.httpGet.path ?? '/'}": context deadline exceeded (Client.Timeout exceeded while awaiting headers)` : `dial tcp ${ip}:${port}: i/o timeout` };
+    }
+  }
   if (probe.httpGet) {
     const port = containerPort(pod, probe.httpGet.port);
     const path = probe.httpGet.path ?? '/';
@@ -868,6 +901,15 @@ function terminate(_ks: KubeState, pod: KObj, _c: J, cs: ContainerRuntime, now: 
   } else cs.nextAttemptAt = NEVER;
 }
 
+/** Chaos Mesh container-kill: SIGKILL one container through the runtime; the kubelet restarts it as usual. */
+export function killContainer(ks: KubeState, pod: KObj, name: string, now: number): void {
+  const c = (pod.spec.containers ?? []).find((x: J) => x.name === name);
+  const cs = ks.runtime[pod.metadata.uid]?.containers[name];
+  if (!c || cs?.state !== 'running') return;
+  terminate(ks, pod, c, cs, now, 137, 'Error');
+  emit(ks, now, pod, 'Normal', 'Killing', `Stopping container ${name}`, 'kubelet');
+}
+
 function kubeletStep(host: SimState, ks: KubeState, pod: KObj, now: number): void {
   const uidKey = pod.metadata.uid;
   const rt: PodRuntime = (ks.runtime[uidKey] ??= { containers: {} });
@@ -884,8 +926,9 @@ function kubeletStep(host: SimState, ks: KubeState, pod: KObj, now: number): voi
   }
   // Sandbox: IP addresses.
   if (!pod.status.podIP && node) {
-    const nodeIdx = NODES.findIndex((n) => n.name === node.metadata.name);
-    const hostIp = NODES[nodeIdx]?.ip ?? '172.18.0.3';
+    const nodes = nodesOf(ks);
+    const nodeIdx = nodes.findIndex((n) => n.name === node.metadata.name);
+    const hostIp = nodes[nodeIdx]?.ip ?? '172.18.0.3';
     const ip = pod.spec.hostNetwork ? hostIp : `10.244.${nodeIdx}.${2 + (ks.seq++ % 250)}`;
     pod.status.podIP = ip;
     pod.status.podIPs = [{ ip }];
@@ -901,6 +944,27 @@ function kubeletStep(host: SimState, ks: KubeState, pod: KObj, now: number): voi
     }
     for (const c of pod.spec.containers ?? []) rt.containers[c.name] ??= emptyContainer();
     return;
+  }
+  if ((pod.spec.initContainers ?? []).length && !rt.initDone) {
+    if (!rt.fs) {
+      const main = resolveImage(ks, pod.spec.containers?.[0]?.image ?? '');
+      const first = main.ok ? main : resolveImage(ks, pod.spec.initContainers[0].image);
+      if (first.ok) rt.fs = imageFs(first.image, now);
+    }
+    const done = runInitContainers(host, ks, pod, rt, now, {
+      resolve: (image) => resolveImage(ks, image),
+      mount: (c) => rt.fs && syncMounts(ks, pod, c, rt.fs),
+      env: (c, app) => containerEnv(ks, pod, c, app),
+      start: (c, image, env) => startProcess(host, ks, pod, c, image, env, rt.fs!, now),
+    });
+    if (!done) {
+      for (const c of pod.spec.containers ?? []) {
+        const cs = (rt.containers[c.name] ??= emptyContainer());
+        cs.reason = 'PodInitializing';
+      }
+      podStatus(ks, pod, rt, now);
+      return;
+    }
   }
   for (const [i, c] of (pod.spec.containers ?? []).entries()) {
     const cs = (rt.containers[c.name] ??= emptyContainer());
@@ -944,7 +1008,7 @@ function kubeletStep(host: SimState, ks: KubeState, pod: KObj, now: number): voi
     }
     if (!pulled.ok) continue;
     if (i === 0 && !rt.fs) rt.fs = imageFs(pulled.image, now);
-    if (i === 0 && rt.fs) syncMounts(ks, pod, c, rt.fs);
+    if (rt.fs) syncMounts(ks, pod, c, rt.fs);
     const app = pulled.image.spec;
     // ---- running container: exits, OOM and probes
     if (cs.state === 'running') {
@@ -1021,6 +1085,17 @@ function kubeletStep(host: SimState, ks: KubeState, pod: KObj, now: number): voi
         cs.message = `back-off ${Math.round((cs.nextAttemptAt - (cs.runs[cs.runs.length - 1].finishedAt ?? now)) / SEC)}s restarting failed container=${c.name} pod=${pod.metadata.name}_${pod.metadata.namespace}(${pod.metadata.uid})`;
         emit(ks, now, pod, 'Warning', 'BackOff', `Back-off restarting failed container ${c.name} in pod ${pod.metadata.name}_${pod.metadata.namespace}(${pod.metadata.uid})`, 'kubelet');
       }
+      continue;
+    }
+    const gate = runContainerGates(host, ks, pod, c, app);
+    if (gate) {
+      if (cs.message !== gate.message || !rt.lastConfigWarn || now - rt.lastConfigWarn >= 30 * SEC) {
+        emit(ks, now, pod, 'Warning', 'Failed', `Error: ${gate.message}`, 'kubelet');
+        rt.lastConfigWarn = now;
+      }
+      cs.state = 'waiting';
+      cs.reason = gate.reason;
+      cs.message = gate.message;
       continue;
     }
     const envOrErr = containerEnv(ks, pod, c, app);
@@ -1104,9 +1179,18 @@ function podStatus(_ks: KubeState, pod: KObj, rt: PodRuntime, now: number): void
     });
     for (const s of statuses) if (s.containerID === undefined) delete s.containerID;
   }
+  const inits: J[] = (pod.spec.initContainers ?? []).map((ic: J) => {
+    const r = rt.init?.[ic.name];
+    const state = !r || r.state === 'waiting' ? { waiting: { reason: r?.reason || 'PodInitializing', ...(r?.message ? { message: r.message } : {}) } } : r.state === 'running' ? { running: { startedAt: iso(r.startedAt ?? now) } } : { terminated: { exitCode: r.exitCode, reason: r.reason, startedAt: iso(r.startedAt ?? now), finishedAt: iso(r.finishedAt ?? now) } };
+    return { image: ic.image, name: ic.name, ready: r?.state === 'terminated' && r.exitCode === 0, restartCount: r?.restartCount ?? 0, started: r?.state === 'running', state };
+  });
+  const initFailed = !rt.initDone && (pod.spec.restartPolicy === 'Never') && Object.values(rt.init ?? {}).some((r) => r.state === 'terminated' && r.exitCode !== 0);
   const ready = statuses.length > 0 && statuses.every((s) => s.ready);
   let phase = 'Pending';
-  if (allTerminated && statuses.length) phase = allSucceeded ? 'Succeeded' : 'Failed';
+  if (initFailed) phase = 'Failed';
+  if (initFailed) phase = 'Failed';
+  else if ((pod.spec.initContainers ?? []).length && !rt.initDone) phase = 'Pending';
+  else if (allTerminated && statuses.length) phase = allSucceeded ? 'Succeeded' : 'Failed';
   else if (allStartedOnce && (anyRunning || statuses.some((s) => s.state.waiting?.reason === 'CrashLoopBackOff' || s.state.terminated))) phase = 'Running';
   const cond = (type: string, ok: boolean, reason?: string) => {
     const old = (pod.status.conditions ?? []).find((c: J) => c.type === type);
@@ -1118,12 +1202,13 @@ function podStatus(_ks: KubeState, pod: KObj, rt: PodRuntime, now: number): void
     phase,
     conditions: [
       cond('PodReadyToStartContainers', !!pod.status.podIP),
-      cond('Initialized', true),
+      cond('Initialized', !(pod.spec.initContainers ?? []).length || !!rt.initDone, 'ContainersNotInitialized'),
       cond('Ready', ready, phase === 'Succeeded' ? 'PodCompleted' : 'ContainersNotReady'),
       cond('ContainersReady', ready, phase === 'Succeeded' ? 'PodCompleted' : 'ContainersNotReady'),
       cond('PodScheduled', true),
     ],
     containerStatuses: statuses,
+    ...(inits.length ? { initContainerStatuses: inits } : {}),
   };
 }
 
@@ -1201,22 +1286,28 @@ function garbageCollect(ks: KubeState, now: number): void {
 // ------------------------------------------------------------------ the loop
 
 function tick(host: SimState, ks: KubeState, now: number): void {
-  garbageCollect(ks, now);
-  serviceAccountController(ks, now);
-  hpaController(ks, now);
-  ingressStatusController(ks, now);
-  cronJobController(ks, now);
-  deploymentController(ks, now);
-  replicaSetController(ks, now);
-  daemonSetController(ks, now);
-  jobController(ks, now);
-  statefulSetController(ks, now);
-  storageController(ks, now);
+  // kubeadm clusters: the controllers run inside kube-controller-manager, behind the API server.
+  const controllersUp = componentUp(ks, 'kube-controller-manager') && apiUp(ks);
+  if (controllersUp) {
+    garbageCollect(ks, now);
+    serviceAccountController(ks, now);
+    hpaController(ks, now);
+    ingressStatusController(ks, now);
+    cronJobController(ks, now);
+    deploymentController(ks, now);
+    replicaSetController(ks, now);
+    daemonSetController(ks, now);
+    jobController(ks, now);
+    statefulSetController(ks, now);
+    storageController(ks, now);
+  }
   chaosController(ks, now);
-  taintEviction(ks, now);
-  scheduler(ks, now);
+  if (controllersUp) taintEviction(ks, now);
+  if (componentUp(ks, 'kube-scheduler') && apiUp(ks)) scheduler(ks, now);
   for (const pod of listObjs(ks, 'Pod')) {
-    if (pod.spec.nodeName) kubeletStep(host, ks, pod, now);
+    if (pod.spec.nodeName) {
+      if (kubeletUp(host, ks, pod.spec.nodeName)) kubeletStep(host, ks, pod, now);
+    }
     else if (isTerminating(pod)) removeObj(ks, pod);
   }
   replicaSetStatus(ks);
@@ -1270,7 +1361,9 @@ export function settle(state: SimState): void {
   if (!host.kube || reconciling) return;
   reconciling = true;
   try {
-    tick(host, host.kube, host.clock);
+    // A cluster that was parked (another kubeconfig context was active) catches up first.
+    if (host.clock - host.kube.lastTick > SEC) catchUp(host, host.kube);
+    else tick(host, host.kube, host.clock);
   } finally {
     reconciling = false;
   }

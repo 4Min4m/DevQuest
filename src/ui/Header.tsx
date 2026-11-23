@@ -40,7 +40,7 @@ export function Header({ route }: { route: Route }) {
         <button className={route.view === 'projects' ? 'active' : ''} onClick={() => navigate({ view: 'projects' })}>
           Projects
         </button>
-        <button className={route.view === 'exams' ? 'active' : ''} onClick={() => navigate({ view: 'exams' })}>
+        <button className={route.view === 'exams' || route.view === 'exam-sim' ? 'active' : ''} onClick={() => navigate({ view: 'exams' })}>
           Exams
         </button>
         <button className={route.view === 'sandbox' ? 'active' : ''} onClick={() => navigate({ view: 'sandbox' })}>

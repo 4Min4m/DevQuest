@@ -11,8 +11,11 @@ import { journalctl, systemctl } from './commands';
 export { Systemd } from './manager';
 export type * from './types';
 
-/** Answer an HTTP request to `port` on machine `state` from whatever process listens there. */
-export function answerOnMachine(state: SimState, port: number, path: string, req?: Request & { body?: string }): HttpResult | undefined {
+/**
+ * Answer an HTTP request to `port` on machine `state` from whatever process listens there. TLS is
+ * verified against the trust store of `client` (the machine curl runs on), by default the server itself.
+ */
+export function answerOnMachine(state: SimState, port: number, path: string, req?: Request & { body?: string }, client: SimState = state): HttpResult | undefined {
   const proc = state.processes.find((p) => p.ports?.includes(port));
   if (!proc) return undefined;
   const exe = proc.command.split(/\s+/)[0];
@@ -31,7 +34,7 @@ export function answerOnMachine(state: SimState, port: number, path: string, req
   if (served) {
     if (!https) return { kind: 'response', res: { status: 400, body: 'Client sent an HTTP request to an HTTPS server.\n', headers: { 'Content-Type': 'text/plain; charset=utf-8' } } };
     if (!req?.insecure) {
-      const err = verifyCert(state, served, req!.host, req!.cacert);
+      const err = verifyCert(client, served, req!.host, req!.cacert);
       if (err) return { kind: 'error', code: err.code, message: curlTlsMessage(err, req!.host) };
     }
   } else if (https) return { kind: 'error', code: 35, message: 'OpenSSL/3.0.13: error:0A00010B:SSL routines::wrong version number' };
@@ -62,7 +65,7 @@ export function answerOnMachine(state: SimState, port: number, path: string, req
 registerHttpProvider((state, req) => {
   if (state.context || !state.systemd) return undefined;
   const local = LOCAL_HOSTS.has(req.host) || (() => {
-    const ip = resolveHost(state, req.host);
+    const ip = req.resolved ?? resolveHost(state, req.host);
     return !!ip && isLocalIp(state, ip);
   })();
   if (!local) return undefined;

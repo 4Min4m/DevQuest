@@ -22,6 +22,11 @@ export interface LoadedUnit {
   stale: boolean;
 }
 
+/** Does `systemctl start` wait for the service to report that it started? */
+export function waitsForStart(cfg: UnitConfig): boolean {
+  return cfg.type === 'forking' || cfg.type === 'notify' || cfg.type === 'oneshot';
+}
+
 export class Systemd {
   constructor(public readonly state: SimState) {
     if (!state.systemd) throw new Error('this machine has no systemd');
@@ -220,6 +225,7 @@ export class Systemd {
       ports = own.ports;
       port = ports[0];
     }
+    const bind = own && 'bind' in own ? own.bind : undefined;
     const tlsPorts = own && 'tlsPorts' in own && own.tlsPorts && Object.keys(own.tlsPorts).length ? own.tlsPorts : undefined;
     for (const p of ports) {
       const owner = this.portOwner(p);
@@ -244,6 +250,7 @@ export class Systemd {
       files: cfg.workingDirectory ? [cfg.workingDirectory] : undefined,
       ...(tlsCert ? { tls: tlsCert } : {}),
       ...(tlsPorts ? { tlsPorts } : {}),
+      ...(bind ? { bind } : {}),
     };
     this.state.processes.push(proc);
     for (const l of spec.startLog ?? []) lines.push({ ident, msg: l.replace('{port}', String(port)), prio: 6 });
@@ -263,11 +270,15 @@ export class Systemd {
     for (const w of u.config.warnings) this.log('systemd', 1, name, w, 4);
     const restartOnFail = u.config.restart === 'always' || u.config.restart === 'on-failure' || u.config.restart === 'on-abnormal';
     let attempts = 0;
+    // Type=simple is "started" as soon as it is forked; forking/notify/oneshot units are only
+    // started once the program reports back, so systemctl waits for them (and can fail).
+    const waits = waitsForStart(u.config);
     for (;;) {
-      this.log('systemd', 1, name, `Started ${name} - ${u.config.description}.`);
+      this.log('systemd', 1, name, waits ? `Starting ${name} - ${u.config.description}...` : `Started ${name} - ${u.config.description}.`);
       const r = this.spawn(u);
       for (const l of r.lines) this.log(l.ident, l.ident === 'systemd' ? 1 : r.pid, name, l.msg, l.prio);
       if (r.status === undefined) {
+        if (waits) this.log('systemd', 1, name, `Started ${name} - ${u.config.description}.`);
         rt.active = 'active';
         rt.sub = 'running';
         for (const h of startHooks) h(this.state, name);
@@ -278,11 +289,18 @@ export class Systemd {
         return u;
       }
       const label = r.step ? `${r.status}/${r.step}` : `${r.status}/FAILURE`;
-      this.log('systemd', 1, name, `${name}: Main process exited, code=exited, status=${label}`, 4);
+      this.log('systemd', 1, name, `${name}: ${waits ? 'Control' : 'Main'} process exited, code=exited, status=${label}`, 4);
       this.log('systemd', 1, name, `${name}: Failed with result 'exit-code'.`, 4);
       rt.exitStatus = r.status;
       rt.mainPid = r.pid;
       rt.result = 'exit-code';
+      if (waits) {
+        this.log('systemd', 1, name, `Failed to start ${name} - ${u.config.description}.`, 3);
+        rt.active = 'failed';
+        rt.sub = 'failed';
+        rt.since = this.state.clock;
+        return u;
+      }
       if (restartOnFail && attempts < 4) {
         attempts++;
         rt.restarts++;

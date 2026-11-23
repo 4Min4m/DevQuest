@@ -1,8 +1,9 @@
 import { createStore, StoreApi } from 'zustand/vanilla';
 import { createJSONStorage, persist, StateStorage } from 'zustand/middleware';
+import { BackupMeta, completedMissions, initialBackup, readBackup } from './backup';
 import { awardBadges, BadgeDef } from './badges';
 import { claimDaily, ensureDaily } from './daily';
-import { ExamDef, ExamResult, recordExam } from './exams';
+import { recordExam, RecordableExam, RecordableResult } from './exams';
 import { InterviewResult, recordInterview } from './interview';
 import * as P from './progress';
 import * as R from './review';
@@ -44,7 +45,7 @@ export interface ProgressStore {
   ensureDaily(now?: Date): void;
   recordInterview(result: InterviewResult, now?: Date): BadgeDef[];
   /** Store a practice exam result; returns the XP it earned and any new badges. */
-  recordExam(def: ExamDef, result: ExamResult, now?: Date): { xp: number; badges: BadgeDef[] };
+  recordExam(def: RecordableExam, result: RecordableResult, now?: Date): { xp: number; badges: BadgeDef[] };
   /** A capstone stage was solved; returns the XP paid (0 when that stage was paid before) and new badges. */
   completeCapstoneStage(capstoneId: string, stageIndex: number, xp: number, total: number, now?: Date): { awarded: number; badges: BadgeDef[] };
   /** Returns the hearts left in the lesson after losing one. */
@@ -55,6 +56,15 @@ export interface ProgressStore {
   importJson(json: string): void;
   /** Start the active roadmap over (other roadmaps keep their progress). */
   reset(): void;
+  /** When progress was last exported, and the reminder's state. */
+  backup: BackupMeta;
+  /** False when the browser can't keep data (private mode, blocked storage): progress is lost on reload. */
+  persistent: boolean;
+  /** The progress file was downloaded. */
+  markExported(now?: Date): void;
+  /** "Later": remind again after the next batch of missions. */
+  snoozeBackup(): void;
+  dismissImportHint(): void;
 }
 
 /** Storage that silently does nothing (private mode, tests, blocked storage). */
@@ -67,6 +77,8 @@ const memoryFallback = (): StateStorage => {
   };
 };
 
+const FALLBACK = Symbol('memory');
+
 function browserStorage(): StateStorage {
   try {
     const ls = globalThis.localStorage;
@@ -75,7 +87,7 @@ function browserStorage(): StateStorage {
     ls.removeItem(probe);
     return ls;
   } catch {
-    return memoryFallback();
+    return Object.assign(memoryFallback(), { [FALLBACK]: true });
   }
 }
 
@@ -171,9 +183,25 @@ export function createProgressStore(storage: StateStorage = browserStorage(), ca
           exportJson: () => exportSave({ active: get().active, profiles: get().profiles }),
           importJson(json) {
             load(importSave(json, { active: get().active, profiles: get().profiles }));
+            // What was just imported is backed up already (it came from a file).
+            const n = completedMissions(get().profiles);
+            set((s) => ({ backup: { ...s.backup, exportedAt: n, remindedAt: n } }));
           },
           reset() {
             commit(P.initialProgress());
+          },
+          backup: initialBackup(),
+          persistent: !(storage as unknown as Record<symbol, boolean>)[FALLBACK],
+          markExported(now = new Date()) {
+            const n = completedMissions(get().profiles);
+            set((s) => ({ backup: { ...s.backup, exportedAt: n, remindedAt: n, lastExport: now.toISOString() } }));
+          },
+          snoozeBackup() {
+            const n = completedMissions(get().profiles);
+            set((s) => ({ backup: { ...s.backup, remindedAt: n } }));
+          },
+          dismissImportHint() {
+            set((s) => ({ backup: { ...s.backup, importHintDismissed: true } }));
           },
         };
       },
@@ -181,7 +209,7 @@ export function createProgressStore(storage: StateStorage = browserStorage(), ca
         name: STORAGE_KEY,
         version: SAVE_VERSION,
         storage: createJSONStorage(() => storage),
-        partialize: (s) => ({ active: s.active, roadmaps: s.profiles }),
+        partialize: (s) => ({ active: s.active, roadmaps: s.profiles, backup: s.backup }),
         // Older saves are upgraded by readSave (inside merge).
         migrate: (persisted) => persisted as ProgressStore,
         // Corrupt or foreign data must never brick the app: fall back to a fresh start.
@@ -189,7 +217,8 @@ export function createProgressStore(storage: StateStorage = browserStorage(), ca
           try {
             if (!persisted) return current;
             const save = readSave(persisted);
-            return { ...current, active: save.active, profiles: save.profiles, progress: save.profiles[save.active] };
+            const backup = readBackup((persisted as { backup?: unknown }).backup);
+            return { ...current, active: save.active, profiles: save.profiles, progress: save.profiles[save.active], backup };
           } catch {
             return current;
           }

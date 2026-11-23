@@ -1,0 +1,388 @@
+id: k8s-quotas
+title: Quotas & limits
+branch: k8s-quotas
+prerequisites: [k8s-scheduling]
+sources: []
+theory: |
+  Written for DevOps Quest (not from the vault notes): sharing a cluster fairly between teams, as the
+  CKA and CKAD expect it. Two namespaced objects do the job, both checked by the API server when objects
+  are **created** (running pods are never touched).
+
+  **LimitRange: defaults and bounds per container.** It fills in `requests` and `limits` that a
+  container leaves out, and refuses values outside `min`/`max`:
+
+  ```yaml
+  apiVersion: v1
+  kind: LimitRange
+  metadata: {name: defaults, namespace: team-a}
+  spec:
+    limits:
+    - type: Container
+      defaultRequest: {cpu: 250m, memory: 128Mi}   # requests when missing
+      default: {cpu: 500m, memory: 256Mi}          # limits when missing
+      max: {cpu: "1", memory: 1Gi}
+      min: {memory: 64Mi}
+  ```
+
+  A defaulted pod carries the annotation `kubernetes.io/limit-ranger: LimitRanger plugin set: ...`.
+  Too big: `maximum cpu usage per Container is 1, but limit is 2`. `type: Pod` bounds the sum of a pod's
+  containers; `type: PersistentVolumeClaim` bounds storage requests.
+
+  **ResourceQuota: a budget for the whole namespace.**
+
+  ```yaml
+  apiVersion: v1
+  kind: ResourceQuota
+  metadata: {name: compute, namespace: team-a}
+  spec:
+    hard:
+      pods: "10"
+      requests.cpu: "2"          # "cpu" means the same
+      requests.memory: 2Gi
+      limits.cpu: "4"
+      limits.memory: 4Gi
+      services.loadbalancers: "0"
+      count/deployments.apps: "5"
+  ```
+
+  or `kubectl create quota compute --hard=pods=10,requests.cpu=2,limits.cpu=4 -n team-a`. Check usage
+  with `kubectl get quota` / `kubectl describe quota` (Used vs Hard).
+
+  Two rules to remember:
+
+  - Once a quota covers `requests.cpu` (or limits, or memory), **every new pod must state it** — or it is
+    refused with `failed quota: compute: must specify requests.cpu for: app`. A LimitRange with defaults
+    is the usual companion.
+  - A Deployment is accepted even when its pods are not: the ReplicaSet reports `FailedCreate ...
+    exceeded quota: compute, requested: ..., used: ..., limited: ...`. **`kubectl describe rs`** (or
+    `kubectl get events`) is where to look when READY stays below the desired count.
+missions:
+  - id: quota-limitrange
+    title: Sensible defaults
+    type: guided
+    prompt: |
+      Pods in `team-a` run without any requests or limits, so the scheduler cannot plan for them.
+
+      **Create a LimitRange `defaults` in `team-a` that gives containers a default request of `250m` CPU
+      and `128Mi` memory, and a default limit of `500m` CPU and `256Mi` memory.** Then run a pod `api`
+      (image `nginx:1.27`) and check what it got.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: team-a}
+    hints:
+      - text: "`kind: LimitRange`, `spec.limits: [{type: Container, defaultRequest: {...}, default: {...}}]`."
+        cost: 5
+      - text: "`default` is for limits, `defaultRequest` for requests. Apply it, then `kubectl -n team-a run api --image=nginx:1.27`."
+        cost: 10
+      - text: "`kubectl -n team-a get pod api -o jsonpath='{.spec.containers[0].resources}'`"
+        cost: 15
+    validator:
+      checks:
+        - {type: kubeResource, kind: LimitRange, name: defaults, namespace: team-a, path: spec.limits.0.default.cpu, equals: 500m}
+        - {type: kubeResource, kind: Pod, name: api, namespace: team-a, path: spec.containers.0.resources.requests.cpu, equals: 250m}
+        - {type: kubeResource, kind: Pod, name: api, namespace: team-a, path: spec.containers.0.resources.limits.memory, equals: 256Mi}
+    xp: 50
+    par: 5
+    solution:
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: v1
+        kind: LimitRange
+        metadata:
+          name: defaults
+          namespace: team-a
+        spec:
+          limits:
+          - type: Container
+            defaultRequest:
+              cpu: 250m
+              memory: 128Mi
+            default:
+              cpu: 500m
+              memory: 256Mi
+        EOF
+      - kubectl -n team-a run api --image=nginx:1.27
+      - kubectl -n team-a get pod api -o jsonpath='{.spec.containers[0].resources}'
+      - kubectl -n team-a describe limitrange defaults
+    explain: |
+      The LimitRange changed the pod on its way in; the Deployment or YAML you wrote stays as it was. That
+      is convenient, and also a trap: a container that later needs more gets the default silently. Teams
+      usually still set resources in their manifests and keep the LimitRange as a safety net.
+
+  - id: quota-compute
+    title: A budget for the namespace
+    type: guided
+    prompt: |
+      Team B gets a fixed share of the cluster. **Create a ResourceQuota `compute` in namespace `team-b`
+      with at most 10 pods, `2` CPUs and `2Gi` of requests, and `4` CPUs and `4Gi` of limits.** Then try
+      `kubectl -n team-b run probe --image=nginx:1.27` and read why it is refused.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: team-b}
+    hints:
+      - text: "`kubectl -n team-b create quota compute --hard=pods=10,requests.cpu=2,requests.memory=2Gi,limits.cpu=4,limits.memory=4Gi`"
+        cost: 5
+      - text: "With a compute quota, every pod must state its requests and limits: the bare `kubectl run` is refused with `must specify ...`."
+        cost: 10
+      - text: "`kubectl -n team-b describe quota compute` shows Used and Hard."
+        cost: 15
+    validator:
+      checks:
+        - {type: kubeResource, kind: ResourceQuota, name: compute, namespace: team-b, path: spec.hard.pods, equals: '10'}
+        - {type: kubeResource, kind: ResourceQuota, name: compute, namespace: team-b, path: spec.hard.limits\.memory, equals: 4Gi}
+        - type: kubeAdmission
+          namespace: team-b
+          allowed: false
+          manifest: |
+            apiVersion: v1
+            kind: Pod
+            metadata: {name: bare}
+            spec: {containers: [{name: app, image: "nginx:1.27"}]}
+        - type: kubeAdmission
+          namespace: team-b
+          allowed: true
+          manifest: |
+            apiVersion: v1
+            kind: Pod
+            metadata: {name: sized}
+            spec:
+              containers:
+              - name: app
+                image: "nginx:1.27"
+                resources: {requests: {cpu: 500m, memory: 256Mi}, limits: {cpu: "1", memory: 512Mi}}
+    xp: 60
+    par: 5
+    solution:
+      - kubectl -n team-b create quota compute --hard=pods=10,requests.cpu=2,requests.memory=2Gi,limits.cpu=4,limits.memory=4Gi
+      - kubectl -n team-b run probe --image=nginx:1.27 || true
+      - kubectl -n team-b describe quota compute
+    explain: |
+      "must specify limits.cpu for: probe; limits.memory ..." — the quota cannot budget a pod that does not
+      say what it needs. Pair every compute quota with a LimitRange that has defaults, or the first
+      `kubectl run` of every developer fails.
+
+  - id: quota-stuck-rollout
+    title: Four replicas, two pods
+    type: guided
+    prompt: |
+      The Deployment `shop` in `team-c` should run 4 replicas but only 2 are ready. The team's quota
+      (`requests.cpu: 1`) is fixed.
+
+      **Find out why from the cluster, then make all 4 replicas run without changing the quota** (the app
+      is fine with `250m` CPU requests; keep its `500m` limit).
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: team-c}
+        ---
+        apiVersion: v1
+        kind: ResourceQuota
+        metadata: {name: compute, namespace: team-c}
+        spec:
+          hard: {requests.cpu: "1", limits.cpu: "2"}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: shop, namespace: team-c}
+        spec:
+          replicas: 4
+          selector: {matchLabels: {app: shop}}
+          template:
+            metadata: {labels: {app: shop}}
+            spec:
+              containers:
+              - name: shop
+                image: nginx:1.27
+                resources: {requests: {cpu: 500m}, limits: {cpu: 500m}}
+    hints:
+      - text: "`kubectl -n team-c describe rs` shows `FailedCreate ... exceeded quota`; `kubectl -n team-c describe quota` shows the budget is used up."
+        cost: 5
+      - text: "`kubectl -n team-c set resources deployment shop --requests=cpu=250m` — then watch the rollout: the new pods do not fit while the old ones hold the quota."
+        cost: 10
+      - text: "Make room: `kubectl -n team-c scale deployment shop --replicas=0`, change the requests, scale back to 4 (or use the Recreate strategy)."
+        cost: 15
+    validator:
+      checks:
+        - {type: kubeRollout, name: shop, namespace: team-c, replicas: 4}
+        - {type: kubeResource, kind: Deployment, name: shop, namespace: team-c, path: spec.template.spec.containers.0.resources.requests.cpu, equals: 250m}
+      guards:
+        - {type: kubeResource, kind: ResourceQuota, name: compute, namespace: team-c, path: spec.hard.requests\.cpu, equals: '1', message: "the quota is fixed: change the Deployment, not the budget"}
+    xp: 70
+    par: 7
+    solution:
+      - kubectl -n team-c describe quota compute
+      - kubectl -n team-c get events --field-selector reason=FailedCreate
+      - kubectl -n team-c scale deployment shop --replicas=0
+      - kubectl -n team-c set resources deployment shop --requests=cpu=250m --limits=cpu=500m
+      - kubectl -n team-c scale deployment shop --replicas=4
+      - kubectl -n team-c rollout status deployment shop --timeout=60s
+    explain: |
+      A rolling update needs room for new pods before old ones go. With the quota full, the new
+      ReplicaSet's pods are refused and nothing moves — the same deadlock as a rollout on a full cluster.
+      Scaling to zero (or `strategy: {type: Recreate}`) costs a short outage; temporarily lowering
+      `maxSurge` to 0 avoids it when `maxUnavailable` lets old pods go first.
+
+  - id: quota-objects
+    title: Keep the sandbox small
+    type: free
+    prompt: |
+      Namespace `sandbox` is for experiments. **Limit it with a ResourceQuota `sandbox-limits`: at most 5
+      pods, 3 Services, no LoadBalancer Services, and 2 Deployments.**
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: sandbox}
+    hints: []
+    validator:
+      checks:
+        - {type: kubeResource, kind: ResourceQuota, name: sandbox-limits, namespace: sandbox, path: spec.hard.pods, equals: '5'}
+        - {type: kubeResource, kind: ResourceQuota, name: sandbox-limits, namespace: sandbox, path: spec.hard.services, equals: '3'}
+        - {type: kubeResource, kind: ResourceQuota, name: sandbox-limits, namespace: sandbox, path: spec.hard.count/deployments\.apps, equals: '2'}
+        - type: kubeAdmission
+          namespace: sandbox
+          allowed: false
+          manifest: |
+            apiVersion: v1
+            kind: Service
+            metadata: {name: public}
+            spec: {type: LoadBalancer, selector: {app: x}, ports: [{port: 80}]}
+        - type: kubeAdmission
+          namespace: sandbox
+          allowed: true
+          manifest: |
+            apiVersion: v1
+            kind: Service
+            metadata: {name: internal}
+            spec: {selector: {app: x}, ports: [{port: 80}]}
+    xp: 80
+    par: 3
+    solution:
+      - kubectl -n sandbox create quota sandbox-limits --hard=pods=5,services=3,services.loadbalancers=0,count/deployments.apps=2
+      - kubectl -n sandbox describe quota sandbox-limits
+    explain: |
+      Object-count quotas are cheap guardrails: `services.loadbalancers: "0"` stops anyone from buying a
+      cloud load balancer by accident, and `count/<resource>.<group>` works for any namespaced kind
+      (`count/jobs.batch`, `count/ingresses.networking.k8s.io`).
+
+  - id: k8s-quotas-check
+    title: "Knowledge check: quotas and limits"
+    type: quiz
+    prompt: Four questions on quotas and limits.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: A namespace has a quota on requests.cpu. What happens to a new pod that sets no CPU request?
+        options:
+          - It is refused ("must specify requests.cpu") unless a LimitRange gives it a default
+          - It gets requests.cpu = 0 and is admitted
+          - It is admitted but never scheduled
+          - The quota is ignored for that pod
+        answer: 0
+      - kind: single
+        prompt: A Deployment shows READY 2/4. Where do you see that a quota is the reason?
+        options:
+          - In the ReplicaSet's events (kubectl describe rs) as FailedCreate ... exceeded quota
+          - In the Deployment's conditions only
+          - In the pods' logs
+          - Nowhere; quota failures are silent
+        answer: 0
+      - kind: single
+        prompt: In a LimitRange, which field sets the limit a container gets when it has none?
+        options:
+          - default
+          - defaultRequest
+          - max
+          - maxLimitRequestRatio
+        answer: 0
+      - kind: single
+        prompt: You add a quota that the running pods already exceed. What happens to them?
+        options:
+          - Nothing; quotas are checked when objects are created, so only new pods are refused
+          - They are evicted until usage fits
+          - Their requests are lowered to fit
+          - The quota is rejected
+        answer: 0
+
+  - id: boss-quota-analytics
+    title: "Boss: the analytics namespace"
+    type: boss
+    prompt: |
+      📊 Namespace `analytics` has two rules from the platform team, and they must stay as they are:
+      the LimitRange `policy` (no container may have more than `200m` CPU limit) and the ResourceQuota
+      `compute` (`requests.cpu: 1`, `limits.cpu: 2`).
+
+      1. The Deployment **`worker`** should run **3 replicas** but has no pods at all. Make it run within
+         the rules.
+      2. Data scientists keep starting pods without resources and get refused. Make such pods work:
+         give the LimitRange **defaults** of `100m` CPU request and `200m` CPU limit.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: analytics}
+        ---
+        apiVersion: v1
+        kind: LimitRange
+        metadata: {name: policy, namespace: analytics}
+        spec:
+          limits:
+          - type: Container
+            max: {cpu: 200m}
+        ---
+        apiVersion: v1
+        kind: ResourceQuota
+        metadata: {name: compute, namespace: analytics}
+        spec:
+          hard: {requests.cpu: "1", limits.cpu: "2"}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: worker, namespace: analytics}
+        spec:
+          replicas: 3
+          selector: {matchLabels: {app: worker}}
+          template:
+            metadata: {labels: {app: worker}}
+            spec:
+              containers:
+              - name: worker
+                image: nginx:1.27
+                resources: {requests: {cpu: 500m}, limits: {cpu: "1"}}
+    hints: []
+    validator:
+      checks:
+        - {type: kubeRollout, name: worker, namespace: analytics, replicas: 3}
+        - {type: kubeResource, kind: LimitRange, name: policy, namespace: analytics, path: spec.limits.0.default.cpu, equals: 200m}
+        - {type: kubeResource, kind: LimitRange, name: policy, namespace: analytics, path: spec.limits.0.defaultRequest.cpu, equals: 100m}
+        - type: kubeAdmission
+          namespace: analytics
+          allowed: true
+          manifest: |
+            apiVersion: v1
+            kind: Pod
+            metadata: {name: notebook}
+            spec: {containers: [{name: jupyter, image: "nginx:1.27"}]}
+      guards:
+        - {type: kubeResource, kind: LimitRange, name: policy, namespace: analytics, path: spec.limits.0.max.cpu, equals: 200m, message: "the platform team's maximum (200m) stays"}
+        - {type: kubeResource, kind: ResourceQuota, name: compute, namespace: analytics, path: spec.hard.requests\.cpu, equals: '1', message: "the quota stays at 1 CPU of requests"}
+    xp: 200
+    par: 8
+    solution:
+      - kubectl -n analytics describe rs
+      - kubectl -n analytics describe limitrange policy
+      - kubectl -n analytics set resources deployment worker --requests=cpu=100m --limits=cpu=200m
+      - >-
+        kubectl -n analytics patch limitrange policy --type=json -p '[{"op": "add", "path": "/spec/limits/0/default", "value": {"cpu": "200m"}}, {"op": "add", "path": "/spec/limits/0/defaultRequest", "value": {"cpu": "100m"}}]'
+      - kubectl -n analytics rollout status deployment worker --timeout=60s
+      - kubectl -n analytics describe quota compute
+    explain: |
+      `worker` failed on the LimitRange (a 1 CPU limit over the 200m maximum) before the quota was even
+      asked; FailedCreate events say which rule refused it. With defaults in the LimitRange, a bare pod
+      gets 100m/200m and satisfies the quota's "must specify" rule — the two objects are designed to work
+      together.

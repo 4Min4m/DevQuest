@@ -1,0 +1,484 @@
+id: cert-manager
+title: Certificates with cert-manager
+branch: cert-manager
+prerequisites: [k8s-ingress-netpol]
+sources:
+  - 05-Networking/06-TLS-and-HTTPS
+theory: |
+  Placeholder theory until the owner's notes for this chapter are in.
+
+  **TLS at the ingress.** In a cluster, HTTPS usually ends at the **ingress controller**. An Ingress
+  lists the names it terminates in `spec.tls`, each with a **Secret of type `kubernetes.io/tls`**
+  (`tls.crt` and `tls.key`). The controller picks the certificate by **SNI** — the name the client
+  asks for — and, for a name it has no certificate for, presents its own *"Kubernetes Ingress
+  Controller Fake Certificate"*, which no client trusts. Hosts with TLS get a **308** redirect from
+  HTTP to HTTPS.
+
+  ```bash
+  kubectl create secret tls shop-tls --cert=shop.crt --key=shop.key
+  curl --resolve shop.example.com:443:127.0.0.1 https://shop.example.com
+  ```
+
+  **cert-manager** automates the rest. Its objects:
+
+  | Kind | What it is |
+  |---|---|
+  | `Issuer` / `ClusterIssuer` | Who signs: `selfSigned`, a `ca` from a Secret, or an `acme` server such as Let's Encrypt (namespace-wide or cluster-wide) |
+  | `Certificate` | What you want: `secretName`, `dnsNames`, `issuerRef`, `duration`, `renewBefore` |
+  | `CertificateRequest` | One attempt to get it signed (`<certificate>-<revision>`) |
+  | `Order` / `Challenge` | ACME only: the order for the names, and one challenge per name |
+
+  You rarely write Certificates for Ingresses yourself: the annotation
+  `cert-manager.io/cluster-issuer: letsencrypt` on an Ingress makes cert-manager create one per
+  `spec.tls` entry (the **ingress-shim**). The certificate is **renewed** before it expires — by
+  default when two thirds of its lifetime have passed — and re-issued when the Secret disappears or
+  the names change. `cmctl renew` forces it.
+
+  **ACME HTTP-01.** Let's Encrypt asks you to prove you control a name by serving a token at
+  `http://<name>/.well-known/acme-challenge/<token>`. cert-manager starts a small solver pod, a
+  Service and an Ingress for that path, checks the URL itself first (the **self-check**), then lets
+  the CA validate it. Everything on the path has to work: **public DNS** must point the name at
+  your ingress controller, the ingress class must be right, and **NetworkPolicies** must let the
+  controller reach the solver pod. A stuck challenge says why in `kubectl describe challenge`.
+  HTTP-01 cannot prove a **wildcard** (`*.example.com`) — that needs DNS-01.
+
+  Use the **staging** server (`acme-staging-v02.api.letsencrypt.org`) while you experiment: its
+  certificates are not trusted, but its rate limits are generous. Switch to production
+  (`acme-v02.api.letsencrypt.org`) when it works.
+
+  Real install: `helm install cert-manager jetstack/cert-manager -n cert-manager --create-namespace
+  --set crds.enabled=true`. In these missions it is already installed, and `shop.example.com`
+  resolves (in public DNS) to the ingress controller's address, **203.0.113.10**.
+missions:
+  - id: ingress-tls-secret
+    title: TLS at the ingress, by hand
+    type: guided
+    prompt: |
+      The `shop` app is published at `shop.example.com` by the Ingress `shop`, over HTTP only. The
+      security team issued a certificate for it from the internal CA: `~/tls/shop.crt` and
+      `~/tls/shop.key` (your workstation trusts that CA).
+
+      **Store them in a TLS Secret `shop-tls` in the `shop` namespace and make the Ingress terminate
+      HTTPS for `shop.example.com` with it.** Test with
+      `curl --resolve shop.example.com:443:127.0.0.1 https://shop.example.com`.
+    initialState:
+      pki:
+        ca: Acme Internal CA
+        caCert: /etc/ssl/acme-ca/ca.pem
+        certs:
+          /home/student/tls/shop.crt: { cn: shop.example.com, sans: [shop.example.com], daysLeft: 89, key: /home/student/tls/shop.key }
+      kubeImages: &images
+        ghcr.io/acme/shop:1.0:
+          listen: [8080]
+          http: { "/": { body: "Acme shop\n" } }
+      kubeManifests: &shop |
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: shop
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: shop
+          namespace: shop
+          labels: { app: shop }
+        spec:
+          replicas: 2
+          selector:
+            matchLabels: { app: shop }
+          template:
+            metadata:
+              labels: { app: shop }
+            spec:
+              containers:
+              - name: shop
+                image: ghcr.io/acme/shop:1.0
+                ports:
+                - containerPort: 8080
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: shop
+          namespace: shop
+        spec:
+          selector: { app: shop }
+          ports:
+          - port: 80
+            targetPort: 8080
+        ---
+        apiVersion: networking.k8s.io/v1
+        kind: Ingress
+        metadata:
+          name: shop
+          namespace: shop
+        spec:
+          ingressClassName: nginx
+          rules:
+          - host: shop.example.com
+            http:
+              paths:
+              - path: /
+                pathType: Prefix
+                backend:
+                  service:
+                    name: shop
+                    port:
+                      number: 80
+    hints:
+      - text: "`kubectl create secret tls shop-tls -n shop --cert=tls/shop.crt --key=tls/shop.key`"
+        cost: 5
+      - text: "Add `tls: [{ hosts: [shop.example.com], secretName: shop-tls }]` to the Ingress spec — `kubectl edit ingress shop -n shop`, or `kubectl patch ingress shop -n shop --type=merge -p '{\"spec\":{\"tls\":[{\"hosts\":[\"shop.example.com\"],\"secretName\":\"shop-tls\"}]}}'`."
+        cost: 10
+      - text: "Without `--resolve` curl would look the name up in public DNS; `curl -I http://...` shows the new 308 redirect."
+        cost: 5
+    validator:
+      checks:
+        - type: kubeResource
+          kind: Secret
+          name: shop-tls
+          namespace: shop
+          path: type
+          equals: kubernetes.io/tls
+          message: A Secret `shop-tls` of type kubernetes.io/tls should hold the certificate and key.
+        - type: kubeIngress
+          host: shop.example.com
+          https: true
+          contains: Acme shop
+          message: https://shop.example.com should serve the shop with the trusted certificate.
+    xp: 60
+    par: 5
+    solution:
+      - kubectl create secret tls shop-tls -n shop --cert=tls/shop.crt --key=tls/shop.key
+      - "kubectl patch ingress shop -n shop --type=merge -p '{\"spec\":{\"tls\":[{\"hosts\":[\"shop.example.com\"],\"secretName\":\"shop-tls\"}]}}'"
+      - curl -s --resolve shop.example.com:443:127.0.0.1 https://shop.example.com
+    explain: |
+      The controller now has a certificate for the SNI name `shop.example.com`; other names still get
+      its fake certificate. `kubectl create secret tls` checks that the key belongs to the certificate
+      before it stores anything — a mismatched pair is the classic "it worked yesterday" renewal bug.
+
+  - id: cm-ca-issuer
+    title: An internal CA with cert-manager
+    type: guided
+    prompt: |
+      Services inside the cluster need certificates too, and nobody wants to run openssl by hand
+      every 90 days. cert-manager is installed.
+
+      **Bootstrap an internal CA: a ClusterIssuer `selfsigned`, a Certificate `internal-ca` (in the
+      `cert-manager` namespace, `isCA: true`, common name `Acme Internal CA`, secret `internal-ca`)
+      issued by it, and a ClusterIssuer `internal` that signs with that CA. Then issue a Certificate
+      `api` in `shop` for `api.shop.svc.cluster.local` into the secret `api-tls`.**
+    initialState:
+      certManager: true
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: shop
+    hints:
+      - text: "A selfSigned issuer is just `spec: { selfSigned: {} }`. The CA issuer: `spec: { ca: { secretName: internal-ca } }` — a ClusterIssuer reads Secrets from the `cert-manager` namespace."
+        cost: 10
+      - text: "The CA Certificate: `spec: { isCA: true, commonName: Acme Internal CA, secretName: internal-ca, issuerRef: { name: selfsigned, kind: ClusterIssuer } }`."
+        cost: 10
+      - text: "`kubectl wait --for=condition=Ready certificate/api -n shop`, then `kubectl get secret api-tls -n shop -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -issuer`."
+        cost: 5
+    validator:
+      checks:
+        - type: kubeResource
+          kind: ClusterIssuer
+          name: internal
+          path: status.conditions.0.status
+          equals: "True"
+          message: The ClusterIssuer `internal` should be Ready (it needs the internal-ca Secret).
+        - type: kubeResource
+          kind: Certificate
+          name: internal-ca
+          namespace: cert-manager
+          path: spec.isCA
+          equals: "true"
+          message: "The Certificate `internal-ca` should be a CA (isCA: true)."
+        - type: kubeResource
+          kind: Secret
+          name: api-tls
+          namespace: shop
+          path: metadata.annotations.cert-manager\.io/issuer-name
+          equals: internal
+          message: The Secret api-tls should be issued by the `internal` ClusterIssuer.
+    xp: 80
+    par: 6
+    solution:
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: cert-manager.io/v1
+        kind: ClusterIssuer
+        metadata:
+          name: selfsigned
+        spec:
+          selfSigned: {}
+        ---
+        apiVersion: cert-manager.io/v1
+        kind: Certificate
+        metadata:
+          name: internal-ca
+          namespace: cert-manager
+        spec:
+          isCA: true
+          commonName: Acme Internal CA
+          secretName: internal-ca
+          issuerRef:
+            name: selfsigned
+            kind: ClusterIssuer
+        ---
+        apiVersion: cert-manager.io/v1
+        kind: ClusterIssuer
+        metadata:
+          name: internal
+        spec:
+          ca:
+            secretName: internal-ca
+        ---
+        apiVersion: cert-manager.io/v1
+        kind: Certificate
+        metadata:
+          name: api
+          namespace: shop
+        spec:
+          secretName: api-tls
+          dnsNames:
+          - api.shop.svc.cluster.local
+          issuerRef:
+            name: internal
+            kind: ClusterIssuer
+        EOF
+      - kubectl wait --for=condition=Ready certificate/api -n shop
+      - kubectl get clusterissuers
+      - kubectl get secret api-tls -n shop -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -noout -issuer
+    explain: |
+      Two steps of the same machine: the self-signed issuer exists only to mint the CA, and the CA
+      issuer signs everything else. The Secret's `ca.crt` is what clients mount to trust these
+      certificates. cert-manager renews `api` on its own, a third of its lifetime before it expires.
+
+  - id: cm-letsencrypt
+    title: Let's Encrypt for the shop
+    type: guided
+    prompt: |
+      Now the public shop. `shop.example.com` resolves to the ingress controller (203.0.113.10) in
+      public DNS, and the Ingress `shop` serves plain HTTP.
+
+      **Create a ClusterIssuer `letsencrypt` for Let's Encrypt production
+      (`https://acme-v02.api.letsencrypt.org/directory`, account key Secret `letsencrypt-account`,
+      an HTTP-01 solver through the `nginx` ingress class) and get the shop a trusted certificate
+      by annotating its Ingress, with the TLS secret `shop-tls`.**
+    initialState:
+      certManager: true
+      dns:
+        - { name: shop.example.com, type: A, value: 203.0.113.10, ttl: 300 }
+      kubeImages: *images
+      kubeManifests: *shop
+    hints:
+      - text: "`spec.acme`: `server`, `email` (optional), `privateKeySecretRef: { name: letsencrypt-account }`, `solvers: [ { http01: { ingress: { ingressClassName: nginx } } } ]`."
+        cost: 10
+      - text: "`kubectl annotate ingress shop -n shop cert-manager.io/cluster-issuer=letsencrypt`, and a `tls` entry for shop.example.com with `secretName: shop-tls` (the Certificate is named after the secret)."
+        cost: 10
+      - text: "Follow it with `kubectl get certificate,certificaterequest,order,challenge -n shop`; `kubectl wait --for=condition=Ready certificate/shop-tls -n shop --timeout=120s`."
+        cost: 5
+    validator:
+      checks:
+        - type: kubeResource
+          kind: ClusterIssuer
+          name: letsencrypt
+          path: spec.acme.server
+          equals: https://acme-v02.api.letsencrypt.org/directory
+          message: A ClusterIssuer `letsencrypt` should point at Let's Encrypt production.
+        - type: kubeResource
+          kind: Certificate
+          name: shop-tls
+          namespace: shop
+          path: spec.issuerRef.name
+          equals: letsencrypt
+          message: The Ingress annotation should make cert-manager create the Certificate shop-tls.
+        - type: kubeIngress
+          host: shop.example.com
+          https: true
+          contains: Acme shop
+          message: https://shop.example.com should serve a certificate browsers trust.
+    xp: 80
+    par: 6
+    solution:
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: cert-manager.io/v1
+        kind: ClusterIssuer
+        metadata:
+          name: letsencrypt
+        spec:
+          acme:
+            server: https://acme-v02.api.letsencrypt.org/directory
+            email: ops@example.com
+            privateKeySecretRef:
+              name: letsencrypt-account
+            solvers:
+            - http01:
+                ingress:
+                  ingressClassName: nginx
+        EOF
+      - kubectl annotate ingress shop -n shop cert-manager.io/cluster-issuer=letsencrypt
+      - "kubectl patch ingress shop -n shop --type=merge -p '{\"spec\":{\"tls\":[{\"hosts\":[\"shop.example.com\"],\"secretName\":\"shop-tls\"}]}}'"
+      - kubectl wait --for=condition=Ready certificate/shop-tls -n shop --timeout=120s
+      - curl -s --resolve shop.example.com:443:127.0.0.1 https://shop.example.com
+    explain: |
+      The annotation created the Certificate, the Certificate a CertificateRequest, the request an
+      Order, and the Order a Challenge whose solver answered Let's Encrypt over plain HTTP — the 308
+      redirect skips `/.well-known/acme-challenge/` on purpose. The certificate lasts 90 days and
+      cert-manager renews it after 60.
+
+  - id: cert-manager-check
+    title: "Knowledge check: certificates in the cluster"
+    type: quiz
+    prompt: Four questions on ingress TLS and cert-manager.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: "`curl https://shop.example.com` fails with `self-signed certificate`, and `openssl s_client` shows `CN = Kubernetes Ingress Controller Fake Certificate`. What does that tell you?"
+        options:
+          - The controller has no valid certificate for that name (no tls entry, a missing Secret, or a key that doesn't match)
+          - Let's Encrypt is rate-limiting the cluster
+          - The certificate has expired
+          - curl needs `--cacert` for every Ingress
+        answer: 0
+      - kind: single
+        prompt: A Challenge stays `pending` with `wrong status code '504', expected '200'`. The likeliest cause?
+        options:
+          - A NetworkPolicy stops the ingress controller from reaching the solver pod
+          - The domain has no DNS record
+          - The ClusterIssuer points at the staging server
+          - The certificate's duration is too short
+        answer: 0
+      - kind: single
+        prompt: Why use the Let's Encrypt staging server first?
+        options:
+          - Its rate limits are generous, so failed experiments don't lock you out of production
+          - Its certificates are trusted by more browsers
+          - It supports wildcards with HTTP-01
+          - It issues certificates that never expire
+        answer: 0
+      - kind: single
+        prompt: "With the default settings, when does cert-manager renew a 90-day certificate?"
+        options:
+          - After about 60 days (two thirds of its lifetime)
+          - One day before it expires
+          - Every night
+          - Only when someone runs cmctl renew
+        answer: 0
+
+  - id: boss-cert-stuck
+    title: "Boss: the certificate that never came"
+    type: boss
+    prompt: |
+      🚨 Launch day. Yesterday someone annotated the shop's Ingress for Let's Encrypt, adding
+      `www.shop.example.com` as marketing asked, and the security team rolled out a default-deny
+      NetworkPolicy in `shop` (with an exception for the shop pods). This morning the shop still has
+      no trusted certificate.
+
+      **Get `https://shop.example.com` served with a trusted Let's Encrypt certificate. Keep the
+      default-deny policy.** DNS for `www` is a separate ticket with the DNS team; it will not be
+      live today.
+    initialState:
+      certManager: true
+      dns:
+        - { name: shop.example.com, type: A, value: 203.0.113.10, ttl: 300 }
+      kubeImages: *images
+      kubeManifests: *shop
+      setup:
+        - |
+          kubectl apply -f - <<'EOF' > /dev/null
+          apiVersion: cert-manager.io/v1
+          kind: ClusterIssuer
+          metadata:
+            name: letsencrypt
+          spec:
+            acme:
+              server: https://acme-v02.api.letsencrypt.org/directory
+              privateKeySecretRef:
+                name: letsencrypt-account
+              solvers:
+              - http01:
+                  ingress:
+                    ingressClassName: nginx
+          ---
+          apiVersion: networking.k8s.io/v1
+          kind: NetworkPolicy
+          metadata:
+            name: default-deny
+            namespace: shop
+          spec:
+            podSelector: {}
+            policyTypes: [Ingress]
+          ---
+          apiVersion: networking.k8s.io/v1
+          kind: NetworkPolicy
+          metadata:
+            name: shop-from-ingress
+            namespace: shop
+          spec:
+            podSelector:
+              matchLabels:
+                app: shop
+            ingress:
+            - from:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: ingress-nginx
+          EOF
+        - kubectl annotate ingress shop -n shop cert-manager.io/cluster-issuer=letsencrypt > /dev/null
+        - "kubectl patch ingress shop -n shop --type=merge -p '{\"spec\":{\"rules\":[{\"host\":\"shop.example.com\",\"http\":{\"paths\":[{\"path\":\"/\",\"pathType\":\"Prefix\",\"backend\":{\"service\":{\"name\":\"shop\",\"port\":{\"number\":80}}}}]}},{\"host\":\"www.shop.example.com\",\"http\":{\"paths\":[{\"path\":\"/\",\"pathType\":\"Prefix\",\"backend\":{\"service\":{\"name\":\"shop\",\"port\":{\"number\":80}}}}]}}],\"tls\":[{\"hosts\":[\"shop.example.com\",\"www.shop.example.com\"],\"secretName\":\"shop-tls\"}]}}' > /dev/null"
+        - sleep 3600
+    hints: []
+    validator:
+      checks:
+        - type: kubeIngress
+          host: shop.example.com
+          https: true
+          contains: Acme shop
+          message: https://shop.example.com should serve a trusted certificate.
+      guards:
+        - type: kubeResource
+          kind: NetworkPolicy
+          name: default-deny
+          namespace: shop
+          message: The default-deny NetworkPolicy must stay — open only what the challenge needs.
+    xp: 180
+    par: 8
+    solution:
+      - kubectl get certificate,challenges -n shop
+      - kubectl describe challenges -n shop | grep Reason
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: networking.k8s.io/v1
+        kind: NetworkPolicy
+        metadata:
+          name: acme-solver-from-ingress
+          namespace: shop
+        spec:
+          podSelector:
+            matchLabels:
+              acme.cert-manager.io/http01-solver: "true"
+          ingress:
+          - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: ingress-nginx
+            ports:
+            - port: 8089
+        EOF
+      - "kubectl patch ingress shop -n shop --type=json -p '[{\"op\":\"replace\",\"path\":\"/spec/tls/0/hosts\",\"value\":[\"shop.example.com\"]}]'"
+      - kubectl wait --for=condition=Ready certificate/shop-tls -n shop --timeout=120s
+      - curl -s --resolve shop.example.com:443:127.0.0.1 https://shop.example.com
+    explain: |
+      Two challenges, two different reasons in `kubectl describe challenge`: `www` had no DNS record
+      (`no such host`), and the solver pod for `shop` was behind the default-deny policy, so the
+      controller got a `504`. One Order needs *every* name to validate, so `www` held the whole
+      certificate back. A narrow policy for the solver pods (label
+      `acme.cert-manager.io/http01-solver: "true"`, port 8089) keeps default-deny in place; `www`
+      goes back into the certificate once its DNS record exists.

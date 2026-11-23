@@ -1,0 +1,558 @@
+id: kustomize
+title: Kustomize
+branch: kustomize
+prerequisites: [k8s-rbac-helm]
+sources: []
+theory: |
+  Written for DevOps Quest (not from the vault notes): Kustomize, the template-free way to keep one
+  set of manifests for several environments. It is built into kubectl and is on the CKA and CKAD.
+
+  **A kustomization** is a directory with a `kustomization.yaml`. It lists the files (and other
+  kustomization directories) it collects, and the changes it makes to all of them:
+
+  ```yaml
+  # app/base/kustomization.yaml
+  resources:
+  - deployment.yaml
+  - service.yaml
+  ```
+
+  | Command | What it does |
+  |---|---|
+  | `kubectl kustomize DIR` (or `kustomize build DIR`) | print the finished YAML, change nothing |
+  | `kubectl apply -k DIR` | build it and apply the result |
+  | `kubectl delete -k DIR` | delete what it builds |
+
+  **Bases and overlays.** A *base* holds what every environment shares; an *overlay* lists the base
+  as a resource and adds what differs. The files of the base are never edited:
+
+  ```yaml
+  # app/overlays/prod/kustomization.yaml
+  resources:
+  - ../../base
+  namespace: prod            # every namespaced object goes to prod
+  namePrefix: prod-          # web -> prod-web (references are renamed too)
+  labels:
+  - pairs: {env: prod}
+    includeSelectors: true   # also in selectors and pod templates (commonLabels always does this)
+  images:
+  - name: nginx              # every container image nginx:<anything>
+    newTag: 1.27-alpine
+  replicas:
+  - name: web
+    count: 3
+  ```
+
+  **Patches** change single objects. A *strategic-merge* patch is a partial manifest: lists of
+  containers, ports or volumes merge by name. A *JSON 6902* patch is a list of operations and needs a
+  `target`:
+
+  ```yaml
+  patches:
+  - path: memory.yaml                 # apiVersion, kind, metadata.name + the fields to set
+  - target: {kind: Deployment, name: web}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 5
+  ```
+
+  Older files use `patchesStrategicMerge:` and `patchesJson6902:`, which still work.
+
+  **Generators** make ConfigMaps and Secrets from literals, files or env files, and add a **hash of the
+  content** to the name (`web-config-8d28cmc8hb`). Every reference in the build is renamed with it, so
+  changing a value gives the ConfigMap a new name, which changes the pod template and **rolls the
+  Deployment** — something editing a ConfigMap in place never does. In an overlay, `behavior: merge`
+  adds keys to the base's generator and `replace` swaps its data.
+
+  ```yaml
+  configMapGenerator:
+  - name: web-config
+    literals: [MODE=prod]
+    files: [nginx.conf]       # key = file name (or key=path)
+  secretGenerator:
+  - name: db
+    envs: [db.env]            # KEY=value lines
+  ```
+
+  `kustomize create --autodetect` writes a kustomization for the YAML files of a directory;
+  `kustomize edit set image|namespace|nameprefix|replicas` and `kustomize edit add resource` change it.
+  Remote bases (`github.com/...`) are not simulated here: copy them into a directory.
+missions:
+  - id: kz-base
+    title: A kustomization for the base
+    type: guided
+    prompt: |
+      `~/app/base` holds a Deployment and a Service for the shop's web front end, but no
+      kustomization yet.
+
+      **Write `~/app/base/kustomization.yaml` that collects both files and puts them in namespace
+      `shop`, look at the result with `kubectl kustomize`, then apply it with `kubectl apply -k`.**
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: shop}
+      files:
+        /home/student/app/base/deployment.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: web
+            labels: {app: web}
+          spec:
+            replicas: 1
+            selector:
+              matchLabels: {app: web}
+            template:
+              metadata:
+                labels: {app: web}
+              spec:
+                containers:
+                - name: web
+                  image: nginx:1.27
+                  ports:
+                  - containerPort: 80
+        /home/student/app/base/service.yaml: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: web
+          spec:
+            selector: {app: web}
+            ports:
+            - port: 80
+    hints:
+      - text: "Start with `cd ~/app/base && kustomize create --autodetect`, then add a line `namespace: shop`."
+        cost: 5
+      - text: "`kubectl kustomize ~/app/base` prints both objects with `namespace: shop`."
+        cost: 10
+      - text: "`kubectl apply -k ~/app/base`"
+        cost: 15
+    validator:
+      checks:
+        - {type: fileContains, path: /home/student/app/base/kustomization.yaml, regex: 'namespace:\s*shop'}
+        - {type: kubeRollout, name: web, namespace: shop, replicas: 1}
+        - {type: kubeResource, kind: Service, name: web, namespace: shop}
+        - type: anyOf
+          checks:
+            - {type: commandUsed, command: kubectl, argsInclude: [apply, -k]}
+            - {type: commandUsed, command: kubectl, argsInclude: [apply, --kustomize]}
+      guards:
+        - {type: kubeResource, kind: Deployment, name: web, namespace: default, exists: false, message: "apply through the kustomization: nothing belongs in the default namespace"}
+    xp: 50
+    par: 6
+    solution:
+      - cd ~/app/base
+      - kustomize create --autodetect
+      - >-
+        echo 'namespace: shop' >> kustomization.yaml
+      - kubectl kustomize .
+      - kubectl apply -k .
+      - kubectl -n shop rollout status deployment web
+    explain: |
+      `kubectl kustomize` is the safe first step: it shows exactly what `apply -k` will send. The
+      `namespace:` field set the namespace of both objects without touching `deployment.yaml` or
+      `service.yaml`, which stay valid for any environment.
+
+  - id: kz-overlay
+    title: A production overlay
+    type: guided
+    prompt: |
+      The base in `~/app/base` is finished. Production needs something slightly different.
+
+      **Create the overlay `~/app/overlays/prod` that uses the base and makes, in namespace `prod`, a
+      Deployment `prod-web` with 3 replicas running `nginx:1.27-alpine` (and a Service `prod-web`).
+      Apply it. Do not edit the base.**
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: prod}
+      files:
+        /home/student/app/base/kustomization.yaml: |
+          resources:
+          - deployment.yaml
+          - service.yaml
+        /home/student/app/base/deployment.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: web
+            labels: {app: web}
+          spec:
+            replicas: 1
+            selector:
+              matchLabels: {app: web}
+            template:
+              metadata:
+                labels: {app: web}
+              spec:
+                containers:
+                - name: web
+                  image: nginx:1.27
+        /home/student/app/base/service.yaml: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: web
+          spec:
+            selector: {app: web}
+            ports:
+            - port: 80
+    hints:
+      - text: "`mkdir -p ~/app/overlays/prod`; its kustomization lists `resources: [../../base]`."
+        cost: 5
+      - text: "Add `namespace: prod`, `namePrefix: prod-`, `images: [{name: nginx, newTag: 1.27-alpine}]` and `replicas: [{name: web, count: 3}]`."
+        cost: 10
+      - text: "Check with `kubectl kustomize ~/app/overlays/prod`, then `kubectl apply -k ~/app/overlays/prod`."
+        cost: 15
+    validator:
+      checks:
+        - {type: kubeRollout, name: prod-web, namespace: prod, image: "nginx:1.27-alpine", replicas: 3}
+        - {type: kubeResource, kind: Service, name: prod-web, namespace: prod}
+        - {type: fileContains, path: /home/student/app/overlays/prod/kustomization.yaml, regex: '\.\./\.\./base'}
+      guards:
+        - {type: fileContains, path: /home/student/app/base/deployment.yaml, regex: 'image: nginx:1\.27\n', message: "leave the base alone: the overlay changes the image"}
+    xp: 60
+    par: 6
+    solution:
+      - mkdir -p ~/app/overlays/prod
+      - |
+        cat > ~/app/overlays/prod/kustomization.yaml <<'EOF'
+        resources:
+        - ../../base
+        namespace: prod
+        namePrefix: prod-
+        images:
+        - name: nginx
+          newTag: 1.27-alpine
+        replicas:
+        - name: web
+          count: 3
+        EOF
+      - kubectl kustomize ~/app/overlays/prod
+      - kubectl apply -k ~/app/overlays/prod
+      - kubectl -n prod rollout status deployment prod-web
+    explain: |
+      One base, any number of overlays (`dev`, `staging`, `prod`), each only a few lines long. The
+      `replicas` entry names the object as the base calls it (`web`); the prefix is added afterwards.
+      Argo CD and Flux understand kustomizations directly: point an Application at the overlay
+      directory.
+
+  - id: kz-generator
+    title: Config changes that roll out
+    type: guided
+    prompt: |
+      The `web` Deployment in namespace `shop` was applied from `~/shop` and reads its settings from a
+      ConfigMap made by a `configMapGenerator` (see `kubectl -n shop get cm`).
+
+      **Switch `MODE` from `dev` to `prod` through the kustomization and apply it, so the pods restart
+      with the new value.** Look at the ConfigMap names before and after.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: shop}
+      files:
+        /home/student/shop/kustomization.yaml: |
+          namespace: shop
+          resources:
+          - deployment.yaml
+          configMapGenerator:
+          - name: web-config
+            literals:
+            - MODE=dev
+        /home/student/shop/deployment.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: web
+          spec:
+            replicas: 2
+            selector:
+              matchLabels: {app: web}
+            template:
+              metadata:
+                labels: {app: web}
+              spec:
+                containers:
+                - name: web
+                  image: nginx:1.27
+                  envFrom:
+                  - configMapRef:
+                      name: web-config
+      setup:
+        - kubectl apply -k /home/student/shop > /dev/null
+    hints:
+      - text: "Change the literal in `~/shop/kustomization.yaml` to `MODE=prod` (for example with `sed -i`)."
+        cost: 5
+      - text: "`kubectl apply -k ~/shop` creates a **new** ConfigMap (new hash) and the Deployment is `configured`."
+        cost: 10
+      - text: "`kubectl -n shop rollout status deployment web` waits for the new pods."
+        cost: 15
+    validator:
+      checks:
+        - {type: kubeResource, kind: Deployment, name: web, namespace: shop, path: spec.template.spec.containers.0.envFrom.0.configMapRef.name, equals: web-config-8d28cmc8hb}
+        - {type: kubeRollout, name: web, namespace: shop, replicas: 2}
+      guards:
+        - {type: kubeResource, kind: Deployment, name: web, namespace: shop, path: spec.template.spec.containers.0.envFrom.0.configMapRef.name, regex: '^web-config-', message: "keep the generated ConfigMap: apply the kustomization rather than editing the Deployment"}
+    xp: 60
+    par: 6
+    solution:
+      - kubectl -n shop get configmaps
+      - sed -i 's/MODE=dev/MODE=prod/' ~/shop/kustomization.yaml
+      - kubectl apply -k ~/shop
+      - kubectl -n shop rollout status deployment web
+      - kubectl -n shop get configmaps
+    explain: |
+      The old ConfigMap (`MODE=dev`) is still there, which is what makes `kubectl rollout undo` work:
+      the previous ReplicaSet still points at it. Clean old generated ConfigMaps up now and then (or let
+      Argo CD prune them). Editing a ConfigMap in place, by contrast, never restarts anything.
+
+  - id: kz-patch
+    title: Patch one environment
+    type: free
+    prompt: |
+      The staging overlay in `~/app/overlays/staging` (namespace `staging`) has been applied. Staging
+      nodes are small: **give the `web` container of `staging-web` a memory limit of `128Mi` and an
+      environment variable `LOG_LEVEL=debug`, with a patch in the overlay, and apply it.** Production
+      and the base must not change.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: staging}
+      files:
+        /home/student/app/base/kustomization.yaml: |
+          resources:
+          - deployment.yaml
+        /home/student/app/base/deployment.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: web
+          spec:
+            replicas: 1
+            selector:
+              matchLabels: {app: web}
+            template:
+              metadata:
+                labels: {app: web}
+              spec:
+                containers:
+                - name: web
+                  image: nginx:1.27
+        /home/student/app/overlays/staging/kustomization.yaml: |
+          resources:
+          - ../../base
+          namespace: staging
+          namePrefix: staging-
+      setup:
+        - kubectl apply -k /home/student/app/overlays/staging > /dev/null
+    hints: []
+    validator:
+      checks:
+        - {type: kubeResource, kind: Deployment, name: staging-web, namespace: staging, path: spec.template.spec.containers.0.resources.limits.memory, equals: 128Mi}
+        - {type: kubeResource, kind: Deployment, name: staging-web, namespace: staging, path: spec.template.spec.containers.0.env, regex: '"name":"LOG_LEVEL","value":"debug"'}
+        - {type: kubeRollout, name: staging-web, namespace: staging, replicas: 1}
+      guards:
+        - {type: not, check: {type: fileContains, path: /home/student/app/base/deployment.yaml, regex: '128Mi|LOG_LEVEL'}, message: "the patch belongs in the staging overlay, not the base"}
+    xp: 80
+    par: 6
+    solution:
+      - |
+        cat > ~/app/overlays/staging/small.yaml <<'EOF'
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: web
+        spec:
+          template:
+            spec:
+              containers:
+              - name: web
+                env:
+                - name: LOG_LEVEL
+                  value: debug
+                resources:
+                  limits:
+                    memory: 128Mi
+        EOF
+      - |
+        cat >> ~/app/overlays/staging/kustomization.yaml <<'EOF'
+        patches:
+        - path: small.yaml
+        EOF
+      - kubectl kustomize ~/app/overlays/staging
+      - kubectl apply -k ~/app/overlays/staging
+      - kubectl -n staging rollout status deployment staging-web
+    explain: |
+      A strategic-merge patch names the object as the base does (`web`, before the prefix) and merges
+      the container by its name, so the image and everything else stay as they are. The same change as
+      a JSON 6902 patch needs a `target: {kind: Deployment, name: web}` and `op: add` lines.
+
+  - id: kustomize-check
+    title: "Knowledge check: Kustomize"
+    type: quiz
+    prompt: Four questions on Kustomize.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: What does `kubectl kustomize overlays/prod` do?
+        options:
+          - Prints the built manifests and changes nothing in the cluster
+          - Applies the overlay to the cluster
+          - Creates a kustomization.yaml in overlays/prod
+          - Converts the overlay into a Helm chart
+        answer: 0
+      - kind: single
+        prompt: Why does a value changed in a `configMapGenerator` roll the Deployment that uses it?
+        options:
+          - The ConfigMap name gets a new content hash, and the pod template refers to the new name
+          - Kustomize deletes the pods after every apply
+          - The kubelet watches ConfigMaps and restarts containers
+          - It does not; you must run kubectl rollout restart
+        answer: 0
+      - kind: single
+        prompt: An overlay sets `namePrefix` to `prod-`. Which name does its `replicas` entry use for the base Deployment `web`?
+        options:
+          - "`web`, the name in the base"
+          - "`prod-web`"
+          - "`prod-web-<hash>`"
+          - Either, they are aliases
+        answer: 0
+      - kind: single
+        prompt: Which patch needs a `target`?
+        options:
+          - A JSON 6902 patch (a list of op/path/value operations)
+          - A strategic-merge patch with apiVersion, kind and metadata.name
+          - Both
+          - Neither
+        answer: 0
+
+  - id: boss-kustomize-envs
+    title: "Boss: two environments, one base"
+    type: boss
+    prompt: |
+      🧩 A colleague started moving the `shop` app to Kustomize and left on holiday. `~/shop` has a base
+      and two overlays, and neither overlay builds.
+
+      Get both environments running from the overlays, without editing the base:
+
+      - **dev** (namespace `dev`): Deployment `dev-shop`, 1 replica, `nginx:1.27`, its ConfigMap with
+        `LOG_LEVEL=debug`.
+      - **prod** (namespace `prod`): Deployment `prod-shop`, 3 replicas, `nginx:1.27-alpine`, its
+        ConfigMap with `LOG_LEVEL=warn` (and the base's `MODE`), a memory limit of `256Mi`.
+
+      Both Deployments must use their generated ConfigMap.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: dev}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: prod}
+      files:
+        /home/student/shop/base/kustomization.yaml: |
+          resources:
+          - deployment.yaml
+          configMapGenerator:
+          - name: shop-config
+            literals:
+            - MODE=shop
+            - LOG_LEVEL=info
+        /home/student/shop/base/deployment.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: shop
+          spec:
+            replicas: 1
+            selector:
+              matchLabels: {app: shop}
+            template:
+              metadata:
+                labels: {app: shop}
+              spec:
+                containers:
+                - name: shop
+                  image: nginx:1.27
+                  envFrom:
+                  - configMapRef:
+                      name: shop-config
+        /home/student/shop/overlays/dev/kustomization.yaml: |
+          resource:
+          - ../../base
+          namespace: dev
+          namePrefix: dev-
+          configMapGenerator:
+          - name: shop-config
+            behavior: merge
+            literals:
+            - LOG_LEVEL=debug
+        /home/student/shop/overlays/prod/kustomization.yaml: |
+          resources:
+          - ../base
+          namespace: prod
+          namePrefix: prod-
+          images:
+          - name: nginx
+            newTag: 1.27-alpine
+          replicas:
+          - name: shop
+            count: 3
+          configMapGenerator:
+          - name: shop-config
+            literals:
+            - LOG_LEVEL=warn
+          patches:
+          - path: memory.yaml
+        /home/student/shop/overlays/prod/memory.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: prod-shop
+          spec:
+            template:
+              spec:
+                containers:
+                - name: shop
+                  resources:
+                    limits:
+                      memory: 256Mi
+    hints: []
+    validator:
+      checks:
+        - {type: kubeRollout, name: dev-shop, namespace: dev, image: "nginx:1.27", replicas: 1}
+        - {type: kubeRollout, name: prod-shop, namespace: prod, image: "nginx:1.27-alpine", replicas: 3}
+        - {type: kubeResource, kind: Deployment, name: dev-shop, namespace: dev, path: spec.template.spec.containers.0.envFrom.0.configMapRef.name, regex: '^dev-shop-config-[a-z0-9]{10}$'}
+        - {type: kubeResource, kind: Deployment, name: prod-shop, namespace: prod, path: spec.template.spec.containers.0.envFrom.0.configMapRef.name, regex: '^prod-shop-config-[a-z0-9]{10}$'}
+        - {type: kubeResource, kind: Deployment, name: prod-shop, namespace: prod, path: spec.template.spec.containers.0.resources.limits.memory, equals: 256Mi}
+        - {type: fileContains, path: /home/student/shop/overlays/dev/kustomization.yaml, regex: 'LOG_LEVEL=debug'}
+        - {type: fileContains, path: /home/student/shop/overlays/prod/kustomization.yaml, regex: 'behavior:\s*merge'}
+      guards:
+        - {type: fileContains, path: /home/student/shop/base/deployment.yaml, regex: 'name: shop\n', message: "fix the overlays, not the base"}
+    xp: 200
+    par: 12
+    solution:
+      - kubectl kustomize ~/shop/overlays/dev || true
+      - sed -i 's/^resource:/resources:/' ~/shop/overlays/dev/kustomization.yaml
+      - kubectl apply -k ~/shop/overlays/dev
+      - kubectl kustomize ~/shop/overlays/prod || true
+      - sed -i 's#- \.\./base#- ../../base#' ~/shop/overlays/prod/kustomization.yaml
+      - kubectl kustomize ~/shop/overlays/prod || true
+      - >-
+        sed -i 's/^- name: shop-config$/- name: shop-config\n  behavior: merge/' ~/shop/overlays/prod/kustomization.yaml
+      - kubectl kustomize ~/shop/overlays/prod || true
+      - >-
+        sed -i 's/name: prod-shop/name: shop/' ~/shop/overlays/prod/memory.yaml
+      - kubectl apply -k ~/shop/overlays/prod
+      - kubectl -n prod rollout status deployment prod-shop
+    explain: |
+      Three classic mistakes: an unknown field (`resource:`) is refused outright; a relative path is
+      relative to the overlay's own directory; a generator in an overlay that reuses a base name needs
+      `behavior: merge` (or `replace`); and patches name objects as the base does, before `namePrefix`.
+      `kubectl kustomize` after every change shows the next error until the build is clean.

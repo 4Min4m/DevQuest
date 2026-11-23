@@ -16,7 +16,7 @@ export const mv: CommandDef = {
     for (const { src, srcAbs, dest, destAbs } of plan.pairs) {
       let node;
       try {
-        node = ctx.vfs.lookup(srcAbs);
+        node = ctx.vfs.lstat(srcAbs);
       } catch (e) {
         ctx.err(`mv: cannot stat '${src}': ${errText(e)}\n`);
         code = 1;

@@ -24,6 +24,18 @@ function unpack(state: SimState, name: string, log: string[]): void {
   const vfs = new Vfs(state.fs, ROOT, () => state.clock);
   const write = (path: string, content: string, mode?: number) => {
     vfs.mkdir(dirname(path), { parents: true });
+    // `@link:TARGET` ships a symbolic link (like sites-enabled/default → sites-available/default).
+    if (content.startsWith('@link:')) {
+      let present = false;
+      try {
+        vfs.lstat(path);
+        present = true;
+      } catch {
+        /* free */
+      }
+      if (!present) vfs.symlink(content.slice(6), path);
+      return;
+    }
     if (!vfs.exists(path)) vfs.writeFile(path, content);
     if (mode !== undefined) vfs.chmod(path, mode);
   };
@@ -66,7 +78,7 @@ function plan(state: SimState, names: string[]): { todo: string[]; extra: string
   const lists = state.aptLists !== false;
   for (const n of names) {
     const name = n.replace(/=.*$/, '');
-    if (!lists || (!PACKAGES[name] && !BASE_PACKAGES[name])) return { missing: name };
+    if (!lists || (!PACKAGES[name] && !BASE_PACKAGES[name] && !state.aptVersions?.[name])) return { missing: name };
     if (isInstalled(state, name)) {
       current.push(name);
       continue;
@@ -78,12 +90,57 @@ function plan(state: SimState, names: string[]): { todo: string[]; extra: string
 }
 
 /** `apt-get install -y` semantics, shared with Ansible's apt module. */
-export function aptInstall(state: SimState, names: string[], opts: { assumeYes?: boolean; answer?: string } = {}): AptResult {
+export function aptInstall(state: SimState, names: string[], opts: { assumeYes?: boolean; answer?: string; allowHeld?: boolean } = {}): AptResult {
   const r: AptResult = { code: 0, out: ['Reading package lists... Done', 'Building dependency tree... Done', 'Reading state information... Done'], err: [], changed: [] };
   const p = plan(state, names);
   if ('missing' in p) {
     r.err.push(`E: Unable to locate package ${p.missing}`);
     r.code = 100;
+    return r;
+  }
+  // Versioned requests (`kubeadm=1.32.0-1.1`, `kubelet='1.32.0-*'`) for packages from an extra repository.
+  const changes: { name: string; from: string; to: string }[] = [];
+  for (const n of names) {
+    const m = /^([^=]+)=(.+)$/.exec(n);
+    if (!m) continue;
+    const [, name, want] = m;
+    const repo = state.aptVersions?.[name];
+    const re = new RegExp('^' + want.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*') + '$');
+    const version = repo?.versions.filter((v) => re.test(v)).pop();
+    if (!version) {
+      r.err.push(`E: Version '${want}' for '${name}' was not found`);
+      r.code = 100;
+      return r;
+    }
+    const cur = installed(state)[name];
+    if (cur && cur !== version) changes.push({ name, from: cur, to: version });
+  }
+  const held = changes.filter((c) => state.aptHolds?.includes(c.name) && !opts.allowHeld);
+  if (held.length) {
+    r.out.push(...p.current.filter((c) => !changes.some((x) => x.name === c)).map((c) => `${c} is already the newest version (${installed(state)[c]}).`));
+    r.out.push('The following held packages will be changed:', '  ' + held.map((c) => c.name).join(' '));
+    r.err.push('E: Held packages were changed and -y was used without --allow-change-held-packages.');
+    r.code = 100;
+    return r;
+  }
+  if (changes.length) {
+    const up = changes.filter((c) => c.to.localeCompare(c.from, undefined, { numeric: true }) > 0);
+    const down = changes.filter((c) => !up.includes(c));
+    if (up.length) r.out.push('The following packages will be upgraded:', '  ' + up.map((c) => c.name).join(' '));
+    if (down.length) r.out.push('The following packages will be DOWNGRADED:', '  ' + down.map((c) => c.name).join(' '));
+    r.out.push(`${up.length} upgraded, 0 newly installed, ${down.length ? `${down.length} downgraded, ` : ''}0 to remove and 0 not upgraded.`);
+    if (!opts.assumeYes && !(opts.answer ?? '').trim().toLowerCase().startsWith('y')) {
+      r.out.push('Do you want to continue? [Y/n] ', 'Abort.');
+      r.code = 1;
+      return r;
+    }
+    changes.forEach((c, i) => r.out.push(`Get:${i + 1} ${state.aptVersions![c.name].url} ${c.name} ${c.to} [10.2 MB]`));
+    for (const c of changes) r.out.push(`Preparing to unpack .../${c.name}_${c.to}_amd64.deb ...`, `Unpacking ${c.name} (${c.to}) over (${c.from}) ...`);
+    for (const c of changes) {
+      installed(state)[c.name] = c.to;
+      r.out.push(`Setting up ${c.name} (${c.to}) ...`);
+      r.changed.push(c.name);
+    }
     return r;
   }
   for (const c of p.current) r.out.push(`${c} is already the newest version (${installed(state)[c]}).`);
@@ -212,7 +269,7 @@ function run(ctx: CommandContext): number {
         ctx.out('Reading package lists... Done\nBuilding dependency tree... Done\nReading state information... Done\n0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\n');
         return 0;
       }
-      return emit(aptInstall(state, pkgs, { assumeYes: yes, answer: ctx.stdin }));
+      return emit(aptInstall(state, pkgs, { assumeYes: yes, answer: ctx.stdin, allowHeld: flags.includes('--allow-change-held-packages') }));
     case 'remove':
     case 'purge':
       return emit(aptRemove(state, pkgs, sub === 'purge' || flags.includes('--purge')));
@@ -234,6 +291,67 @@ function run(ctx: CommandContext): number {
       return 100;
   }
 }
+
+export const aptMark: CommandDef = {
+  name: 'apt-mark',
+  summary: 'hold or unhold packages (apt-mark hold|unhold|showhold PKG...)',
+  run(ctx) {
+    const [sub, ...pkgs] = ctx.args;
+    const holds = new Set(ctx.state.aptHolds ?? []);
+    if (sub === 'showhold') {
+      for (const h of [...holds].sort()) ctx.out(h + '\n');
+      return 0;
+    }
+    if (sub !== 'hold' && sub !== 'unhold') {
+      ctx.err(sub ? `E: Invalid operation ${sub}\n` : 'Usage: apt-mark [options] {auto|manual} pkg1 [pkg2 ...]\n');
+      return 100;
+    }
+    if (!isRoot(ctx.state)) {
+      ctx.err('E: Could not create temporary file for /var/lib/apt/extended_states - mkstemp (13: Permission denied)\nE: Failed to write temporary StateFile /var/lib/apt/extended_states\n');
+      return 100;
+    }
+    for (const p of pkgs) {
+      if (!isInstalled(ctx.state, p)) {
+        ctx.err(`E: Unable to locate package ${p}\n`);
+        return 100;
+      }
+      if (sub === 'hold') ctx.out(holds.has(p) ? `${p} was already set on hold.\n` : `${p} set on hold.\n`);
+      else ctx.out(holds.has(p) ? `Canceled hold on ${p}.\n` : `${p} was already not on hold.\n`);
+      if (sub === 'hold') holds.add(p);
+      else holds.delete(p);
+    }
+    ctx.state.aptHolds = [...holds];
+    return 0;
+  },
+};
+
+export const aptCache: CommandDef = {
+  name: 'apt-cache',
+  summary: 'query the package lists (apt-cache madison|policy PKG)',
+  run(ctx) {
+    const [sub, ...pkgs] = ctx.args;
+    if (sub !== 'madison' && sub !== 'policy') {
+      ctx.err(`devquest: apt-cache supports madison and policy\n`);
+      return 100;
+    }
+    for (const p of pkgs) {
+      const repo = ctx.state.aptVersions?.[p];
+      const versions = repo ? [...repo.versions].reverse() : PACKAGES[p] ? [PACKAGES[p].version] : BASE_PACKAGES[p] ? [BASE_PACKAGES[p]] : [];
+      const url = repo?.url ?? `${MIRROR} noble-updates/main amd64`;
+      if (!versions.length) {
+        if (sub === 'policy') ctx.err(`N: Unable to locate package ${p}\n`);
+        continue;
+      }
+      if (sub === 'madison') for (const v of versions) ctx.out(`${p.padStart(10)} | ${v.padEnd(12)} | ${url} Packages\n`);
+      else {
+        const cur = installed(ctx.state)[p];
+        ctx.out(`${p}:\n  Installed: ${cur ?? '(none)'}\n  Candidate: ${versions[0]}\n  Version table:\n`);
+        for (const v of versions) ctx.out(`${v === cur ? ' *** ' : '     '}${v} 500\n        500 ${url} Packages\n`);
+      }
+    }
+    return 0;
+  },
+};
 
 export const apt: CommandDef = { name: 'apt', summary: 'install, remove and list packages (Ubuntu)', run };
 export const aptGet: CommandDef = { name: 'apt-get', summary: 'install and remove packages (scriptable apt)', run };

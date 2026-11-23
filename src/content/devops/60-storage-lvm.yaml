@@ -1,0 +1,356 @@
+id: storage-lvm
+title: Disks, LVM & Swap
+branch: storage-lvm
+prerequisites: [performance]
+sources: []
+theory: |
+  Written for DevOps Quest (not from the vault notes): adding storage to a Linux server, as the LFCS
+  and everyday operations expect it. These missions have extra empty disks (`sdb`, `sdc`, ...) next to
+  the system disk `sda`; you work with `sudo`.
+
+  **From disk to files, in four steps:**
+
+  | Step | Command | What it does |
+  |---|---|---|
+  | 1. look | `lsblk`, `lsblk -f`, `sudo fdisk -l` | disks, partitions, filesystems, mount points |
+  | 2. partition | `sudo parted -s /dev/sdb mklabel gpt mkpart data 1MiB 100%` | a GPT table with one partition, `/dev/sdb1` |
+  | 3. filesystem | `sudo mkfs.ext4 -L data /dev/sdb1` (or `mkfs.xfs`) | writes an empty filesystem |
+  | 4. mount | `sudo mount /dev/sdb1 /srv/data` | its files appear under the directory |
+
+  `fdisk` does step 2 interactively (`n`, `t`, `w`); here you can pipe its answers in:
+  `printf 'g\nn\n\n\n+2G\nw\n' | sudo fdisk /dev/sdb`. A mounted filesystem **hides** what the directory
+  held before; `umount` brings it back. `umount` fails with `target is busy` while a shell or a
+  process is inside it — `cd` out first.
+
+  **Mounting at boot: `/etc/fstab`.** One line per filesystem:
+
+  ```
+  # <source>                                 <mount point>  <type>  <options>  <dump> <pass>
+  UUID=3f9c2c1e-8a0b-4b1e-9d6a-2c4b7e0f1a55  /srv/data      ext4    defaults   0      2
+  /dev/data/app                              /srv/app       xfs     defaults   0      0
+  /swapfile                                  none           swap    sw         0      0
+  ```
+
+  Use **`UUID=`** (from `blkid`) or `LABEL=` for partitions: `/dev/sdb` can become `/dev/sdc` when a disk
+  is added. LVM names (`/dev/VG/LV`) are stable. A line that cannot be mounted stops the boot in
+  **emergency mode** — add `nofail` for disks the server can live without. Before rebooting, always run
+  `sudo findmnt --verify` and `sudo mount -a`: they find the typo now instead of at 3 a.m.
+
+  **LVM** puts a layer between disks and filesystems:
+
+  - **PV** (physical volume): a disk or partition prepared with `pvcreate`;
+  - **VG** (volume group): a pool of PVs, cut into 4 MiB *extents* (`vgcreate data /dev/sdb /dev/sdc`);
+  - **LV** (logical volume): a slice of the pool that you format and mount (`lvcreate -n app -L 6G data`,
+    then `/dev/data/app`, also `/dev/mapper/data-app`).
+
+  An LV can span disks and **grow while mounted**: add a disk with `vgextend`, then
+  `lvextend -r -L +2G data/app` (or `-l +100%FREE`). `-r` also grows the filesystem; without it, run
+  `resize2fs` (ext4) or `xfs_growfs` (xfs, by mount point) yourself — until then `df` shows the old size.
+  ext4 can be shrunk offline, **xfs can never shrink**. Inspect with `pvs`, `vgs`, `lvs` (and `*display`).
+
+  **Swap** is disk space the kernel uses as overflow memory. A partition or a file:
+  `fallocate -l 2G /swapfile`, `chmod 600 /swapfile`, `mkswap /swapfile`, `swapon /swapfile`, and a
+  `swap` line in fstab to keep it. Check with `swapon --show` and `free -h`.
+missions:
+  - id: disk-first-mount
+    title: A new disk
+    type: guided
+    prompt: |
+      A new 5 GiB disk was attached to this server as `/dev/sdb`.
+
+      **Give it a GPT partition table with one partition over the whole disk, put an ext4 filesystem
+      labelled `data` on it and mount it on `/srv/data`.**
+    initialState:
+      storage:
+        disks: {sdb: 5G}
+    hints:
+      - text: "`lsblk` shows the empty disk. `sudo parted -s /dev/sdb mklabel gpt mkpart data 1MiB 100%` partitions it."
+        cost: 5
+      - text: "`sudo mkfs.ext4 -L data /dev/sdb1` — the filesystem goes on the partition, not the disk."
+        cost: 10
+      - text: "`sudo mkdir -p /srv/data` and `sudo mount /dev/sdb1 /srv/data`; check with `df -h /srv/data`."
+        cost: 15
+    validator:
+      checks:
+        - {type: fsInfo, device: /dev/sdb1, fstype: ext4, label: data}
+        - {type: mountedFs, target: /srv/data, source: /dev/sdb1, fstype: ext4}
+    xp: 50
+    par: 7
+    solution:
+      - lsblk
+      - sudo parted -s /dev/sdb mklabel gpt mkpart data ext4 1MiB 100%
+      - sudo mkfs.ext4 -L data /dev/sdb1
+      - sudo mkdir -p /srv/data
+      - sudo mount /dev/sdb1 /srv/data
+      - df -h /srv/data
+      - lsblk -f /dev/sdb
+    explain: |
+      Partition, filesystem, mount: the same three steps for every new disk. `lsblk -f` shows the whole
+      chain at once (device, type, label, UUID, mount point). The mount is gone after a reboot — the
+      next mission fixes that.
+
+  - id: disk-fstab
+    title: Survive the reboot
+    type: guided
+    prompt: |
+      Someone mounted the uploads disk (`/dev/sdb1`, xfs) on `/srv/uploads` by hand. After the next
+      reboot the uploads would be gone.
+
+      **Add an `/etc/fstab` line that mounts it by UUID, check the file with `findmnt --verify`, and
+      prove it works by unmounting and running `mount -a`.**
+    initialState:
+      storage:
+        disks: {sdb: 2G}
+      setup:
+        - sudo parted -s /dev/sdb mklabel gpt mkpart uploads 1MiB 100%
+        - sudo mkfs.xfs /dev/sdb1 > /dev/null
+        - sudo mkdir -p /srv/uploads
+        - sudo mount /dev/sdb1 /srv/uploads
+        - echo 'avatar' | sudo tee /srv/uploads/avatar.png > /dev/null
+    hints:
+      - text: "`sudo blkid /dev/sdb1` shows the UUID; `sudo blkid -s UUID -o value /dev/sdb1` prints only the value."
+        cost: 5
+      - text: "Append `UUID=<uuid> /srv/uploads xfs defaults 0 0` with `echo ... | sudo tee -a /etc/fstab`."
+        cost: 10
+      - text: "`sudo findmnt --verify`, then `sudo umount /srv/uploads` and `sudo mount -a`."
+        cost: 15
+    validator:
+      checks:
+        - {type: fileContains, path: /etc/fstab, regex: 'UUID=[0-9a-f-]{36}\s+/srv/uploads\s+xfs'}
+        - {type: bootMount, target: /srv/uploads, source: /dev/sdb1, fstype: xfs}
+        - {type: bootClean}
+        - {type: mountedFs, target: /srv/uploads, source: /dev/sdb1}
+        - {type: commandUsed, command: mount, argsInclude: [-a]}
+    xp: 60
+    par: 8
+    solution:
+      - sudo blkid /dev/sdb1
+      - UUID=$(sudo blkid -s UUID -o value /dev/sdb1)
+      - echo "UUID=$UUID /srv/uploads xfs defaults 0 0" | sudo tee -a /etc/fstab
+      - sudo findmnt --verify
+      - sudo umount /srv/uploads
+      - sudo mount -a
+      - findmnt /srv/uploads
+    explain: |
+      `mount -a` mounts everything in fstab that is not mounted yet — exactly what the boot will do. If
+      it fails now, the server would have stopped in emergency mode. The UUID belongs to the
+      filesystem: it changes when you run mkfs again, so update fstab after reformatting.
+
+  - id: lvm-build
+    title: A volume group over two disks
+    type: guided
+    prompt: |
+      The application needs 6 GiB, but the server only has two 5 GiB disks (`/dev/sdb`, `/dev/sdc`).
+
+      **Make a volume group `data` from both disks, a 6 GiB logical volume `app` in it with an ext4
+      filesystem, mounted on `/srv/app` now and at every boot.**
+    initialState:
+      storage:
+        disks: {sdb: 5G, sdc: 5G}
+    hints:
+      - text: "`sudo pvcreate /dev/sdb /dev/sdc`, then `sudo vgcreate data /dev/sdb /dev/sdc` (`vgcreate` would also create the PVs)."
+        cost: 5
+      - text: "`sudo lvcreate -n app -L 6G data`, then `sudo mkfs.ext4 /dev/data/app`."
+        cost: 10
+      - text: "Append `/dev/data/app /srv/app ext4 defaults 0 2` to `/etc/fstab`, create `/srv/app` and run `sudo mount -a`."
+        cost: 15
+    validator:
+      checks:
+        - {type: lvmVolume, vg: data, pvs: [/dev/sdb, /dev/sdc]}
+        - {type: lvmVolume, vg: data, lv: app, minSizeMiB: 6144}
+        - {type: mountedFs, target: /srv/app, source: /dev/data/app, fstype: ext4}
+        - {type: bootMount, target: /srv/app, source: /dev/data/app}
+    xp: 70
+    par: 9
+    solution:
+      - sudo pvcreate /dev/sdb /dev/sdc
+      - sudo vgcreate data /dev/sdb /dev/sdc
+      - sudo lvcreate -n app -L 6G data
+      - sudo mkfs.ext4 /dev/data/app
+      - sudo mkdir -p /srv/app
+      - echo '/dev/data/app /srv/app ext4 defaults 0 2' | sudo tee -a /etc/fstab
+      - sudo mount -a
+      - sudo vgs
+      - lsblk
+    explain: |
+      `lsblk` shows `data-app` under both disks: the LV is spread over them. `vgs` shows what is still
+      free in the pool (about 4 GiB) for the next LV or for growing this one. LVM device names are
+      stable, so `/dev/data/app` is fine in fstab.
+
+  - id: lvm-grow
+    title: Grow a full volume
+    type: guided
+    prompt: |
+      `/srv/app` (logical volume `data/app`, ext4) is 90% full and the volume group has no free space
+      left. A new 4 GiB disk, `/dev/sdc`, was just attached.
+
+      **Add the new disk to the volume group and grow `data/app` and its filesystem by all of it, without
+      unmounting it or losing `archive.tar`.**
+    initialState:
+      storage:
+        disks: {sdb: 4G, sdc: 4G}
+      setup:
+        - sudo vgcreate data /dev/sdb > /dev/null
+        - sudo lvcreate -n app -l 100%FREE data > /dev/null
+        - sudo mkfs.ext4 /dev/data/app > /dev/null
+        - sudo mkdir -p /srv/app
+        - echo '/dev/data/app /srv/app ext4 defaults 0 2' | sudo tee -a /etc/fstab > /dev/null
+        - sudo mount -a
+        - sudo fallocate -l 3500M /srv/app/archive.tar
+    hints:
+      - text: "`df -h /srv/app` and `sudo vgs` show the problem. `sudo vgextend data /dev/sdc` adds the disk."
+        cost: 5
+      - text: "`sudo lvextend -r -l +100%FREE data/app` grows the LV and (with `-r`) the filesystem."
+        cost: 10
+      - text: "Forgot `-r`? `sudo resize2fs /dev/data/app` grows ext4 while it is mounted."
+        cost: 15
+    validator:
+      checks:
+        - {type: lvmVolume, vg: data, pvs: [/dev/sdb, /dev/sdc]}
+        - {type: lvmVolume, vg: data, lv: app, minSizeMiB: 8000}
+        - {type: mountedFs, target: /srv/app, minSizeMiB: 7600}
+        - {type: diskUsageBelow, mount: /srv/app, percent: 60}
+      guards:
+        - {type: fileExists, path: /srv/app/archive.tar, message: "keep the data: archive.tar must stay on /srv/app"}
+    xp: 70
+    par: 6
+    solution:
+      - df -h /srv/app
+      - sudo vgextend data /dev/sdc
+      - sudo lvextend -r -l +100%FREE data/app
+      - df -h /srv/app
+    explain: |
+      Growing is online and safe for both ext4 and xfs; that is the main reason to put data on LVM. The
+      other direction is hard: ext4 shrinks only unmounted (`e2fsck -f`, `resize2fs` to a smaller size,
+      then `lvreduce`), xfs not at all — so grow volumes in small steps instead of making them huge.
+
+  - id: swap-file
+    title: Add swap
+    type: free
+    prompt: |
+      This server has no swap, and the out-of-memory killer struck twice last week.
+
+      **Add a 2 GiB swap file `/swapfile` (readable by root only), turn it on, and make sure it is on
+      again after a reboot.**
+    initialState:
+      storage:
+        disks: {}
+    hints: []
+    validator:
+      checks:
+        - {type: swapActive, device: /swapfile, minSizeMiB: 2000}
+        - {type: fileMode, path: /swapfile, mode: '600'}
+        - {type: fileContains, path: /etc/fstab, regex: '(^|\n)/swapfile\s+(none|swap)\s+swap\s'}
+        - {type: bootClean}
+    xp: 80
+    par: 6
+    solution:
+      - sudo fallocate -l 2G /swapfile
+      - sudo chmod 600 /swapfile
+      - sudo mkswap /swapfile
+      - sudo swapon /swapfile
+      - echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+      - swapon --show
+    explain: |
+      Swap is slow memory, not more memory: it buys time and keeps the OOM killer away from short
+      peaks. `free -h` shows it in the `Swap:` row. A swap file is easy to resize later (`swapoff`,
+      make a bigger file, `mkswap`, `swapon`); a swap partition or LV works the same way with its device.
+
+  - id: storage-lvm-check
+    title: "Knowledge check: disks and LVM"
+    type: quiz
+    prompt: Four questions on disks, fstab and LVM.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: Why use `UUID=...` instead of `/dev/sdb1` in /etc/fstab?
+        options:
+          - Device names can change when disks are added or removed; the UUID belongs to the filesystem
+          - UUIDs mount faster
+          - /dev names are not allowed in fstab
+          - The UUID also encrypts the filesystem
+        answer: 0
+      - kind: single
+        prompt: After `lvextend -L +2G data/app`, `df -h` still shows the old size. Why?
+        options:
+          - The filesystem was not grown; run resize2fs (ext4) or xfs_growfs (xfs), or use lvextend -r
+          - df caches sizes until the next reboot
+          - The volume group has to be activated again
+          - The LV must be unmounted and mounted again
+        answer: 0
+      - kind: single
+        prompt: A backup disk may be missing at boot. What keeps its fstab line from stopping the boot?
+        options:
+          - The nofail option
+          - Pass number 0
+          - Using LABEL= instead of UUID=
+          - The noexec option
+        answer: 0
+      - kind: single
+        prompt: Which filesystem can never be shrunk?
+        options:
+          - xfs
+          - ext4
+          - Both can shrink while mounted
+          - Neither can be shrunk
+        answer: 0
+
+  - id: boss-storage-reboot
+    title: "Boss: the server that would not boot"
+    type: boss
+    prompt: |
+      💾 After a disk replacement this server came up in emergency mode: nothing under `/srv` is
+      mounted. Someone already copied the database to the new disk (`/dev/sdc1`, xfs, label `db`), and
+      the logs volume `data/logs` was full before the reboot.
+
+      Fix it, without losing data:
+
+      - **every line of `/etc/fstab` must mount at boot**, and everything in it must be mounted now;
+      - `/srv/db` comes from the new disk;
+      - `/srv/logs` gets **2 GiB more** (the volume group has space), filesystem included.
+    initialState:
+      storage:
+        disks: {sdb: 6G, sdc: 3G}
+      setup:
+        - sudo vgcreate data /dev/sdb > /dev/null
+        - sudo lvcreate -n logs -L 2G data > /dev/null
+        - sudo mkfs.xfs /dev/data/logs > /dev/null
+        - sudo mkdir -p /srv/logs /srv/db
+        - sudo mount /dev/data/logs /srv/logs
+        - sudo fallocate -l 1900M /srv/logs/app.log
+        - sudo umount /srv/logs
+        - sudo parted -s /dev/sdc mklabel gpt mkpart db 1MiB 100%
+        - sudo mkfs.xfs -L db /dev/sdc1 > /dev/null
+        - sudo mount /dev/sdc1 /srv/db
+        - echo 'orders' | sudo tee /srv/db/orders.db > /dev/null
+        - sudo umount /srv/db
+        - echo 'UUID=6c1f0a7e-52d9-4b0e-a1f3-0c8d2e9b77db /srv/db xfs defaults 0 0' | sudo tee -a /etc/fstab > /dev/null
+        - echo '/dev/data/logs /srv/logs ext4 defaults 0 2' | sudo tee -a /etc/fstab > /dev/null
+    hints: []
+    validator:
+      checks:
+        - {type: bootClean}
+        - {type: bootMount, target: /srv/db, source: /dev/sdc1}
+        - {type: bootMount, target: /srv/logs, source: /dev/data/logs, fstype: xfs}
+        - {type: mountedFs, target: /srv/db, source: /dev/sdc1}
+        - {type: fileContains, path: /srv/db/orders.db, text: orders}
+        - {type: lvmVolume, vg: data, lv: logs, minSizeMiB: 4096}
+        - {type: mountedFs, target: /srv/logs, fstype: xfs, minSizeMiB: 4000}
+        - {type: fileExists, path: /srv/logs/app.log}
+    xp: 200
+    par: 10
+    solution:
+      - sudo findmnt --verify || true
+      - sudo blkid
+      - sudo sed -i 's#^UUID=6c1f0a7e-52d9-4b0e-a1f3-0c8d2e9b77db#LABEL=db#' /etc/fstab
+      - sudo sed -i 's#^/dev/data/logs /srv/logs ext4#/dev/data/logs /srv/logs xfs#' /etc/fstab
+      - sudo findmnt --verify
+      - sudo mount -a
+      - sudo lvextend -r -L +2G data/logs
+      - df -h /srv/db /srv/logs
+    explain: |
+      Two classic boot breakers: a UUID that belonged to the old disk (every mkfs makes a new one), and a
+      filesystem type that does not match the disk. `findmnt --verify` names both without rebooting;
+      `mount -a` proves the fix. `LABEL=db` keeps working even if the disk is replaced again by one
+      formatted with the same label. Growing xfs works only while it is mounted, so mount first, then
+      `lvextend -r`.

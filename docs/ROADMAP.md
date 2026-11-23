@@ -1,138 +1,116 @@
 # DevOps Quest — state of the project and what's next
 
 A one-page view to continue from, in a new chat or on your own. For the to-do list right after the
-merge see `docs/AFTER_MERGE.md`; for how the code is organised see `CLAUDE.md`.
+merge see `docs/AFTER_MERGE.md`; for how the code is organised see `CLAUDE.md`; for the history of each
+step see `README.md`.
 
-## 1. Where the project stands (November 2026)
+## 1. Where the project stands (November 2026, after step 33)
 
-**What it is.** A free, fully client-side learning platform. You practise DevOps and platform
-engineering in a simulated terminal with Duolingo-style progression. There is no backend, no account
-and no runtime API cost. It is static hosting on GitHub Pages and works offline once loaded.
+**What it is.** A free, fully client-side learning platform: you practise DevOps and platform
+engineering in a simulated terminal with Duolingo-style progression. No backend, no account, no
+runtime API cost; static hosting (GitHub Pages / Netlify), works offline once loaded.
 
 **Content**
-- **DevOps Engineer roadmap:** 53 lessons in 8 tracks (theory, linux, containers, git, kubernetes,
-  delivery, cloud, operations), covering 160 guided/free missions, 47 boss fights and 63 knowledge
-  checks. Lessons 50–53 have placeholder theory.
+- **DevOps Engineer roadmap:** 62 lessons in 8 tracks (theory, linux, containers, git, kubernetes,
+  delivery, cloud, operations): 199 guided/free missions, 56 boss fights, 72 knowledge checks. Lessons
+  50–53 have placeholder theory; 54–62 were written for DevOps Quest.
 - **ML Engineer roadmap (sample):** 4 lessons (Python notebooks, MLflow, DVC, model monitoring),
   placeholders until your notes arrive.
-- **Extras:** 1 capstone project (one machine, many stages, saved in IndexedDB), 4 practice exams (LFCS,
-  CKA, Terraform, AWS style), Interview Mode, a daily mission, spaced-repetition recall challenges, and
-  recommendations from your weak areas.
+- **Extras:** 3 capstone projects, 6 practice exams (LFCS, CKA, CKAD, CKS, Terraform, AWS style) with
+  score history, **3 exam simulators** (CKA 18 tasks, CKAD 17, CKS 14 — killer.sh-style, on kubeadm
+  clusters whose nodes you `ssh` to), Interview Mode, a daily mission, spaced-repetition recall
+  challenges, recommendations from your weak areas, and a **walkthrough** for stuck learners.
 
-**Simulators** (all TypeScript, tested with about 1360 tests, including every lesson's reference
-solution)
-- **Linux and bash:** a bash subset with scripts, control flow, functions, here-docs, `awk`, `sed`,
-  `xargs`…
-- **Linux services:** systemd, users/sudo, cron, logrotate, apt, ssh to other machines, nginx (proxy,
-  load balancing, TLS), iptables/ufw, BIND DNS.
+**Simulators** (TypeScript, about 1640 tests including every lesson's reference solution)
+- **Linux:** a bash subset (scripts, control flow, functions, arrays, here-docs, background jobs,
+  `awk`, GNU `sed`, `jq`, `xargs`...), systemd, users/sudo, cron, logrotate, apt, ssh/scp, nginx
+  (proxy, load balancing, TLS), iptables/ufw, BIND DNS, routed networks (`ip`, `sysctl`, `netplan`),
+  **disks** (partitions, ext4/xfs, mount/fstab, LVM, swap).
 - **Containers and delivery:** Docker + Compose, Git (real SHA-1 objects), GitHub Actions / GitLab CI,
-  a registry.
-- **Kubernetes:** a 3-node cluster with controllers, storage, HPA, Ingress, NetworkPolicies and RBAC,
-  plus Helm, Argo CD, PodDisruptionBudgets, Chaos Mesh and an Istio service mesh.
+  a registry, Argo CD.
+- **Kubernetes:** several clusters (kubeconfig contexts), a kind-style cluster and kubeadm clusters with
+  real node machines (kubelet, static pods, etcd backup/restore, kubeadm upgrade, crictl); workloads,
+  storage, HPA, Ingress (+TLS, cert-manager), Gateway API, NetworkPolicies, RBAC, Helm, Kustomize,
+  PDBs/drain, Chaos Mesh, Istio, Pod Security Admission, audit logs, encryption at rest, AppArmor,
+  ValidatingAdmissionPolicy (CEL), RuntimeClass/gVisor, Falco, ResourceQuota/LimitRange.
 - **Cloud:** a mock AWS account (IAM, S3, EC2/VPC, billing, Cost Explorer, Budgets), Terraform,
   Ansible, Packer, Crossplane.
-- **Operations:** Prometheus/PromQL, Alertmanager, Loki, trivy, gitleaks, openssl/TLS.
-- **Platform services:** Vault, PostgreSQL, Kafka.
-- **ML:** real Python (self-hosted Pyodide), training scripts, MLflow, DVC, model serving with drift
-  metrics.
+- **Operations and security:** Prometheus/PromQL, Alertmanager, Loki, trivy, gitleaks, openssl/TLS,
+  syft SBOMs, cosign signatures.
+- **Platform services:** Vault, PostgreSQL, Kafka. **ML:** Pyodide notebooks, training scripts,
+  MLflow, DVC, model serving with drift metrics.
 
-**Architecture highlights.** The first load is about 231 kB. Simulators are split into 7 lazily
-loaded packs (git, docker, kube, cloud, ops, ml, platform). All content is YAML. Progress is saved per
+**Architecture.** First load about 249 kB (budget 300 kB). Simulators live in 8 lazily loaded packs
+(git, docker, kube, cloud, ops, ml, platform, storage). All content is YAML. Progress is saved per
 roadmap (save format v3). An authoring-time script drafts lessons from your notes with Claude and
 verifies them.
 
-## 2. Must-haves (do these before inviting other people)
+## 2. Is the content enough? (assessment after step 33)
 
-1. **Your notes into the content.** Replace the placeholder theory (lessons 50–53, ML 01–04), check
-   lessons 45–49, and build step 13 (ML roadmap I: Python & data → statistics → classical ML) from
-   your notes with `npm run draft:lesson`.
-2. **A playtest pass by you.** You are the first real user. Play each track once and collect "this
-   should have worked" commands. Each one is a small fix (an alternative accepted path, or a
-   flag/command to simulate).
-3. **Fidelity gaps found during this work** (small, contained fixes):
-   - `systemctl start/restart` of a forking service (nginx) exits 0 even when the service fails. Real
-     systemd prints `Job for nginx.service failed…` and exits 1.
-   - curl to a local port where nothing listens sometimes reports `(6) Could not resolve host`
-     instead of `(7) Failed to connect`.
-   - PostgreSQL `listen_addresses` only affects `psql`, not port checks or other clients.
-   - Crossplane reconciles instantly. The real poll interval is about 1 minute, which matters when
-     you explain "why didn't it change yet?".
-   - Istio: pods with `restartPolicy: Never` (`kubectl run --rm`) are never injected. That keeps
-     `kubectl run` usable but differs from real Istio.
-   - Chaos Mesh `container-kill` and other chaos kinds (NetworkChaos, StressChaos) are not simulated.
-4. **Shell gaps** that real scripts hit: arrays, background jobs (`&`, `wait`), `getopts`, process
-   substitution `<(...)`, `select`; `read` can't prompt interactively.
-5. **More capstones.** There is only one. Capstones are the closest thing to real work; aim for one
-   per track (Linux server build-out, Kubernetes platform, cloud landing zone, incident week).
-6. **A backup reminder.** Progress lives only in the browser: add a gentle "export your progress"
-   nudge (for example after every 10 missions) and an import check on first load.
+**For practising DevOps / platform work, the hands-on side is essentially complete.** Every chapter of
+your vault, the LFCS/CKA/CKAD/CKS curricula and the everyday tools of a DevOps job have missions, a
+boss fight and a knowledge check, and the exam simulators cover the three Kubernetes exams end to end.
+There is no large missing *topic* left for the "DevOps Engineer" job.
 
-## 3. Could-haves (make it more useful for you)
+What is thinner, in order of impact:
 
-- **More exams:** CKAD, Kubernetes security (CKS-style), AWS DevOps Professional-style, Linux
-  networking. Add exam history and trend charts.
-- **Azure and GCP** next to AWS (reuse the mock-cloud pattern: one API module used by the CLI and by
-  Terraform providers), and **Pulumi**.
-- **cert-manager + ACME** (Let's Encrypt-style automated certificates) for both nginx and Kubernetes
-  Ingress, building on the TLS work just done. **Kubernetes Gateway API.**
-- **More Kubernetes:** ResourceQuota/LimitRange, VPA, Kustomize, `kubectl debug`, `kubectl wait`,
-  CRD authoring, operators.
-- **Observability depth:** Grafana-style dashboards built from your PromQL, OpenTelemetry traces
-  (Tempo/Jaeger-style), SLO burn-rate alerting labs.
-- **Security depth:** Falco runtime alerts, OPA/Gatekeeper or Kyverno policies, SBOMs and signing
-  (syft/cosign), AppArmor/SELinux basics.
-- **Data & platform:** Redis, MongoDB, backup/restore drills, database migrations in CI, Kafka
-  Connect.
-- **A sandbox with presets:** "give me a broken cluster", "give me 3 servers and a load balancer" for
-  free practice outside lessons.
-- **A mistake journal:** every failed check and its fix, reviewable later (feeds recall challenges).
-- **A lesson editor in the app:** edit YAML with live validation and "play the reference solution",
-  so you can write content without the command line.
+1. **Theory depth.** Lesson theory is a short reminder meant to sit next to your notes. It works
+   for you; for anyone else (or for you on an unread topic) it is too thin to learn from. → the
+   learning path work in §5.
+2. **Placeholder theory** in lessons 50–53 and the ML roadmap (needs your notes).
+3. **Breadth gaps a job may still ask for** (smaller, each one lesson or less): observability depth
+   (dashboards, traces, SLO burn-rate alerts), Azure/GCP (only AWS is simulated), Redis/MongoDB,
+   `kubectl debug`/`explain`, RAID/LUKS/NFS, Kyverno/Gatekeeper, certbot for nginx.
+4. **No cloud capstone** (a landing zone with Terraform + IAM + networking + budgets) and no
+   "incident week" capstone.
 
-## 4. Nice-to-haves (for more users and more roadmaps)
+## 3. Open gaps (good first tasks, each small)
 
-**Growing the audience**
-- **PWA install / offline-first** (service worker; the app is already static).
-- **Optional sync without a backend of your own:** export/import already exists. Sync to a GitHub
-  Gist or a file in the user's cloud drive keeps the "no server, no cost" promise.
-- **Accessibility pass** (screen-reader labels, contrast, keyboard-only navigation outside the
-  terminal) and **translations** (content and UI strings).
-- **A community content model:** a documented YAML format (already in TUTORIAL §10), a
-  `CONTRIBUTING.md`, a "content pack" folder per roadmap, and CI that runs every contributed lesson's
-  reference solution (already how tests work).
-- **Privacy-friendly, opt-in local stats** ("which missions do people fail most?") only if you ever
-  host it for others. Keep it off by default.
+- **Commands:** `watch`, `rsync`, `zip`, `yq`, `python3 -c`, `kubectl explain/debug/diff/cp`, `select`
+  and `>(cmd)` in the shell; `read` cannot prompt.
+- **Kubernetes:** VPA, Kustomize components/remote bases, CRD authoring, Gatekeeper/Kyverno, keyless
+  cosign and signature verification at admission, quota scopes, event aggregation ("x9 over 4m").
+- **Chaos/mesh:** NetworkChaos bandwidth/duplicate/corrupt, IOChaos/TimeChaos/HTTPChaos, Istio native
+  sidecars.
+- **Storage:** RAID (mdadm), LUKS, NFS, filesystem quotas, LVM snapshots, shrinking.
+- **TLS:** certbot/ACME for nginx on servers, DNS-01, GRPCRoute/TLSRoute.
+- **Walkthrough:** offered in lessons only; capstone stages and notebook missions don't have it yet.
 
-**More roadmaps** (each = a folder in `src/content/<roadmap>/` + an entry in `src/game/roadmaps.ts`;
-simulators are shared)
-- **SRE:** SLOs, incident command, capacity planning, chaos; reuses obs, kube and chaos.
-- **Cloud / platform engineer:** multi-cloud, Crossplane, landing zones, FinOps.
-- **DevSecOps / security engineer:** supply chain, policies, secrets, hardening.
-- **Data engineer:** SQL, Kafka, Airflow-style DAGs (a new simulator), dbt-style transforms.
-- **Backend developer ops basics:** Git, Docker, CI, Postgres, HTTP/TLS for developers.
-- **ML Engineer:** finish it from your notes, then add a deep-learning-concepts track (PyTorch-lite in
-  Pyodide is heavy; prefer conceptual notebooks plus MLOps simulators).
+## 4. Larger options (for more users and more roadmaps)
 
-**Gamification for groups**
-- Shared challenges via a URL that encodes a mission seed, with no server.
-- Badges for exams and capstones, streak freezes, and "boss rush" mode.
+- **Azure and GCP** next to AWS (one API module per cloud used by its CLI and by Terraform), **Pulumi**.
+- **A sandbox with presets** ("a broken cluster", "3 servers and a load balancer").
+- **A mistake journal** (every failed check and its fix, feeding recall challenges).
+- **A lesson editor in the app** (YAML with live validation and "play the reference solution").
+- **Accessibility pass and translations; optional sync** (GitHub Gist or a cloud-drive file, no server).
+- **More roadmaps** (each = a folder in `src/content/<roadmap>/` + an entry in `src/game/roadmaps.ts`):
+  SRE (reuses the most), Cloud/Platform engineer, DevSecOps, Data engineer, ML Engineer (from your
+  notes).
 
-## 5. Suggested order for the next sessions
+## 5. Recommended next job: a learning path
 
-1. Merge and play (`docs/AFTER_MERGE.md`); collect issues in a list.
-2. Fix the playtest findings + the fidelity gaps in §2.3 (one session).
-3. Your notes → ML roadmap I (step 13) and the placeholder theories.
-4. Two more capstones (Linux server build-out; Kubernetes platform).
-5. cert-manager/ACME + Gateway API, then CKAD and CKS-style exams.
-6. Then decide on growing: PWA + Gist sync + CONTRIBUTING, and the next roadmap (SRE reuses the most).
+Finish one job before starting another: the DevOps roadmap is complete as practice; what it lacks is
+**learning support**. Recommended order (each line is roughly one step):
+
+1. ~~**"Stuck? Show walkthrough"**~~ — done in step 33.
+2. **A "Start here" page** (half a step): how a lesson works (theory → missions → hints → walkthrough),
+   suggested orders per goal (first DevOps job, LFCS, CKA, CKAD, CKS, Terraform), what to read in your
+   vault or in free official docs before each track.
+3. **Richer theory, one track per step** (4–6 steps): each lesson gets a "Learn" section — the concept
+   in plain words, a worked example with real output, a command cheat-sheet and "common mistakes" —
+   so it can be learned without the vault notes. Order: Linux → containers → Git → Kubernetes →
+   delivery → cloud → operations. Keep `sources:` pointing to your notes as the deeper reading.
+4. **Walkthrough for capstones and notebook missions** (small).
+
+After that: your notes (lessons 50–53, ML roadmap I), then a cloud capstone or the SRE roadmap.
 
 ## 6. Risks and constraints to keep in mind
 
 - **Bundle size:** keep the first load under the 300 kB budget (`npm run check:bundle` runs in CI). New
   simulators go into a pack, never into the core.
 - **Fidelity vs scope:** every simulated tool is a subset. Unsupported things must say "not
-  simulated" rather than behave wrongly, which is the main rule for learner trust.
-- **Content correctness:** missions are tested end to end, but theory text isn't. Your notes are the
+  simulated" rather than behave wrongly — the main rule for learner trust.
+- **Content correctness:** missions are tested end to end, theory text isn't. Your notes are the
   source of truth.
 - **Pyodide:** about 30 MB on first use of an ML lesson; self-hosted and cached, but heavy on mobile
   data.

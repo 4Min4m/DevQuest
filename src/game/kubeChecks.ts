@@ -1,3 +1,6 @@
+import { gatewayRequest } from '../sim/gateway';
+import { verifyCert } from '../sim/security/tls';
+import { ingressCert } from '../sim/kube/ingresstls';
 /** Validator checks for Kubernetes missions: they reconcile the simulated cluster and inspect it. */
 import { history } from '../sim/helm/release';
 import { getObj, listObjs, resourceFor } from '../sim/kube/cluster';
@@ -10,12 +13,14 @@ import { clean, podStatusText } from '../sim/kube/printers';
 import type { J } from '../sim/kube/types';
 import type { SimState } from '../sim/state';
 import { Vfs } from '../sim/vfs/vfs';
+import { parse as parseYaml } from 'yaml';
+import { runAdmission } from '../sim/kube/extensions';
 import type { Check } from './types';
 import { KUBE_CHECK_TYPES } from './checkTypes';
 
 export { KUBE_CHECK_TYPES };
 
-export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'kubeCanI' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' }>;
+export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'kubeAdmission' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' }>;
 
 
 const ns = (c: { namespace?: string }) => c.namespace ?? 'default';
@@ -129,9 +134,34 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       return check.blocked ? r.kind === 'error' : ok;
     }
     case 'kubeIngress': {
-      const r = ingressRequest(ks, check.host, check.path ?? '/', state.clock, check.headers ?? {});
+      // https: the controller must present a certificate the workstation trusts for this name.
+      if (check.https && verifyCert(state, ingressCert(ks, check.host, state.clock), check.host)) return false;
+      const r = ingressRequest(ks, check.host, check.path ?? '/', state.clock, check.headers ?? {}, !!check.https);
       if (r.kind !== 'response') return false;
       if (check.status !== undefined ? r.res.status !== check.status : r.res.status >= 400) return false;
+      return check.contains === undefined || r.res.body.includes(check.contains);
+    }
+    case 'gatewayHttp': {
+      const gw = getObj(ks, 'Gateway', ns(check), check.gateway);
+      if (!gw) return false;
+      const scheme = check.https ? 'https' : 'http';
+      const port = check.port ?? (check.https ? 443 : 80);
+      const req = (silent: boolean) => gatewayRequest(ks, gw, { key: `${scheme}://${check.host}${check.path ?? '/'}`, host: check.host, port, path: check.path ?? '/', method: check.method ?? 'GET', headers: Object.fromEntries(Object.entries(check.requestHeaders ?? {}).map(([k, v]) => [k.toLowerCase(), v])) }, { silent, client: check.https ? state : null, now: state.clock });
+      if (check.share) {
+        const counts: Record<string, number> = Object.fromEntries(Object.keys(check.share).map((k) => [k, 0]));
+        for (let i = 0; i < 100; i++) {
+          const r = req(false);
+          if (r.kind === 'response') for (const k of Object.keys(counts)) if (r.res.body.includes(k)) counts[k]++;
+        }
+        return Object.entries(check.share).every(([k, pct]) => Math.abs(counts[k] - pct) <= (check.tolerance ?? 0));
+      }
+      const r = req(true);
+      if (r.kind !== 'response') return false;
+      if (check.status !== undefined ? r.res.status !== check.status : r.res.status >= 400) return false;
+      for (const [name, want] of Object.entries(check.headers ?? {})) {
+        const v = Object.entries(r.res.headers ?? {}).find(([k]) => k.toLowerCase() === name.toLowerCase())?.[1];
+        if (v === undefined || !String(v).includes(want)) return false;
+      }
       return check.contains === undefined || r.res.body.includes(check.contains);
     }
     case 'argoApp': {
@@ -163,6 +193,24 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       } catch {
         return false;
       }
+    }
+    case 'kubeSecretEncrypted': {
+      if (!getObj(ks, 'Secret', ns(check), check.name)) return false;
+      const stored = ks.encrypted?.[`${ns(check)}/${check.name}`];
+      if (check.encrypted === false) return !stored;
+      return !!stored && (!check.provider || stored.startsWith(`${check.provider}:`));
+    }
+    case 'kubeAdmission': {
+      let obj: J;
+      try {
+        obj = parseYaml(check.manifest);
+      } catch {
+        return false;
+      }
+      if (!obj?.kind) return false;
+      obj.metadata = { ...(obj.metadata ?? {}) };
+      if (resourceFor(obj.kind)?.namespaced) obj.metadata.namespace ??= ns(check);
+      return !runAdmission(ks, { operation: 'CREATE', obj, user: 'kubernetes-admin' }).deny === check.allowed;
     }
     case 'kubeCanI': {
       const [type, sub] = check.resource.split('/');
@@ -209,12 +257,18 @@ export function describeKube(check: KubeCheck): string {
       if (check.blocked) return `traffic to service \`${check.service}\`${check.fromSelector ? ` from \`${check.fromSelector}\` pods` : ''} should be blocked`;
       return `service \`${check.service}\` should answer HTTP${check.fromSelector ? ` from \`${check.fromSelector}\` pods` : ''}${check.contains ? ` with \`${check.contains}\`` : ''}`;
     case 'kubeIngress':
-      return `http://${check.host}${check.path ?? '/'} via the ingress controller should ${check.status ? `return ${check.status}` : 'answer'}${check.contains ? ` with \`${check.contains}\`` : ''}`;
+      return `${check.https ? 'https' : 'http'}://${check.host}${check.path ?? '/'} via the ingress controller should ${check.status ? `return ${check.status}` : 'answer'}${check.contains ? ` with \`${check.contains}\`` : ''}`;
+    case 'gatewayHttp':
+      return `${check.https ? 'https' : 'http'}://${check.host}${check.path ?? '/'} through Gateway \`${check.gateway}\` should ${check.share ? `split ${Object.entries(check.share).map(([k, v]) => `${v}% ${k}`).join(' / ')}` : check.status ? `return ${check.status}` : 'answer'}${check.contains ? ` with \`${check.contains}\`` : ''}`;
     case 'argoApp':
       if (check.exists === false) return `Argo CD application \`${check.name}\` should be deleted`;
       return `Argo CD application \`${check.name}\` should be ${[check.sync, check.health].filter(Boolean).join(' and ') || 'configured'}${check.atHead ? ` at the head of ${check.atHead}` : ''}${check.automated ? ' with automated sync' : ''}${check.prune ? ' (prune)' : ''}${check.selfHeal ? ' (self-heal)' : ''}`;
     case 'kubeVolumeFile':
       return `the \`${check.claim}\` volume should hold \`${check.path}\`${check.contains ? ` containing \`${check.contains}\`` : ''}`;
+    case 'kubeSecretEncrypted':
+      return `Secret \`${check.name}\` should be stored ${check.encrypted === false ? 'unencrypted' : `encrypted${check.provider ? ` with ${check.provider}` : ''}`} in etcd`;
+    case 'kubeAdmission':
+      return `the cluster should ${check.allowed ? 'admit' : 'reject'} this ${/kind:\s*(\w+)/.exec(check.manifest)?.[1] ?? 'object'}${check.namespace ? ` in \`${check.namespace}\`` : ''}: ${/image:\s*(\S+)/.exec(check.manifest)?.[1] ?? ''}`;
     case 'kubeCanI':
       return `\`${check.as}\` should ${check.allowed ? '' : 'NOT '}be allowed to ${check.verb} ${check.resource}${check.namespace ? ` in \`${check.namespace}\`` : ''}`;
     case 'helmRelease':

@@ -1,3 +1,6 @@
+import { observeExec } from '../../falco';
+import { componentPod, isKubeadm } from '../nodes/health';
+import { clusterFor, contextNames, useContext } from '../contexts';
 import { getObj, infoOf, listObjs, removeObj } from '../cluster';
 import { podUsage } from '../extra';
 import { containerEnv, isPodReady } from '../controllers';
@@ -10,9 +13,10 @@ import { setAttach } from './workloads';
 
 function pickContainer(k: KCtx, pod: KObj, f: Flags, verb: string): string {
   const names: string[] = pod.spec.containers.map((c: { name: string }) => c.name);
+  const initNames: string[] = (pod.spec.initContainers ?? []).map((c: { name: string }) => c.name);
   const want = f.flags.container as string | undefined;
   if (want) {
-    if (!names.includes(want)) throw new KubectlError(`${verb === 'logs' ? 'error: container' : 'Error from server (BadRequest): container'} ${want} is not valid for pod ${pod.metadata.name}`);
+    if (!names.includes(want) && !(verb === 'logs' && initNames.includes(want))) throw new KubectlError(`${verb === 'logs' ? 'error: container' : 'Error from server (BadRequest): container'} ${want} is not valid for pod ${pod.metadata.name}`);
     return want;
   }
   const dflt = pod.metadata.annotations?.['kubectl.kubernetes.io/default-container'];
@@ -53,6 +57,17 @@ export function kubectlLogs(k: KCtx, argv: string[]): number {
   for (const pod of pods) {
     const containers: string[] = f.flags['all-containers'] ? pod.spec.containers.map((c: { name: string }) => c.name) : [pickContainer(k, pod, f, 'logs')];
     for (const cname of containers) {
+      const init = k.ks.runtime[pod.metadata.uid]?.init?.[cname];
+      if (init || (pod.spec.initContainers ?? []).some((c: { name: string }) => c.name === cname)) {
+        // Init containers keep the output of their last run.
+        if (!init?.startedAt) {
+          k.err(`Error from server (BadRequest): container "${cname}" in pod "${pod.metadata.name}" is waiting to start: PodInitializing\n`);
+          code = 1;
+          continue;
+        }
+        for (const l of init.logs) k.out(l.text + '\n');
+        continue;
+      }
       const cs = k.ks.runtime[pod.metadata.uid]?.containers[cname];
       const status = (pod.status?.containerStatuses ?? []).find((s: { name: string }) => s.name === cname);
       const runs = cs?.runs ?? [];
@@ -129,12 +144,17 @@ export function kubectlExec(k: KCtx, argv: string[]): number {
       // A shell with no terminal reads an empty stdin and exits at once.
       return 0;
     }
+    observeExec(k.ctx.state, k.ks, pod, cname, [[cmd[0]]], [], true, k.now);
     k.ctx.shell.attach(state, () => {});
     return 0;
   }
   if (['bash', '/bin/bash'].includes(cmd[0]) && !state.users[0].shell.endsWith('bash')) throw execNotFound(cmd[0]);
   const line = SHELLS.includes(cmd[0]) && cmd[1] === '-c' ? cmd.slice(2).join(' ') : cmd.map((a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`)).join(' ');
+  const logStart = k.ctx.state.commandLog.length;
+  const t0 = state.clock;
   const r = k.ctx.shell.spawn(state).run(line, k.ctx.stdin);
+  const ran = k.ctx.state.commandLog.slice(logStart).map((e) => e.argv);
+  observeExec(k.ctx.state, k.ks, pod, cname, SHELLS.includes(cmd[0]) && cmd[1] === '-c' ? [[cmd[0], '-c', cmd.slice(2).join(' ')], ...ran] : ran.length ? ran : [cmd], writtenSince(state.fs, t0), !!f.flags.tty, k.now);
   for (const chunk of r.output) {
     if (chunk.stream === 'stdout') k.out(chunk.text);
     else k.err(chunk.text);
@@ -212,7 +232,9 @@ export function kubectlTop(k: KCtx, argv: string[]): number {
     const rows = pods.map((p) => ({ p, u: usage(p) }));
     if (f.flags['sort-by'] === 'memory') rows.sort((a, b) => b.u.mem - a.u.mem);
     if (f.flags['sort-by'] === 'cpu') rows.sort((a, b) => b.u.cpu - a.u.cpu);
-    k.out(table([[...(f.flags['all-namespaces'] ? ['NAMESPACE'] : []), 'NAME', 'CPU(cores)', 'MEMORY(bytes)'], ...rows.map(({ p, u }) => [...(f.flags['all-namespaces'] ? [p.metadata.namespace!] : []), p.metadata.name, `${u.cpu}m`, `${u.mem}Mi`])]));
+    const head = [...(f.flags['all-namespaces'] ? ['NAMESPACE'] : []), 'NAME', 'CPU(cores)', 'MEMORY(bytes)'];
+    const body = rows.map(({ p, u }) => [...(f.flags['all-namespaces'] ? [p.metadata.namespace!] : []), p.metadata.name, `${u.cpu}m`, `${u.mem}Mi`]);
+    k.out(f.flags['no-headers'] ? table([head, ...body]).split('\n').slice(1).join('\n') : table([head, ...body]));
     return 0;
   }
   if (what === 'node' || what === 'nodes' || what === 'no') {
@@ -222,7 +244,8 @@ export function kubectlTop(k: KCtx, argv: string[]): number {
       const u = pods.reduce((a, p) => ({ cpu: a.cpu + usage(p).cpu, mem: a.mem + usage(p).mem }), { cpu: 60, mem: 420 });
       return [n.metadata.name, `${u.cpu}m`, `${Math.round((u.cpu / 2000) * 100)}%`, `${u.mem}Mi`, `${Math.round((u.mem / 3921) * 100)}%`];
     });
-    k.out(table([['NAME', 'CPU(cores)', 'CPU(%)', 'MEMORY(bytes)', 'MEMORY(%)'], ...rows]));
+    const all = table([['NAME', 'CPU(cores)', 'CPU(%)', 'MEMORY(bytes)', 'MEMORY(%)'], ...rows]);
+    k.out(f.flags['no-headers'] ? all.split('\n').slice(1).join('\n') : all);
     return 0;
   }
   throw new KubectlError('error: unknown command "' + (what ?? '') + '" for "kubectl top"\nAvailable Commands: node, pod');
@@ -232,46 +255,76 @@ export function kubectlTop(k: KCtx, argv: string[]): number {
 
 export function kubectlConfig(k: KCtx, argv: string[]): number {
   const [sub, ...rest] = argv;
-  const f = parseFlags(`config ${sub}`, rest, { bool: ['current', 'minify', 'raw', 'flatten'], value: ['o', 'output'], alias: { o: 'output' } });
+  const f = parseFlags(`config ${sub}`, rest, { bool: ['current', 'minify', 'raw', 'flatten', 'no-headers'], value: ['o', 'output'], alias: { o: 'output' } });
+  const state = k.ctx.state;
+  const names = contextNames(state);
+  const nsOf = (name: string) => clusterFor(state, name)?.namespace ?? 'default';
+  const userOf = (name: string) => (clusterFor(state, name)?.cluster?.flavor === 'kubeadm' ? `${name}-admin` : name);
   const ctxName = k.ks.currentContext;
   switch (sub) {
     case 'current-context':
       k.out(ctxName + '\n');
       return 0;
-    case 'get-contexts':
-      k.out(table([['CURRENT', 'NAME', 'CLUSTER', 'AUTHINFO', 'NAMESPACE'], ['*', ctxName, ctxName, ctxName, k.ks.namespace === 'default' ? '' : k.ks.namespace]]));
-      return 0;
-    case 'use-context':
-      if (f.args[0] !== ctxName) throw new KubectlError(`error: no context exists with the name: "${f.args[0] ?? ''}"`);
-      k.out(`Switched to context "${ctxName}".\n`);
-      return 0;
-    case 'set-context': {
-      if (!f.flags.current && f.args[0] !== ctxName) throw new KubectlError(`devquest: only the current context (${ctxName}) exists; use --current`);
-      const ns = f.flags.namespace as string | undefined;
-      if (ns) k.ks.namespace = ns;
-      k.out(`Context "${ctxName}" modified.\n`);
+    case 'get-contexts': {
+      if (f.flags.output === 'name') {
+        k.out(names.filter((n) => !f.args.length || f.args.includes(n)).join('\n') + '\n');
+        return 0;
+      }
+      const wanted = f.args.length ? f.args : names;
+      const missing = wanted.find((n) => !names.includes(n));
+      if (missing) throw new KubectlError(`error: context ${missing} not found`);
+      const rows = wanted.map((n) => [n === ctxName ? '*' : '', n, n, userOf(n), nsOf(n) === 'default' ? '' : nsOf(n)]);
+      k.out(table(f.flags['no-headers'] ? rows : [['CURRENT', 'NAME', 'CLUSTER', 'AUTHINFO', 'NAMESPACE'], ...rows]));
       return 0;
     }
+    case 'use-context':
+    case 'use': {
+      const name = f.args[0];
+      if (!name) throw new KubectlError('error: Unexpected args: []\nSee \'kubectl config use-context -h\' for help and examples');
+      useContext(state, name);
+      k.out(`Switched to context "${name}".\n`);
+      return 0;
+    }
+    case 'set-context': {
+      const name = f.flags.current ? ctxName : f.args[0];
+      if (!name) throw new KubectlError('error: you must specify a non-empty context name or --current');
+      const target = clusterFor(state, name);
+      if (!target) throw new KubectlError(`devquest: creating new contexts is not simulated (existing: ${names.join(', ')})`);
+      const ns = f.flags.namespace as string | undefined;
+      if (ns) target.namespace = ns;
+      k.out(`Context "${name}" modified.\n`);
+      return 0;
+    }
+    case 'get-clusters':
+      k.out(['NAME', ...names].join('\n') + '\n');
+      return 0;
     case 'view': {
+      const shown = f.flags.minify ? [ctxName] : names;
+      const server = (n: string) => {
+        const cp = clusterFor(state, n)?.cluster?.nodes[0];
+        return cp && clusterFor(state, n)?.cluster?.flavor === 'kubeadm' ? `https://${cp.ip}:6443` : 'https://127.0.0.1:41231';
+      };
       const cfg = {
         apiVersion: 'v1',
-        clusters: [{ cluster: { 'certificate-authority-data': 'DATA+OMITTED', server: 'https://127.0.0.1:41231' }, name: ctxName }],
-        contexts: [{ context: { cluster: ctxName, ...(k.ks.namespace !== 'default' ? { namespace: k.ks.namespace } : {}), user: ctxName }, name: ctxName }],
+        clusters: shown.map((n) => ({ cluster: { 'certificate-authority-data': 'DATA+OMITTED', server: server(n) }, name: n })),
+        contexts: shown.map((n) => ({ context: { cluster: n, ...(nsOf(n) !== 'default' ? { namespace: nsOf(n) } : {}), user: userOf(n) }, name: n })),
         'current-context': ctxName,
         kind: 'Config',
         preferences: {},
-        users: [{ name: ctxName, user: { 'client-certificate-data': 'DATA+OMITTED', 'client-key-data': 'DATA+OMITTED' } }],
+        users: shown.map((n) => ({ name: userOf(n), user: { 'client-certificate-data': 'DATA+OMITTED', 'client-key-data': 'DATA+OMITTED' } })),
       };
       k.out(kyaml(cfg));
       return 0;
     }
   }
-  throw new KubectlError(`devquest: kubectl config ${sub ?? ''} is not simulated (try current-context, get-contexts, use-context, set-context --current --namespace=NS, view)`);
+  throw new KubectlError(`devquest: kubectl config ${sub ?? ''} is not simulated (try current-context, get-contexts, use-context, set-context, view)`);
 }
 
 export function kubectlVersion(k: KCtx, argv: string[]): number {
   const f = parseFlags('version', argv, { bool: ['client', 'short'], value: ['o', 'output'], alias: { o: 'output' } });
-  k.out(`Client Version: v1.31.2\nKustomize Version: v5.4.2\n${f.flags.client ? '' : 'Server Version: v1.31.2\n'}`);
+  const image = componentPod(k.ks, 'kube-apiserver')?.spec.containers?.[0]?.image as string | undefined;
+  const server = isKubeadm(k.ks) && image ? /:(v[\d.]+)$/.exec(image)?.[1] ?? 'v1.31.2' : 'v1.31.2';
+  k.out(`Client Version: v1.31.2\nKustomize Version: v5.4.2\n${f.flags.client ? '' : `Server Version: ${server}\n`}`);
   return 0;
 }
 
@@ -303,3 +356,14 @@ export function kubectlApiResources(k: KCtx): number {
 }
 
 export { isPodReady };
+
+/** Files in a container written at or after `since` (for Falco's open-for-writing events). */
+function writtenSince(fs: import('../../vfs/types').DirNode, since: number): string[] {
+  const out: string[] = [];
+  const walk = (node: import('../../vfs/types').FsNode, path: string) => {
+    if (node.type === 'file' && node.mtime >= since) out.push(path);
+    else if (node.type === 'dir') for (const [n, c] of Object.entries(node.children)) if (n !== 'proc' && n !== 'dev') walk(c, `${path === '/' ? '' : path}/${n}`);
+  };
+  walk(fs, '/');
+  return out;
+}

@@ -548,3 +548,18 @@ describe('container programs', () => {
     expect(t.run('curl -s localhost:80').out).toContain('Welcome to nginx!');
   });
 });
+
+describe('docker save / load', () => {
+  it('saves images to an archive and loads them back', () => {
+    const t = makeShell();
+    t.setup('docker pull nginx:1.27', 'docker tag nginx:1.27 me/web:1');
+    expect(t.run('docker save me/web:1').err).toBe('cowardly refusing to save to a terminal. Use the -o flag or redirect\n');
+    expect(t.run('docker save -o web.tar me/web:1').code).toBe(0);
+    expect(t.run('docker save -o x.tar nope:1').err).toBe('Error response from daemon: reference does not exist\n');
+    t.setup('docker rmi me/web:1');
+    expect(t.run('docker load -i web.tar').out).toBe('Loaded image: me/web:1\n');
+    expect(t.run('docker images me/web --format x 2>/dev/null || docker images me/web').out).toContain('me/web');
+    expect(t.run('docker load -i nope.tar').err).toBe('open nope.tar: no such file or directory\n');
+    expect(t.run('docker save me/web:1 > again.tar && docker image load < again.tar').out).toBe('Loaded image: me/web:1\n');
+  });
+});

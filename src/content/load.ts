@@ -4,8 +4,9 @@
  */
 import type { Lesson, Mission } from '../game/types';
 import type { Capstone } from '../game/capstone';
-import { capstoneCatalog, findLessonMeta, lessonOfMission } from './catalog';
-import { parseCapstone, parseLesson, roadmapOfPath } from './parse';
+import { capstoneCatalog, examSimCatalog, findLessonMeta, lessonOfMission } from './catalog';
+import type { ExamSim } from '../game/examSim';
+import { parseCapstone, parseExamSim, parseLesson, roadmapOfPath } from './parse';
 
 const files = import.meta.glob('./*/*.yaml', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
 
@@ -34,6 +35,15 @@ export async function loadCapstone(id: string): Promise<Capstone> {
   const path = capstoneCatalog.find((c) => c.id === id)?.file;
   if (!path || !capstoneFiles[path]) throw new Error(`Unknown capstone '${id}'`);
   return parseCapstone(await capstoneFiles[path](), path, roadmapOfPath(path));
+}
+
+const examFiles = import.meta.glob('./*/exams/*.yaml', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
+
+/** A full exam simulator (parsed and validated), loaded when it is opened. */
+export async function loadExamSim(id: string): Promise<ExamSim> {
+  const path = examSimCatalog.find((e) => e.id === id)?.file;
+  if (!path || !examFiles[path]) throw new Error(`Unknown exam simulator '${id}'`);
+  return parseExamSim(await examFiles[path](), path, roadmapOfPath(path));
 }
 
 /** The full missions with these ids (loading the lessons that contain them). */

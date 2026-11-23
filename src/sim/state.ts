@@ -1,3 +1,4 @@
+import { sysctlTree } from './sysctlDefaults';
 import type { DockerState } from './docker/types';
 import type { NetState } from './netsim/types';
 import type { GitState } from './git/types';
@@ -22,11 +23,15 @@ export interface SimState {
   fs: DirNode;
   /** Shell variables. Only names in `exported` are visible to `env`. */
   vars: Record<string, string>;
+  /** Shell arrays (indexed and associative), apart from scalar `vars`. */
+  arrays?: Record<string, ShellArray>;
   exported: string[];
   /** The last minute (clock / 60000) the cron daemon looked at its tables. */
   cronMinute?: number;
   /** Shell functions by name (each one is the parsed body, plain data). */
   functions?: Record<string, unknown>;
+  /** Shell aliases (`alias ll='ls -l'`): expanded at the interactive prompt only. */
+  aliases?: Record<string, string>;
   users: UserEntry[];
   groups: GroupEntry[];
   processes: Process[];
@@ -51,6 +56,8 @@ export interface SimState {
   perf?: PerfState;
   /** The Kubernetes cluster kubectl talks to (created on first use). */
   kube?: KubeState;
+  /** Other clusters in the kubeconfig, by context name (`kube` is the active one). */
+  kubeClusters?: Record<string, KubeState>;
   /** Git repositories on this machine and the simulated remotes it can reach. */
   git?: GitState;
   /** Resource limits (ulimit). */
@@ -69,6 +76,15 @@ export interface SimState {
   packages?: Record<string, string>;
   /** False until `apt update` has fetched package lists (fresh cloud images); undefined = fetched. */
   aptLists?: boolean;
+  /**
+   * Extra apt repositories (pkgs.k8s.io on cluster nodes): the versions `apt-get install name=version`
+   * can choose, by package, oldest first; `url` is the repository shown by apt-cache.
+   */
+  aptVersions?: Record<string, { versions: string[]; url: string }>;
+  /** Packages marked with `apt-mark hold`. */
+  aptHolds?: string[];
+  /** AppArmor profiles loaded into the kernel (cluster nodes). */
+  apparmor?: string[];
   /** Observability: metric/log models, Prometheus rules and Alertmanager silences. */
   obs?: import('./obs/types').ObsState;
   /** The mock AWS account (aws CLI, Terraform's aws provider). */
@@ -86,7 +102,13 @@ export interface SimState {
   /** HashiCorp Vault servers on the network (the vault CLI and curl talk to them). */
   vault?: import('./vault/types').VaultState;
   /** Set on a managed machine: what reaches it and how. */
-  machine?: { ip: string; publicIp?: string; up: boolean; sshUsers: string[]; ec2?: string; keyFile?: string };
+  machine?: { ip: string; publicIp?: string; up: boolean; sshUsers: string[]; ec2?: string; keyFile?: string; kubeletVersion?: string };
+  /** Falco's loaded rules and outputs while the falco service runs (cluster nodes). */
+  falco?: import('./falco/engine').FalcoRuntime;
+  /** Runtime handlers containerd loaded from /etc/containerd/config.toml when it last started (cluster nodes). */
+  containerdRuntimes?: string[];
+  /** Block storage: disks, partitions, filesystems, LVM, mounts and swap (the storage pack). */
+  storage?: import('./storage/types').StorageState;
   /** Set when this state is a container's view of the world (docker exec). */
   context?: ContainerContext;
 }
@@ -122,6 +144,12 @@ export interface GroupEntry {
   members: string[];
 }
 
+/** A bash array: keys are indexes ("0", "1"...) or, with `assoc`, any string. */
+export interface ShellArray {
+  assoc?: boolean;
+  items: Record<string, string>;
+}
+
 export interface Process {
   pid: number;
   ppid: number;
@@ -139,6 +167,8 @@ export interface Process {
   ignoresTerm?: boolean;
   /** TCP ports this process listens on (for ss/netstat/lsof/curl). */
   ports?: number[];
+  /** Addresses a port is bound to (default 0.0.0.0, every interface), e.g. { 5432: ['127.0.0.1'] }. */
+  bind?: Record<number, string[]>;
   /** Extra open files shown by lsof -p. */
   files?: string[];
   /** systemd unit that started it. */
@@ -173,12 +203,16 @@ export interface Disk {
   /** Total inodes, and inodes used outside the simulated files. */
   inodes?: number;
   inodesUsed?: number;
+  /** Filesystem type for mount/df -T (default ext4, tmpfs for tmpfs). */
+  fstype?: string;
 }
 
 export interface HttpResponse {
   status: number;
   body: string;
   headers?: Record<string, string>;
+  /** Extra network latency on the way (Chaos Mesh delay), for curl's timing and -m timeouts. */
+  latencyMs?: number;
 }
 
 export interface CommandLogEntry {
@@ -216,6 +250,12 @@ export function createDefaultFs(clock = DEFAULT_CLOCK): DirNode {
       bin: {},
       etc: {
         hostname: 'devquest\n',
+        'sysctl.conf':
+          '#\n# /etc/sysctl.conf - Configuration file for setting system variables\n# See /etc/sysctl.d/ for additional system variables.\n# See sysctl.conf (5) for information.\n#\n\n#kernel.domainname = example.com\n\n# Uncomment the next line to enable packet forwarding for IPv4\n#net.ipv4.ip_forward=1\n\n# Uncomment the next line to enable packet forwarding for IPv6\n#net.ipv6.conf.all.forwarding=1\n',
+        'sysctl.d': {
+          'README.sysctl':
+            'Kernel system variables configuration files\n\nFiles found under the /etc/sysctl.d directory that end with .conf are\nparsed within sysctl(8) at boot time.  If you want to set kernel variables\nyou can either edit /etc/sysctl.conf or make a new file.\n',
+        },
         passwd:
           'root:x:0:0:root:/root:/bin/bash\n' +
           'student:x:1000:1000:Student:/home/student:/bin/bash\n' +
@@ -239,7 +279,7 @@ export function createDefaultFs(clock = DEFAULT_CLOCK): DirNode {
           },
         },
       },
-      proc: {},
+      proc: { sys: sysctlTree() },
       home: {
         student: {
           'notes.txt': 'Welcome to DevOps Quest!\nType `help` to list available commands.\n',

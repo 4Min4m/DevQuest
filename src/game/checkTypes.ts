@@ -8,7 +8,7 @@ import type { Check } from './types';
 /** Evaluated by the core (`validators.ts`). */
 export const CORE_CHECK_TYPES = [
   'fileExists', 'fileMissing', 'fileContains', 'fileMode', 'fileOwner', 'cwd', 'varEquals',
-  'processRunning', 'processAbsent', 'commandUsed', 'outputContains', 'anyOf', 'not', 'onHost',
+  'processRunning', 'processAbsent', 'commandUsed', 'outputContains', 'anyOf', 'not', 'onHost', 'onCluster',
   'httpResponds', 'portState', 'dnsAnswer', 'nginxUpstream', 'pyCheck', 'sudoCan', 'serviceActive', 'serviceEnabled', 'diskUsageBelow', 'inodeUsageBelow',
 ] as const;
 
@@ -19,15 +19,17 @@ export const DOCKER_CHECK_TYPES = [
 
 export const GIT_CHECK_TYPES = ['gitRepo', 'gitBranch', 'gitHead', 'gitClean', 'gitCommit', 'gitFile', 'gitHistory', 'gitTracked', 'gitRemote', 'gitStash'] as const;
 
-export const KUBE_CHECK_TYPES = ['kubeResource', 'kubePods', 'kubeRollout', 'kubeEndpoints', 'kubeAvailability', 'meshSplit', 'meshSidecars', 'kubeHttp', 'kubeIngress', 'kubeCanI', 'helmRelease', 'kubeVolumeFile', 'argoApp'] as const;
+export const KUBE_CHECK_TYPES = ['kubeResource', 'kubePods', 'kubeRollout', 'kubeEndpoints', 'kubeAvailability', 'meshSplit', 'meshSidecars', 'kubeHttp', 'kubeIngress', 'gatewayHttp', 'kubeCanI', 'kubeSecretEncrypted', 'kubeAdmission', 'helmRelease', 'kubeVolumeFile', 'argoApp'] as const;
 
 export const CI_CHECK_TYPES = ['ciRun', 'registryImage'] as const;
 
 export const INFRA_CHECK_TYPES = ['packageInstalled', 'ansibleRun', 'awsResource', 'awsHttp', 'tfState', 'tfNoChanges', 'awsRunRate', 'awsBudget', 'awsTagged', 'awsImage'] as const;
 
-export const OPS_CHECK_TYPES = ['promqlMatches', 'alertState', 'ruleLoaded', 'trivyClean', 'configClean', 'secretsClean', 'awsKey', 'reachable', 'sshdSetting', 'certFile', 'crossplaneReady'] as const;
+export const OPS_CHECK_TYPES = ['promqlMatches', 'alertState', 'ruleLoaded', 'trivyClean', 'configClean', 'secretsClean', 'awsKey', 'reachable', 'sshdSetting', 'certFile', 'imageSigned', 'crossplaneReady'] as const;
 
 export const ML_CHECK_TYPES = ['mlRun', 'mlModel', 'dvcTracked', 'dvcStage', 'modelPredicts', 'modelDrift'] as const;
+
+export const STORAGE_CHECK_TYPES = ['mountedFs', 'bootMount', 'bootClean', 'lvmVolume', 'swapActive', 'fsInfo'] as const;
 
 export const PLATFORM_CHECK_TYPES = ['vaultStatus', 'vaultSecret', 'vaultCan', 'vaultAppRole', 'pgQuery', 'pgConnect', 'kafkaTopic', 'kafkaGroup', 'kafkaHealthy', 'kafkaMessages'] as const;
 
@@ -40,6 +42,7 @@ export const PACK_CHECK_TYPES: Record<PackId, readonly string[]> = {
   ops: OPS_CHECK_TYPES,
   ml: ML_CHECK_TYPES,
   platform: PLATFORM_CHECK_TYPES,
+  storage: STORAGE_CHECK_TYPES,
 };
 
 export function packOfCheck(type: string): PackId | undefined {
@@ -47,5 +50,5 @@ export function packOfCheck(type: string): PackId | undefined {
 }
 
 export const ALL_CHECK_TYPES = [
-  ...CORE_CHECK_TYPES, ...DOCKER_CHECK_TYPES, ...GIT_CHECK_TYPES, ...KUBE_CHECK_TYPES, ...CI_CHECK_TYPES, ...INFRA_CHECK_TYPES, ...OPS_CHECK_TYPES, ...ML_CHECK_TYPES, ...PLATFORM_CHECK_TYPES,
+  ...CORE_CHECK_TYPES, ...DOCKER_CHECK_TYPES, ...GIT_CHECK_TYPES, ...KUBE_CHECK_TYPES, ...CI_CHECK_TYPES, ...INFRA_CHECK_TYPES, ...OPS_CHECK_TYPES, ...ML_CHECK_TYPES, ...PLATFORM_CHECK_TYPES, ...STORAGE_CHECK_TYPES,
 ] as readonly Check['type'][];

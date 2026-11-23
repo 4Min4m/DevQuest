@@ -16,6 +16,10 @@ export interface WordPart {
   sub?: Script;
   /** Arithmetic expansion: the expression, itself subject to `$var` and `$(...)` expansion. */
   arith?: WordPart[];
+  /** `<(cmd)`: process substitution (with `sub`): expands to a file holding the output. */
+  procSub?: boolean;
+  /** A compound array assignment `name=(a b [k]=v)`: the elements. */
+  array?: Word[];
 }
 
 export interface Word {
@@ -35,6 +39,10 @@ export interface Redirect {
 export interface Assignment {
   name: string;
   value: Word;
+  /** `name[index]=value`: the subscript as typed. */
+  index?: Word;
+  /** `name+=value`: append (strings concatenate, arrays grow). */
+  append?: boolean;
 }
 
 export interface SimpleCommand {
@@ -90,6 +98,8 @@ export interface ListItem {
   /** Operator that connects this item to the previous one (null for the first). */
   op: ListOp | null;
   pipeline: Pipeline;
+  /** The and-or list ending here was followed by `&`: it runs as a background job. */
+  background?: boolean;
 }
 
 export interface Script {

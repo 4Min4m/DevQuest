@@ -9,10 +9,13 @@ import { bindCommands } from './dns/bind';
 import { answerOnMachine } from './systemd';
 import { cronTick } from './cron/engine';
 import { logrotate } from './cron/logrotate';
-import { apt, aptGet, setMachineShellFactory } from './machines';
+import { apt, aptCache, aptGet, aptMark, setMachineShellFactory } from './machines';
 import { ssh } from './machines/ssh';
+import { scp, sshKeygen } from './machines/scp';
 import { netCommands } from './netsim/commands';
+import { nc } from './netsim/nc';
 import './netsim/resolve';
+import './netsim/routinggate';
 import { allCommands, registerCore, registerTick } from './registry';
 import { Shell } from './shell/shell';
 import { createInitialState, SimState } from './state';
@@ -24,7 +27,7 @@ export { Shell } from './shell/shell';
 export * from './state';
 export type { RunResult, OutputChunk } from './shell/types';
 
-registerCore([...linuxCommands, sudo, ...userCommands, visudo, crontab, date, logrotate, nginxCommand, ...iptablesCommands, ...bindCommands, ...systemdCommands, ...netCommands, ...perfCommands, apt, aptGet, ssh]);
+registerCore([...linuxCommands, sudo, ...userCommands, visudo, crontab, date, logrotate, nginxCommand, ...iptablesCommands, ...bindCommands, ...systemdCommands, ...netCommands, nc, ...perfCommands, apt, aptGet, aptMark, aptCache, ssh, scp, sshKeygen]);
 
 /** A shell with every command that is loaded right now (the Linux core plus the loaded packs). */
 export function createShell(state: SimState = createInitialState()): Shell {

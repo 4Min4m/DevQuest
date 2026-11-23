@@ -366,7 +366,16 @@ export const helm: CommandDef = {
   name: 'helm',
   summary: 'the Kubernetes package manager (simulated)',
   run(ctx) {
-    const [sub, ...rest] = ctx.args;
+    // Global flags may come before the command (`helm -n web list`).
+    const args = [...ctx.args];
+    const lead: string[] = [];
+    while (args.length && args[0].startsWith('-') && !['-h', '--help'].includes(args[0])) {
+      const f = args.shift()!;
+      lead.push(f);
+      if (['-n', '--namespace', '--kube-context', '--kubeconfig'].includes(f) && args.length) lead.push(args.shift()!);
+    }
+    const [sub, ...after] = args;
+    const rest = [...after, ...lead];
     if (!sub || sub === 'help' || sub === '--help' || sub === '-h') {
       ctx.out(HELP);
       return 0;

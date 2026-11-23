@@ -1,0 +1,447 @@
+id: kube-platform
+title: Run a Kubernetes platform
+summary: >-
+  Onboard the payments team onto the cluster: their own namespace and access, a production-ready
+  deployment, ingress and network isolation, autoscaling with a disruption budget, a stateful ledger,
+  and the release that gets stuck.
+intro: |
+  You run the platform team's Kubernetes cluster. The **payments** team ships its API next week and
+  needs a home on it. By the end of the project their service is reachable at
+  `payments.acme.local`, isolated from everyone else, scales with load, keeps its ledger data across
+  restarts — and you will have rolled back their first bad release.
+
+  Everything happens on **one cluster that keeps its state**: the namespace from stage 1 holds the
+  Deployment from stage 2, which the HPA from stage 4 scales and the incident in stage 6 breaks. You
+  can leave and come back; the project is saved in this browser.
+
+  - `~/payments/` holds the team's manifests: `api.yaml` (Deployment + Service) and `ledger.yaml`.
+  - The cluster has ingress-nginx (`curl -H "Host: …" localhost`) and enforces NetworkPolicies.
+  - A `debug` pod in the `default` namespace stands in for "everyone else".
+initialState:
+  kubeImages:
+    ghcr.io/acme/payments-api:1.4:
+      listen: [8080]
+      logs: ["payments-api 1.4 listening on :8080"]
+      http:
+        "/": { body: "payments api 1.4\n" }
+        "/healthz": { body: "ok\n" }
+      cpuM: 5
+      memMi: 40
+    ghcr.io/acme/payments-api:1.5:
+      listen: [8080]
+      logs: ["payments-api 1.5 listening on :8080", "ERROR schema migration 0042 not applied; refusing traffic"]
+      http:
+        "/": { body: "payments api 1.5\n" }
+        "/healthz": { status: 500, body: "migration pending\n" }
+      cpuM: 5
+      memMi: 40
+  kubeLoad:
+    payments/api: 1500
+  kubeManifests: |
+    apiVersion: v1
+    kind: Pod
+    metadata:
+      name: debug
+      labels: { app: debug }
+    spec:
+      containers:
+      - name: debug
+        image: curlimages/curl
+        command: ["sh", "-c", "sleep 3600"]
+  files:
+    /home/student/payments/api.yaml: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: api
+        labels: { app: api }
+      spec:
+        replicas: 3
+        selector:
+          matchLabels: { app: api }
+        template:
+          metadata:
+            labels: { app: api }
+          spec:
+            containers:
+            - name: api
+              image: ghcr.io/acme/payments-api:1.4
+              ports:
+              - containerPort: 8080
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: api
+      spec:
+        selector: { app: api }
+        ports:
+        - port: 80
+          targetPort: 8080
+    /home/student/payments/ledger.yaml: |
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: ledger
+      spec:
+        clusterIP: None
+        selector: { app: ledger }
+        ports:
+        - port: 5432
+      ---
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: ledger
+      spec:
+        serviceName: ledger
+        replicas: 1
+        selector:
+          matchLabels: { app: ledger }
+        template:
+          metadata:
+            labels: { app: ledger }
+          spec:
+            containers:
+            - name: ledger
+              image: busybox:1.37
+              command: ["sh", "-c", "sleep infinity"]
+              volumeMounts:
+              - name: data
+                mountPath: /data
+  cwd: /home/student
+  setupAge: 300
+
+stages:
+  - id: tenant
+    title: A namespace for the team
+    prompt: |
+      Every team gets its own namespace, and its developers may change things there — and only there.
+
+      **Create the namespace `payments` and let the user `alex` (a payments developer) manage the
+      usual workload objects in it with the built-in `edit` ClusterRole.** Alex must not be able to
+      change anything in `default`, nor read Secrets in other namespaces.
+    hints:
+      - "`kubectl create namespace payments`."
+      - "A RoleBinding gives a ClusterRole's rights in one namespace only: `kubectl create rolebinding alex-edit --clusterrole=edit --user=alex -n payments`."
+      - "Check with impersonation: `kubectl auth can-i create deployments -n payments --as=alex` (yes) and `-n default` (no)."
+    validator:
+      checks:
+        - type: kubeResource
+          kind: Namespace
+          name: payments
+        - type: kubeCanI
+          as: alex
+          verb: create
+          resource: deployments
+          namespace: payments
+          allowed: true
+          message: alex should be able to manage Deployments in payments.
+        - type: kubeCanI
+          as: alex
+          verb: create
+          resource: deployments
+          namespace: default
+          allowed: false
+          message: alex should not be able to change anything in default.
+        - type: kubeCanI
+          as: alex
+          verb: get
+          resource: secrets
+          namespace: kube-system
+          allowed: false
+          message: alex should not read Secrets in other namespaces (bind the role in payments only).
+    xp: 60
+    solution:
+      - kubectl create namespace payments
+      - kubectl create rolebinding alex-edit --clusterrole=edit --user=alex -n payments
+      - kubectl auth can-i create deployments -n payments --as=alex
+      - kubectl auth can-i create deployments -n default --as=alex || true
+    explain: |
+      A ClusterRole is only a set of rights; *where* they apply is decided by the binding. A
+      RoleBinding in `payments` keeps `edit` inside that namespace — a ClusterRoleBinding would have
+      given alex the whole cluster.
+
+  - id: deploy
+    title: A production-ready deployment
+    prompt: |
+      `~/payments/api.yaml` works, but it is not ready for production: Kubernetes cannot tell when a
+      pod is ready, and it has no resource requests, so the scheduler and the autoscaler are flying
+      blind.
+
+      **Deploy it into `payments` with a readiness probe (HTTP `GET /healthz` on port 8080) and
+      resource requests of `100m` CPU and `64Mi` memory (limit: `128Mi` memory).** All 3 replicas must
+      be ready.
+    hints:
+      - "Under the container: `readinessProbe: { httpGet: { path: /healthz, port: 8080 } }` and `resources: { requests: { cpu: 100m, memory: 64Mi }, limits: { memory: 128Mi } }` (block style is fine too)."
+      - "Or apply first and change the live object: `kubectl set resources deployment api -n payments --requests=cpu=100m,memory=64Mi --limits=memory=128Mi`, and `kubectl patch` (or `kubectl edit`) for the probe."
+      - "`kubectl apply -f ~/payments/api.yaml -n payments`, then `kubectl rollout status deployment/api -n payments`."
+    validator:
+      checks:
+        - type: kubeResource
+          kind: Deployment
+          name: api
+          namespace: payments
+          path: spec.template.spec.containers.0.readinessProbe.httpGet.path
+          equals: /healthz
+          message: The api container needs a readiness probe on /healthz.
+        - type: kubeResource
+          kind: Deployment
+          name: api
+          namespace: payments
+          path: spec.template.spec.containers.0.resources.requests.cpu
+          equals: 100m
+          message: The api container should request 100m CPU.
+        - type: kubeResource
+          kind: Deployment
+          name: api
+          namespace: payments
+          path: spec.template.spec.containers.0.resources.limits.memory
+          equals: 128Mi
+          message: The api container should be limited to 128Mi of memory.
+        - type: kubeRollout
+          name: api
+          namespace: payments
+          replicas: 3
+    xp: 80
+    solution:
+      - kubectl apply -f ~/payments/api.yaml -n payments
+      - kubectl set resources deployment api -n payments --requests=cpu=100m,memory=64Mi --limits=memory=128Mi
+      - "kubectl patch deployment api -n payments -p '{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"api\",\"readinessProbe\":{\"httpGet\":{\"path\":\"/healthz\",\"port\":8080}}}]}}}}'"
+      - kubectl rollout status deployment/api -n payments
+    explain: |
+      The readiness probe decides when a pod gets traffic (and, in stage 6, saves you); the requests
+      are what the scheduler packs nodes by and what the HPA's percentages mean. The memory limit
+      turns a leak into a restart instead of a noisy neighbour.
+
+  - id: traffic
+    title: Ingress and isolation
+    prompt: |
+      Customers reach the API through the ingress controller; nothing else in the cluster has any
+      business talking to it.
+
+      **Publish the `api` Service at `payments.acme.local` with an Ingress (class `nginx`), and isolate
+      the namespace: deny all incoming traffic to its pods by default, then allow only the ingress
+      controller (namespace `ingress-nginx`) to reach `api` on port 8080.** The `debug` pod in
+      `default` must be blocked.
+    hints:
+      - "`kubectl create ingress api -n payments --class=nginx --rule=\"payments.acme.local/*=api:80\"`, then `curl -s -H \"Host: payments.acme.local\" localhost`."
+      - "Default deny: a NetworkPolicy with `podSelector: {}` and `policyTypes: [Ingress]` and no rules. The allow rule: `podSelector: { matchLabels: { app: api } }`, `ingress: - from: - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }` with `ports: - port: 8080`."
+      - "Test the block: `kubectl exec debug -- curl -s -m 3 http://api.payments` should time out (exit code 28). Policies see the pod's port (8080), not the Service's (80)."
+    validator:
+      checks:
+        - type: kubeIngress
+          host: payments.acme.local
+          contains: payments api
+          message: payments.acme.local should reach the api through the ingress controller.
+        - type: kubeHttp
+          service: api
+          namespace: payments
+          fromSelector: app=debug
+          fromNamespace: default
+          blocked: true
+          message: The debug pod in default should not reach api any more.
+        - type: kubeResource
+          kind: NetworkPolicy
+          name: default-deny
+          namespace: payments
+          path: spec.podSelector
+          equals: "{}"
+          message: "A NetworkPolicy `default-deny` should select every pod in payments (`podSelector: {}`)."
+      guards:
+        - type: kubeRollout
+          name: api
+          namespace: payments
+          replicas: 3
+          message: The api Deployment should stay fully rolled out.
+    xp: 100
+    solution:
+      - kubectl create ingress api -n payments --class=nginx --rule="payments.acme.local/*=api:80"
+      - |
+        kubectl apply -n payments -f - <<'EOF'
+        apiVersion: networking.k8s.io/v1
+        kind: NetworkPolicy
+        metadata:
+          name: default-deny
+        spec:
+          podSelector: {}
+          policyTypes: [Ingress]
+        ---
+        apiVersion: networking.k8s.io/v1
+        kind: NetworkPolicy
+        metadata:
+          name: api-from-ingress
+        spec:
+          podSelector:
+            matchLabels:
+              app: api
+          policyTypes: [Ingress]
+          ingress:
+          - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: ingress-nginx
+            ports:
+            - port: 8080
+        EOF
+      - 'curl -s -H "Host: payments.acme.local" localhost'
+      - kubectl exec debug -- curl -s -m 3 http://api.payments || true
+    explain: |
+      Default deny first, then allow what you mean: policies only ever add permissions, so the order
+      you apply them in doesn't matter. Every namespace carries the label
+      `kubernetes.io/metadata.name`, which makes "from namespace X" a one-liner.
+
+  - id: scale
+    title: Scale with load, survive maintenance
+    prompt: |
+      Launch traffic has arrived: `kubectl top pods -n payments` shows three very busy pods. And
+      next week the nodes get kernel patches, one at a time.
+
+      **Make `api` scale automatically between 3 and 10 replicas at 60% CPU, and protect it during
+      voluntary disruptions with a PodDisruptionBudget `api` that keeps at least 3 pods available.**
+      Let the autoscaler catch up (`sleep 60`).
+    hints:
+      - "`kubectl autoscale deployment api -n payments --cpu-percent=60 --min=3 --max=10` — the percentage is relative to the 100m request from stage 2."
+      - "`kubectl create pdb api -n payments --selector=app=api --min-available=3`."
+      - "The HPA syncs every 15 seconds: `sleep 60`, then `kubectl get hpa -n payments`."
+    validator:
+      checks:
+        - type: kubeResource
+          kind: HorizontalPodAutoscaler
+          name: api
+          namespace: payments
+          path: spec.maxReplicas
+          equals: "10"
+          message: An HPA `api` should scale between 3 and 10 replicas.
+        - type: kubeResource
+          kind: Deployment
+          name: api
+          namespace: payments
+          path: spec.replicas
+          equals: "10"
+          message: Under this load the HPA should scale api to its maximum (10) — give it a minute.
+        - type: kubeResource
+          kind: PodDisruptionBudget
+          name: api
+          namespace: payments
+          path: spec.minAvailable
+          equals: "3"
+          message: A PodDisruptionBudget `api` should keep at least 3 pods available.
+    xp: 80
+    solution:
+      - kubectl top pods -n payments
+      - kubectl autoscale deployment api -n payments --cpu-percent=60 --min=3 --max=10
+      - kubectl create pdb api -n payments --selector=app=api --min-available=3
+      - sleep 60
+      - kubectl get hpa,pdb -n payments
+    explain: |
+      1500m of demand at a 100m request is far above 60%, so the HPA climbed to its ceiling — and
+      `describe hpa` says so (`ScalingLimited`). The budget is what makes `kubectl drain` wait instead
+      of evicting too many pods at once.
+
+  - id: data
+    title: A ledger that keeps its data
+    prompt: |
+      The team also runs a small ledger service. `~/payments/ledger.yaml` has a headless Service and a
+      StatefulSet — but its `/data` volume is not backed by anything persistent yet.
+
+      **Give the StatefulSet a `volumeClaimTemplates` entry `data` (1Gi, ReadWriteOnce), deploy it into
+      `payments`, write `txn 0001 OK` to `/data/ledger.txt` in `ledger-0`, then delete the pod.** The
+      new `ledger-0` must find the file again.
+    hints:
+      - "At the end of the StatefulSet's `spec`: `volumeClaimTemplates: - metadata: { name: data }  spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 1Gi } } }` (indented under `spec:`)."
+      - "`kubectl apply -f ~/payments/ledger.yaml -n payments`, `kubectl rollout status statefulset/ledger -n payments`, then `kubectl exec ledger-0 -n payments -- sh -c 'echo \"txn 0001 OK\" > /data/ledger.txt'`."
+      - "`kubectl delete pod ledger-0 -n payments`, wait for it (`kubectl rollout status ...`), and `kubectl exec ledger-0 -n payments -- cat /data/ledger.txt`."
+    validator:
+      checks:
+        - type: kubeVolumeFile
+          claim: data-ledger-0
+          namespace: payments
+          path: /ledger.txt
+          contains: txn 0001 OK
+          message: The claim data-ledger-0 should hold ledger.txt with the transaction.
+        - type: commandUsed
+          command: kubectl
+          argsInclude: [delete, pod, ledger-0]
+          succeeded: true
+          message: Delete the ledger-0 pod to prove the data survives it.
+        - type: kubePods
+          selector: app=ledger
+          namespace: payments
+          allReady: true
+          message: The new ledger-0 should be running and ready.
+    xp: 100
+    solution:
+      - cd ~/payments
+      - |
+        cat >> ledger.yaml <<'EOF'
+          volumeClaimTemplates:
+          - metadata:
+              name: data
+            spec:
+              accessModes: [ReadWriteOnce]
+              resources:
+                requests:
+                  storage: 1Gi
+        EOF
+      - kubectl apply -f ledger.yaml -n payments
+      - kubectl rollout status statefulset/ledger -n payments
+      - kubectl exec ledger-0 -n payments -- sh -c 'echo "txn 0001 OK" > /data/ledger.txt'
+      - kubectl delete pod ledger-0 -n payments
+      - kubectl rollout status statefulset/ledger -n payments
+      - kubectl exec ledger-0 -n payments -- cat /data/ledger.txt
+    explain: |
+      The pod is disposable, the claim is not: `ledger-0` always gets `data-ledger-0` back, even after
+      it is deleted or rescheduled. (On a real cluster, a local-path volume also pins the pod to its
+      node — fine for a lab, a reason for network storage in production.)
+
+  - id: incident
+    title: The stuck release
+    prompt: |
+      📟 The payments team deployed **1.5** ten minutes ago and went to lunch. The rollout has not
+      finished, the deploy pipeline is still waiting, and someone is asking whether customers are
+      affected.
+
+      **Find out what is wrong with 1.5 and get `api` back to a fully rolled-out, healthy version
+      — without editing `~/payments/api.yaml` (the team will fix their release).** Customers must keep
+      being served by `payments.acme.local` the whole time.
+    setup:
+      - kubectl set image deployment/api api=ghcr.io/acme/payments-api:1.5 -n payments
+      - sleep 600
+    hints:
+      - "`kubectl rollout status deployment/api -n payments --timeout=10s`, `kubectl get pods -n payments`: the new pods are Running but never Ready. `kubectl describe pod` on one shows why, and `kubectl logs` too."
+      - "The readiness probe kept the 1.5 pods out of the Service, so customers still reach 1.4. Roll back: `kubectl rollout undo deployment/api -n payments`."
+      - "`kubectl rollout history deployment/api -n payments` shows the revisions; `kubectl rollout status` confirms the rollback."
+    validator:
+      checks:
+        - type: kubeRollout
+          name: api
+          namespace: payments
+          image: ghcr.io/acme/payments-api:1.4
+          message: api should be fully rolled out on a healthy version (1.4) again.
+        - type: kubePods
+          selector: app=api
+          namespace: payments
+          allReady: true
+          message: Every api pod should be ready.
+        - type: kubeIngress
+          host: payments.acme.local
+          contains: payments api 1.4
+      guards:
+        - type: kubeIngress
+          host: payments.acme.local
+          contains: payments api
+          message: Customers lost the API — payments.acme.local must keep answering.
+    xp: 150
+    solution:
+      - kubectl rollout status deployment/api -n payments --timeout=10s || true
+      - kubectl get pods -n payments -l app=api
+      - kubectl describe pods -n payments -l app=api | grep "Readiness probe failed" | head -1
+      - kubectl rollout undo deployment/api -n payments
+      - kubectl rollout status deployment/api -n payments
+      - 'curl -s -H "Host: payments.acme.local" localhost'
+    explain: |
+      The readiness probe from stage 2 is why this was an incident and not an outage: 1.5 never got
+      traffic, and the rolling update's `maxUnavailable` kept enough 1.4 pods serving. `rollout undo`
+      went back to the previous ReplicaSet in seconds. The follow-up for the team: run the migration
+      before the deploy, and give the pipeline a `progressDeadlineSeconds` so it fails fast.

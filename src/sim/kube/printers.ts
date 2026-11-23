@@ -1,4 +1,5 @@
 /** How kubectl prints things: get tables, describe, -o yaml/json/name/jsonpath/custom-columns. */
+import { namespaceQuotaText } from './quota';
 import { stringify } from 'yaml';
 import { eventsFor, getObj, infoOf, listObjs, ownedBy, parseIso, qualified } from './cluster';
 import { isTerminating, podRequests, templateHash } from './controllers';
@@ -29,9 +30,16 @@ const selectorText = (sel: J) => {
 
 export function podStatusText(p: KObj): string {
   let reason: string = p.status?.reason ?? p.status?.phase ?? 'Pending';
-  let initializing = false;
-  void initializing;
+  // Init containers first, as kubectl does: Init:N/M, Init:Error, Init:CrashLoopBackOff.
+  const inits: J[] = p.status?.initContainerStatuses ?? [];
+  for (const [i, c] of inits.entries()) {
+    if (c.state?.terminated?.exitCode === 0) continue;
+    if (c.state?.terminated) return isTerminating(p) ? 'Terminating' : c.state.terminated.reason ? `Init:${c.state.terminated.reason}` : `Init:ExitCode:${c.state.terminated.exitCode}`;
+    if (c.state?.waiting?.reason && c.state.waiting.reason !== 'PodInitializing') return `Init:${c.state.waiting.reason}`;
+    return isTerminating(p) ? 'Terminating' : `Init:${i}/${inits.length}`;
+  }
   const statuses: J[] = p.status?.containerStatuses ?? [];
+  if (inits.length && statuses.every((c) => c.state?.waiting?.reason === 'PodInitializing')) return isTerminating(p) ? 'Terminating' : 'PodInitializing';
   let hasRunning = false;
   for (let i = statuses.length - 1; i >= 0; i--) {
     const c = statuses[i];
@@ -40,7 +48,8 @@ export function podStatusText(p: KObj): string {
     else if (c.state?.terminated) reason = c.state.terminated.signal ? `Signal:${c.state.terminated.signal}` : `ExitCode:${c.state.terminated.exitCode}`;
     else if (c.ready && c.state?.running) hasRunning = true;
   }
-  if (reason === 'Completed' && hasRunning) reason = 'Running';
+  // A container finished while another still runs (a sidecar): Running if the pod is Ready, else NotReady.
+  if (reason === 'Completed' && hasRunning) reason = (p.status?.conditions ?? []).some((c: J) => c.type === 'Ready' && c.status === 'True') ? 'Running' : 'NotReady';
   if (!statuses.length && p.spec.nodeName && reason === 'Pending') reason = 'ContainerCreating';
   if (!p.spec.nodeName && reason === 'Pending') reason = 'Pending';
   if (isTerminating(p)) reason = 'Terminating';
@@ -53,7 +62,7 @@ export function podReadyText(p: KObj): string {
 }
 
 export function podRestarts(p: KObj, now: number): string {
-  const statuses: J[] = p.status?.containerStatuses ?? [];
+  const statuses: J[] = [...(p.status?.initContainerStatuses ?? []), ...(p.status?.containerStatuses ?? [])];
   const n = statuses.reduce((s, c) => s + (c.restartCount ?? 0), 0);
   const lastFinish = Math.max(0, ...statuses.map((c) => parseIso(c.lastState?.terminated?.finishedAt)));
   return n && lastFinish ? `${n} (${humanDuration(now - lastFinish)} ago)` : String(n);
@@ -142,7 +151,7 @@ export function columns(_ks: KubeState, kind: string, objs: KObj[], now: number,
         head: ['NAME', 'TYPE', 'CLUSTER-IP', 'EXTERNAL-IP', 'PORT(S)', 'AGE', ...(wide ? ['SELECTOR'] : [])],
         rows: objs.map((s) => ({
           obj: s,
-          cells: [s.metadata.name, serviceType(s), s.spec.clusterIP ?? '<none>', serviceType(s) === 'LoadBalancer' ? '<pending>' : '<none>', servicePorts(s), age(s, now), ...(wide ? [selectorText(s.spec.selector)] : [])],
+          cells: [s.metadata.name, serviceType(s), s.spec.clusterIP ?? '<none>', serviceType(s) === 'LoadBalancer' ? (s.status?.loadBalancer?.ingress ?? []).map((i: J) => i.ip ?? i.hostname).join(',') || '<pending>' : '<none>', servicePorts(s), age(s, now), ...(wide ? [selectorText(s.spec.selector)] : [])],
         })),
       };
     case 'Endpoints':
@@ -163,7 +172,7 @@ export function columns(_ks: KubeState, kind: string, objs: KObj[], now: number,
             obj: n,
             cells: [
               n.metadata.name,
-              n.spec.unschedulable ? 'Ready,SchedulingDisabled' : 'Ready',
+              ((n.status.conditions ?? []).some((c: J) => c.type === 'Ready' && c.status === 'True') ? 'Ready' : 'NotReady') + (n.spec.unschedulable ? ',SchedulingDisabled' : ''),
               roles.length ? roles.join(',') : '<none>',
               age(n, now),
               info.kubeletVersion,
@@ -216,7 +225,8 @@ export function toJson(objs: KObj[], asList: boolean): string {
 export function jsonPath(template: string, data: J): string {
   const evalPath = (expr: string, ctx: J): J[] => {
     let cur: J[] = [ctx];
-    const re = /\.?([A-Za-z0-9_\-/]+|\[(\*|\d+)\]|\[\?\(@\.([\w.]+)==["']?([^"')]*)["']?\)\])/g;
+    // A key may contain escaped dots: {.data.tls\.crt}
+    const re = /\.?((?:[A-Za-z0-9_\-/]|\\\.)+|\[(\*|\d+)\]|\[\?\(@\.([\w.]+)==["']?([^"')]*)["']?\)\])/g;
     const e = expr.trim().replace(/^\$/, '');
     let m;
     while ((m = re.exec(e))) {
@@ -230,7 +240,7 @@ export function jsonPath(template: string, data: J): string {
             const v = m[3].split('.').reduce((a: J, k) => a?.[k], item);
             if (String(v) === m[4]) next.push(item);
           }
-        } else next.push(c[m[1]]);
+        } else next.push(c[m[1].replace(/\\\./g, '.')]);
       }
       cur = next;
     }
@@ -555,7 +565,7 @@ export function describe(ks: KubeState, o: KObj, now: number): string {
       let out = head([['Name', m.name]], 7);
       out += multiline('Labels', m.labels, 14);
       out += multiline('Annotations', m.annotations, 14);
-      out += `Status:       ${isTerminating(o) ? 'Terminating' : 'Active'}\n\nNo resource quota.\n\nNo LimitRange resource.\n`;
+      out += `Status:       ${isTerminating(o) ? 'Terminating' : 'Active'}\n\n${namespaceQuotaText(ks, m.name)}`;
       return out;
     }
     case 'Node':

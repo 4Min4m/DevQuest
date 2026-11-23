@@ -166,8 +166,19 @@ describe('nginx TLS (listen ... ssl)', () => {
     conf(server('shop.local', 'shop', 'shop', 'api'));
     expect(t.run('sudo nginx -t').err).toMatch(/^nginx: \[emerg\] SSL_CTX_use_PrivateKey\("\/etc\/ssl\/shop\/api\.key"\) failed \(SSL: error:05800074:x509 certificate routines::key values mismatch\)/);
     expect(t.run('curl -s https://shop.local').code).not.toBe(0);
-    t.run('sudo systemctl restart nginx');
+    // nginx is Type=forking: systemctl waits for the start job and reports the failure.
+    const r = t.run('sudo systemctl restart nginx');
+    expect(r.code).toBe(1);
+    expect(r.err).toBe('Job for nginx.service failed because the control process exited with error code.\nSee "systemctl status nginx.service" and "journalctl -xeu nginx.service" for details.\n');
     expect(t.run('systemctl is-active nginx').out).toBe('failed\n');
+    const status = t.run('systemctl status nginx').out;
+    expect(status).toMatch(/Active: failed \(Result: exit-code\)/);
+    expect(status).toMatch(/Process: \d+ ExecStartPre=\/usr\/sbin\/nginx -t -q -g daemon on; master_process on; \(code=exited, status=1\/FAILURE\)/);
+    expect(status).not.toMatch(/Main PID/);
+    const journal = t.run('journalctl -u nginx --no-pager').out;
+    expect(journal).toMatch(/Starting nginx\.service - A high performance web server/);
+    expect(journal).toMatch(/nginx\.service: Control process exited, code=exited, status=1\/FAILURE/);
+    expect(journal).toMatch(/Failed to start nginx\.service/);
   });
 
   it('redirects to HTTPS and sends HSTS', () => {
