@@ -503,6 +503,12 @@ new working session.
   for the namespace, a rollout stuck on a full quota, a small sandbox, a knowledge check and the boss "the
   analytics namespace".
 
+- **Walkthrough (second roadmap, step 33):** "🧭 Stuck? Show walkthrough" appears on guided missions after the
+  last hint and on free missions and bosses after two failed checks or twice the par. It shows the reference
+  solution step by step with the explanation; the mission still counts (base XP, no bonuses), is marked
+  assisted, and weighs as a struggle in the recommendations. The docs (`docs/`) were updated for a fresh
+  start in a new chat.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |
