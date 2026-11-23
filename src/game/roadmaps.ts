@@ -85,6 +85,7 @@ const DEVOPS: Roadmap = {
     { id: 'cert-manager', title: 'Certificates (cert-manager)', icon: '📜', track: 'kubernetes' },
     { id: 'gateway-api', title: 'Gateway API', icon: '🚪', track: 'kubernetes' },
     { id: 'k8s-security', title: 'Workload Security', icon: '🛡️', track: 'kubernetes' },
+    { id: 'k8s-runtime-security', title: 'Runtime & Supply Chain', icon: '🔏', track: 'kubernetes' },
     { id: 'cluster-maintenance', title: 'Cluster Maintenance', icon: '🔧', track: 'kubernetes' },
     { id: 'kustomize', title: 'Kustomize', icon: '🧩', track: 'kubernetes' },
     { id: 'cicd', title: 'CI with GitHub Actions', icon: '🚀', track: 'delivery' },

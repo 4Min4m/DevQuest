@@ -174,6 +174,14 @@ function checkCheck(c: unknown, where: string, p: Problems): void {
     case 'kubeSecretEncrypted':
       needs('name');
       break;
+    case 'kubeAdmission':
+      needs('manifest');
+      if (typeof c.allowed !== 'boolean') p.add(where, 'kubeAdmission needs allowed: true/false');
+      break;
+    case 'imageSigned':
+      needs('ref');
+      needs('publicKey');
+      break;
     case 'mountedFs':
     case 'bootMount':
       needs('target');

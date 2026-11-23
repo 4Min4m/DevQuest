@@ -13,12 +13,14 @@ import { clean, podStatusText } from '../sim/kube/printers';
 import type { J } from '../sim/kube/types';
 import type { SimState } from '../sim/state';
 import { Vfs } from '../sim/vfs/vfs';
+import { parse as parseYaml } from 'yaml';
+import { runAdmission } from '../sim/kube/extensions';
 import type { Check } from './types';
 import { KUBE_CHECK_TYPES } from './checkTypes';
 
 export { KUBE_CHECK_TYPES };
 
-export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' }>;
+export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'kubeAdmission' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' }>;
 
 
 const ns = (c: { namespace?: string }) => c.namespace ?? 'default';
@@ -198,6 +200,18 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       if (check.encrypted === false) return !stored;
       return !!stored && (!check.provider || stored.startsWith(`${check.provider}:`));
     }
+    case 'kubeAdmission': {
+      let obj: J;
+      try {
+        obj = parseYaml(check.manifest);
+      } catch {
+        return false;
+      }
+      if (!obj?.kind) return false;
+      obj.metadata = { ...(obj.metadata ?? {}) };
+      if (resourceFor(obj.kind)?.namespaced) obj.metadata.namespace ??= ns(check);
+      return !runAdmission(ks, { operation: 'CREATE', obj, user: 'kubernetes-admin' }).deny === check.allowed;
+    }
     case 'kubeCanI': {
       const [type, sub] = check.resource.split('/');
       const info = resourceFor(type);
@@ -253,6 +267,8 @@ export function describeKube(check: KubeCheck): string {
       return `the \`${check.claim}\` volume should hold \`${check.path}\`${check.contains ? ` containing \`${check.contains}\`` : ''}`;
     case 'kubeSecretEncrypted':
       return `Secret \`${check.name}\` should be stored ${check.encrypted === false ? 'unencrypted' : `encrypted${check.provider ? ` with ${check.provider}` : ''}`} in etcd`;
+    case 'kubeAdmission':
+      return `the cluster should ${check.allowed ? 'admit' : 'reject'} this ${/kind:\s*(\w+)/.exec(check.manifest)?.[1] ?? 'object'}${check.namespace ? ` in \`${check.namespace}\`` : ''}: ${/image:\s*(\S+)/.exec(check.manifest)?.[1] ?? ''}`;
     case 'kubeCanI':
       return `\`${check.as}\` should ${check.allowed ? '' : 'NOT '}be allowed to ${check.verb} ${check.resource}${check.namespace ? ` in \`${check.namespace}\`` : ''}`;
     case 'helmRelease':

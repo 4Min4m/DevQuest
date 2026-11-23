@@ -7,8 +7,8 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** 60 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 190
-hands-on missions, 54 boss fights and 70 knowledge checks, plus three capstone projects, six practice
+**Content:** 61 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 195
+hands-on missions, 55 boss fights and 71 knowledge checks, plus three capstone projects, six practice
 exams and three exam simulators (CKA, CKAD, CKS) — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
 
 **Continuing the project?** [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
@@ -484,6 +484,16 @@ new working session.
   along. A new lesson *Disks, LVM & Swap* (after Performance & Disks): a new disk, surviving the reboot,
   a volume group over two disks, growing a full volume, a swap file, a knowledge check, and the boss "the
   server that would not boot".
+
+- **Runtime & supply-chain security (second roadmap, step 31):** RuntimeClass with gVisor (`runsc` handler
+  on the nodes' containerd, `dmesg` in a sandboxed pod), ValidatingAdmissionPolicy with a CEL engine
+  (bindings with Deny/Warn/Audit, namespace selectors, variables, messages; also for pods that
+  controllers create), Falco on cluster nodes (rules files with lists/macros/overrides, alerts in the
+  journal and `file_output`, container ids that lead to pods via `crictl`), and the supply chain:
+  `syft` SBOMs (CycloneDX, SPDX), `trivy sbom`, `cosign` key pairs, signatures and attestations by digest.
+  A new lesson *Runtime & supply-chain security* (after Workload security): a pod in gVisor, guardrails
+  for prod, finding a pod with Falco, Falco in your own format, signing a release, a knowledge check and
+  the boss "lock down the shop".
 
 ### Roadmap (from the knowledge vault)
 

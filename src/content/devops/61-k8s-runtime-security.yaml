@@ -1,0 +1,565 @@
+id: k8s-runtime-security
+title: Runtime & supply-chain security
+branch: k8s-runtime-security
+prerequisites: [k8s-security]
+sources: []
+theory: |
+  Written for DevOps Quest (not from the vault notes): the CKS topics after Pod Security — sandboxed
+  runtimes, admission policies, runtime detection with Falco, and signed images with SBOMs.
+
+  **Sandboxed runtimes (RuntimeClass).** A normal container shares the host kernel. **gVisor**
+  (`runsc`) puts a user-space kernel in between: a kernel exploit hits gVisor, not the node. A
+  RuntimeClass names the containerd handler, and pods opt in:
+
+  ```yaml
+  apiVersion: node.k8s.io/v1
+  kind: RuntimeClass
+  metadata: {name: gvisor}
+  handler: runsc            # top-level field, not under spec
+  ---
+  spec:
+    runtimeClassName: gvisor
+  ```
+
+  An unknown class is refused at admission (`RuntimeClass "gvisor" not found`). A class whose handler
+  the node's containerd does not know leaves the pod in `ContainerCreating` (`no runtime for "runsc" is
+  configured`): add `[plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runsc]` with
+  `runtime_type = "io.containerd.runsc.v1"` to `/etc/containerd/config.toml` and restart containerd.
+  Inside a gVisor pod, `dmesg` prints gVisor's own (rather whimsical) kernel log.
+
+  **ValidatingAdmissionPolicy** is the built-in policy engine (GA since 1.30; OPA Gatekeeper and
+  Kyverno do the same with their own languages). A policy holds **CEL** expressions; a binding says
+  where it applies and what happens:
+
+  ```yaml
+  apiVersion: admissionregistration.k8s.io/v1
+  kind: ValidatingAdmissionPolicy
+  metadata: {name: replicas}
+  spec:
+    matchConstraints:
+      resourceRules:
+      - {apiGroups: [apps], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [deployments]}
+    validations:
+    - expression: object.spec.replicas <= 5
+    - expression: "object.spec.template.spec.containers.all(c, c.image.startsWith('ghcr.io/acme/'))"
+      message: images must come from ghcr.io/acme
+  ---
+  apiVersion: admissionregistration.k8s.io/v1
+  kind: ValidatingAdmissionPolicyBinding
+  metadata: {name: replicas}
+  spec:
+    policyName: replicas
+    validationActions: [Deny]          # or Warn, Audit
+    matchResources:
+      namespaceSelector: {matchLabels: {env: prod}}
+  ```
+
+  CEL basics: `object` (and `oldObject` on updates), `has(object.spec.x)` before reading optional
+  fields, `list.all(x, ...)`, `list.exists(x, ...)`, `'key' in map`, `startsWith`, `endsWith`,
+  `matches`. Policies check what the API server receives: `kubectl scale` goes through the `scale`
+  subresource, which a rule on `deployments` does not match.
+
+  **Falco** watches system calls on each node and raises alerts when a rule matches: a shell in a
+  container, a read of `/etc/shadow`, a package manager in a running container. Here it runs as the
+  `falco` service on the nodes: alerts in `journalctl -u falco` (and `file_output` in
+  `/etc/falco/falco.yaml`). Each alert names the container (`container_id=...`): `crictl ps` on the
+  node leads from there to the pod. Never edit `falco_rules.yaml`; put changes in
+  `falco_rules.local.yaml`, which is read after it — a rule with the same name replaces the default, or
+  use `override: {output: replace}` to change only one field. Restart Falco to load rules; a broken rule
+  stops it (`journalctl` shows `LOAD_ERR_...`, `falco -V FILE` checks a file first).
+
+  **Supply chain.** An **SBOM** lists what an image contains (`syft IMAGE -o cyclonedx-json=sbom.json`,
+  or `trivy image --format cyclonedx`); `trivy sbom sbom.json` finds vulnerabilities later without the
+  image. **cosign** signs images: `cosign generate-key-pair`, `cosign sign --key cosign.key IMAGE`,
+  `cosign verify --key cosign.pub IMAGE`; `cosign attest --type cyclonedx --predicate sbom.json` attaches
+  the SBOM as a signed attestation. A signature belongs to a **digest**: sign `repo@sha256:...`, because a
+  tag can later point at another image (which is then unsigned).
+missions:
+  - id: rt-gvisor
+    title: A pod in gVisor
+    type: guided
+    prompt: |
+      The `sandbox` namespace runs code you do not trust. The nodes of this cluster already have gVisor's
+      `runsc` handler.
+
+      **Create a RuntimeClass `gvisor` for the `runsc` handler and run a pod `untrusted` (image
+      `nginx:1.27`) in `sandbox` with it.** Then look at `dmesg` inside the pod.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: sandbox}
+    hints:
+      - text: "RuntimeClass: `apiVersion: node.k8s.io/v1`, `kind: RuntimeClass`, `metadata.name: gvisor`, and `handler: runsc` at the top level."
+        cost: 5
+      - text: "The pod sets `spec.runtimeClassName: gvisor`. Write it as YAML and `kubectl apply -f`."
+        cost: 10
+      - text: "`kubectl -n sandbox exec untrusted -- dmesg` shows gVisor's kernel instead of Linux's."
+        cost: 15
+    validator:
+      checks:
+        - {type: kubeResource, kind: RuntimeClass, name: gvisor, path: handler, equals: runsc}
+        - {type: kubeResource, kind: Pod, name: untrusted, namespace: sandbox, path: spec.runtimeClassName, equals: gvisor}
+        - {type: kubeResource, kind: Pod, name: untrusted, namespace: sandbox, path: status.phase, equals: Running}
+    xp: 60
+    par: 5
+    solution:
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: node.k8s.io/v1
+        kind: RuntimeClass
+        metadata:
+          name: gvisor
+        handler: runsc
+        EOF
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: untrusted
+          namespace: sandbox
+        spec:
+          runtimeClassName: gvisor
+          containers:
+          - name: app
+            image: nginx:1.27
+        EOF
+      - kubectl -n sandbox wait --for=condition=Ready pod/untrusted --timeout=60s
+      - kubectl -n sandbox exec untrusted -- dmesg
+    explain: |
+      "Starting gVisor... Rewriting operating system in Javascript..." — gVisor's log is a running joke,
+      and the proof that the pod talks to gVisor's kernel, not the node's. The price is some performance
+      and compatibility, so sandbox the workloads that need it, not everything.
+
+  - id: rt-vap
+    title: Guardrails for prod
+    type: guided
+    prompt: |
+      Namespaces labelled `env=prod` (here: `prod`) need guardrails. Write a ValidatingAdmissionPolicy
+      **`prod-guardrails`** and a binding of the same name that **denies** Deployments (create and update)
+      in those namespaces when:
+
+      - `spec.replicas` is above 5, or
+      - any container image ends with `:latest`.
+
+      Other namespaces (like `dev`) must not be affected.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: prod
+          labels: {env: prod}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: dev}
+    hints:
+      - text: "`matchConstraints.resourceRules`: apiGroups `[apps]`, apiVersions `[v1]`, operations `[CREATE, UPDATE]`, resources `[deployments]`."
+        cost: 5
+      - text: "Two validations: `object.spec.replicas <= 5` and `object.spec.template.spec.containers.all(c, !c.image.endsWith(':latest'))` (quote that one in YAML)."
+        cost: 10
+      - text: "The binding: `policyName: prod-guardrails`, `validationActions: [Deny]`, `matchResources.namespaceSelector.matchLabels: {env: prod}`."
+        cost: 15
+    validator:
+      checks:
+        - {type: kubeResource, kind: ValidatingAdmissionPolicy, name: prod-guardrails}
+        - type: kubeAdmission
+          namespace: prod
+          allowed: false
+          manifest: |
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: {name: big}
+            spec:
+              replicas: 8
+              selector: {matchLabels: {app: big}}
+              template:
+                metadata: {labels: {app: big}}
+                spec: {containers: [{name: app, image: "nginx:1.27"}]}
+        - type: kubeAdmission
+          namespace: prod
+          allowed: false
+          manifest: |
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: {name: floating}
+            spec:
+              replicas: 1
+              selector: {matchLabels: {app: floating}}
+              template:
+                metadata: {labels: {app: floating}}
+                spec: {containers: [{name: app, image: "nginx:latest"}]}
+        - type: kubeAdmission
+          namespace: prod
+          allowed: true
+          manifest: |
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: {name: ok}
+            spec:
+              replicas: 3
+              selector: {matchLabels: {app: ok}}
+              template:
+                metadata: {labels: {app: ok}}
+                spec: {containers: [{name: app, image: "nginx:1.27"}]}
+        - type: kubeAdmission
+          namespace: dev
+          allowed: true
+          manifest: |
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: {name: big}
+            spec:
+              replicas: 8
+              selector: {matchLabels: {app: big}}
+              template:
+                metadata: {labels: {app: big}}
+                spec: {containers: [{name: app, image: "nginx:latest"}]}
+    xp: 80
+    par: 5
+    solution:
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingAdmissionPolicy
+        metadata:
+          name: prod-guardrails
+        spec:
+          failurePolicy: Fail
+          matchConstraints:
+            resourceRules:
+            - apiGroups: ["apps"]
+              apiVersions: ["v1"]
+              operations: ["CREATE", "UPDATE"]
+              resources: ["deployments"]
+          validations:
+          - expression: "object.spec.replicas <= 5"
+            message: "prod Deployments may run at most 5 replicas"
+          - expression: "object.spec.template.spec.containers.all(c, !c.image.endsWith(':latest'))"
+            message: "prod images must be pinned (no :latest)"
+        ---
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingAdmissionPolicyBinding
+        metadata:
+          name: prod-guardrails
+        spec:
+          policyName: prod-guardrails
+          validationActions: ["Deny"]
+          matchResources:
+            namespaceSelector:
+              matchLabels:
+                env: prod
+        EOF
+      - kubectl -n prod create deployment big --image=nginx:1.27 --replicas=8 || true
+      - kubectl -n prod create deployment floating --image=nginx:latest || true
+      - kubectl -n dev create deployment big --image=nginx:1.27 --replicas=8
+    explain: |
+      The denial names the policy, the binding and your message — that is what developers see, so write
+      messages that say how to fix it. Roll policies out with `validationActions: [Warn]` (or `Audit`)
+      first, watch what would break, then switch to `Deny`.
+
+  - id: rt-falco-find
+    title: Who reads /etc/shadow?
+    type: guided
+    prompt: |
+      Falco runs on `lab-node1` and keeps raising **"Sensitive file opened for reading"** alerts. One of the
+      two Deployments in namespace `monitoring` is the culprit.
+
+      **Find it from Falco's alerts and scale that Deployment to 0.** Leave the other one alone.
+    initialState:
+      kubeClusters:
+        - context: lab
+          workers: 1
+          manifests: |
+            apiVersion: v1
+            kind: Namespace
+            metadata: {name: monitoring}
+      setup:
+        - ssh lab-node1 'sudo apt-get update -qq > /dev/null 2>&1; sudo apt-get install -y falco > /dev/null 2>&1'
+        - kubectl -n monitoring create deployment collector --image=busybox:1.37 -- sh -c 'while true; do cat /proc/loadavg > /dev/null; sleep 15; done'
+        - kubectl -n monitoring create deployment exporter --image=busybox:1.37 -- sh -c 'while true; do cat /etc/shadow > /dev/null; sleep 15; done'
+    hints:
+      - text: "`ssh lab-node1 'journalctl -u falco --no-pager | grep shadow'` — note the `container_id=`."
+        cost: 5
+      - text: "`ssh lab-node1 'sudo crictl ps'` maps that container id to its pod."
+        cost: 10
+      - text: "`kubectl -n monitoring scale deployment <name> --replicas=0`"
+        cost: 15
+    validator:
+      checks:
+        - {type: kubeResource, kind: Deployment, name: exporter, namespace: monitoring, path: spec.replicas, equals: '0'}
+      guards:
+        - {type: kubeResource, kind: Deployment, name: collector, namespace: monitoring, path: spec.replicas, equals: '1', message: "collector is innocent: keep it running"}
+    xp: 70
+    par: 5
+    solution:
+      - ssh lab-node1 'journalctl -u falco --no-pager | grep "Sensitive file" | tail -1'
+      - ssh lab-node1 'sudo crictl ps'
+      - kubectl -n monitoring scale deployment exporter --replicas=0
+    explain: |
+      Alerts name containers, not Deployments: `crictl ps` on the node (or `crictl inspect <id>`) leads to
+      the pod, and the pod's owner to the Deployment. In a real incident you would also keep the evidence
+      (logs, `kubectl get -o yaml`) before scaling down.
+
+  - id: rt-falco-rule
+    title: Falco in your own format
+    type: free
+    prompt: |
+      Falco runs on `lab-node1`, and the Deployment `reader` keeps reading `/etc/shadow`.
+
+      The security team wants those alerts in **`/var/log/falco-shadow.log`** on `lab-node1`, one line
+      per alert, as **`time,container-id,container-name,user-name`** (`%evt.time,%container.id,
+      %container.name,%user.name`). Keep the rule's name (`Read sensitive file untrusted`) and do not edit
+      `falco_rules.yaml`.
+    initialState:
+      kubeClusters:
+        - context: lab
+          workers: 1
+      setup:
+        - ssh lab-node1 'sudo apt-get update -qq > /dev/null 2>&1; sudo apt-get install -y falco > /dev/null 2>&1'
+        - kubectl create deployment reader --image=busybox:1.37 -- sh -c 'while true; do cat /etc/shadow > /dev/null; sleep 10; done'
+    hints: []
+    validator:
+      checks:
+        - type: onHost
+          host: lab-node1
+          check: {type: fileContains, path: /var/log/falco-shadow.log, regex: '\d\d:\d\d:\d\d\.\d{9}: Warning \d\d:\d\d:\d\d\.\d{9},[0-9a-z]{12},busybox,root'}
+      guards:
+        - type: onHost
+          host: lab-node1
+          check: {type: fileContains, path: /etc/falco/falco_rules.yaml, text: 'output: Sensitive file opened for reading by non-trusted program (file=%fd.name'}
+          message: "leave falco_rules.yaml as it is: changes go into falco_rules.local.yaml"
+    xp: 90
+    par: 6
+    solution:
+      - >-
+        ssh lab-node1 'printf -- "- rule: Read sensitive file untrusted\n  output: \"%%evt.time,%%container.id,%%container.name,%%user.name\"\n  override:\n    output: replace\n" | sudo tee /etc/falco/falco_rules.local.yaml > /dev/null'
+      - >-
+        ssh lab-node1 'sudo sed -i "/^file_output:/,/filename/ { s/enabled: false/enabled: true/; s#filename: ./events.txt#filename: /var/log/falco-shadow.log# }" /etc/falco/falco.yaml'
+      - ssh lab-node1 'sudo falco -V /etc/falco/falco_rules.local.yaml'
+      - ssh lab-node1 'sudo systemctl restart falco'
+      - sleep 30
+      - ssh lab-node1 'sudo tail -2 /var/log/falco-shadow.log'
+    explain: |
+      `override: {output: replace}` changes only the output and keeps the condition from the default
+      rule, so a Falco upgrade can still improve the condition. Falco prints its own time and priority in
+      front of your output; tools that parse the file usually prefer `json_output: true`.
+
+  - id: sc-sign
+    title: Sign the release
+    type: guided
+    prompt: |
+      Release `ghcr.io/acme/shop:1.2` is in the registry. Before it goes to production it needs an SBOM and
+      a signature.
+
+      **In `~/release`: create a cosign key pair (password `demo-release-pass`), write a CycloneDX SBOM of
+      the image to `sbom.json`, sign the image *by digest*, attach the SBOM as a signed attestation (type
+      `cyclonedx`), and verify both.**
+    initialState:
+      registryImages: [ghcr.io/acme/shop:1.2]
+    hints:
+      - text: "`export COSIGN_PASSWORD=demo-release-pass`, then `cosign generate-key-pair` writes `cosign.key` and `cosign.pub`."
+        cost: 5
+      - text: "`syft ghcr.io/acme/shop:1.2 -o cyclonedx-json=sbom.json`. `cosign triangulate ghcr.io/acme/shop:1.2` shows the digest (`sha256-<hex>.sig`)."
+        cost: 10
+      - text: "`cosign sign --key cosign.key -y ghcr.io/acme/shop@sha256:<hex>`, `cosign attest --key cosign.key -y --type cyclonedx --predicate sbom.json <same ref>`, then `cosign verify` / `cosign verify-attestation --type cyclonedx` with `--key cosign.pub`."
+        cost: 15
+    validator:
+      checks:
+        - {type: fileContains, path: /home/student/release/sbom.json, text: '"bomFormat": "CycloneDX"'}
+        - {type: fileMode, path: /home/student/release/cosign.key, mode: '600'}
+        - {type: imageSigned, ref: 'ghcr.io/acme/shop:1.2', publicKey: /home/student/release/cosign.pub}
+        - {type: imageSigned, ref: 'ghcr.io/acme/shop:1.2', publicKey: /home/student/release/cosign.pub, attestation: cyclonedx}
+    xp: 80
+    par: 10
+    solution:
+      - mkdir -p ~/release && cd ~/release
+      - export COSIGN_PASSWORD=demo-release-pass
+      - cosign generate-key-pair
+      - syft ghcr.io/acme/shop:1.2 -o cyclonedx-json=sbom.json
+      - DIGEST=$(cosign triangulate ghcr.io/acme/shop:1.2 | sed 's/.*:sha256-//; s/\.sig$//')
+      - cosign sign --key cosign.key -y ghcr.io/acme/shop@sha256:$DIGEST
+      - cosign attest --key cosign.key -y --type cyclonedx --predicate sbom.json ghcr.io/acme/shop@sha256:$DIGEST
+      - cosign verify --key cosign.pub ghcr.io/acme/shop:1.2 > /dev/null
+      - cosign verify-attestation --key cosign.pub --type cyclonedx ghcr.io/acme/shop:1.2 > /dev/null
+    explain: |
+      Verifying by tag still checks the digest the tag points at now: push a new image under `1.2` and
+      `cosign verify` fails, because nobody signed that digest. Keep `cosign.key` secret (in CI: a
+      secret or a KMS key, or keyless signing with the CI's OIDC identity); `cosign.pub` goes wherever
+      images are verified — for example an admission controller such as Sigstore's policy-controller or
+      Kyverno.
+
+  - id: k8s-runtime-security-check
+    title: "Knowledge check: runtime and supply chain"
+    type: quiz
+    prompt: Four questions on sandboxes, policies, Falco and signatures.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: >-
+          A pod with `runtimeClassName: gvisor` stays in ContainerCreating with "no runtime for runsc is
+          configured". What is missing?
+        options:
+          - The runsc handler in the node's containerd configuration (and a containerd restart)
+          - The RuntimeClass object
+          - A Pod Security label on the namespace
+          - An AppArmor profile
+        answer: 0
+      - kind: single
+        prompt: A policy denies Deployments with more than 5 replicas, yet `kubectl scale deploy web --replicas=9` works. Why?
+        options:
+          - kubectl scale changes the deployments/scale subresource, which the rule on "deployments" does not match
+          - Policies only run on CREATE
+          - kubectl scale bypasses the API server
+          - The binding uses Warn
+        answer: 0
+      - kind: single
+        prompt: Where do you change the output of a default Falco rule?
+        options:
+          - In falco_rules.local.yaml (same rule name, or override with output replace), then restart Falco
+          - In falco_rules.yaml, which is the default
+          - In the container's securityContext
+          - With kubectl annotate on the pod
+        answer: 0
+      - kind: single
+        prompt: Why sign an image by digest rather than by tag?
+        options:
+          - A tag can later point at a different image; the signature belongs to one digest
+          - Tags cannot be signed at all
+          - Digests make the image smaller
+          - cosign verify only accepts digests
+        answer: 0
+
+  - id: boss-runtime-hardening
+    title: "Boss: lock down the shop"
+    type: boss
+    prompt: |
+      🔒 Cluster `lab`, namespace `shop` (labelled `env=prod`). Falco runs on `lab-node1`. Three findings
+      from the last audit:
+
+      1. **Something in `shop` runs a package manager inside its container.** Falco knows which
+         Deployment it is: delete that Deployment.
+      2. **`parser` handles untrusted uploads.** Run it in gVisor: a RuntimeClass `gvisor` (handler
+         `runsc`) and the Deployment using it, with its pod running. The runsc shim is installed on
+         `lab-node1`, but containerd does not know the handler yet.
+      3. **Anyone can deploy any image.** New Deployments in namespaces labelled `env=prod` must use
+         images from `ghcr.io/acme/` (a ValidatingAdmissionPolicy and binding that deny the rest).
+         Other namespaces stay open.
+    initialState:
+      kubeClusters:
+        - context: lab
+          workers: 1
+          manifests: |
+            apiVersion: v1
+            kind: Namespace
+            metadata:
+              name: shop
+              labels: {env: prod}
+      registryImages: [ghcr.io/acme/shop:1.2]
+      setup:
+        - ssh lab-node1 'sudo apt-get update -qq > /dev/null 2>&1; sudo apt-get install -y falco > /dev/null 2>&1'
+        - ssh lab-node1 'sudo touch /usr/local/bin/containerd-shim-runsc-v1 && sudo chmod 755 /usr/local/bin/containerd-shim-runsc-v1'
+        - kubectl -n shop create deployment web --image=nginx:1.27
+        - kubectl -n shop create deployment parser --image=nginx:1.27
+        - kubectl -n shop create deployment cache-warmer --image=busybox:1.37 -- sh -c 'while true; do apt-get update > /dev/null; sleep 20; done'
+    hints: []
+    validator:
+      checks:
+        - {type: kubeResource, kind: Deployment, name: cache-warmer, namespace: shop, exists: false}
+        - {type: kubeResource, kind: RuntimeClass, name: gvisor, path: handler, equals: runsc}
+        - {type: kubeResource, kind: Deployment, name: parser, namespace: shop, path: spec.template.spec.runtimeClassName, equals: gvisor}
+        - {type: kubeRollout, name: parser, namespace: shop, replicas: 1}
+        - type: kubeAdmission
+          namespace: shop
+          allowed: false
+          manifest: |
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: {name: rogue}
+            spec:
+              selector: {matchLabels: {app: rogue}}
+              template:
+                metadata: {labels: {app: rogue}}
+                spec: {containers: [{name: app, image: "docker.io/library/nginx:1.27"}]}
+        - type: kubeAdmission
+          namespace: shop
+          allowed: true
+          manifest: |
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: {name: release}
+            spec:
+              selector: {matchLabels: {app: release}}
+              template:
+                metadata: {labels: {app: release}}
+                spec: {containers: [{name: app, image: "ghcr.io/acme/shop:1.2"}]}
+        - type: kubeAdmission
+          namespace: default
+          allowed: true
+          manifest: |
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: {name: scratch}
+            spec:
+              selector: {matchLabels: {app: scratch}}
+              template:
+                metadata: {labels: {app: scratch}}
+                spec: {containers: [{name: app, image: "nginx:1.27"}]}
+      guards:
+        - {type: kubeResource, kind: Deployment, name: web, namespace: shop, message: "web is innocent: keep it"}
+    xp: 220
+    par: 12
+    solution:
+      - ssh lab-node1 'journalctl -u falco --no-pager | grep "Package management" | tail -1'
+      - ssh lab-node1 'sudo crictl ps'
+      - kubectl -n shop delete deployment cache-warmer
+      - >-
+        ssh lab-node1 'printf "[plugins.\"io.containerd.grpc.v1.cri\".containerd.runtimes.runsc]\n  runtime_type = \"io.containerd.runsc.v1\"\n" | sudo tee -a /etc/containerd/config.toml > /dev/null'
+      - ssh lab-node1 'sudo systemctl restart containerd'
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: node.k8s.io/v1
+        kind: RuntimeClass
+        metadata:
+          name: gvisor
+        handler: runsc
+        EOF
+      - >-
+        kubectl -n shop patch deployment parser -p '{"spec":{"template":{"spec":{"runtimeClassName":"gvisor"}}}}'
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingAdmissionPolicy
+        metadata:
+          name: trusted-registry
+        spec:
+          matchConstraints:
+            resourceRules:
+            - apiGroups: ["apps"]
+              apiVersions: ["v1"]
+              operations: ["CREATE"]
+              resources: ["deployments"]
+          validations:
+          - expression: "object.spec.template.spec.containers.all(c, c.image.startsWith('ghcr.io/acme/'))"
+            message: "images must come from ghcr.io/acme/"
+        ---
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingAdmissionPolicyBinding
+        metadata:
+          name: trusted-registry
+        spec:
+          policyName: trusted-registry
+          validationActions: ["Deny"]
+          matchResources:
+            namespaceSelector:
+              matchLabels:
+                env: prod
+        EOF
+      - kubectl -n shop rollout status deployment parser --timeout=120s
+    explain: |
+      Three layers that catch different things: admission policies stop bad objects before they exist,
+      the sandbox limits what a compromised container can reach, and Falco notices what slips through at
+      run time. In a real cluster you would also verify signatures at admission (Sigstore's
+      policy-controller or Kyverno's verifyImages) — CEL alone cannot check a signature.

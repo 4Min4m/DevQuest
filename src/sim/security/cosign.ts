@@ -34,7 +34,7 @@ function readPrivate(text: string): { keyId: string; pw: string } | undefined {
   }
 }
 
-function readPublic(text: string): string | undefined {
+export function readPublic(text: string): string | undefined {
   const m = /-----BEGIN PUBLIC KEY-----\n([\s\S]+?)\n-----END/.exec(text);
   if (!m) return undefined;
   const body = m[1].replace(/\n/g, '');
@@ -54,7 +54,7 @@ interface Resolved {
 }
 
 /** An image reference → its repository and digest in the registry. */
-function resolve(state: SimState, ref: string): Resolved | string {
+export function resolve(state: SimState, ref: string): Resolved | string {
   const reg = state.registry?.images ?? {};
   const at = ref.indexOf('@');
   if (at > 0) {

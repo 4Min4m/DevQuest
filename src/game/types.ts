@@ -171,6 +171,8 @@ export type Check = CheckBase &
     /** A setting of the running sshd (as loaded at its last start/reload). */
     | { type: 'sshdSetting'; key: string; value: string }
     /** A certificate file that is valid for at least minDays more days (and covers san). */
+    /** Image `ref` (tag or @digest) in the registry is signed (or, with `attestation`, has an attestation of that --type) by the key whose public half is in file `publicKey`. */
+    | { type: 'imageSigned'; ref: string; publicKey: string; attestation?: string }
     | { type: 'certFile'; path: string; minDays?: number; san?: string }
     // ---- ML (MLflow, DVC, model serving)
     /** At least `minRuns` (default 1) runs in tracking store `store` ("host:port" of a server, or an mlruns path) match: experiment, a metric within min/max, params. */
@@ -350,6 +352,8 @@ export type Check = CheckBase &
     /** RBAC: `kubectl auth can-i VERB RESOURCE --as AS [-n NS]` answers `allowed`. */
     | { type: 'kubeCanI'; as: string; verb: string; resource: string; namespace?: string; allowed: boolean }
     /** A Secret is stored encrypted in etcd (by `provider`, e.g. aescbc), or in plain text with `encrypted: false`. */
+    /** The cluster's admission (ValidatingAdmissionPolicies, RuntimeClass) would (allowed: true) or would not admit `manifest` (YAML) created in `namespace`. */
+    | { type: 'kubeAdmission'; manifest: string; namespace?: string; allowed: boolean }
     | { type: 'kubeSecretEncrypted'; name: string; namespace?: string; provider?: string; encrypted?: boolean }
     /** A Helm release: its latest revision's status (default deployed), revision, chart version, or a computed value. */
     | { type: 'helmRelease'; name: string; namespace?: string; status?: string; minRevision?: number; chartVersion?: string; path?: string; equals?: string; exists?: boolean }
