@@ -21,7 +21,7 @@ import {
   listObjs,
   matches,
   newMeta,
-  NODES,
+  nodesOf,
   ownedBy,
   ownerRef,
   parseIso,
@@ -901,8 +901,9 @@ function kubeletStep(host: SimState, ks: KubeState, pod: KObj, now: number): voi
   }
   // Sandbox: IP addresses.
   if (!pod.status.podIP && node) {
-    const nodeIdx = NODES.findIndex((n) => n.name === node.metadata.name);
-    const hostIp = NODES[nodeIdx]?.ip ?? '172.18.0.3';
+    const nodes = nodesOf(ks);
+    const nodeIdx = nodes.findIndex((n) => n.name === node.metadata.name);
+    const hostIp = nodes[nodeIdx]?.ip ?? '172.18.0.3';
     const ip = pod.spec.hostNetwork ? hostIp : `10.244.${nodeIdx}.${2 + (ks.seq++ % 250)}`;
     pod.status.podIP = ip;
     pod.status.podIPs = [{ ip }];

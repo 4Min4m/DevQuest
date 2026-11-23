@@ -1,3 +1,4 @@
+import { clusterFor, contextNames, useContext } from '../contexts';
 import { getObj, infoOf, listObjs, removeObj } from '../cluster';
 import { podUsage } from '../extra';
 import { containerEnv, isPodReady } from '../controllers';
@@ -232,41 +233,69 @@ export function kubectlTop(k: KCtx, argv: string[]): number {
 
 export function kubectlConfig(k: KCtx, argv: string[]): number {
   const [sub, ...rest] = argv;
-  const f = parseFlags(`config ${sub}`, rest, { bool: ['current', 'minify', 'raw', 'flatten'], value: ['o', 'output'], alias: { o: 'output' } });
+  const f = parseFlags(`config ${sub}`, rest, { bool: ['current', 'minify', 'raw', 'flatten', 'no-headers'], value: ['o', 'output'], alias: { o: 'output' } });
+  const state = k.ctx.state;
+  const names = contextNames(state);
+  const nsOf = (name: string) => clusterFor(state, name)?.namespace ?? 'default';
+  const userOf = (name: string) => (clusterFor(state, name)?.cluster?.flavor === 'kubeadm' ? `${name}-admin` : name);
   const ctxName = k.ks.currentContext;
   switch (sub) {
     case 'current-context':
       k.out(ctxName + '\n');
       return 0;
-    case 'get-contexts':
-      k.out(table([['CURRENT', 'NAME', 'CLUSTER', 'AUTHINFO', 'NAMESPACE'], ['*', ctxName, ctxName, ctxName, k.ks.namespace === 'default' ? '' : k.ks.namespace]]));
-      return 0;
-    case 'use-context':
-      if (f.args[0] !== ctxName) throw new KubectlError(`error: no context exists with the name: "${f.args[0] ?? ''}"`);
-      k.out(`Switched to context "${ctxName}".\n`);
-      return 0;
-    case 'set-context': {
-      if (!f.flags.current && f.args[0] !== ctxName) throw new KubectlError(`devquest: only the current context (${ctxName}) exists; use --current`);
-      const ns = f.flags.namespace as string | undefined;
-      if (ns) k.ks.namespace = ns;
-      k.out(`Context "${ctxName}" modified.\n`);
+    case 'get-contexts': {
+      if (f.flags.output === 'name') {
+        k.out(names.filter((n) => !f.args.length || f.args.includes(n)).join('\n') + '\n');
+        return 0;
+      }
+      const wanted = f.args.length ? f.args : names;
+      const missing = wanted.find((n) => !names.includes(n));
+      if (missing) throw new KubectlError(`error: context ${missing} not found`);
+      const rows = wanted.map((n) => [n === ctxName ? '*' : '', n, n, userOf(n), nsOf(n) === 'default' ? '' : nsOf(n)]);
+      k.out(table(f.flags['no-headers'] ? rows : [['CURRENT', 'NAME', 'CLUSTER', 'AUTHINFO', 'NAMESPACE'], ...rows]));
       return 0;
     }
+    case 'use-context':
+    case 'use': {
+      const name = f.args[0];
+      if (!name) throw new KubectlError('error: Unexpected args: []\nSee \'kubectl config use-context -h\' for help and examples');
+      useContext(state, name);
+      k.out(`Switched to context "${name}".\n`);
+      return 0;
+    }
+    case 'set-context': {
+      const name = f.flags.current ? ctxName : f.args[0];
+      if (!name) throw new KubectlError('error: you must specify a non-empty context name or --current');
+      const target = clusterFor(state, name);
+      if (!target) throw new KubectlError(`devquest: creating new contexts is not simulated (existing: ${names.join(', ')})`);
+      const ns = f.flags.namespace as string | undefined;
+      if (ns) target.namespace = ns;
+      k.out(`Context "${name}" modified.\n`);
+      return 0;
+    }
+    case 'get-clusters':
+      k.out(['NAME', ...names].join('\n') + '\n');
+      return 0;
     case 'view': {
+      const shown = f.flags.minify ? [ctxName] : names;
+      const server = (n: string) => {
+        const cp = clusterFor(state, n)?.cluster?.nodes[0];
+        return cp && clusterFor(state, n)?.cluster?.flavor === 'kubeadm' ? `https://${cp.ip}:6443` : 'https://127.0.0.1:41231';
+      };
       const cfg = {
         apiVersion: 'v1',
-        clusters: [{ cluster: { 'certificate-authority-data': 'DATA+OMITTED', server: 'https://127.0.0.1:41231' }, name: ctxName }],
-        contexts: [{ context: { cluster: ctxName, ...(k.ks.namespace !== 'default' ? { namespace: k.ks.namespace } : {}), user: ctxName }, name: ctxName }],
+        clusters: shown.map((n) => ({ cluster: { 'certificate-authority-data': 'DATA+OMITTED', server: server(n) }, name: n })),
+        contexts: shown.map((n) => ({ context: { cluster: n, ...(nsOf(n) !== 'default' ? { namespace: nsOf(n) } : {}), user: userOf(n) }, name: n })),
         'current-context': ctxName,
         kind: 'Config',
         preferences: {},
-        users: [{ name: ctxName, user: { 'client-certificate-data': 'DATA+OMITTED', 'client-key-data': 'DATA+OMITTED' } }],
+        users: shown.map((n) => ({ name: userOf(n), user: { 'client-certificate-data': 'DATA+OMITTED', 'client-key-data': 'DATA+OMITTED' } })),
       };
       k.out(kyaml(cfg));
       return 0;
     }
   }
-  throw new KubectlError(`devquest: kubectl config ${sub ?? ''} is not simulated (try current-context, get-contexts, use-context, set-context --current --namespace=NS, view)`);
+  throw new KubectlError(`devquest: kubectl config ${sub ?? ''} is not simulated (try current-context, get-contexts, use-context, set-context, view)`);
 }
 
 export function kubectlVersion(k: KCtx, argv: string[]): number {

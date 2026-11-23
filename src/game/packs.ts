@@ -41,7 +41,7 @@ function checkPacks(check: Check, into: Set<PackId>): void {
   const pack = packOfCheck(check.type);
   if (pack) into.add(pack);
   if (check.type === 'anyOf') check.checks.forEach((c) => checkPacks(c, into));
-  if (check.type === 'not' || check.type === 'onHost') checkPacks(check.check, into);
+  if (check.type === 'not' || check.type === 'onHost' || check.type === 'onCluster') checkPacks(check.check, into);
 }
 
 /** The packs a mission needs: from its checks, its starting state and the commands it uses or hints at. */

@@ -75,7 +75,7 @@ function collectPacks(check: Check, into: Set<PackId>): void {
   const pack = packOfCheck(check.type);
   if (pack) into.add(pack);
   if (check.type === 'anyOf') check.checks.forEach((c) => collectPacks(c, into));
-  if (check.type === 'not' || check.type === 'onHost') collectPacks(check.check, into);
+  if (check.type === 'not' || check.type === 'onHost' || check.type === 'onCluster') collectPacks(check.check, into);
 }
 
 /** Every simulator pack a capstone needs, over all its stages. */

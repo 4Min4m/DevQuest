@@ -55,6 +55,8 @@ export interface SimState {
   perf?: PerfState;
   /** The Kubernetes cluster kubectl talks to (created on first use). */
   kube?: KubeState;
+  /** Other clusters in the kubeconfig, by context name (`kube` is the active one). */
+  kubeClusters?: Record<string, KubeState>;
   /** Git repositories on this machine and the simulated remotes it can reach. */
   git?: GitState;
   /** Resource limits (ulimit). */

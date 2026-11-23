@@ -5,7 +5,7 @@
  */
 import { stressOf } from './chaos';
 import { makeDir } from '../vfs/vfs';
-import { bump, emit, getObj, iso, listObjs, matches, newMeta, ownedBy, ownerRef, parseIso, putObj, removeObj, suffix } from './cluster';
+import { bump, emit, getObj, iso, listObjs, matches, newMeta, nodesOf, ownedBy, ownerRef, parseIso, putObj, removeObj, suffix } from './cluster';
 import { scheduleTimes, parseCron } from './cron';
 import { resolveImage } from './images';
 import { cpuMilli, memBytes } from './quantity';
@@ -150,7 +150,7 @@ export function storageController(ks: KubeState, now: number): void {
     if (rate(pvc.status, 'ext', now, 60 * SEC)) {
       emit(ks, now, pvc, 'Normal', 'ExternalProvisioning', `Waiting for a volume to be created either by the external provisioner '${sc.provisioner}' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.`, 'persistentvolume-controller');
     }
-    provision(ks, now, pvc, sc, selected ?? 'devquest-worker');
+    provision(ks, now, pvc, sc, selected ?? nodesOf(ks).find((n) => !n.controlPlane)?.name ?? nodesOf(ks)[0].name);
   }
 }
 

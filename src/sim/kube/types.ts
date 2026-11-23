@@ -149,6 +149,20 @@ export interface PortForward {
   remotePort: number;
 }
 
+export interface NodeSpec {
+  name: string;
+  ip: string;
+  cidr: string;
+  controlPlane: boolean;
+}
+
+export interface ClusterSpec {
+  name: string;
+  nodes: NodeSpec[];
+  /** kind clusters (the default) or kubeadm clusters on VMs (exam clusters: node machines you can ssh to). */
+  flavor?: 'kind' | 'kubeadm';
+}
+
 export interface KubeState {
   /** All API objects by kind, keyed "namespace/name" (or "name" when cluster-scoped). */
   objects: Record<string, Record<string, KObj>>;
@@ -159,6 +173,8 @@ export interface KubeState {
   /** Mission-defined images in the registry (beyond the Docker catalog). */
   images: Record<string, AppSpec>;
   currentContext: string;
+  /** Name and nodes of this cluster; unset = the kind cluster `devquest` (NODES). */
+  cluster?: ClusterSpec;
   /** Namespace of the current context. */
   namespace: string;
   /** Simulation time the controllers have caught up to. */

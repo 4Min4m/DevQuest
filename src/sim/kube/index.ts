@@ -1,3 +1,5 @@
+import { useContext } from './contexts';
+import { clusterOf } from './cluster';
 import { kubectlWait } from './cli/wait';
 import type { CommandContext, CommandDef } from '../shell/types';
 import { settle } from './controllers';
@@ -69,21 +71,54 @@ Usage:
 
 const NOT_SIMULATED = new Set(['certificate', 'replace', 'debug', 'attach', 'cp', 'proxy', 'kustomize', 'diff', 'plugin', 'events', 'explain']);
 
+/** Pull `--context X` / `--context=X` out of kubectl's arguments (before a `--`). */
+function takeContext(args: string[]): { context?: string; rest: string[] } {
+  const rest: string[] = [];
+  let context: string | undefined;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--') {
+      rest.push(...args.slice(i));
+      break;
+    }
+    if (a === '--context') context = args[++i] ?? '';
+    else if (a.startsWith('--context=')) context = a.slice(10);
+    else rest.push(a);
+  }
+  return { context, rest };
+}
+
 export const kubectl: CommandDef = {
   name: 'kubectl',
   summary: 'control the (simulated) Kubernetes cluster',
   run(ctx) {
-    const [sub, ...args] = ctx.args;
+    // --context NAME (anywhere) runs this one command against another cluster of the kubeconfig.
+    const { context, rest: all } = takeContext(ctx.args);
+    const [sub, ...rest] = all;
     if (!sub || sub === 'help' || sub === '--help' || sub === '-h') {
       ctx.out(HELP);
       return 0;
     }
-    if (sub === 'version' && args.includes('--client')) {
+    if (sub === 'version' && rest.includes('--client')) {
       ctx.out('Client Version: v1.31.2\nKustomize Version: v5.4.2\n');
       return 0;
     }
+    let switched: string | undefined;
     try {
-      return dispatch(ctx, sub, args);
+      if (context !== undefined) {
+        if (!context) throw new KubectlError('error: flag needs an argument: --context');
+        switched = clusterOf(ctx.state.context?.host ?? ctx.state).currentContext;
+        if (switched === context) switched = undefined;
+        else {
+          try {
+            useContext(ctx.state, context);
+          } catch {
+            switched = undefined;
+            throw new KubectlError(`error: context was not found for specified context: ${context}`);
+          }
+        }
+      }
+      return dispatch(ctx, sub, rest);
     } catch (e) {
       if (e instanceof KubectlError) {
         ctx.err(e.message.endsWith('\n') ? e.message : e.message + '\n');
@@ -92,6 +127,7 @@ export const kubectl: CommandDef = {
       throw e;
     } finally {
       if (ctx.state.kube || ctx.state.context?.host?.kube) settle(ctx.state);
+      if (switched) useContext(ctx.state, switched);
     }
   },
 };

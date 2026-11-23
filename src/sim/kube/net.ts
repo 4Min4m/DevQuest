@@ -6,7 +6,7 @@
 import { LOCAL_HOSTS, registerHttpProvider } from '../net';
 import type { HttpResult, Request } from '../net';
 import { resolveHost } from '../netsim/resolve';
-import { getObj, listObjs, NODES } from './cluster';
+import { getObj, listObjs, nodesOf } from './cluster';
 import { containerPort, isPodReady, podHttp, reconcile } from './controllers';
 import { isNginxClass } from './extra';
 import { connectionAllowed, dnsAllowed, Source } from './netpol';
@@ -254,7 +254,7 @@ registerHttpProvider((state, req, opts) => {
       }
       return undefined;
     }
-    if (NODES.some((n) => n.ip === req.host)) {
+    if (nodesOf(ks).some((n) => n.ip === req.host)) {
       reconcile(host);
       const svc = listObjs(ks, 'Service').find((s) => (s.spec.ports ?? []).some((p: { nodePort?: number }) => p.nodePort === req.port));
       if (!svc) return { kind: 'error', code: 7, message: `Failed to connect to ${req.host} port ${req.port} after 0 ms: Couldn't connect to server` };

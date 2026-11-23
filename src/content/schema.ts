@@ -188,6 +188,10 @@ function checkCheck(c: unknown, where: string, p: Problems): void {
       needs('host');
       checkCheck(c.check, `${where}.check`, p);
       break;
+    case 'onCluster':
+      needs('context');
+      checkCheck(c.check, `${where}.check`, p);
+      break;
     case 'packageInstalled':
       needs('package');
       break;

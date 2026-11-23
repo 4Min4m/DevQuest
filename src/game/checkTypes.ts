@@ -8,7 +8,7 @@ import type { Check } from './types';
 /** Evaluated by the core (`validators.ts`). */
 export const CORE_CHECK_TYPES = [
   'fileExists', 'fileMissing', 'fileContains', 'fileMode', 'fileOwner', 'cwd', 'varEquals',
-  'processRunning', 'processAbsent', 'commandUsed', 'outputContains', 'anyOf', 'not', 'onHost',
+  'processRunning', 'processAbsent', 'commandUsed', 'outputContains', 'anyOf', 'not', 'onHost', 'onCluster',
   'httpResponds', 'portState', 'dnsAnswer', 'nginxUpstream', 'pyCheck', 'sudoCan', 'serviceActive', 'serviceEnabled', 'diskUsageBelow', 'inodeUsageBelow',
 ] as const;
 

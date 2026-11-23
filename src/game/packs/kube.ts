@@ -8,7 +8,8 @@ import { installCertManager, isrgRootPem } from '../../sim/certmanager';
 import { installGatewayApi } from '../../sim/gateway';
 import { Vfs } from '../../sim/vfs/vfs';
 import { installIstio } from '../../sim/kube/mesh';
-import { clusterOf, putObj } from '../../sim/kube/cluster';
+import { clusterOf, clusterSpec, createKubeState, putObj } from '../../sim/kube/cluster';
+import { addCluster, withContext } from '../../sim/kube/contexts';
 import { reconcile } from '../../sim/kube/controllers';
 import { admit } from '../../sim/kube/manifest';
 import { CiCheck, describeCi, evaluateCi } from '../ciChecks';
@@ -29,6 +30,24 @@ registerSeeder('kube', {
   keys: SEED_KEYS.kube,
   before(state, spec) {
     if (spec.projects) state.projects = { ...(state.projects ?? {}), ...spec.projects };
+    if (spec.kubeClusters?.length) {
+      spec.kubeClusters.forEach((c, i) => addCluster(state, createKubeState(state.clock, clusterSpec(c.context, c.workers ?? 2, 100 + i))));
+      reconcile(state);
+      for (const c of spec.kubeClusters) {
+        if (!c.manifests) continue;
+        withContext(state, c.context, () => {
+          const ks = clusterOf(state);
+          reconcile(state);
+          for (const doc of parseAllDocuments(c.manifests!).map((d) => d.toJS()).filter(Boolean)) {
+            const r = admit(ks, doc, state.clock, { source: 'mission', mode: 'apply', lastApplied: true });
+            if (r.action === 'created') putObj(ks, r.obj);
+          }
+        });
+      }
+      // Let every cluster run for a while (settle the workloads) before the candidate arrives.
+      state.clock += 300_000;
+      for (const c of spec.kubeClusters) withContext(state, c.context, () => reconcile(state));
+    }
     if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd || spec.chaosMesh || spec.istio || spec.certManager || spec.gatewayApi) {
       const ks = clusterOf(state);
       Object.assign(ks.images, spec.kubeImages ?? {});

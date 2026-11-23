@@ -2,7 +2,7 @@
 import { sha1, utf8 } from '../git/sha1';
 import { NGINX_INDEX } from '../docker/catalog';
 import type { SimState } from '../state';
-import type { AppSpec, J, KEvent, KObj, KubeState, Meta } from './types';
+import type { AppSpec, ClusterSpec, J, KEvent, KObj, KubeState, Meta, NodeSpec } from './types';
 
 export interface ResourceInfo {
   kind: string;
@@ -192,6 +192,19 @@ export const NODES = [
 ];
 export const K8S_VERSION = 'v1.31.2';
 
+/** The nodes of a cluster (the kind cluster's three by default). */
+export const nodesOf = (ks: KubeState): NodeSpec[] => ks.cluster?.nodes ?? NODES;
+
+/**
+ * A kubeadm-style cluster for exams: `<name>-controlplane` and `<name>-node1..n`, node addresses in
+ * 192.168.<subnet>.0/24 (control plane .10, workers .11, .12...).
+ */
+export function clusterSpec(name: string, workers: number, subnet: number): ClusterSpec {
+  const nodes: NodeSpec[] = [{ name: `${name}-controlplane`, ip: `192.168.${subnet}.10`, cidr: '10.244.0.0/24', controlPlane: true }];
+  for (let i = 1; i <= workers; i++) nodes.push({ name: `${name}-node${i}`, ip: `192.168.${subnet}.${10 + i}`, cidr: `10.244.${i}.0/24`, controlPlane: false });
+  return { name, nodes, flavor: 'kubeadm' };
+}
+
 /** Behaviour of the system images the cluster itself runs. */
 export const SYSTEM_IMAGES: Record<string, AppSpec> = {
   'quay.io/argoproj/argocd:v2.13.1': { listen: [8080, 8081, 8082, 7000, 9001], http: { '/healthz': { body: 'ok' } }, logs: ['time="2026-11-03T09:00:00Z" level=info msg="ArgoCD API Server is starting" built="2024-11-20T17:00:00Z" commit=af54ef8db5adfa77a08d4d05b1e3f2a2a20d8e48 namespace=argocd port=8080 version=v2.13.1+af54ef8'], memMi: 120, cpuM: 6 },
@@ -241,7 +254,7 @@ function ns(ks: KubeState, name: string, created: number): KObj {
   return { apiVersion: 'v1', kind: 'Namespace', metadata: newMeta(ks, created, name, undefined, { labels: { 'kubernetes.io/metadata.name': name } }), spec: { finalizers: ['kubernetes'] }, status: { phase: 'Active' } };
 }
 
-function node(ks: KubeState, n: (typeof NODES)[number], created: number): KObj {
+function node(ks: KubeState, n: NodeSpec, created: number): KObj {
   const labels: Record<string, string> = {
     'beta.kubernetes.io/arch': 'amd64',
     'beta.kubernetes.io/os': 'linux',
@@ -257,7 +270,7 @@ function node(ks: KubeState, n: (typeof NODES)[number], created: number): KObj {
     apiVersion: 'v1',
     kind: 'Node',
     metadata: newMeta(ks, created, n.name, undefined, { labels }),
-    spec: { podCIDR: n.cidr, podCIDRs: [n.cidr], providerID: `kind://docker/${CLUSTER}/${n.name}`, ...(n.controlPlane ? { taints: [{ effect: 'NoSchedule', key: 'node-role.kubernetes.io/control-plane' }] } : {}) },
+    spec: { podCIDR: n.cidr, podCIDRs: [n.cidr], ...(ks.cluster?.flavor === 'kubeadm' ? {} : { providerID: `kind://docker/${CLUSTER}/${n.name}` }), ...(n.controlPlane ? { taints: [{ effect: 'NoSchedule', key: 'node-role.kubernetes.io/control-plane' }] } : {}) },
     status: {
       addresses: [
         { address: n.ip, type: 'InternalIP' },
@@ -292,15 +305,17 @@ function podSpec(containers: J[], extra: J = {}): J {
   return { containers, dnsPolicy: 'ClusterFirst', restartPolicy: 'Always', schedulerName: 'default-scheduler', securityContext: {}, terminationGracePeriodSeconds: 30, ...extra };
 }
 
-/** A fresh kind-style cluster that has been running for 10 days. */
-export function createKubeState(now: number): KubeState {
+/** A fresh kind-style cluster (or the given cluster) that has been running for 10 days. */
+export function createKubeState(now: number, spec?: ClusterSpec, context?: string): KubeState {
+  const nodes = spec?.nodes ?? NODES;
   const ks: KubeState = {
     objects: {},
     runtime: {},
     events: [],
-    nodeImages: Object.fromEntries(NODES.map((n) => [n.name, [] as string[]])),
+    nodeImages: Object.fromEntries(nodes.map((n) => [n.name, [] as string[]])),
     images: {},
-    currentContext: `kind-${CLUSTER}`,
+    currentContext: context ?? (spec ? spec.name : `kind-${CLUSTER}`),
+    ...(spec ? { cluster: spec } : {}),
     namespace: 'default',
     lastTick: now - 10 * 86400_000,
     seq: 0,
@@ -308,8 +323,8 @@ export function createKubeState(now: number): KubeState {
   };
   const t0 = ks.lastTick;
   for (const n of ['default', 'kube-node-lease', 'kube-public', 'kube-system', 'local-path-storage']) putObj(ks, ns(ks, n, t0));
-  for (const n of NODES) putObj(ks, node(ks, n, t0));
-  const cp = NODES[0].name;
+  for (const n of nodes) putObj(ks, node(ks, n, t0));
+  const cp = nodes[0].name;
   // Static control-plane pods (mirror pods, already bound to the control-plane node).
   for (const [comp, image, prio] of [
     ['etcd', 'registry.k8s.io/etcd:3.5.15-0', 2000001000],

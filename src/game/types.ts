@@ -127,6 +127,8 @@ export type Check = CheckBase &
     | { type: 'anyOf'; checks: Check[] }
     /** Evaluate a check on another machine (state.machines key, hostname, or an EC2 instance's Name tag). */
     | { type: 'onHost'; host: string; check: Check }
+    /** The check, evaluated with this kubeconfig context active (several clusters, as in the exams). */
+    | { type: 'onCluster'; context: string; check: Check }
     /** An apt package is (not) installed (wrap in onHost for servers). */
     | { type: 'packageInstalled'; package: string; installed?: boolean }
     /** The latest ansible-playbook run (of `playbook`): no failed/unreachable hosts; `changed: 0` = idempotent rerun. */
@@ -457,6 +459,12 @@ export interface InitialStateSpec {
   kubeImages?: Record<string, AppSpec>;
   /** YAML applied to the cluster before setup (hidden from the learner). */
   kubeManifests?: string;
+  /**
+   * Several kubeadm-style clusters in the kubeconfig, as in the Kubernetes exams. The first is the
+   * current context. Each has `<context>-controlplane` and `<context>-node1..workers` (default 2),
+   * and optional YAML applied to it. kubeImages, kubeManifests etc. then apply to the first one.
+   */
+  kubeClusters?: { context: string; workers?: number; manifests?: string }[];
   /** Extra CPU demand (millicores) on workloads, "namespace/deployment" → m (traffic for HPA missions). */
   kubeLoad?: Record<string, number>;
   /** MLflow tracking servers on the network ("host:port", e.g. "mlflow.internal:5000"), empty at the start. */
