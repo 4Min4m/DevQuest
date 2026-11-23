@@ -17,6 +17,8 @@ export interface KindExt {
   unknown?: (o: J, ks: KubeState) => string[];
   /** Older API versions also served. */
   altVersions?: string[];
+  /** `kubectl describe` text (default: a generic dump). */
+  describe?: (o: KObj, ks: KubeState, now: number) => string;
 }
 
 const kinds = new Map<string, KindExt>();
@@ -102,16 +104,19 @@ export interface AdmissionVerdict {
 }
 
 export type AdmissionHook = (ks: KubeState, req: AdmissionRequest) => AdmissionVerdict | undefined;
+const mutatingHooks: AdmissionHook[] = [];
 const admissionHooks: AdmissionHook[] = [];
 
-export function registerAdmission(fn: AdmissionHook): void {
-  if (!admissionHooks.includes(fn)) admissionHooks.push(fn);
+/** Mutating plugins (LimitRanger) run first and may change `req.obj`; validating ones see the result. */
+export function registerAdmission(fn: AdmissionHook, kind: 'validating' | 'mutating' = 'validating'): void {
+  const list = kind === 'mutating' ? mutatingHooks : admissionHooks;
+  if (!list.includes(fn)) list.push(fn);
 }
 
 /** Every admission plugin's verdict: the first denial wins, warnings add up. */
 export function runAdmission(ks: KubeState, req: AdmissionRequest): AdmissionVerdict {
   const warnings: string[] = [];
-  for (const h of admissionHooks) {
+  for (const h of [...mutatingHooks, ...admissionHooks]) {
     const v = h(ks, req);
     if (!v) continue;
     warnings.push(...(v.warnings ?? []));

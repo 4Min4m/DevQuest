@@ -318,7 +318,7 @@ function subjectsFromFlags(f: Flags): J[] {
   return subs;
 }
 
-export const CREATE_EXTRA_FLAGS = ['verb', 'resource', 'resource-name', 'non-resource-url', 'role', 'clusterrole', 'user', 'group', 'serviceaccount', 'class', 'rule', 'default-backend', 'annotation', 'min-available', 'max-unavailable', 'selector'];
+export const CREATE_EXTRA_FLAGS = ['verb', 'resource', 'resource-name', 'non-resource-url', 'role', 'clusterrole', 'user', 'group', 'serviceaccount', 'class', 'rule', 'default-backend', 'annotation', 'min-available', 'max-unavailable', 'selector', 'hard'];
 
 /** `kubectl create role|rolebinding|clusterrole|clusterrolebinding|serviceaccount|cronjob|ingress`; null when `what` is not one of them. */
 export function createExtra(f: Flags, what: string, name: string | undefined): J | null {
@@ -328,6 +328,17 @@ export function createExtra(f: Flags, what: string, name: string | undefined): J
     return name;
   };
   switch (what) {
+    case 'quota':
+    case 'resourcequota': {
+      need();
+      const hard: Record<string, string> = {};
+      for (const pair of String(f.flags.hard ?? '').split(',').filter(Boolean)) {
+        const eq = pair.indexOf('=');
+        if (eq <= 0) throw new KubectlError(`error: invalid argument "${pair}" for --hard: must be key=value`);
+        hard[pair.slice(0, eq)] = pair.slice(eq + 1);
+      }
+      return { apiVersion: 'v1', kind: 'ResourceQuota', metadata: { creationTimestamp: null, name, ...ns }, spec: { hard } };
+    }
     case 'role':
     case 'clusterrole':
       need();

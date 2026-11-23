@@ -4,6 +4,7 @@ import { apiUp, controlPlaneNode } from './nodes/health';
 import './nodes/lifecycle';
 import './podsec-runtime';
 import './vap';
+import './quota';
 import './runtimeclass';
 import { falco } from '../falco';
 import './nodes/audit';

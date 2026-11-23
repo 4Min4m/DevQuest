@@ -298,6 +298,8 @@ export function describe2(ks: KubeState, o: KObj, now: number): string {
       return out + 'Events:                <none>\n';
     }
   }
-  if (extKind(o.kind)) return describeCustom(o, eventsSection(ks, o, now));
+  const ext = extKind(o.kind);
+  if (ext?.describe) return ext.describe(o, ks, now);
+  if (ext) return describeCustom(o, eventsSection(ks, o, now));
   return kv([['Name', m.name]]);
 }

@@ -51,8 +51,6 @@ export const KINDS: Record<string, string> = {
 
 /** Real kinds DevOps Quest doesn't simulate. */
 const LATER: Record<string, string> = {
-  ResourceQuota: 'v1',
-  LimitRange: 'v1',
   VerticalPodAutoscaler: 'autoscaling.k8s.io/v1',
   CustomResourceDefinition: 'apiextensions.k8s.io/v1',
 };

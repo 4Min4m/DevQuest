@@ -1,4 +1,5 @@
 /** How kubectl prints things: get tables, describe, -o yaml/json/name/jsonpath/custom-columns. */
+import { namespaceQuotaText } from './quota';
 import { stringify } from 'yaml';
 import { eventsFor, getObj, infoOf, listObjs, ownedBy, parseIso, qualified } from './cluster';
 import { isTerminating, podRequests, templateHash } from './controllers';
@@ -564,7 +565,7 @@ export function describe(ks: KubeState, o: KObj, now: number): string {
       let out = head([['Name', m.name]], 7);
       out += multiline('Labels', m.labels, 14);
       out += multiline('Annotations', m.annotations, 14);
-      out += `Status:       ${isTerminating(o) ? 'Terminating' : 'Active'}\n\nNo resource quota.\n\nNo LimitRange resource.\n`;
+      out += `Status:       ${isTerminating(o) ? 'Terminating' : 'Active'}\n\n${namespaceQuotaText(ks, m.name)}`;
       return out;
     }
     case 'Node':
