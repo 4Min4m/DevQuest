@@ -1,0 +1,895 @@
+id: ckad-sim
+title: Kubernetes application developer — exam simulator
+modelledOn: CKAD
+summary: >-
+  A two-hour sitting with two clusters: 17 weighted tasks on building, configuring, deploying,
+  observing, securing and exposing applications (multi-container pods, Jobs, probes, canaries, Helm,
+  Ingress, network policies, images), scored at the end with every reference solution.
+minutes: 120
+passPercent: 66
+xp: 400
+intro: |
+  This is an unofficial practice sitting modelled on the **Certified Kubernetes Application Developer**
+  exam. No hints, no checks while the clock runs, and the tasks are new (not lesson missions).
+
+  **Your environment**
+
+  - One terminal on a workstation with `kubectl`, `helm` and `docker`, and two clusters in your
+    kubeconfig: `dev` and `prod` (`kubectl config get-contexts`).
+  - **Every task names its context. Switch to it first** (`kubectl config use-context prod`): work
+    done in the wrong cluster does not count. Most tasks also name a namespace.
+  - The application sources are in `~/app`; write answers to `~/answers/` when a task asks for it.
+  - `alias k=kubectl`, `kubectl explain` is not available: use `kubectl create ... --dry-run=client -o yaml`
+    to start a manifest.
+
+  **Scoring**
+
+  Each task shows its weight. Every requirement you meet earns its share; breaking something a task
+  says to keep halves that task. You pass at **66%**. Your sitting is saved in this browser.
+initialState:
+  kubeClusters:
+    - context: dev
+      workers: 1
+      manifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: apps}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: api, namespace: apps}
+        spec:
+          selector: {matchLabels: {app: api}}
+          template:
+            metadata: {labels: {app: api}}
+            spec: {containers: [{name: api, image: "nginx:1.27"}]}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: shop, namespace: apps}
+        spec:
+          selector: {matchLabels: {app: shop}}
+          template:
+            metadata: {labels: {app: shop}}
+            spec: {containers: [{name: shop, image: "nginx:1.27"}]}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: checkout, namespace: apps}
+        spec:
+          replicas: 2
+          selector: {matchLabels: {app: checkout}}
+          template:
+            metadata: {labels: {app: checkout}}
+            spec:
+              containers:
+              - name: checkout
+                image: "nginx:1.27"
+                readinessProbe: {httpGet: {path: /healthz, port: 80}, periodSeconds: 5}
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata: {name: checkout, namespace: apps}
+        spec: {selector: {app: checkout}, ports: [{port: 80, targetPort: 80}]}
+    - context: prod
+      workers: 2
+      manifests: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: frontend, namespace: default}
+        spec:
+          replicas: 4
+          selector: {matchLabels: {app: frontend}}
+          template:
+            metadata: {labels: {app: frontend}}
+            spec: {containers: [{name: nginx, image: "nginx:1.27"}]}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: checkout-v1, namespace: default}
+        spec:
+          replicas: 5
+          selector: {matchLabels: {app: checkout, version: v1}}
+          template:
+            metadata: {labels: {app: checkout, version: v1}}
+            spec: {containers: [{name: checkout, image: "registry.internal/checkout:1.0"}]}
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata: {name: checkout, namespace: default}
+        spec: {selector: {app: checkout}, ports: [{port: 80, targetPort: 8080}]}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: payments}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: api, namespace: payments}
+        spec:
+          selector: {matchLabels: {app: api}}
+          template:
+            metadata: {labels: {app: api}}
+            spec: {containers: [{name: api, image: "nginx:1.27"}]}
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata: {name: api, namespace: payments}
+        spec: {selector: {app: api}, ports: [{port: 80, targetPort: 80}]}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: frontend, labels: {team: frontend}}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: web, namespace: frontend}
+        spec:
+          selector: {matchLabels: {app: web}}
+          template:
+            metadata: {labels: {app: web}}
+            spec: {containers: [{name: web, image: "nginx:1.27"}]}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: tools}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: probe, namespace: tools}
+        spec:
+          selector: {matchLabels: {app: probe}}
+          template:
+            metadata: {labels: {app: probe}}
+            spec: {containers: [{name: probe, image: "nginx:1.27"}]}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: shop}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: web, namespace: shop}
+        spec:
+          selector: {matchLabels: {app: web}}
+          template:
+            metadata: {labels: {app: web}}
+            spec: {containers: [{name: web, image: "nginx:1.27"}]}
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata: {name: web, namespace: shop}
+        spec: {selector: {app: web}, ports: [{port: 80, targetPort: 80}]}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: api, namespace: shop}
+        spec:
+          selector: {matchLabels: {app: api}}
+          template:
+            metadata: {labels: {app: api}}
+            spec: {containers: [{name: api, image: "registry.internal/shop-api:1.0"}]}
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata: {name: api, namespace: shop}
+        spec: {selector: {app: api}, ports: [{port: 8080, targetPort: 8080}]}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: secure-apps, labels: {pod-security.kubernetes.io/enforce: restricted}}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: hardened, namespace: secure-apps}
+        spec:
+          selector: {matchLabels: {app: hardened}}
+          template:
+            metadata: {labels: {app: hardened}}
+            spec: {containers: [{name: web, image: "docker.io/bitnami/nginx:1.27.2-debian-12-r2"}]}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: reports}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: reports, namespace: reports}
+        spec:
+          selector: {matchLabels: {app: reports}}
+          template:
+            metadata: {labels: {app: reports}}
+            spec: {containers: [{name: reports, image: "nginx:1.27"}]}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: analytics, namespace: default}
+        spec:
+          selector: {matchLabels: {app: analytics}}
+          template:
+            metadata: {labels: {app: analytics}}
+            spec: {containers: [{name: analytics, image: "nginx:1.27", resources: {requests: {cpu: "3", memory: 4Gi}}}]}
+  kubeImages:
+    registry.internal/checkout:1.0:
+      listen: [8080]
+      http: {/: {body: "checkout v1\n"}}
+      memMi: 12
+    registry.internal/checkout:2.0:
+      listen: [8080]
+      http: {/: {body: "checkout v2\n"}}
+      memMi: 12
+    registry.internal/shop-api:1.0:
+      listen: [8080]
+      http: {/api: {body: "shop api ok\n"}, /: {body: "shop api\n"}}
+      memMi: 10
+  files:
+    /home/student/app/Dockerfile: |
+      FROM nginx:1.27
+      COPY index.html /usr/share/nginx/html/index.html
+    /home/student/app/index.html: |
+      <h1>CKAD sim app</h1>
+    /home/student/app/legacy.yaml: |
+      apiVersion: extensions/v1beta1
+      kind: Deployment
+      metadata:
+        name: legacy
+        namespace: apps
+      spec:
+        replicas: 1
+        template:
+          metadata:
+            labels:
+              app: legacy
+          spec:
+            containers:
+            - name: legacy
+              image: nginx:1.27
+  setup:
+    - mkdir -p ~/answers
+    - docker pull nginx:1.27 > /dev/null
+tasks:
+  - id: ckad-sim-sidecar
+    title: A logging sidecar
+    context: dev
+    weight: 4
+    domain: Application Design and Build
+    prompt: |
+      Use context `dev`.
+
+      In namespace `apps`, create a pod `logger` (label `run=logger`) with two containers sharing an
+      `emptyDir` volume named `logs` mounted at `/var/log/app`:
+
+      - `app` (image `busybox:1.37`) runs `while true; do date >> /var/log/app/app.log; sleep 5; done`
+      - `log-shipper` (image `busybox:1.37`) runs `tail -f /var/log/app/app.log`
+    validator:
+      checks:
+        - {type: kubePods, selector: run=logger, namespace: apps, allReady: true}
+        - {type: kubeResource, kind: Pod, name: logger, namespace: apps, path: spec.containers.1.name, equals: log-shipper}
+        - {type: kubeResource, kind: Pod, name: logger, namespace: apps, path: spec.volumes.0.name, equals: logs}
+    solution:
+      - kubectl config use-context dev
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: logger
+          namespace: apps
+          labels:
+            run: logger
+        spec:
+          containers:
+          - name: app
+            image: busybox:1.37
+            command: [sh, -c, "while true; do date >> /var/log/app/app.log; sleep 5; done"]
+            volumeMounts:
+            - name: logs
+              mountPath: /var/log/app
+          - name: log-shipper
+            image: busybox:1.37
+            command: [sh, -c, "tail -f /var/log/app/app.log"]
+            volumeMounts:
+            - name: logs
+              mountPath: /var/log/app
+          volumes:
+          - name: logs
+            emptyDir: {}
+        EOF
+      - kubectl -n apps wait --for=condition=Ready pod/logger --timeout=60s
+    explain: |
+      Containers of one pod share its volumes: the app writes to the `emptyDir`, the sidecar reads the
+      same file. (Kubernetes 1.29+ also has native sidecars: an init container with
+      `restartPolicy: Always`.)
+
+  - id: ckad-sim-init
+    title: An init container
+    context: dev
+    weight: 6
+    domain: Application Design and Build
+    prompt: |
+      Use context `dev`.
+
+      In namespace `apps`, create a Deployment `welcome` (1 replica, image `nginx:1.27`) whose pods first
+      run an init container `prepare` (image `busybox:1.37`) that writes the text
+      `Welcome to the CKAD sim` into `index.html` of an `emptyDir` volume `html`; nginx serves that
+      volume from `/usr/share/nginx/html`. Expose it as the Service `welcome` on port 80.
+    validator:
+      checks:
+        - {type: kubeHttp, service: welcome, namespace: apps, contains: Welcome to the CKAD sim}
+        - {type: kubeResource, kind: Deployment, name: welcome, namespace: apps, path: spec.template.spec.initContainers.0.name, equals: prepare}
+    solution:
+      - kubectl config use-context dev
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: welcome
+          namespace: apps
+        spec:
+          replicas: 1
+          selector:
+            matchLabels:
+              app: welcome
+          template:
+            metadata:
+              labels:
+                app: welcome
+            spec:
+              initContainers:
+              - name: prepare
+                image: busybox:1.37
+                command: [sh, -c, "echo Welcome to the CKAD sim > /html/index.html"]
+                volumeMounts:
+                - name: html
+                  mountPath: /html
+              containers:
+              - name: nginx
+                image: nginx:1.27
+                volumeMounts:
+                - name: html
+                  mountPath: /usr/share/nginx/html
+              volumes:
+              - name: html
+                emptyDir: {}
+        EOF
+      - kubectl -n apps expose deployment welcome --port=80
+      - kubectl -n apps rollout status deployment welcome
+    explain: |
+      Init containers run to completion, in order, before the app containers start, which makes them the
+      place for preparation work. The volume carries the result over to nginx.
+
+  - id: ckad-sim-job
+    title: A parallel Job
+    context: dev
+    weight: 5
+    domain: Application Design and Build
+    prompt: |
+      Use context `dev`.
+
+      In namespace `apps`, create a Job `batch-pi` (image `busybox:1.37`, command `echo 3.14159`) that
+      must complete **4** times, running at most **2** pods at a time, and gives up after **2** failed
+      retries. Let it finish.
+    validator:
+      checks:
+        - {type: kubeResource, kind: Job, name: batch-pi, namespace: apps, path: status.succeeded, equals: '4'}
+        - {type: kubeResource, kind: Job, name: batch-pi, namespace: apps, path: spec.parallelism, equals: '2'}
+        - {type: kubeResource, kind: Job, name: batch-pi, namespace: apps, path: spec.backoffLimit, equals: '2'}
+    solution:
+      - kubectl config use-context dev
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: batch/v1
+        kind: Job
+        metadata:
+          name: batch-pi
+          namespace: apps
+        spec:
+          completions: 4
+          parallelism: 2
+          backoffLimit: 2
+          template:
+            spec:
+              restartPolicy: Never
+              containers:
+              - name: pi
+                image: busybox:1.37
+                command: [echo, "3.14159"]
+        EOF
+      - kubectl -n apps wait --for=condition=complete job/batch-pi --timeout=120s
+    explain: |
+      `completions` is how many pods must succeed, `parallelism` how many run at once, `backoffLimit` how
+      many failures are retried. `kubectl create job` has no flags for these: start from
+      `--dry-run=client -o yaml` and edit.
+
+  - id: ckad-sim-cronjob
+    title: A CronJob
+    context: dev
+    weight: 5
+    domain: Application Design and Build
+    prompt: |
+      Use context `dev`.
+
+      In namespace `apps`, create a CronJob `cleanup` that runs `echo cleaning` (image `busybox:1.37`)
+      every 30 minutes, never runs two jobs at the same time, and keeps the history of the last **2**
+      successful and **1** failed job.
+    validator:
+      checks:
+        - {type: kubeResource, kind: CronJob, name: cleanup, namespace: apps, path: spec.schedule, equals: '*/30 * * * *'}
+        - {type: kubeResource, kind: CronJob, name: cleanup, namespace: apps, path: spec.concurrencyPolicy, equals: Forbid}
+        - {type: kubeResource, kind: CronJob, name: cleanup, namespace: apps, path: spec.successfulJobsHistoryLimit, equals: '2'}
+        - {type: kubeResource, kind: CronJob, name: cleanup, namespace: apps, path: spec.failedJobsHistoryLimit, equals: '1'}
+    solution:
+      - kubectl config use-context dev
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: batch/v1
+        kind: CronJob
+        metadata:
+          name: cleanup
+          namespace: apps
+        spec:
+          schedule: "*/30 * * * *"
+          concurrencyPolicy: Forbid
+          successfulJobsHistoryLimit: 2
+          failedJobsHistoryLimit: 1
+          jobTemplate:
+            spec:
+              template:
+                spec:
+                  restartPolicy: OnFailure
+                  containers:
+                  - name: cleanup
+                    image: busybox:1.37
+                    command: [echo, cleaning]
+        EOF
+    explain: |
+      `concurrencyPolicy: Forbid` skips a run while the previous job is still active; the two history
+      limits decide how many finished Jobs stay around for `kubectl logs`.
+
+  - id: ckad-sim-config
+    title: Configuration from a ConfigMap and a Secret
+    context: dev
+    weight: 8
+    domain: Application Environment, Configuration and Security
+    prompt: |
+      Use context `dev`.
+
+      In namespace `apps`:
+
+      1. Create a ConfigMap `api-config` with `APP_MODE=production` and `LOG_LEVEL=info`.
+      2. Create a Secret `api-secret` with `DB_PASSWORD=s3cr3t`.
+      3. Change the Deployment `api` (container `api`) so that it gets the environment variable
+         `APP_MODE` from the ConfigMap key and `DB_PASSWORD` from the Secret key, and mounts the whole
+         ConfigMap as a volume at `/etc/api`.
+    validator:
+      checks:
+        - {type: kubeResource, kind: ConfigMap, name: api-config, namespace: apps, path: data.LOG_LEVEL, equals: info}
+        - {type: kubeResource, kind: Secret, name: api-secret, namespace: apps, path: data.DB_PASSWORD, equals: czNjcjN0}
+        - {type: kubeResource, kind: Deployment, name: api, namespace: apps, path: spec.template.spec.containers.0.env, regex: '"configMapKeyRef":\{[^}]*"api-config"'}
+        - {type: kubeResource, kind: Deployment, name: api, namespace: apps, path: spec.template.spec.containers.0.env, regex: '"secretKeyRef":\{[^}]*"api-secret"'}
+        - {type: kubeResource, kind: Deployment, name: api, namespace: apps, path: spec.template.spec.volumes.0.configMap.name, equals: api-config}
+        - {type: kubeRollout, name: api, namespace: apps}
+    solution:
+      - kubectl config use-context dev
+      - kubectl -n apps create configmap api-config --from-literal=APP_MODE=production --from-literal=LOG_LEVEL=info
+      - kubectl -n apps create secret generic api-secret --from-literal=DB_PASSWORD=s3cr3t
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: api
+          namespace: apps
+        spec:
+          selector:
+            matchLabels:
+              app: api
+          template:
+            metadata:
+              labels:
+                app: api
+            spec:
+              containers:
+              - name: api
+                image: nginx:1.27
+                env:
+                - name: APP_MODE
+                  valueFrom:
+                    configMapKeyRef:
+                      name: api-config
+                      key: APP_MODE
+                - name: DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: api-secret
+                      key: DB_PASSWORD
+                volumeMounts:
+                - name: config
+                  mountPath: /etc/api
+              volumes:
+              - name: config
+                configMap:
+                  name: api-config
+        EOF
+      - kubectl -n apps rollout status deployment api
+    explain: |
+      `valueFrom.configMapKeyRef` / `secretKeyRef` take one key each; `envFrom` would import every key.
+      A ConfigMap volume turns each key into a file (`/etc/api/APP_MODE`), updated when the ConfigMap
+      changes.
+
+  - id: ckad-sim-probes
+    title: Health checks
+    context: dev
+    weight: 6
+    domain: Application Observability and Maintenance
+    prompt: |
+      Use context `dev`.
+
+      Add to the Deployment `shop` in namespace `apps` (container `shop`, nginx on port 80):
+
+      - a **readiness** probe: HTTP GET `/` on port 80, first after 5 seconds, then every 10 seconds;
+      - a **liveness** probe: TCP connection to port 80, first after 10 seconds.
+    validator:
+      checks:
+        - {type: kubeResource, kind: Deployment, name: shop, namespace: apps, path: spec.template.spec.containers.0.readinessProbe.httpGet.path, equals: /}
+        - {type: kubeResource, kind: Deployment, name: shop, namespace: apps, path: spec.template.spec.containers.0.readinessProbe.periodSeconds, equals: '10'}
+        - {type: kubeResource, kind: Deployment, name: shop, namespace: apps, path: spec.template.spec.containers.0.livenessProbe.tcpSocket.port, equals: '80'}
+        - {type: kubeRollout, name: shop, namespace: apps}
+    solution:
+      - kubectl config use-context dev
+      - >-
+        kubectl -n apps patch deployment shop --type=json -p='[{"op":"add","path":"/spec/template/spec/containers/0/readinessProbe","value":{"httpGet":{"path":"/","port":80},"initialDelaySeconds":5,"periodSeconds":10}},{"op":"add","path":"/spec/template/spec/containers/0/livenessProbe","value":{"tcpSocket":{"port":80},"initialDelaySeconds":10}}]'
+      - kubectl -n apps rollout status deployment shop
+    explain: |
+      Readiness decides whether the pod receives traffic (it is taken out of the Service's endpoints
+      while it fails); liveness decides whether the container is restarted. `kubectl edit` works as
+      well; a JSON patch is quicker to get exactly right.
+
+  - id: ckad-sim-readiness
+    title: A Service without endpoints
+    context: dev
+    weight: 8
+    domain: Application Observability and Maintenance
+    prompt: |
+      Use context `dev`.
+
+      The Service `checkout` in namespace `apps` has no endpoints although its pods are Running. Find out
+      why and fix the Deployment `checkout` so that both pods receive traffic. nginx serves `/` on port 80.
+    validator:
+      checks:
+        - {type: kubeEndpoints, service: checkout, namespace: apps, min: 2}
+        - {type: kubeRollout, name: checkout, namespace: apps, replicas: 2}
+      guards:
+        - {type: kubeResource, kind: Service, name: checkout, namespace: apps}
+    solution:
+      - kubectl config use-context dev
+      - kubectl -n apps get pods -l app=checkout
+      - kubectl -n apps describe pods -l app=checkout
+      - >-
+        kubectl -n apps patch deployment checkout --type=json -p='[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/path","value":"/"}]'
+      - kubectl -n apps rollout status deployment checkout
+    explain: |
+      `READY 0/1` with `Running` means the readiness probe fails; `kubectl describe pod` shows
+      `Readiness probe failed: HTTP probe failed with statuscode: 404` because nginx has no `/healthz`.
+      Pods that are not Ready are not endpoints of the Service.
+
+  - id: ckad-sim-rolling
+    title: A careful rolling update
+    context: prod
+    weight: 6
+    domain: Application Deployment
+    prompt: |
+      Use context `prod`.
+
+      Change the Deployment `frontend` (namespace `default`) so that a rolling update never takes a pod
+      away before its replacement is ready (at most **one extra** pod, **zero** unavailable), then
+      update its image to `nginx:1.27-alpine`.
+    validator:
+      checks:
+        - {type: kubeResource, kind: Deployment, name: frontend, path: spec.strategy.rollingUpdate.maxSurge, equals: '1'}
+        - {type: kubeResource, kind: Deployment, name: frontend, path: spec.strategy.rollingUpdate.maxUnavailable, equals: '0'}
+        - {type: kubeRollout, name: frontend, image: 'nginx:1.27-alpine', replicas: 4}
+    solution:
+      - kubectl config use-context prod
+      - >-
+        kubectl patch deployment frontend -p '{"spec":{"strategy":{"type":"RollingUpdate","rollingUpdate":{"maxSurge":1,"maxUnavailable":0}}}}'
+      - kubectl set image deployment/frontend nginx=nginx:1.27-alpine
+      - kubectl rollout status deployment frontend
+    explain: |
+      `maxUnavailable: 0` keeps the full capacity during the rollout; `maxSurge: 1` allows one extra pod
+      at a time, so pods are replaced one by one, each only after the new one is ready.
+
+  - id: ckad-sim-canary
+    title: A canary release
+    context: prod
+    weight: 8
+    domain: Application Deployment
+    prompt: |
+      Use context `prod`.
+
+      The Service `checkout` (namespace `default`) sends traffic to every pod labelled `app=checkout`;
+      today that is the Deployment `checkout-v1` with 5 replicas. Release version 2 as a **canary** that
+      gets about **20%** of the traffic: create a Deployment `checkout-v2` (image
+      `registry.internal/checkout:2.0`, labels `app=checkout` and `version=v2`) with **1** replica and
+      scale `checkout-v1` to **4**. Do not change the Service.
+    validator:
+      checks:
+        - {type: kubeRollout, name: checkout-v1, replicas: 4}
+        - {type: kubePods, selector: 'app=checkout,version=v2', ready: 1}
+        - {type: kubeEndpoints, service: checkout, min: 5}
+      guards:
+        - {type: kubeResource, kind: Service, name: checkout, path: spec.selector, equals: '{"app":"checkout"}'}
+    solution:
+      - kubectl config use-context prod
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: checkout-v2
+        spec:
+          replicas: 1
+          selector:
+            matchLabels:
+              app: checkout
+              version: v2
+          template:
+            metadata:
+              labels:
+                app: checkout
+                version: v2
+            spec:
+              containers:
+              - name: checkout
+                image: registry.internal/checkout:2.0
+        EOF
+      - kubectl scale deployment checkout-v1 --replicas=4
+      - kubectl rollout status deployment checkout-v2
+    explain: |
+      A Service balances over all its endpoints, so the share of the canary is its share of the pods:
+      1 of 5 is 20%. The Deployments need different selectors (`version`) so they don't fight over each
+      other's pods, while both match the Service's `app=checkout`.
+
+  - id: ckad-sim-helm
+    title: Upgrade a Helm release
+    context: prod
+    weight: 6
+    domain: Application Deployment
+    prompt: |
+      Use context `prod`.
+
+      The Helm release `web` in namespace `web` runs the `bitnami/nginx` chart version 18.1.0 (the
+      `bitnami` repository is configured). Upgrade it to chart version **18.2.4** with **2** replicas
+      (value `replicaCount`), keeping its other values.
+    setup:
+      - helm repo add bitnami https://charts.bitnami.com/bitnami > /dev/null
+      - helm install web bitnami/nginx --version 18.1.0 -n web --create-namespace > /dev/null
+    validator:
+      checks:
+        - {type: helmRelease, name: web, namespace: web, chartVersion: 18.2.4}
+        - {type: kubeRollout, name: web-nginx, namespace: web, replicas: 2}
+    solution:
+      - kubectl config use-context prod
+      - helm -n web list
+      - helm -n web upgrade web bitnami/nginx --version 18.2.4 --reuse-values --set replicaCount=2
+      - kubectl -n web rollout status deployment web-nginx
+    explain: |
+      `helm upgrade` installs a new revision; `--reuse-values` keeps the values of the previous one and
+      `--set` changes one. `helm history web -n web` shows the revisions and `helm rollback` returns to one.
+
+  - id: ckad-sim-netpol
+    title: Only the frontend team
+    context: prod
+    weight: 6
+    domain: Services and Networking
+    prompt: |
+      Use context `prod`.
+
+      In namespace `payments`, create a NetworkPolicy `api-from-frontend` so that the pods labelled
+      `app=api` accept incoming traffic **only from pods in namespaces labelled `team=frontend`**.
+    validator:
+      checks:
+        - {type: kubeHttp, service: api, namespace: payments, fromSelector: app=web, fromNamespace: frontend}
+        - {type: kubeHttp, service: api, namespace: payments, fromSelector: app=probe, fromNamespace: tools, blocked: true}
+        - {type: kubeResource, kind: NetworkPolicy, name: api-from-frontend, namespace: payments, path: spec.podSelector.matchLabels.app, equals: api}
+    solution:
+      - kubectl config use-context prod
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: networking.k8s.io/v1
+        kind: NetworkPolicy
+        metadata:
+          name: api-from-frontend
+          namespace: payments
+        spec:
+          podSelector:
+            matchLabels:
+              app: api
+          policyTypes:
+          - Ingress
+          ingress:
+          - from:
+            - namespaceSelector:
+                matchLabels:
+                  team: frontend
+        EOF
+    explain: |
+      A `namespaceSelector` on its own allows every pod of the matching namespaces. Put a `podSelector`
+      in the **same** list item to require both; in a separate item it would allow either.
+
+  - id: ckad-sim-ingress
+    title: Two paths, one host
+    context: prod
+    weight: 7
+    domain: Services and Networking
+    prompt: |
+      Use context `prod`.
+
+      In namespace `shop`, create an Ingress `shop` (class `nginx`) for host `shop.local`: requests to
+      `/api` (prefix) go to the Service `api` on port 8080, everything else to the Service `web` on port 80.
+    validator:
+      checks:
+        - {type: kubeIngress, host: shop.local, path: /api, contains: shop api ok}
+        - {type: kubeIngress, host: shop.local, path: /, contains: Welcome to nginx}
+    solution:
+      - kubectl config use-context prod
+      - kubectl -n shop create ingress shop --class=nginx --rule="shop.local/api*=api:8080" --rule="shop.local/*=web:80"
+      - sleep 5
+    explain: |
+      The longest matching prefix wins, so `/api` goes to the API and `/` catches the rest. Check with
+      `curl -H 'Host: shop.local' <ingress-address>/api`.
+
+  - id: ckad-sim-security-context
+    title: Run it as the namespace demands
+    context: prod
+    weight: 6
+    domain: Application Environment, Configuration and Security
+    prompt: |
+      Use context `prod`.
+
+      The Deployment `hardened` in namespace `secure-apps` has no running pods. Make it run (container
+      `web`, keep the image) and, in addition, give its container a **read-only root filesystem**.
+      The image runs as user 1001.
+    validator:
+      checks:
+        - {type: kubeRollout, name: hardened, namespace: secure-apps, replicas: 1}
+        - {type: kubeResource, kind: Deployment, name: hardened, namespace: secure-apps, path: spec.template.spec.containers.0.securityContext.readOnlyRootFilesystem, equals: 'true'}
+      guards:
+        - {type: kubeResource, kind: Namespace, name: secure-apps, path: 'metadata.labels.pod-security\.kubernetes\.io/enforce', equals: restricted}
+    solution:
+      - kubectl config use-context prod
+      - kubectl -n secure-apps describe rs | tail -3
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: hardened
+          namespace: secure-apps
+        spec:
+          selector:
+            matchLabels:
+              app: hardened
+          template:
+            metadata:
+              labels:
+                app: hardened
+            spec:
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 1001
+                seccompProfile:
+                  type: RuntimeDefault
+              containers:
+              - name: web
+                image: docker.io/bitnami/nginx:1.27.2-debian-12-r2
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop: [ALL]
+        EOF
+      - kubectl -n secure-apps rollout status deployment hardened
+    explain: |
+      The namespace enforces the **restricted** Pod Security Standard, so its ReplicaSet cannot create
+      pods (`kubectl describe rs` shows `FailedCreate ... violates PodSecurity`). The message lists
+      exactly what is missing: no privilege escalation, all capabilities dropped, non-root, and the
+      RuntimeDefault seccomp profile.
+
+  - id: ckad-sim-serviceaccount
+    title: A dedicated ServiceAccount
+    context: prod
+    weight: 5
+    domain: Application Environment, Configuration and Security
+    prompt: |
+      Use context `prod`.
+
+      In namespace `reports`, create a ServiceAccount `reporter` and make the Deployment `reports` run
+      with it, **without** mounting its API token into the pods.
+    validator:
+      checks:
+        - {type: kubeResource, kind: ServiceAccount, name: reporter, namespace: reports}
+        - {type: kubeResource, kind: Deployment, name: reports, namespace: reports, path: spec.template.spec.serviceAccountName, equals: reporter}
+        - {type: kubeResource, kind: Deployment, name: reports, namespace: reports, path: spec.template.spec.automountServiceAccountToken, equals: 'false'}
+        - {type: kubeRollout, name: reports, namespace: reports}
+    solution:
+      - kubectl config use-context prod
+      - kubectl -n reports create serviceaccount reporter
+      - >-
+        kubectl -n reports patch deployment reports -p '{"spec":{"template":{"spec":{"serviceAccountName":"reporter","automountServiceAccountToken":false}}}}'
+      - kubectl -n reports rollout status deployment reports
+    explain: |
+      `kubectl set serviceaccount deployment/reports reporter` sets the first part; the token is
+      controlled by `automountServiceAccountToken: false` on the pod (or on the ServiceAccount).
+
+  - id: ckad-sim-resources
+    title: A pod that never schedules
+    context: prod
+    weight: 5
+    domain: Application Environment, Configuration and Security
+    prompt: |
+      Use context `prod`.
+
+      The Deployment `analytics` (namespace `default`) stays Pending. Find out why and change its
+      container so that it **requests** 250m CPU and 128Mi memory and is **limited** to 500m CPU and
+      256Mi memory.
+    validator:
+      checks:
+        - {type: kubeRollout, name: analytics, replicas: 1}
+        - {type: kubeResource, kind: Deployment, name: analytics, path: spec.template.spec.containers.0.resources.requests.cpu, equals: 250m}
+        - {type: kubeResource, kind: Deployment, name: analytics, path: spec.template.spec.containers.0.resources.limits.memory, equals: 256Mi}
+    solution:
+      - kubectl config use-context prod
+      - kubectl describe pods -l app=analytics | tail -3
+      - kubectl set resources deployment analytics --requests=cpu=250m,memory=128Mi --limits=cpu=500m,memory=256Mi
+      - kubectl rollout status deployment analytics
+    explain: |
+      `FailedScheduling ... Insufficient cpu`: it requested 3 CPUs and the nodes have 2. The scheduler
+      places pods by their **requests**; limits cap what they may use once running.
+
+  - id: ckad-sim-image
+    title: Build and save an image
+    context: dev
+    weight: 5
+    domain: Application Design and Build
+    prompt: |
+      On your workstation, build an image from `~/app` (it has a Dockerfile) tagged `ckad/app:1.0`, and
+      save it as the archive `~/answers/app-1.0.tar`.
+    validator:
+      checks:
+        - {type: imageExists, ref: 'ckad/app:1.0'}
+        - {type: fileContains, path: /home/student/answers/app-1.0.tar, text: 'ckad/app'}
+    solution:
+      - docker build -t ckad/app:1.0 ~/app
+      - docker save -o ~/answers/app-1.0.tar ckad/app:1.0
+    explain: |
+      `docker build -t NAME:TAG DIR` builds from `DIR/Dockerfile`; `docker save -o` writes the image (and
+      its layers) as a tar archive that `docker load -i` (or `ctr images import`) can bring back.
+
+  - id: ckad-sim-deprecated
+    title: A deprecated API
+    context: dev
+    weight: 4
+    domain: Application Observability and Maintenance
+    prompt: |
+      Use context `dev`.
+
+      `~/app/legacy.yaml` describes a Deployment `legacy` written for an old Kubernetes version; it does not
+      apply any more. Fix the **file** so that it uses the current API, then apply it.
+    validator:
+      checks:
+        - {type: kubeRollout, name: legacy, namespace: apps, replicas: 1}
+        - {type: fileContains, path: /home/student/app/legacy.yaml, text: 'apiVersion: apps/v1'}
+    solution:
+      - kubectl config use-context dev
+      - kubectl apply -f ~/app/legacy.yaml || true
+      - >-
+        sed -i 's#apiVersion: extensions/v1beta1#apiVersion: apps/v1#' ~/app/legacy.yaml
+      - >-
+        sed -i 's#^  replicas: 1$#  replicas: 1\n  selector:\n    matchLabels:\n      app: legacy#' ~/app/legacy.yaml
+      - kubectl apply -f ~/app/legacy.yaml
+      - kubectl -n apps rollout status deployment legacy
+    explain: |
+      `extensions/v1beta1` Deployments were removed in 1.16: the current group is `apps/v1`, where
+      `spec.selector` is **required** (it used to be defaulted from the template's labels).

@@ -6,6 +6,7 @@
 import { apiUp, componentUp, kubeletUp } from './nodes/health';
 import { podSecurity } from './podsecurity';
 import { runContainerGates, runStartChecks } from './extensions';
+import { runInitContainers } from './initcontainers';
 import type { SimState } from '../state';
 import { argoController } from './argocd';
 import { chaosController, netChaos, pdbController, underChaos } from './chaos';
@@ -640,8 +641,10 @@ function syncMounts(ks: KubeState, pod: KObj, c: J, fs: DirNode): void {
   for (const m of c.volumeMounts ?? []) {
     const v = (pod.spec.volumes ?? []).find((x: J) => x.name === m.name);
     if (!v) continue;
-    if (v.persistentVolumeClaim) {
-      const data = claimData(ks, pod, v.persistentVolumeClaim.claimName);
+    if (v.persistentVolumeClaim || v.emptyDir) {
+      // PVC data and emptyDir volumes are directories linked (by reference) at every mount path.
+      const rtp = (ks.runtime[pod.metadata.uid] ??= { containers: {} });
+      const data = v.emptyDir ? ((rtp.emptyDirs ??= {})[v.name] ??= makeDir('root', 'root', 0, 0o777)) : claimData(ks, pod, v.persistentVolumeClaim.claimName);
       if (!data) continue;
       const target = normalize(m.mountPath);
       const parentPath = target.replace(/\/[^/]+$/, '') || '/';
@@ -941,6 +944,27 @@ function kubeletStep(host: SimState, ks: KubeState, pod: KObj, now: number): voi
     for (const c of pod.spec.containers ?? []) rt.containers[c.name] ??= emptyContainer();
     return;
   }
+  if ((pod.spec.initContainers ?? []).length && !rt.initDone) {
+    if (!rt.fs) {
+      const main = resolveImage(ks, pod.spec.containers?.[0]?.image ?? '');
+      const first = main.ok ? main : resolveImage(ks, pod.spec.initContainers[0].image);
+      if (first.ok) rt.fs = imageFs(first.image, now);
+    }
+    const done = runInitContainers(host, ks, pod, rt, now, {
+      resolve: (image) => resolveImage(ks, image),
+      mount: (c) => rt.fs && syncMounts(ks, pod, c, rt.fs),
+      env: (c, app) => containerEnv(ks, pod, c, app),
+      start: (c, image, env) => startProcess(host, ks, pod, c, image, env, rt.fs!, now),
+    });
+    if (!done) {
+      for (const c of pod.spec.containers ?? []) {
+        const cs = (rt.containers[c.name] ??= emptyContainer());
+        cs.reason = 'PodInitializing';
+      }
+      podStatus(ks, pod, rt, now);
+      return;
+    }
+  }
   for (const [i, c] of (pod.spec.containers ?? []).entries()) {
     const cs = (rt.containers[c.name] ??= emptyContainer());
     const pulled = resolveImage(ks, c.image);
@@ -983,7 +1007,7 @@ function kubeletStep(host: SimState, ks: KubeState, pod: KObj, now: number): voi
     }
     if (!pulled.ok) continue;
     if (i === 0 && !rt.fs) rt.fs = imageFs(pulled.image, now);
-    if (i === 0 && rt.fs) syncMounts(ks, pod, c, rt.fs);
+    if (rt.fs) syncMounts(ks, pod, c, rt.fs);
     const app = pulled.image.spec;
     // ---- running container: exits, OOM and probes
     if (cs.state === 'running') {
@@ -1154,9 +1178,18 @@ function podStatus(_ks: KubeState, pod: KObj, rt: PodRuntime, now: number): void
     });
     for (const s of statuses) if (s.containerID === undefined) delete s.containerID;
   }
+  const inits: J[] = (pod.spec.initContainers ?? []).map((ic: J) => {
+    const r = rt.init?.[ic.name];
+    const state = !r || r.state === 'waiting' ? { waiting: { reason: r?.reason || 'PodInitializing', ...(r?.message ? { message: r.message } : {}) } } : r.state === 'running' ? { running: { startedAt: iso(r.startedAt ?? now) } } : { terminated: { exitCode: r.exitCode, reason: r.reason, startedAt: iso(r.startedAt ?? now), finishedAt: iso(r.finishedAt ?? now) } };
+    return { image: ic.image, name: ic.name, ready: r?.state === 'terminated' && r.exitCode === 0, restartCount: r?.restartCount ?? 0, started: r?.state === 'running', state };
+  });
+  const initFailed = !rt.initDone && (pod.spec.restartPolicy === 'Never') && Object.values(rt.init ?? {}).some((r) => r.state === 'terminated' && r.exitCode !== 0);
   const ready = statuses.length > 0 && statuses.every((s) => s.ready);
   let phase = 'Pending';
-  if (allTerminated && statuses.length) phase = allSucceeded ? 'Succeeded' : 'Failed';
+  if (initFailed) phase = 'Failed';
+  if (initFailed) phase = 'Failed';
+  else if ((pod.spec.initContainers ?? []).length && !rt.initDone) phase = 'Pending';
+  else if (allTerminated && statuses.length) phase = allSucceeded ? 'Succeeded' : 'Failed';
   else if (allStartedOnce && (anyRunning || statuses.some((s) => s.state.waiting?.reason === 'CrashLoopBackOff' || s.state.terminated))) phase = 'Running';
   const cond = (type: string, ok: boolean, reason?: string) => {
     const old = (pod.status.conditions ?? []).find((c: J) => c.type === type);
@@ -1168,12 +1201,13 @@ function podStatus(_ks: KubeState, pod: KObj, rt: PodRuntime, now: number): void
     phase,
     conditions: [
       cond('PodReadyToStartContainers', !!pod.status.podIP),
-      cond('Initialized', true),
+      cond('Initialized', !(pod.spec.initContainers ?? []).length || !!rt.initDone, 'ContainersNotInitialized'),
       cond('Ready', ready, phase === 'Succeeded' ? 'PodCompleted' : 'ContainersNotReady'),
       cond('ContainersReady', ready, phase === 'Succeeded' ? 'PodCompleted' : 'ContainersNotReady'),
       cond('PodScheduled', true),
     ],
     containerStatuses: statuses,
+    ...(inits.length ? { initContainerStatuses: inits } : {}),
   };
 }
 

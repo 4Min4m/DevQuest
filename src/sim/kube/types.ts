@@ -128,6 +128,27 @@ export interface PodRuntime {
   netChaos?: { experiment: string; action: 'delay' | 'loss' | 'partition'; latencyMs: number; lossPct: number; targets?: string[] };
   /** Chaos Mesh StressChaos: extra CPU (millicores) and memory (MiB) that stress-ng burns in the pod. */
   stress?: { experiment: string; cpuM: number; memMi: number };
+  /** emptyDir volumes: one directory per volume, linked at every container's mount path. */
+  emptyDirs?: Record<string, DirNode>;
+  /** Init containers, by name, run in order before the app containers. */
+  init?: Record<string, InitRun>;
+  /** All init containers completed successfully. */
+  initDone?: boolean;
+}
+
+export interface InitRun {
+  state: 'waiting' | 'running' | 'terminated';
+  reason: string;
+  message?: string;
+  exitCode?: number;
+  restartCount: number;
+  nextAttemptAt: number;
+  startedAt?: number;
+  finishedAt?: number;
+  /** A long-running init container exits at this time. */
+  exitAt?: number;
+  logs: LogLine[];
+  imagePulled?: boolean;
 }
 
 export interface KEvent {

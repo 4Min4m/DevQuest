@@ -107,7 +107,9 @@ export const kubectl: CommandDef = {
       if (['-n', '--namespace', '--kubeconfig', '--cluster', '--user', '-s', '--server', '--as', '--as-group', '--request-timeout', '-v'].includes(f) && all.length) lead.push(all.shift()!);
     }
     const [sub, ...afterSub] = all;
-    const rest = [...afterSub, ...lead];
+    // ...at the end, but before a `--` (kubectl -n x exec pod -- cmd; kubectl -n x rollout status ...).
+    const dash = afterSub.indexOf('--');
+    const rest = dash < 0 ? [...afterSub, ...lead] : [...afterSub.slice(0, dash), ...lead, ...afterSub.slice(dash)];
     if (!sub || sub === 'help' || sub === '--help' || sub === '-h') {
       ctx.out(HELP);
       return 0;

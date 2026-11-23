@@ -12,9 +12,10 @@ import { setAttach } from './workloads';
 
 function pickContainer(k: KCtx, pod: KObj, f: Flags, verb: string): string {
   const names: string[] = pod.spec.containers.map((c: { name: string }) => c.name);
+  const initNames: string[] = (pod.spec.initContainers ?? []).map((c: { name: string }) => c.name);
   const want = f.flags.container as string | undefined;
   if (want) {
-    if (!names.includes(want)) throw new KubectlError(`${verb === 'logs' ? 'error: container' : 'Error from server (BadRequest): container'} ${want} is not valid for pod ${pod.metadata.name}`);
+    if (!names.includes(want) && !(verb === 'logs' && initNames.includes(want))) throw new KubectlError(`${verb === 'logs' ? 'error: container' : 'Error from server (BadRequest): container'} ${want} is not valid for pod ${pod.metadata.name}`);
     return want;
   }
   const dflt = pod.metadata.annotations?.['kubectl.kubernetes.io/default-container'];
@@ -55,6 +56,17 @@ export function kubectlLogs(k: KCtx, argv: string[]): number {
   for (const pod of pods) {
     const containers: string[] = f.flags['all-containers'] ? pod.spec.containers.map((c: { name: string }) => c.name) : [pickContainer(k, pod, f, 'logs')];
     for (const cname of containers) {
+      const init = k.ks.runtime[pod.metadata.uid]?.init?.[cname];
+      if (init || (pod.spec.initContainers ?? []).some((c: { name: string }) => c.name === cname)) {
+        // Init containers keep the output of their last run.
+        if (!init?.startedAt) {
+          k.err(`Error from server (BadRequest): container "${cname}" in pod "${pod.metadata.name}" is waiting to start: PodInitializing\n`);
+          code = 1;
+          continue;
+        }
+        for (const l of init.logs) k.out(l.text + '\n');
+        continue;
+      }
       const cs = k.ks.runtime[pod.metadata.uid]?.containers[cname];
       const status = (pod.status?.containerStatuses ?? []).find((s: { name: string }) => s.name === cname);
       const runs = cs?.runs ?? [];

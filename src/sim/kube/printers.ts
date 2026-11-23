@@ -29,9 +29,16 @@ const selectorText = (sel: J) => {
 
 export function podStatusText(p: KObj): string {
   let reason: string = p.status?.reason ?? p.status?.phase ?? 'Pending';
-  let initializing = false;
-  void initializing;
+  // Init containers first, as kubectl does: Init:N/M, Init:Error, Init:CrashLoopBackOff.
+  const inits: J[] = p.status?.initContainerStatuses ?? [];
+  for (const [i, c] of inits.entries()) {
+    if (c.state?.terminated?.exitCode === 0) continue;
+    if (c.state?.terminated) return isTerminating(p) ? 'Terminating' : c.state.terminated.reason ? `Init:${c.state.terminated.reason}` : `Init:ExitCode:${c.state.terminated.exitCode}`;
+    if (c.state?.waiting?.reason && c.state.waiting.reason !== 'PodInitializing') return `Init:${c.state.waiting.reason}`;
+    return isTerminating(p) ? 'Terminating' : `Init:${i}/${inits.length}`;
+  }
   const statuses: J[] = p.status?.containerStatuses ?? [];
+  if (inits.length && statuses.every((c) => c.state?.waiting?.reason === 'PodInitializing')) return isTerminating(p) ? 'Terminating' : 'PodInitializing';
   let hasRunning = false;
   for (let i = statuses.length - 1; i >= 0; i--) {
     const c = statuses[i];
@@ -54,7 +61,7 @@ export function podReadyText(p: KObj): string {
 }
 
 export function podRestarts(p: KObj, now: number): string {
-  const statuses: J[] = p.status?.containerStatuses ?? [];
+  const statuses: J[] = [...(p.status?.initContainerStatuses ?? []), ...(p.status?.containerStatuses ?? [])];
   const n = statuses.reduce((s, c) => s + (c.restartCount ?? 0), 0);
   const lastFinish = Math.max(0, ...statuses.map((c) => parseIso(c.lastState?.terminated?.finishedAt)));
   return n && lastFinish ? `${n} (${humanDuration(now - lastFinish)} ago)` : String(n);

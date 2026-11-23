@@ -24,7 +24,7 @@ describe('exam simulator catalog', () => {
         tasks: e.tasks.length,
       })),
     );
-    expect(examSimsOf('devops').map((e) => e.id)).toEqual(['cka-sim']);
+    expect(examSimsOf('devops').map((e) => e.id)).toEqual(['cka-sim', 'ckad-sim']);
   });
 
   it('loads one simulator on demand', async () => {
@@ -73,13 +73,15 @@ describe.each(examSims.map((e) => [e.id, e] as const))('exam simulator %s', (_id
   it('a saved sitting restores with its clusters, nodes and answers', () =>
     withOnlyPacks(packs, () => {
       const s = new ExamSimSession(exam, undefined, 1000);
+      const contexts = s.run('kubectl config get-contexts -o name').output.map((c) => c.text).join('');
       s.run(exam.tasks[0].solution[0]);
       s.flagged.add(exam.tasks[1].id);
       const snap = JSON.parse(JSON.stringify(s.snapshot(new Date(5000))));
       const r = new ExamSimSession(exam, snap);
       expect(r.startedAt).toBe(1000);
       expect([...r.flagged]).toEqual([exam.tasks[1].id]);
-      expect(r.run('kubectl config get-contexts -o name').output.map((c) => c.text).join('')).toMatch(/cluster1\ncluster2/);
-      expect(r.run('ssh cluster2-node1 hostname').output.filter((c) => c.stream === 'stdout').map((c) => c.text).join('')).toBe('cluster2-node1\n');
+      expect(r.run('kubectl config get-contexts -o name').output.map((c) => c.text).join('')).toBe(contexts);
+      const node = `${contexts.split('\n')[0]}-node1`;
+      expect(r.run(`ssh ${node} hostname`).output.filter((c) => c.stream === 'stdout').map((c) => c.text).join('')).toBe(`${node}\n`);
     }), 60_000);
 });
