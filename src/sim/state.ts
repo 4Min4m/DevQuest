@@ -75,6 +75,13 @@ export interface SimState {
   packages?: Record<string, string>;
   /** False until `apt update` has fetched package lists (fresh cloud images); undefined = fetched. */
   aptLists?: boolean;
+  /**
+   * Extra apt repositories (pkgs.k8s.io on cluster nodes): the versions `apt-get install name=version`
+   * can choose, by package, oldest first; `url` is the repository shown by apt-cache.
+   */
+  aptVersions?: Record<string, { versions: string[]; url: string }>;
+  /** Packages marked with `apt-mark hold`. */
+  aptHolds?: string[];
   /** Observability: metric/log models, Prometheus rules and Alertmanager silences. */
   obs?: import('./obs/types').ObsState;
   /** The mock AWS account (aws CLI, Terraform's aws provider). */
@@ -92,7 +99,7 @@ export interface SimState {
   /** HashiCorp Vault servers on the network (the vault CLI and curl talk to them). */
   vault?: import('./vault/types').VaultState;
   /** Set on a managed machine: what reaches it and how. */
-  machine?: { ip: string; publicIp?: string; up: boolean; sshUsers: string[]; ec2?: string; keyFile?: string };
+  machine?: { ip: string; publicIp?: string; up: boolean; sshUsers: string[]; ec2?: string; keyFile?: string; kubeletVersion?: string };
   /** Set when this state is a container's view of the world (docker exec). */
   context?: ContainerContext;
 }

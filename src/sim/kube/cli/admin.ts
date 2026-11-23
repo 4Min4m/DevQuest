@@ -41,7 +41,7 @@ export function kubectlCordon(k: KCtx, argv: string[], on: boolean): number {
   return 0;
 }
 
-const isMirror = (p: KObj) => !p.metadata.ownerReferences?.length && p.metadata.labels?.tier === 'control-plane';
+const isMirror = (p: KObj) => p.metadata.annotations?.['kubernetes.io/config.mirror'] !== undefined || (!p.metadata.ownerReferences?.length && p.metadata.labels?.tier === 'control-plane');
 
 export function kubectlDrain(k: KCtx, argv: string[]): number {
   const f = parseFlags('drain', argv, {

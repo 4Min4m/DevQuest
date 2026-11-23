@@ -9,7 +9,7 @@ import { Vfs } from '../vfs/vfs';
 import { aptInstall } from './apt';
 import { BASE_PACKAGES } from './packages';
 
-export { apt, aptGet, aptInstall, aptRemove, isInstalled } from './apt';
+export { apt, aptCache, aptGet, aptInstall, aptMark, aptRemove, isInstalled } from './apt';
 export { PACKAGES } from './packages';
 
 interface ShellLike {

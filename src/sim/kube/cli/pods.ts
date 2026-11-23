@@ -1,3 +1,4 @@
+import { componentPod, isKubeadm } from '../nodes/health';
 import { clusterFor, contextNames, useContext } from '../contexts';
 import { getObj, infoOf, listObjs, removeObj } from '../cluster';
 import { podUsage } from '../extra';
@@ -303,7 +304,9 @@ export function kubectlConfig(k: KCtx, argv: string[]): number {
 
 export function kubectlVersion(k: KCtx, argv: string[]): number {
   const f = parseFlags('version', argv, { bool: ['client', 'short'], value: ['o', 'output'], alias: { o: 'output' } });
-  k.out(`Client Version: v1.31.2\nKustomize Version: v5.4.2\n${f.flags.client ? '' : 'Server Version: v1.31.2\n'}`);
+  const image = componentPod(k.ks, 'kube-apiserver')?.spec.containers?.[0]?.image as string | undefined;
+  const server = isKubeadm(k.ks) && image ? /:(v[\d.]+)$/.exec(image)?.[1] ?? 'v1.31.2' : 'v1.31.2';
+  k.out(`Client Version: v1.31.2\nKustomize Version: v5.4.2\n${f.flags.client ? '' : `Server Version: ${server}\n`}`);
   return 0;
 }
 

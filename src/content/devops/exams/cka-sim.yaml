@@ -2,8 +2,8 @@ id: cka-sim
 title: Kubernetes administrator — exam simulator
 modelledOn: CKA
 summary: >-
-  A full two-hour sitting on one machine with three kubeadm clusters: 17 weighted tasks across
-  cluster architecture, workloads, networking, storage and troubleshooting, scored at the end with the
+  A full two-hour sitting on one machine with three kubeadm clusters: 18 weighted tasks across
+  cluster architecture (an upgrade included), workloads, networking, storage and troubleshooting, scored at the end with the
   reference solution of every task.
 minutes: 120
 passPercent: 66
@@ -273,7 +273,7 @@ tasks:
   - id: cka-sim-scale-expose
     title: Scale and expose
     context: cluster1
-    weight: 5
+    weight: 4
     domain: Services & Networking
     prompt: |
       Use context `cluster1`.
@@ -299,7 +299,7 @@ tasks:
   - id: cka-sim-etcd-backup
     title: Back up etcd
     context: cluster1
-    weight: 8
+    weight: 7
     domain: Cluster Architecture
     prompt: |
       Use context `cluster1`.
@@ -351,7 +351,7 @@ tasks:
   - id: cka-sim-rbac
     title: A ServiceAccount that deploys
     context: cluster2
-    weight: 8
+    weight: 7
     domain: Cluster Architecture
     prompt: |
       Use context `cluster2`.
@@ -380,7 +380,7 @@ tasks:
   - id: cka-sim-scheduler
     title: Pods stay Pending
     context: cluster2
-    weight: 8
+    weight: 7
     domain: Troubleshooting
     prompt: |
       Use context `cluster2`.
@@ -411,7 +411,7 @@ tasks:
   - id: cka-sim-kubelet
     title: A NotReady node
     context: cluster2
-    weight: 8
+    weight: 7
     domain: Troubleshooting
     prompt: |
       Use context `cluster2`.
@@ -442,7 +442,7 @@ tasks:
   - id: cka-sim-netpol
     title: Lock down the database
     context: cluster1
-    weight: 8
+    weight: 7
     domain: Services & Networking
     prompt: |
       Use context `cluster1`.
@@ -621,7 +621,7 @@ tasks:
   - id: cka-sim-ingress
     title: An Ingress
     context: cluster3
-    weight: 7
+    weight: 6
     domain: Services & Networking
     prompt: |
       Use context `cluster3`.
@@ -694,7 +694,7 @@ tasks:
   - id: cka-sim-top
     title: The hungriest pod
     context: cluster1
-    weight: 5
+    weight: 4
     domain: Troubleshooting
     prompt: |
       Use context `cluster1`.
@@ -732,3 +732,42 @@ tasks:
     explain: |
       `kubeadm token create --print-join-command` on a control-plane node creates a bootstrap token and
       prints the whole command, including the hash of the cluster CA that the new node checks.
+
+  - id: cka-sim-upgrade
+    title: Upgrade a cluster
+    context: cluster3
+    weight: 8
+    domain: Cluster Architecture
+    prompt: |
+      Use context `cluster3`.
+
+      Upgrade `cluster3` from Kubernetes **v1.31.2** to **v1.32.0**: the control plane first, then the
+      kubelets of both nodes (`cluster3-controlplane` and `cluster3-node1`). The packages come from the
+      configured `pkgs.k8s.io` repository (version `1.32.0-1.1`) and are held, as kubeadm recommends.
+      Drain each node before upgrading its kubelet and make it schedulable again afterwards.
+    validator:
+      checks:
+        - {type: kubeResource, kind: Pod, name: kube-apiserver-cluster3-controlplane, namespace: kube-system, path: spec.containers.0.image, equals: 'registry.k8s.io/kube-apiserver:v1.32.0'}
+        - {type: kubeResource, kind: Node, name: cluster3-controlplane, path: status.nodeInfo.kubeletVersion, equals: v1.32.0}
+        - {type: kubeResource, kind: Node, name: cluster3-node1, path: status.nodeInfo.kubeletVersion, equals: v1.32.0}
+        - {type: kubeResource, kind: Node, name: cluster3-node1, path: spec.unschedulable, equals: ''}
+        - {type: kubeResource, kind: Node, name: cluster3-controlplane, path: spec.unschedulable, equals: ''}
+    solution:
+      - kubectl config use-context cluster3
+      - ssh cluster3-controlplane 'sudo apt-mark unhold kubeadm && sudo apt-get install -y kubeadm=1.32.0-1.1 && sudo apt-mark hold kubeadm'
+      - ssh cluster3-controlplane 'sudo kubeadm upgrade plan'
+      - ssh cluster3-controlplane 'sudo kubeadm upgrade apply v1.32.0 -y'
+      - kubectl drain cluster3-controlplane --ignore-daemonsets
+      - ssh cluster3-controlplane 'sudo apt-mark unhold kubelet kubectl && sudo apt-get install -y kubelet=1.32.0-1.1 kubectl=1.32.0-1.1 && sudo apt-mark hold kubelet kubectl && sudo systemctl daemon-reload && sudo systemctl restart kubelet'
+      - kubectl uncordon cluster3-controlplane
+      - kubectl drain cluster3-node1 --ignore-daemonsets
+      - ssh cluster3-node1 'sudo apt-mark unhold kubeadm kubelet kubectl && sudo apt-get install -y kubeadm=1.32.0-1.1 && sudo kubeadm upgrade node && sudo apt-get install -y kubelet=1.32.0-1.1 kubectl=1.32.0-1.1 && sudo apt-mark hold kubeadm kubelet kubectl && sudo systemctl daemon-reload && sudo systemctl restart kubelet'
+      - kubectl uncordon cluster3-node1
+      - sleep 10
+      - kubectl get nodes
+    explain: |
+      The order matters: **kubeadm first** (it can only upgrade to its own version), then `kubeadm upgrade
+      apply` on the control plane (it rewrites the static pod manifests and kube-proxy), then the
+      **kubelet** of each node — drained, upgraded with apt, restarted, uncordoned. Worker nodes run
+      `kubeadm upgrade node` instead of `apply`. The packages are held so a routine `apt upgrade` cannot
+      change versions behind your back: `apt-mark unhold`, install the exact version, `apt-mark hold`.

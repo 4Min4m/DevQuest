@@ -10,6 +10,7 @@ import type { J, KObj, KubeState } from '../types';
 import { componentUp, controlPlaneNode, isKubeadm } from './health';
 import { pkiContent } from './manifests';
 import { readSnapshot, snapshotKeys, writeSnapshot } from './snapshot';
+import { kubeadmUpgrade, kubeadmVersion } from './upgrade';
 
 /** The cluster a machine is a node of, and which node. */
 function clusterOfMachine(m: SimState): { host: SimState; ks: KubeState } | undefined {
@@ -398,12 +399,17 @@ export const crictl: CommandDef = {
 
 export const kubeadm: CommandDef = {
   name: 'kubeadm',
-  summary: 'kubeadm on a cluster node: token create --print-join-command, certs check-expiration, version',
+  summary: 'kubeadm on a cluster node: upgrade plan|apply|node, token create --print-join-command, certs check-expiration',
   run(ctx) {
     if (!installed(ctx, 'kubeadm')) return 127;
     const [sub, sub2, ...rest] = ctx.args;
     if (sub === 'version') {
-      ctx.out(`kubeadm version: &version.Info{Major:"1", Minor:"31", GitVersion:"v1.31.2", GitCommit:"5864a4677267e6adeae276ad85882a8714d69d9d", GitTreeState:"clean", BuildDate:"2024-10-22T20:33:28Z", GoVersion:"go1.22.8", Compiler:"gc", Platform:"linux/amd64"}\n`);
+      const v = kubeadmVersion(ctx.state);
+      if (rest.includes('short') || sub2 === '-o' || ctx.args.includes('-o')) {
+        ctx.out(`${v}\n`);
+        return 0;
+      }
+      ctx.out(`kubeadm version: &version.Info{Major:"1", Minor:"${v.split('.')[1]}", GitVersion:"${v}", GitCommit:"5864a4677267e6adeae276ad85882a8714d69d9d", GitTreeState:"clean", BuildDate:"2024-10-22T20:33:28Z", GoVersion:"go1.22.8", Compiler:"gc", Platform:"linux/amd64"}\n`);
       return 0;
     }
     const found = clusterOfMachine(ctx.state);
@@ -431,6 +437,7 @@ export const kubeadm: CommandDef = {
       else ctx.out(`${token}\n`);
       return 0;
     }
+    if (sub === 'upgrade') return kubeadmUpgrade(ctx, found.host, fresh(found.host, found.ks), [sub2, ...rest].filter((x): x is string => x !== undefined), () => fresh(found.host, found.ks));
     if (sub === 'certs' && sub2 === 'check-expiration') {
       if (!onCp) {
         ctx.err('error execution phase check-expiration: failed to load configuration: open /etc/kubernetes/admin.conf: no such file or directory\n');
@@ -449,7 +456,7 @@ export const kubeadm: CommandDef = {
       ctx.out(out);
       return 0;
     }
-    ctx.err(`devquest: kubeadm ${[sub, sub2].filter(Boolean).join(' ')} is not simulated (token create --print-join-command, token list, certs check-expiration, version)\n`);
+    ctx.err(`devquest: kubeadm ${[sub, sub2].filter(Boolean).join(' ')} is not simulated (token create --print-join-command, token list, certs check-expiration, upgrade plan|apply|node, version)\n`);
     return 1;
   },
 };

@@ -88,6 +88,8 @@ appStart.kubelet = (m) => {
   if (kubeconfig && readFile(m, kubeconfig) === null) {
     return { error: [klog(now, `"command failed" err="failed to run Kubelet: unable to load bootstrap kubeconfig: stat ${kubeconfig}: no such file or directory"`)] };
   }
+  // The kubelet reports the version of the binary it was started from.
+  if (m.machine) m.machine.kubeletVersion = `v${(m.packages?.kubelet ?? '1.31.2').replace(/-.*$/, '')}`;
   return { ports: [10250, 10248] };
 };
 
@@ -281,7 +283,11 @@ registerController((host, ks, now) => {
     const m = host.machines?.[n.name];
     const node = getObj(ks, 'Node', undefined, n.name);
     const up = kubeletActive(m);
-    if (node) setNodeReady(ks, node, up, now);
+    if (node) {
+      setNodeReady(ks, node, up, now);
+      const v = m?.machine?.kubeletVersion;
+      if (up && v && node.status.nodeInfo && node.status.nodeInfo.kubeletVersion !== v) node.status.nodeInfo = { ...node.status.nodeInfo, kubeletVersion: v, kubeProxyVersion: v };
+    }
     if (up) syncStaticPods(ks, m, n, now);
   }
 });

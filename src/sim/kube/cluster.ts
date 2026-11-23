@@ -233,6 +233,7 @@ export const SYSTEM_IMAGES: Record<string, AppSpec> = {
   'registry.k8s.io/kube-controller-manager:v1.31.2': { listen: [10257], http: { '/healthz': { body: 'ok' } }, logs: ['I1103 08:59:59.000000       1 controllermanager.go:797] "Started controller" controller="deployment-controller"'], memMi: 50, cpuM: 15 },
   'registry.k8s.io/kube-scheduler:v1.31.2': { listen: [10259], http: { '/healthz': { body: 'ok' } }, logs: ['I1103 08:59:59.000000       1 leaderelection.go:268] successfully acquired lease kube-system/kube-scheduler'], memMi: 22, cpuM: 4 },
   'registry.k8s.io/kube-proxy:v1.31.2': { logs: ['I1103 08:59:59.000000       1 server_linux.go:66] "Using iptables proxy"'], memMi: 18, cpuM: 1 },
+  'registry.k8s.io/kube-proxy:v1.32.0': { logs: ['I1103 08:59:59.000000       1 server_linux.go:66] "Using iptables proxy"'], memMi: 18, cpuM: 1 },
   'docker.io/kindest/kindnetd:v20241023-a345ebe4': { logs: ['I1103 08:59:59.000000       1 main.go:139] hostIP = 172.18.0.2'], memMi: 12, cpuM: 1 },
   'registry.k8s.io/coredns/coredns:v1.11.3': {
     listen: [53, 8080, 8181],
@@ -537,3 +538,6 @@ export function clusterOf(state: SimState): KubeState {
   }
   return host.kube;
 }
+
+// The next minor's control-plane images (kubeadm upgrade apply moves the static pods to them).
+for (const c of ['kube-apiserver', 'kube-controller-manager', 'kube-scheduler']) SYSTEM_IMAGES[`registry.k8s.io/${c}:v1.32.0`] = SYSTEM_IMAGES[`registry.k8s.io/${c}:${K8S_VERSION}`];

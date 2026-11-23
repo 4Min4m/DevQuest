@@ -15,6 +15,9 @@ import { controlPlaneNode, isKubeadm } from './health';
 
 const ROOT = { name: 'root', groups: ['root'] };
 
+/** Package versions in the simulated pkgs.k8s.io repository, oldest first. */
+export const KUBE_VERSIONS = ['1.31.1-1.1', '1.31.2-1.1', '1.32.0-1.1'];
+
 const BINARIES: Record<string, { name: string; app?: string }> = {
   '/usr/bin/kubelet': { name: 'kubelet', app: 'kubelet' },
   '/usr/bin/kubeadm': { name: 'kubeadm' },
@@ -59,6 +62,13 @@ function nodeMachine(host: SimState, ks: KubeState, n: NodeSpec): SimState {
   vfs.writeFile(KUBELET_UNIT, KUBELET_UNIT_TEXT);
   vfs.writeFile('/lib/systemd/system/containerd.service', '[Unit]\nDescription=containerd container runtime\nAfter=network.target\n\n[Service]\nExecStart=/usr/bin/containerd\nRestart=always\n\n[Install]\nWantedBy=multi-user.target\n');
   m.packages = { ...m.packages, kubelet: '1.31.2-1.1', kubeadm: '1.31.2-1.1', kubectl: '1.31.2-1.1', 'cri-tools': '1.31.1-1.1', containerd: '1.7.18-1' };
+  // The Kubernetes apt repository (v1.31 and the next minor), with the kube packages held as kubeadm's docs say.
+  const repo = (versions: string[]) => ({ versions, url: 'https://pkgs.k8s.io/core:/stable:/v1.32/deb' });
+  m.aptVersions = { kubeadm: repo(KUBE_VERSIONS), kubelet: repo(KUBE_VERSIONS), kubectl: repo(KUBE_VERSIONS), 'cri-tools': repo(['1.31.1-1.1', '1.32.0-1.1']) };
+  m.aptHolds = ['kubeadm', 'kubectl', 'kubelet'];
+  m.aptLists = true;
+  vfs.mkdir('/etc/apt/sources.list.d', { parents: true });
+  vfs.writeFile('/etc/apt/sources.list.d/kubernetes.list', 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.32/deb/ /\n');
   const sd = new Systemd(m);
   sd.daemonReload();
   for (const unit of ['containerd.service', 'kubelet.service']) {

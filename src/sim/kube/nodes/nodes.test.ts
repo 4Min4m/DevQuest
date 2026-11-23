@@ -134,6 +134,48 @@ describe('kubeadm cluster nodes', () => {
     expect(t.run(cp('sudo kubeadm token create --print-join-command')).out).toMatch(/^kubeadm join 192\.168\.100\.10:6443 --token [a-z0-9]{6}\.[a-z0-9]{16} --discovery-token-ca-cert-hash sha256:[0-9a-f]{64}\n$/);
     expect(t.run(cp('sudo kubeadm certs check-expiration')).out).toMatch(/apiserver\s+.*\s+354d\s+ca\s+no/);
     expect(t.run(cp('kubeadm certs check-expiration')).err).toContain('user is not running as root');
-    expect(t.run(cp('sudo kubeadm upgrade plan')).err).toContain('not simulated');
+    expect(t.run(cp('sudo kubeadm reset')).err).toContain('not simulated');
+  });
+
+  it('apt: versions from pkgs.k8s.io, holds, apt-cache', () => {
+    const t = cluster();
+    expect(t.run(cp('apt-mark showhold')).out).toBe('kubeadm\nkubectl\nkubelet\n');
+    expect(t.run(cp('apt-cache madison kubeadm')).out.split('\n')[0]).toBe('   kubeadm | 1.32.0-1.1   | https://pkgs.k8s.io/core:/stable:/v1.32/deb Packages');
+    const held = t.run(cp('sudo apt-get install -y kubeadm=1.32.0-1.1'));
+    expect(held.code).toBe(100);
+    expect(held.err).toBe('E: Held packages were changed and -y was used without --allow-change-held-packages.\n');
+    expect(t.run(cp('sudo apt-get install -y kubeadm=1.40.0-1.1')).err).toBe("E: Version '1.40.0-1.1' for 'kubeadm' was not found\n");
+    expect(t.run(cp('apt-mark unhold kubeadm')).err).toContain('Permission denied');
+    const up = t.run(cp('sudo apt-mark unhold kubeadm && sudo apt-get install -y kubeadm="1.32.0-*" && sudo apt-mark hold kubeadm'));
+    expect(up.out).toContain('Unpacking kubeadm (1.32.0-1.1) over (1.31.2-1.1) ...');
+    expect(t.run(cp('kubeadm version -o short')).out).toBe('v1.32.0\n');
+    expect(t.run(cp('apt-cache policy kubeadm')).out).toContain('Installed: 1.32.0-1.1');
+  });
+
+  it('kubeadm upgrade: plan, apply (control plane and kube-proxy), node, kubelets report their version', () => {
+    const t = cluster();
+    expect(t.run(cp('sudo kubeadm upgrade plan')).out).toContain("Awesome, you're up-to-date! Enjoy!");
+    t.setup(cp('sudo apt-mark unhold kubeadm && sudo apt-get install -y kubeadm=1.32.0-1.1'));
+    const plan = t.run(cp('sudo kubeadm upgrade plan')).out;
+    expect(plan).toMatch(/kube-apiserver\s+cluster1-controlplane\s+v1\.31\.2\s+v1\.32\.0/);
+    expect(plan).toContain('kubeadm upgrade apply v1.32.0');
+    expect(t.run(cp('sudo kubeadm upgrade apply v1.33.0 -y')).err).toContain('is higher than the kubeadm version "v1.32.0"');
+    expect(t.run(cp('sudo kubeadm upgrade apply v1.32.0')).err).toContain("won't proceed");
+    expect(t.run(cp('kubeadm upgrade apply v1.32.0 -y')).err).toContain('user is not running as root');
+    expect(t.run(onNode('cluster1-node1', 'sudo kubeadm upgrade apply v1.32.0 -y')).err).toContain('admin.conf');
+    expect(t.run(cp('echo y | sudo kubeadm upgrade apply v1.32.0')).out).toContain('[upgrade/successful] SUCCESS! Your cluster was upgraded to "v1.32.0". Enjoy!');
+    expect(t.run('kubectl version').out).toContain('Server Version: v1.32.0');
+    expect(t.run('kubectl get pod -n kube-system kube-scheduler-cluster1-controlplane -o jsonpath={.spec.containers[0].image}').out).toBe('registry.k8s.io/kube-scheduler:v1.32.0');
+    expect(t.run('kubectl get ds -n kube-system kube-proxy -o jsonpath={.spec.template.spec.containers[0].image}').out).toBe('registry.k8s.io/kube-proxy:v1.32.0');
+    // The kubelet reports its version only after the package is upgraded and the service restarted.
+    t.setup(cp('sudo apt-mark unhold kubelet && sudo apt-get install -y kubelet=1.32.0-1.1'), 'sleep 5');
+    expect(t.run('kubectl get node cluster1-controlplane').out).toContain('v1.31.2');
+    t.setup(cp('sudo systemctl daemon-reload && sudo systemctl restart kubelet'), 'sleep 5');
+    expect(t.run('kubectl get node cluster1-controlplane').out).toContain('v1.32.0');
+    expect(t.run(onNode('cluster1-node1', 'sudo kubeadm upgrade node')).out).toContain('The kubelet configuration for this node was successfully upgraded!');
+    // drain leaves mirror pods alone
+    const drain = t.run('kubectl drain cluster1-controlplane --ignore-daemonsets');
+    expect(drain.out).not.toContain('kube-apiserver');
+    expect(t.run('kubectl get nodes').code).toBe(0);
   });
 });
