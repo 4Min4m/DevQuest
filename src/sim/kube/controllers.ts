@@ -5,7 +5,7 @@
  */
 import { apiUp, componentUp, kubeletUp } from './nodes/health';
 import { podSecurity } from './podsecurity';
-import { runContainerGates, runStartChecks } from './extensions';
+import { runAdmission, runContainerGates, runStartChecks } from './extensions';
 import { runInitContainers } from './initcontainers';
 import type { SimState } from '../state';
 import { argoController } from './argocd';
@@ -95,11 +95,12 @@ const psaWarned = new Map<string, number>();
 /** Pod Security enforcement for pods a controller creates: a FailedCreate event instead of the pod. */
 function podAllowed(ks: KubeState, now: number, owner: KObj, pod: KObj, source: string): boolean {
   const ps = podSecurity(ks, pod.metadata.namespace!, pod.spec);
-  if (!ps.enforce) return true;
+  const denied = ps.enforce ? `violates PodSecurity ${ps.enforce}` : runAdmission(ks, { operation: 'CREATE', obj: pod, user: 'system:serviceaccount:kube-system:replicaset-controller' }).deny?.message;
+  if (!denied) return true;
   const last = psaWarned.get(owner.metadata.uid);
   if (last === undefined || now - last >= 30 * SEC || now < last) {
     psaWarned.set(owner.metadata.uid, now);
-    emit(ks, now, owner, 'Warning', 'FailedCreate', `Error creating: pods "${pod.metadata.name}" is forbidden: violates PodSecurity ${ps.enforce}`, source);
+    emit(ks, now, owner, 'Warning', 'FailedCreate', `Error creating: pods "${pod.metadata.name}" is forbidden: ${denied}`, source);
   }
   return false;
 }

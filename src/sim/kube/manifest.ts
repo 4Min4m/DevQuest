@@ -9,6 +9,7 @@ import { validQuantity, memBytes, cpuMilli } from './quantity';
 import type { J, KObj, KubeState } from './types';
 
 import { podSecurity, templateOf } from './podsecurity';
+import { runAdmission } from './extensions';
 
 export class AdmissionError extends Error {}
 
@@ -758,6 +759,16 @@ function admitObject(ks: KubeState, doc: J, now: number, opts: { source: string;
         const msg = ps.enforce ?? ps.warn;
         if (msg) warnings.push(`would violate PodSecurity ${msg}`);
       }
+    }
+  }
+  {
+    const before = getObj(ks, kind, o.metadata.namespace, o.metadata.name);
+    const v = runAdmission(ks, { operation: before ? 'UPDATE' : 'CREATE', obj: o, old: before, user: 'kubernetes-admin' });
+    warnings.push(...(v.warnings ?? []));
+    if (v.deny) {
+      const r = infoOf(kind);
+      if (v.deny.reason === 'Forbidden') throw new AdmissionError(`Error from server (Forbidden): error when ${before ? 'applying patch to' : 'creating'} "${opts.source}": ${r.plural}${r.apiVersion.includes('/') ? '.' + r.apiVersion.split('/')[0] : ''} "${o.metadata.name}" is forbidden: ${v.deny.message}`);
+      throw new AdmissionError(`The ${r.plural} "${o.metadata.name}" is invalid: : ${v.deny.message}`);
     }
   }
   if (kind === 'Ingress') {

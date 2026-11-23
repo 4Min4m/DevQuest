@@ -86,3 +86,36 @@ export function runContainerGates(host: SimState, ks: KubeState, pod: KObj, cont
   }
   return undefined;
 }
+
+/** An admission request as policies see it. */
+export interface AdmissionRequest {
+  operation: 'CREATE' | 'UPDATE';
+  obj: J;
+  old?: J;
+  user: string;
+}
+
+/** What an admission plugin decides: deny (with how kubectl reports it) and/or warnings. */
+export interface AdmissionVerdict {
+  deny?: { message: string; reason: 'Invalid' | 'Forbidden' };
+  warnings?: string[];
+}
+
+export type AdmissionHook = (ks: KubeState, req: AdmissionRequest) => AdmissionVerdict | undefined;
+const admissionHooks: AdmissionHook[] = [];
+
+export function registerAdmission(fn: AdmissionHook): void {
+  if (!admissionHooks.includes(fn)) admissionHooks.push(fn);
+}
+
+/** Every admission plugin's verdict: the first denial wins, warnings add up. */
+export function runAdmission(ks: KubeState, req: AdmissionRequest): AdmissionVerdict {
+  const warnings: string[] = [];
+  for (const h of admissionHooks) {
+    const v = h(ks, req);
+    if (!v) continue;
+    warnings.push(...(v.warnings ?? []));
+    if (v.deny) return { deny: v.deny, warnings };
+  }
+  return warnings.length ? { warnings } : {};
+}

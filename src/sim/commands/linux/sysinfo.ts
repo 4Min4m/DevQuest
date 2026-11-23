@@ -159,3 +159,27 @@ export const dpkg: CommandDef = {
     return 2;
   },
 };
+
+/** Set by the kube pack: a pod's own kernel log (gVisor), or undefined for the host kernel. */
+let podKernelLog: (state: import('../../state').SimState) => string | undefined = () => undefined;
+export function setPodKernelLog(fn: typeof podKernelLog): void {
+  podKernelLog = fn;
+}
+
+export const dmesg: CommandDef = {
+  name: 'dmesg',
+  summary: 'print the kernel ring buffer (root only; containers see their sandbox kernel, if any)',
+  run(ctx) {
+    const own = podKernelLog(ctx.state);
+    if (own !== undefined) {
+      ctx.out(own);
+      return 0;
+    }
+    if (ctx.state.user !== 'root' || ctx.state.context) {
+      ctx.err('dmesg: read kernel buffer failed: Operation not permitted\n');
+      return 1;
+    }
+    ctx.out('[    0.000000] Linux version 6.8.0-45-generic (buildd@lcy02-amd64-075) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.2.0-23ubuntu4) 13.2.0) #45-Ubuntu SMP PREEMPT_DYNAMIC\n[    0.000000] Command line: BOOT_IMAGE=/vmlinuz-6.8.0-45-generic root=LABEL=cloudimg-rootfs ro console=tty1 console=ttyS0\n[    2.311021] EXT4-fs (sda1): mounted filesystem with ordered data mode. Quota mode: none.\n');
+    return 0;
+  },
+};

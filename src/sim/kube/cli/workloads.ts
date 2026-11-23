@@ -9,6 +9,7 @@ import { clean, kyaml } from '../printers';
 import type { J, KObj } from '../types';
 import { createExtra, CREATE_EXTRA_FLAGS, setCreator } from './admin';
 import { kubectlSetSelector } from './patch';
+import { runAdmission } from '../extensions';
 import { KustomizeError, kustomizeBuild, kustomizeYaml } from '../kustomize';
 import { authorize, findOne, Flags, groupResource, KCtx, KubectlError, listFor, namespaceOf, parseFlags, resolveResource, targets } from './common';
 
@@ -648,13 +649,21 @@ export function kubectlSet(k: KCtx, argv: string[]): number {
     f.args = f.args.filter((a) => !a.includes('='));
     if (!assigns.length) throw new KubectlError('error: at least one image update is required');
     for (const o of workload(k, f, 'set image')) {
-      const t = templateOf(o);
+      const next = JSON.parse(JSON.stringify(o));
+      const t = templateOf(next);
       for (const a of assigns) {
         const [cname, image] = a.split('=');
         const cs = (t.spec.containers as J[]).filter((c) => cname === '*' || c.name === cname);
         if (!cs.length) throw new KubectlError(`error: unable to find container named "${cname}"`);
         for (const c of cs) c.image = image;
       }
+      const v = runAdmission(k.ks, { operation: 'UPDATE', obj: next, old: o, user: 'kubernetes-admin' });
+      for (const w of v.warnings ?? []) k.note(`Warning: ${w}\n`);
+      if (v.deny) {
+        const r = infoOf(o.kind);
+        throw new KubectlError(v.deny.reason === 'Forbidden' ? `error: failed to patch image update to pod template: ${r.plural}.${r.apiVersion.split('/')[0]} "${o.metadata.name}" is forbidden: ${v.deny.message}` : `error: failed to patch image update to pod template: ${r.plural}${r.apiVersion.includes('/') ? '.' + r.apiVersion.split('/')[0] : ''} "${o.metadata.name}" is invalid: : ${v.deny.message}`);
+      }
+      Object.assign(templateOf(o).spec, t.spec);
       if (o.kind !== 'Pod') changed(o);
       k.out(`${qualified(o.kind, o.metadata.name)} image updated\n`);
     }

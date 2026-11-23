@@ -3,6 +3,8 @@ import { clusterOf } from './cluster';
 import { apiUp, controlPlaneNode } from './nodes/health';
 import './nodes/lifecycle';
 import './podsec-runtime';
+import './vap';
+import './runtimeclass';
 import './nodes/audit';
 import { nodeCommands } from './nodes/tools';
 import { kubectlWait } from './cli/wait';
