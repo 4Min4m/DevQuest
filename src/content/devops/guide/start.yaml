@@ -1,0 +1,320 @@
+title: Start here
+intro: |
+  DevOps Quest teaches DevOps and platform engineering **by doing**: every lesson ends in a terminal
+  where you fix, build and ship things on simulated machines, clusters and cloud accounts. Nothing is
+  real, so nothing can break: reset a machine and try again as often as you like.
+
+  You don't have to follow the skill tree from top to bottom. Pick a **learning path** below for your
+  goal; it lists the lessons, projects and exams in an order that unlocks as you go.
+howItWorks: |
+  1. **Theory.** A lesson opens with a short theory panel: the ideas and commands its missions use.
+     Read it once; it stays one click away while you play.
+  2. **Guided missions** tell you what to do and offer **hints**. Each hint costs a little XP, so try
+     first, then ask.
+  3. **Free missions and boss fights** only state the goal: a broken service, a failing pipeline, a
+     cluster that won't schedule. Investigate before you fix, as you would on call.
+  4. **Check** tells you which goal is still unmet. The simulator also checks your work after every
+     command, so a mission often completes the moment you fix it.
+  5. **Hearts.** Each lesson gives you three. A failed check or a destructive mistake costs one; when
+     they run out, re-read the theory and your hearts are refilled.
+  6. **Stuck?** After the last hint (guided), or after two failed checks or twice the par (free and
+     boss), **Show walkthrough** appears: the tested reference solution, step by step. The mission
+     still counts (base XP, no bonuses) and comes back later as a recall challenge.
+  7. **Knowledge checks** are short quizzes; theory lessons are open from the start.
+
+  **XP bonuses** reward solving without hints and within *par* (the number of commands an efficient
+  solution needs). Aim for both on a second pass. Your progress lives in this browser only:
+  **Profile → Export** now and then.
+paths:
+  - id: first-job
+    title: Your first DevOps job
+    icon: 🧭
+    goal: You know a little programming and want the skills a junior DevOps or platform role asks for.
+    summary: |
+      The everyday tools in the order they build on each other: the Linux shell, Git, containers,
+      Kubernetes, CI, the cloud and running things in production. Plan on a few weeks at an hour a day.
+      Two capstone projects tie it together.
+    steps:
+      - lesson: foundations
+        note: What DevOps is about, in a few questions. Open any time.
+      - lesson: linux-basics
+      - lesson: files-permissions
+      - lesson: processes
+      - lesson: text-processing
+        note: Pipes and filters are used in every later track.
+      - lesson: git-basics
+      - lesson: git-branching
+      - lesson: git-remotes
+      - lesson: docker-basics
+      - lesson: images-dockerfile
+      - lesson: volumes-networks
+      - lesson: compose
+      - lesson: troubleshooting
+        note: Three container boss fights.
+      - lesson: systemd
+      - lesson: network-tools
+      - lesson: performance
+      - lesson: bash-scripting
+      - capstone: build-a-server
+        note: Everything from the Linux track on one server.
+      - lesson: networking
+        note: Theory checks on DNS, TCP and HTTP.
+      - lesson: k8s-workloads
+      - lesson: k8s-services-config
+      - lesson: k8s-troubleshooting
+      - lesson: k8s-storage
+      - lesson: k8s-scheduling
+      - lesson: k8s-ingress-netpol
+      - lesson: k8s-rbac-helm
+      - lesson: ci-github-actions
+      - lesson: aws-fundamentals
+      - lesson: terraform-basics
+      - lesson: observability
+      - lesson: security
+      - lesson: incident-response
+      - lesson: sre
+      - capstone: ship-the-shop
+        note: Build, test, deploy and operate one application end to end.
+  - id: lfcs
+    title: Linux administrator (LFCS)
+    icon: 🐧
+    goal: You want to run Linux servers, or are preparing for the LFCS exam.
+    summary: |
+      The whole Linux track: the shell, services, networking, storage, users, scheduling, web and DNS
+      servers and the firewall. Finish with the server capstone and the LFCS-style practice exam.
+    steps:
+      - lesson: linux-basics
+      - lesson: files-permissions
+      - lesson: processes
+      - lesson: text-processing
+      - lesson: systemd
+      - lesson: network-tools
+      - lesson: linux-networking
+      - lesson: performance
+      - lesson: storage-lvm
+      - lesson: bash-scripting
+      - lesson: users-sudo
+      - lesson: cron-logs
+      - lesson: web-servers
+      - lesson: https-nginx
+      - lesson: firewalls
+      - lesson: dns-servers
+      - lesson: database-ops
+      - capstone: build-a-server
+      - exam: lfcs
+        note: Timed, no hints. Retake it until you pass comfortably.
+  - id: cka
+    title: Kubernetes administrator (CKA)
+    icon: ☸️
+    goal: You run clusters, or are preparing for the CKA exam.
+    summary: |
+      Enough Linux and containers to feel at home, then the Kubernetes track with the administrator's
+      topics: scheduling, quotas, networking, RBAC, Kustomize, Gateway API and cluster maintenance
+      (kubeadm upgrades, etcd backup and restore). End with the practice exam and the CKA simulator.
+    steps:
+      - lesson: linux-basics
+      - lesson: files-permissions
+      - lesson: processes
+      - lesson: text-processing
+      - lesson: systemd
+      - lesson: docker-basics
+      - lesson: k8s-workloads
+      - lesson: k8s-services-config
+      - lesson: k8s-troubleshooting
+      - lesson: k8s-storage
+      - lesson: k8s-scheduling
+      - lesson: k8s-quotas
+      - lesson: k8s-ingress-netpol
+      - lesson: gateway-api
+      - lesson: k8s-rbac-helm
+      - lesson: kustomize
+      - lesson: cluster-maintenance
+        note: kubeadm, static pods, etcd — the heaviest CKA domain.
+      - capstone: kube-platform
+      - exam: cka
+      - examSim: cka-sim
+        note: Two hours, several clusters, nodes you ssh to. Sit it when the practice exam passes.
+  - id: ckad
+    title: Kubernetes application developer (CKAD)
+    icon: 📦
+    goal: You deploy applications to Kubernetes, or are preparing for the CKAD exam.
+    summary: |
+      Images first, then the workload side of Kubernetes: Deployments, configuration, probes, storage,
+      scheduling and quotas, Services and Ingress, Helm, Kustomize and security contexts.
+    steps:
+      - lesson: linux-basics
+      - lesson: files-permissions
+      - lesson: processes
+      - lesson: text-processing
+      - lesson: docker-basics
+      - lesson: images-dockerfile
+      - lesson: k8s-workloads
+      - lesson: k8s-services-config
+      - lesson: k8s-troubleshooting
+      - lesson: k8s-storage
+      - lesson: k8s-scheduling
+      - lesson: k8s-quotas
+      - lesson: k8s-ingress-netpol
+      - lesson: k8s-rbac-helm
+      - lesson: kustomize
+      - lesson: k8s-security
+        note: securityContext and Pod Security, as the CKAD asks for them.
+      - exam: ckad
+      - examSim: ckad-sim
+  - id: cks
+    title: Kubernetes security (CKS)
+    icon: 🛡️
+    goal: You hold the CKA (or have finished its path) and want to secure clusters.
+    summary: |
+      The CKS builds on the CKA: do the CKA path first. This path adds workload and runtime security,
+      supply-chain tools, network policies, audit logs and encryption at rest.
+    steps:
+      - lesson: linux-basics
+      - lesson: files-permissions
+      - lesson: processes
+      - lesson: text-processing
+      - lesson: docker-basics
+      - lesson: k8s-workloads
+      - lesson: k8s-services-config
+      - lesson: k8s-troubleshooting
+      - lesson: cluster-maintenance
+      - lesson: k8s-storage
+      - lesson: k8s-scheduling
+      - lesson: k8s-ingress-netpol
+      - lesson: k8s-rbac-helm
+      - lesson: k8s-security
+      - lesson: k8s-runtime-security
+        note: RuntimeClass, admission policies, Falco, SBOMs and signatures.
+      - lesson: observability
+      - lesson: security
+        note: Image scanning and secret scanning.
+      - exam: cks
+      - examSim: cks-sim
+  - id: cloud
+    title: Cloud and infrastructure as code
+    icon: ☁️
+    goal: You want to build cloud infrastructure with code (Terraform, AWS, Ansible, Packer).
+    summary: |
+      A Linux and networking base, then the cloud track: the AWS account, Terraform from first apply
+      to modules and remote state, costs, golden images and configuration management. Finish with the
+      Terraform and AWS practice exams.
+    steps:
+      - lesson: linux-basics
+      - lesson: files-permissions
+      - lesson: processes
+      - lesson: text-processing
+      - lesson: systemd
+      - lesson: network-tools
+      - lesson: networking
+      - lesson: aws-fundamentals
+      - lesson: terraform-basics
+      - lesson: terraform-patterns
+      - lesson: finops
+      - lesson: packer
+      - lesson: ansible
+      - exam: terraform
+      - exam: aws
+reading:
+  - track: theory
+    before: |
+      The theory lessons are knowledge checks on the ideas behind the tools: DevOps culture and DORA
+      metrics, networking, storage and databases, system design and SRE. They are open from the start,
+      so take one whenever a hands-on track touches its topic.
+    notes: [10-Security, 11-Storage-and-Databases, 12-System-Design, 13-SRE-Practices]
+    links:
+      - title: Google SRE books (free online)
+        url: https://sre.google/books/
+      - title: DORA research and the four key metrics
+        url: https://dora.dev/
+  - track: linux
+    before: |
+      Everything else runs on Linux. Know that *everything is a file*, that a process has an owner and
+      a parent, and that small tools joined with pipes beat one big tool. Learn to read `man` pages and
+      error messages: they usually say exactly what is wrong.
+    notes: [03-Linux, 02-Networking]
+    links:
+      - title: The Linux Command Line (free book)
+        url: https://linuxcommand.org/tlcl.php
+      - title: GNU Bash manual
+        url: https://www.gnu.org/software/bash/manual/
+      - title: systemd documentation
+        url: https://systemd.io/
+  - track: containers
+    before: |
+      A container is an ordinary process with its own view of the filesystem, network and process
+      list, started from an **image**: read-only layers built by a Dockerfile. Keep apart what lives in
+      the image (code, dependencies) and what must survive the container (volumes).
+    links:
+      - title: Docker documentation — get started
+        url: https://docs.docker.com/get-started/
+      - title: Dockerfile reference
+        url: https://docs.docker.com/reference/dockerfile/
+      - title: Compose file reference
+        url: https://docs.docker.com/reference/compose-file/
+  - track: git
+    before: |
+      Git stores **snapshots**, not diffs: each commit points to a tree of files and to its parents.
+      A branch is just a movable name for a commit. With that picture, merge, rebase and reset stop
+      being mysterious.
+    notes: [01-Version-Control]
+    links:
+      - title: Pro Git (free book)
+        url: https://git-scm.com/book/en/v2
+      - title: Git reference manual
+        url: https://git-scm.com/docs
+  - track: kubernetes
+    before: |
+      Kubernetes is a set of **controllers** that keep comparing what you asked for (the spec, in
+      YAML) with what is running (the status) and act on the difference. You rarely start a container
+      yourself: you declare a Deployment and its controllers do the rest. When something is wrong, read
+      `kubectl describe` and the events first.
+    notes: [05-Kubernetes]
+    links:
+      - title: Kubernetes documentation — concepts
+        url: https://kubernetes.io/docs/concepts/
+      - title: kubectl quick reference
+        url: https://kubernetes.io/docs/reference/kubectl/quick-reference/
+      - title: Kubernetes tasks (the pages the exams let you use)
+        url: https://kubernetes.io/docs/tasks/
+  - track: delivery
+    before: |
+      CI builds and tests every change; CD ships it. A pipeline is a list of jobs triggered by events,
+      each running in a clean environment. GitOps goes one step further: the desired state of the
+      cluster lives in Git, and a controller (Argo CD) keeps the cluster in sync with it.
+    notes: [06-CI-CD]
+    links:
+      - title: GitHub Actions documentation
+        url: https://docs.github.com/en/actions
+      - title: GitLab CI/CD documentation
+        url: https://docs.gitlab.com/ci/
+      - title: Argo CD documentation
+        url: https://argo-cd.readthedocs.io/en/stable/
+  - track: cloud
+    before: |
+      In the cloud every resource is created through an API, so it can be created by code. Terraform
+      keeps a **state** file that maps your code to real resources: `plan` shows the difference, `apply`
+      closes it. Mind IAM (who may call which API) and costs (every resource is billed by the hour).
+    notes: [07-Cloud, 08-Infrastructure-as-Code]
+    links:
+      - title: Terraform tutorials and documentation
+        url: https://developer.hashicorp.com/terraform/docs
+      - title: AWS documentation
+        url: https://docs.aws.amazon.com/
+      - title: Ansible documentation
+        url: https://docs.ansible.com/
+  - track: operations
+    before: |
+      Running software means knowing what it does: **metrics** say how much and how fast, **logs** say
+      what happened, **alerts** wake someone when users are affected. Security is part of the job, not
+      a gate at the end: scan images, keep secrets out of Git and give every identity the least access
+      it needs.
+    notes: [09-Observability, 10-Security, 13-SRE-Practices]
+    links:
+      - title: Prometheus documentation
+        url: https://prometheus.io/docs/introduction/overview/
+      - title: Grafana Loki documentation
+        url: https://grafana.com/docs/loki/latest/
+      - title: OWASP Top 10
+        url: https://owasp.org/www-project-top-ten/
+      - title: HashiCorp Vault documentation
+        url: https://developer.hashicorp.com/vault/docs

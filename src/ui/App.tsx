@@ -19,6 +19,7 @@ const Sandbox = lazy(() => Promise.all([import('./sandbox/Sandbox'), loadAllPack
 const CapstoneView = lazy(() => import('./capstone/CapstoneView').then((m) => ({ default: m.CapstoneView })));
 const ExamView = lazy(() => import('./exam/ExamView').then((m) => ({ default: m.ExamView })));
 const ExamSimView = lazy(() => import('./exam/ExamSimView').then((m) => ({ default: m.ExamSimView })));
+const StartHere = lazy(() => import('./guide/StartHere').then((m) => ({ default: m.StartHere })));
 const InterviewView = lazy(() => import('./interview/InterviewView').then((m) => ({ default: m.InterviewView })));
 
 export function App() {
@@ -31,6 +32,8 @@ export function App() {
   let body;
   if (route.view === 'lesson') {
     body = <LessonView lessonId={route.lessonId} missionIndex={route.mission} />;
+  } else if (route.view === 'start') {
+    body = <StartHere />;
   } else if (route.view === 'profile') {
     body = <Profile />;
   } else if (route.view === 'sandbox') {
@@ -52,7 +55,7 @@ export function App() {
     <div className="app">
       <Header route={route} />
       {route.view !== 'lesson' && route.view !== 'review' && <BackupBanner />}
-      <Suspense fallback={<div className="loading-screen">Loading the terminal…</div>}>{body}</Suspense>
+      <Suspense fallback={<div className="loading-screen">{route.view === 'start' ? 'Loading the guide…' : 'Loading the terminal…'}</div>}>{body}</Suspense>
     </div>
   );
 }

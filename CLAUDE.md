@@ -108,6 +108,9 @@ Quiz missions: `questions[]` (kind single, options, answer index), no validator/
 Capstones (`src/content/<roadmap>/capstones/*.yaml`): `id, title, summary, intro, initialState, stages[]`;
 a stage is `id, title, prompt, hints[] (strings), validator, xp, setup[] (hidden commands), solution[],
 explain`. `capstones.test.ts` plays every stage on the one machine, with a save/restore between stages.
+"Start here" guide (`src/content/<roadmap>/guide/start.yaml`, model `src/game/guide.ts`, page `src/ui/guide/`): `title, intro,
+howItWorks, paths[] {id, title, icon, goal, summary, steps[] (one of lesson/capstone/exam/examSim, + note)}, reading[] {track,
+before, notes?, links[]}`; `guide.test.ts` requires every lesson's prerequisites earlier in the same path.
 Exam simulators (`src/content/<roadmap>/exams/*.yaml`, engine `src/game/examSim.ts`): `id, title, modelledOn,
 summary, intro, minutes, passPercent, xp, initialState, tasks[]`; a task is `id, title, context (kubeconfig
 context its checks run in), weight (all add up to 100), domain, prompt, setup[], validator, solution[],

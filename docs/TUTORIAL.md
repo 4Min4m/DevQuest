@@ -41,10 +41,11 @@ skipped.
 
 ## 2. The screens
 
-The header has four tabs and your level, XP bar and streak 🔥.
+The header has its tabs and your level, XP bar and streak 🔥.
 
 | Screen | What it's for |
 |---|---|
+| **Start here** | How a lesson works, a **learning path** for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) with your progress on each step, and what to read before each track. |
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
 | **Interview** | A timed mock interview: 3 random missions you've already solved, 10 minutes, no hints. |
 | **Sandbox** | A throwaway Linux + Docker machine with no task — experiment freely. |
@@ -156,6 +157,8 @@ Progress lives in your browser's localStorage — no account, no server. On **Pr
 Clearing site data for the page also erases progress, so export now and then.
 
 ## 8. A suggested learning path
+
+The **Start here** tab has these paths step by step, with your progress and a button to the next step.
 
 1. Linux Basics → Files & Permissions → Processes → Text Processing (the foundation for everything).
 2. Docker Basics → Images & Dockerfile → Volumes & Networks → Compose → Troubleshooting.

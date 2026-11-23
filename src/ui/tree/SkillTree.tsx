@@ -16,6 +16,7 @@ export function SkillTree() {
   const progress = useProgress();
   const { roadmap, lessons } = useRoadmap();
   const tree = skillTree(progress, lessons, roadmap);
+  const xp = progress.xp;
   const comingSoon = tree.filter((b) => b.status === 'coming-soon');
   return (
     <div className="skill-tree">
@@ -24,6 +25,21 @@ export function SkillTree() {
         <span aria-hidden>{roadmap.icon}</span> {roadmap.title}
       </h1>
       <p className="muted">{roadmap.description}</p>
+      {xp === 0 ? (
+        <div className="start-banner">
+          <div>
+            <strong>New here?</strong> Pick a learning path for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) and see how a
+            lesson works.
+          </div>
+          <button className="primary" onClick={() => navigate({ view: 'start' })}>
+            🧭 Start here
+          </button>
+        </div>
+      ) : (
+        <p className="muted">
+          Following a goal? <a href="#/start">Your learning path</a> shows what to do next.
+        </p>
+      )}
       <p className="muted">
         Hands-on branches unlock in order; theory checks are open any time. Each lesson gives you 3 hearts: wrong answers and
         destructive mistakes cost one.

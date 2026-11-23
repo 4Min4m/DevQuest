@@ -509,6 +509,13 @@ new working session.
   assisted, and weighs as a struggle in the recommendations. The docs (`docs/`) were updated for a fresh
   start in a new chat.
 
+- **Start here (step 34):** a `#/start` page per roadmap (header tab, and a banner on the skill tree for new
+  players): how a lesson works, **learning paths** per goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud and
+  IaC) that show your progress on each step and open the next one, and what to read before each track (the
+  ideas first, your notes' chapters, free official docs). Written in `src/content/<roadmap>/guide/start.yaml`,
+  loaded on demand; `guide.test.ts` checks every path refers to real lessons, projects and exams in an order
+  that unlocks.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

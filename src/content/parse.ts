@@ -2,7 +2,8 @@ import { parse } from 'yaml';
 import { DEFAULT_ROADMAP, isRoadmapId, RoadmapId } from '../game/roadmaps';
 import type { Lesson } from '../game/types';
 import type { Capstone } from '../game/capstone';
-import { assertCapstone, assertExamSim, assertLesson } from './schema';
+import { assertCapstone, assertExamSim, assertGuide, assertLesson } from './schema';
+import type { Guide } from '../game/guide';
 import type { ExamSim } from '../game/examSim';
 
 /**
@@ -25,6 +26,10 @@ export function parseExamSim(yamlText: string, source: string, roadmap: RoadmapI
 
 export function parseCapstone(yamlText: string, source: string, roadmap: RoadmapId = DEFAULT_ROADMAP): Capstone {
   return assertCapstone(parse(yamlText), source, roadmap);
+}
+
+export function parseGuide(yamlText: string, source: string, roadmap: RoadmapId = DEFAULT_ROADMAP): Guide {
+  return assertGuide(parse(yamlText), source, roadmap);
 }
 
 /** `./devops/01-x.yaml` → `devops` */

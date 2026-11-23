@@ -6,6 +6,7 @@ describe('hash router', () => {
     expect(parseHash('')).toEqual({ view: 'tree' });
     expect(parseHash('#/tree')).toEqual({ view: 'tree' });
     expect(parseHash('#/profile')).toEqual({ view: 'profile' });
+    expect(parseHash('#/start')).toEqual({ view: 'start' });
     expect(parseHash('#/sandbox')).toEqual({ view: 'sandbox' });
     expect(parseHash('#/interview')).toEqual({ view: 'interview' });
     expect(parseHash('#/review/crashloop')).toEqual({ view: 'review', missionId: 'crashloop' });
@@ -15,7 +16,7 @@ describe('hash router', () => {
     expect(parseHash('#/nonsense')).toEqual({ view: 'tree' });
   });
   it('round-trips', () => {
-    for (const r of [{ view: 'tree' }, { view: 'profile' }, { view: 'interview' }, { view: 'review', missionId: 'x' }, { view: 'lesson', lessonId: 'a b', mission: 3 }] as const) {
+    for (const r of [{ view: 'tree' }, { view: 'start' }, { view: 'profile' }, { view: 'interview' }, { view: 'review', missionId: 'x' }, { view: 'lesson', lessonId: 'a b', mission: 3 }] as const) {
       expect(parseHash(routeHash(r))).toEqual(r);
     }
   });
