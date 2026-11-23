@@ -19,6 +19,8 @@ export interface MissionRecord {
   /** Ever completed without hints / within par. */
   noHints: boolean;
   onPar: boolean;
+  /** Only ever completed with the walkthrough shown (spaced review keeps bringing it back). */
+  assisted?: boolean;
 }
 
 /** What went wrong on a mission, added up over every attempt that finished: the input of the recommendations. */
@@ -148,8 +150,9 @@ export const MIN_SHARE = 0.25;
 export function scoreMission(mission: Mission, stats: SessionStats): XpBreakdown {
   const base = mission.xp;
   const hintCost = Math.min(stats.hintXpCost, base - Math.ceil(base * MIN_SHARE));
-  const noHintBonus = stats.hintsUsed === 0 ? Math.round(base * NO_HINT_BONUS) : 0;
-  const parBonus = stats.commands <= stats.par ? Math.round(base * PAR_BONUS) : 0;
+  // With the walkthrough shown, the mission still counts, but without bonuses.
+  const noHintBonus = stats.hintsUsed === 0 && !stats.walkthrough ? Math.round(base * NO_HINT_BONUS) : 0;
+  const parBonus = stats.commands <= stats.par && !stats.walkthrough ? Math.round(base * PAR_BONUS) : 0;
   return { base, hintCost, noHintBonus, parBonus, total: base - hintCost + noHintBonus + parBonus };
 }
 
@@ -255,8 +258,9 @@ export function completeMission(
     bestXp: Math.max(previousBest, breakdown.total),
     completions: (prev?.completions ?? 0) + 1,
     firstCompletedAt: prev?.firstCompletedAt ?? now.toISOString(),
-    noHints: (prev?.noHints ?? false) || stats.hintsUsed === 0,
-    onPar: (prev?.onPar ?? false) || stats.commands <= stats.par,
+    noHints: (prev?.noHints ?? false) || (stats.hintsUsed === 0 && !stats.walkthrough),
+    onPar: (prev?.onPar ?? false) || (stats.commands <= stats.par && !stats.walkthrough),
+    ...((prev ? prev.assisted === true : true) && stats.walkthrough ? { assisted: true } : {}),
   };
   const streak = touchStreak(p.streak, now);
   const progress: ProgressState = {
@@ -268,7 +272,8 @@ export function completeMission(
     reviews: prev || p.reviews[mission.id] ? p.reviews : { ...p.reviews, [mission.id]: { reps: 0, due: addDays(dayKey(now), 1), done: 0 } },
   };
   return {
-    progress: addStruggle(progress, mission.id, { hints: stats.hintsUsed, failedChecks: stats.failedChecks, mistakes: stats.mistakes }),
+    // A walkthrough weighs like all three hints in the weak-area recommendations.
+    progress: addStruggle(progress, mission.id, { hints: stats.hintsUsed + (stats.walkthrough ? 3 : 0), failedChecks: stats.failedChecks, mistakes: stats.mistakes }),
     reward: {
       breakdown,
       awarded,
@@ -398,6 +403,7 @@ export function importProgress(json: string): ProgressState {
       firstCompletedAt: r.firstCompletedAt,
       noHints: r.noHints === true,
       onPar: r.onPar === true,
+      ...(r.assisted === true ? { assisted: true } : {}),
     };
   }
   const hearts: Record<string, number> = {};

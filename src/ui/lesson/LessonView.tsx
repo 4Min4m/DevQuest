@@ -297,6 +297,10 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
           session.revealHint();
           rerender();
         }}
+        onWalkthrough={() => {
+          if (session instanceof MissionSession) session.showWalkthrough();
+          rerender();
+        }}
         onReset={restart}
         onRetry={() => {
           if (review) {
