@@ -175,6 +175,8 @@ export interface KubeState {
   currentContext: string;
   /** Name and nodes of this cluster; unset = the kind cluster `devquest` (NODES). */
   cluster?: ClusterSpec;
+  /** kubeadm clusters: the node directory etcd keeps its data in (default /var/lib/etcd). */
+  etcdDir?: string;
   /** Namespace of the current context. */
   namespace: string;
   /** Simulation time the controllers have caught up to. */

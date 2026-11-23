@@ -1,5 +1,8 @@
 import { useContext } from './contexts';
 import { clusterOf } from './cluster';
+import { apiUp, controlPlaneNode } from './nodes/health';
+import './nodes/lifecycle';
+import { nodeCommands } from './nodes/tools';
 import { kubectlWait } from './cli/wait';
 import type { CommandContext, CommandDef } from '../shell/types';
 import { settle } from './controllers';
@@ -141,6 +144,11 @@ function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
       const imp = takeImpersonation(rawArgs);
       const args = imp.args;
       const k = kctx(ctx, imp.as === null ? ADMIN : impersonate(imp.as, imp.groups));
+      // A kubeadm cluster whose API server (or etcd) is down refuses every request.
+      if (sub !== 'config' && !apiUp(k.ks)) {
+        if (sub === 'version') ctx.out('Client Version: v1.31.2\nKustomize Version: v5.4.2\n');
+        throw new KubectlError(`The connection to the server ${controlPlaneNode(k.ks).ip}:6443 was refused - did you specify the right host or port?`);
+      }
       switch (sub) {
         case 'get':
           return kubectlGet(k, args);
@@ -208,4 +216,4 @@ function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
       return 1;
 }
 
-export const kubeCommands = [kubectl, istioctl];
+export const kubeCommands = [kubectl, istioctl, ...nodeCommands];

@@ -54,3 +54,19 @@ export function registerController(fn: Controller): void {
 export function runExtensions(host: SimState, ks: KubeState, now: number): void {
   for (const c of controllers) c(host, ks, now);
 }
+
+/** A container about to start: return an outcome to stop it (a broken control-plane command), or undefined. */
+export type StartCheck = (host: SimState, ks: KubeState, pod: KObj, container: J, now: number) => { exitCode: number; logs: string[] } | undefined;
+const startChecks: StartCheck[] = [];
+
+export function registerStartCheck(fn: StartCheck): void {
+  if (!startChecks.includes(fn)) startChecks.push(fn);
+}
+
+export function runStartChecks(host: SimState, ks: KubeState, pod: KObj, container: J, now: number): { exitCode: number; logs: string[] } | undefined {
+  for (const c of startChecks) {
+    const r = c(host, ks, pod, container, now);
+    if (r) return r;
+  }
+  return undefined;
+}

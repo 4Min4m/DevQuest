@@ -3,6 +3,8 @@
  * deployment / replicaset / daemonset / job controllers, the scheduler, kubelets
  * (image pulls, config, crashes and back-off, OOM, probes), endpoints and GC.
  */
+import { apiUp, componentUp, kubeletUp } from './nodes/health';
+import { runStartChecks } from './extensions';
 import type { SimState } from '../state';
 import { argoController } from './argocd';
 import { chaosController, netChaos, pdbController, underChaos } from './chaos';
@@ -696,7 +698,9 @@ interface StartOutcome {
 const SHELLS = new Set(['sh', '/bin/sh', 'bash', '/bin/bash', 'ash', 'python3', 'python', 'node', '/bin/ash']);
 
 /** Decide what the container's main process does. */
-function startProcess(host: SimState, _ks: KubeState, pod: KObj, c: J, image: ResolvedImage, env: Record<string, string>, fs: DirNode, now: number): StartOutcome {
+function startProcess(host: SimState, ks: KubeState, pod: KObj, c: J, image: ResolvedImage, env: Record<string, string>, fs: DirNode, now: number): StartOutcome {
+  const blocked = runStartChecks(host, ks, pod, c, now);
+  if (blocked) return { running: false, exitCode: blocked.exitCode, listen: [], logs: blocked.logs };
   const app = image.spec;
   const extra = { time: nginxTime(now), ip: pod.status?.podIP ?? '', pod: pod.metadata.name, tag: imageTag(String(c.image)) };
   if (app.shellImage) {
@@ -1219,22 +1223,28 @@ function garbageCollect(ks: KubeState, now: number): void {
 // ------------------------------------------------------------------ the loop
 
 function tick(host: SimState, ks: KubeState, now: number): void {
-  garbageCollect(ks, now);
-  serviceAccountController(ks, now);
-  hpaController(ks, now);
-  ingressStatusController(ks, now);
-  cronJobController(ks, now);
-  deploymentController(ks, now);
-  replicaSetController(ks, now);
-  daemonSetController(ks, now);
-  jobController(ks, now);
-  statefulSetController(ks, now);
-  storageController(ks, now);
+  // kubeadm clusters: the controllers run inside kube-controller-manager, behind the API server.
+  const controllersUp = componentUp(ks, 'kube-controller-manager') && apiUp(ks);
+  if (controllersUp) {
+    garbageCollect(ks, now);
+    serviceAccountController(ks, now);
+    hpaController(ks, now);
+    ingressStatusController(ks, now);
+    cronJobController(ks, now);
+    deploymentController(ks, now);
+    replicaSetController(ks, now);
+    daemonSetController(ks, now);
+    jobController(ks, now);
+    statefulSetController(ks, now);
+    storageController(ks, now);
+  }
   chaosController(ks, now);
-  taintEviction(ks, now);
-  scheduler(ks, now);
+  if (controllersUp) taintEviction(ks, now);
+  if (componentUp(ks, 'kube-scheduler') && apiUp(ks)) scheduler(ks, now);
   for (const pod of listObjs(ks, 'Pod')) {
-    if (pod.spec.nodeName) kubeletStep(host, ks, pod, now);
+    if (pod.spec.nodeName) {
+      if (kubeletUp(host, ks, pod.spec.nodeName)) kubeletStep(host, ks, pod, now);
+    }
     else if (isTerminating(pod)) removeObj(ks, pod);
   }
   replicaSetStatus(ks);
@@ -1288,7 +1298,9 @@ export function settle(state: SimState): void {
   if (!host.kube || reconciling) return;
   reconciling = true;
   try {
-    tick(host, host.kube, host.clock);
+    // A cluster that was parked (another kubeconfig context was active) catches up first.
+    if (host.clock - host.kube.lastTick > SEC) catchUp(host, host.kube);
+    else tick(host, host.kube, host.clock);
   } finally {
     reconciling = false;
   }

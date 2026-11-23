@@ -164,7 +164,7 @@ export function columns(_ks: KubeState, kind: string, objs: KObj[], now: number,
             obj: n,
             cells: [
               n.metadata.name,
-              n.spec.unschedulable ? 'Ready,SchedulingDisabled' : 'Ready',
+              ((n.status.conditions ?? []).some((c: J) => c.type === 'Ready' && c.status === 'True') ? 'Ready' : 'NotReady') + (n.spec.unschedulable ? ',SchedulingDisabled' : ''),
               roles.length ? roles.join(',') : '<none>',
               age(n, now),
               info.kubeletVersion,

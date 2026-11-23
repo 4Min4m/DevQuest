@@ -8,6 +8,7 @@ import { KubectlError } from './cli/common';
 import { clusterOf } from './cluster';
 import type { KubeState } from './types';
 import { swapContext } from '../kubeContext';
+import { provisionNodes } from './nodes/provision';
 
 const hostOf = (state: SimState) => state.context?.host ?? state;
 
@@ -46,6 +47,7 @@ export function withContext<T>(state: SimState, name: string | undefined, fn: ()
 /** Add a cluster under a context name (it becomes active when there is no cluster yet). */
 export function addCluster(state: SimState, ks: KubeState): void {
   const host = hostOf(state);
+  provisionNodes(host, ks);
   if (!host.kube) {
     host.kube = ks;
     return;

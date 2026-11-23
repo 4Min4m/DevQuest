@@ -221,7 +221,15 @@ export function taintEviction(ks: KubeState, now: number): void {
     const taints = (n.spec.taints ?? []).filter((t: J) => t.effect === 'NoExecute');
     if (!taints.length) continue;
     for (const p of listObjs(ks, 'Pod').filter((x) => x.spec.nodeName === n.metadata.name && !h.isTerminating(x))) {
-      if (taints.some((t: J) => !h.tolerates(p, t))) {
+      // A toleration with tolerationSeconds only tolerates the taint for that long after it was added.
+      const evict = taints.some((t: J) => {
+        const tols = (p.spec.tolerations ?? []).filter((tol: J) => h.tolerates({ spec: { tolerations: [tol] } }, t));
+        if (!tols.length) return true;
+        if (tols.some((tol: J) => tol.tolerationSeconds === undefined)) return false;
+        const added = t.timeAdded ? parseIso(t.timeAdded) : now;
+        return now >= added + Math.max(...tols.map((tol: J) => Number(tol.tolerationSeconds))) * 1000;
+      });
+      if (evict) {
         emit(ks, now, p, 'Normal', 'TaintManagerEviction', `Marking for deletion Pod ${p.metadata.namespace}/${p.metadata.name}`, 'taint-eviction-controller');
         h.deletePod(ks, now, p);
       }

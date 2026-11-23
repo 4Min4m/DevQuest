@@ -90,7 +90,9 @@ const ALPHA = 'bcdfghjklmnpqrstvwxz2456789';
 
 /** Random-looking but deterministic suffix (pod-template-hash style alphabet). */
 export function suffix(seed: string, len: number): string {
-  const h = sha1(utf8(seed));
+  // 20 bytes per SHA-1; longer suffixes chain hashes (an image digest is 64 characters).
+  let h = sha1(utf8(seed));
+  while (h.length < len * 2) h += sha1(utf8(h));
   let out = '';
   for (let i = 0; out.length < len; i++) out += ALPHA[parseInt(h.slice(i * 2, i * 2 + 2), 16) % ALPHA.length];
   return out;
@@ -226,10 +228,10 @@ export const SYSTEM_IMAGES: Record<string, AppSpec> = {
     memMi: 6,
     cpuM: 1,
   },
-  'registry.k8s.io/etcd:3.5.15-0': { listen: [2379, 2380], logs: ['{"level":"info","msg":"serving client traffic securely","address":"172.18.0.2:2379"}'], memMi: 60, cpuM: 25 },
-  'registry.k8s.io/kube-apiserver:v1.31.2': { listen: [6443], logs: ['I1103 08:59:58.000000       1 controller.go:615] quota admission added evaluator for: deployments.apps'], memMi: 280, cpuM: 45 },
-  'registry.k8s.io/kube-controller-manager:v1.31.2': { listen: [10257], logs: ['I1103 08:59:59.000000       1 controllermanager.go:797] "Started controller" controller="deployment-controller"'], memMi: 50, cpuM: 15 },
-  'registry.k8s.io/kube-scheduler:v1.31.2': { listen: [10259], logs: ['I1103 08:59:59.000000       1 leaderelection.go:268] successfully acquired lease kube-system/kube-scheduler'], memMi: 22, cpuM: 4 },
+  'registry.k8s.io/etcd:3.5.15-0': { listen: [2379, 2380, 2381], http: { '/livez': { body: '{"health":"true","reason":""}' }, '/health': { body: '{"health":"true","reason":""}' } }, logs: ['{"level":"info","msg":"serving client traffic securely","address":"172.18.0.2:2379"}'], memMi: 60, cpuM: 25 },
+  'registry.k8s.io/kube-apiserver:v1.31.2': { listen: [6443], http: { '/livez': { body: 'ok' }, '/readyz': { body: 'ok' }, '/healthz': { body: 'ok' } }, logs: ['I1103 08:59:58.000000       1 controller.go:615] quota admission added evaluator for: deployments.apps'], memMi: 280, cpuM: 45 },
+  'registry.k8s.io/kube-controller-manager:v1.31.2': { listen: [10257], http: { '/healthz': { body: 'ok' } }, logs: ['I1103 08:59:59.000000       1 controllermanager.go:797] "Started controller" controller="deployment-controller"'], memMi: 50, cpuM: 15 },
+  'registry.k8s.io/kube-scheduler:v1.31.2': { listen: [10259], http: { '/healthz': { body: 'ok' } }, logs: ['I1103 08:59:59.000000       1 leaderelection.go:268] successfully acquired lease kube-system/kube-scheduler'], memMi: 22, cpuM: 4 },
   'registry.k8s.io/kube-proxy:v1.31.2': { logs: ['I1103 08:59:59.000000       1 server_linux.go:66] "Using iptables proxy"'], memMi: 18, cpuM: 1 },
   'docker.io/kindest/kindnetd:v20241023-a345ebe4': { logs: ['I1103 08:59:59.000000       1 main.go:139] hostIP = 172.18.0.2'], memMi: 12, cpuM: 1 },
   'registry.k8s.io/coredns/coredns:v1.11.3': {
@@ -282,7 +284,7 @@ function node(ks: KubeState, n: NodeSpec, created: number): KObj {
         { type: 'MemoryPressure', status: 'False', reason: 'KubeletHasSufficientMemory', message: 'kubelet has sufficient memory available' },
         { type: 'DiskPressure', status: 'False', reason: 'KubeletHasNoDiskPressure', message: 'kubelet has no disk pressure' },
         { type: 'PIDPressure', status: 'False', reason: 'KubeletHasSufficientPID', message: 'kubelet has sufficient PID available' },
-        { type: 'Ready', status: 'True', reason: 'KubeletReady', message: 'kubelet is posting ready status' },
+        { type: 'Ready', status: 'True', reason: 'KubeletReady', message: 'kubelet is posting ready status', lastHeartbeatTime: iso(created), lastTransitionTime: iso(created) },
       ],
       nodeInfo: {
         architecture: 'amd64',
