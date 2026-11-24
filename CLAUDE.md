@@ -16,7 +16,7 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
 - Vitest: ~1550 tests. The simulators **and every lesson's reference solution** are tested.
 - Static hosting: `.github/workflows/deploy.yml` publishes `main` to GitHub Pages; `ci.yml` runs tests.
 - Scripts: `npm run dev | test | typecheck | build | preview | check:bundle` (first-load budget, also in CI), `npm run sim -- 'cmd' 'cmd'` (drive the
-  simulator from a real terminal), `npm run draft:lesson -- note.md --branch x --id y` (authoring-time
+  simulator from a real terminal), `npm run learn:output -- [--write] <lesson>` (fill Learn example outputs), `npm run draft:lesson -- note.md --branch x --id y` (authoring-time
   Claude API draft from vault notes, verified by `src/content/verify.ts`, written to `drafts/`; the
   SDK is a devDependency and must never be imported by `src/`).
 
@@ -101,7 +101,9 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
    interview, profile. Hash router (works on any static host).
 
 ## Content format (see docs/TUTORIAL.md §10)
-Lesson: `id, title, branch, prerequisites, sources (vault notes), theory (markdown), missions[]`.
+Lesson: `id, title, branch, prerequisites, sources (vault notes), theory (markdown), learn?, missions[]`.
+`learn` = `concept, example {intro?, from? | initialState?, setup?, steps[] {cmd, output, note?}}, cheatsheet[] {cmd, does},
+mistakes[] {mistake, fix}`; outputs are real simulator output (`npm run learn:output -- --write <id>`, checked by `learn.test.ts`).
 Mission: `id (globally unique), title, type (guided | free | boss | quiz), prompt, initialState,
 hints[] ({text, cost}; free/boss: []), validator {checks[], guards[]}, xp, par, solution[], explain`.
 Quiz missions: `questions[]` (kind single, options, answer index), no validator/solution.

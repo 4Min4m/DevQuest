@@ -58,7 +58,9 @@ Terraform, Ansible) → Observability & Security (metrics, alerts, DevSecOps, in
 A locked lesson tells you which lesson to finish first.
 
 **Inside a lesson** the left pane shows the lesson list, the theory (short, read it once) and the
-current mission; the right pane is your terminal on that mission's machine.
+current mission; the right pane is your terminal on that mission's machine. Lessons of the Linux track
+(more tracks follow) also have **📖 Learn the topic**: the idea explained from scratch, a worked example
+with the real terminal output, a cheat-sheet and common mistakes.
 
 ## 3. Playing a mission
 
@@ -230,6 +232,19 @@ missions:
 containers, Kubernetes objects, Git, CI runs, AWS resources, Terraform state, Prometheus alerts,
 certificates, firewall reachability…). `npm test` verifies that each mission starts unsolved, that its
 reference solution solves it within par, and that the solution prints no errors.
+
+### Learn sections
+
+A lesson can have a `learn:` block (between `theory:` and `missions:`): `concept` (markdown),
+`example` (`intro`, `initialState` or `from: <mission id>`, hidden `setup` lines, `steps` of `cmd` +
+`output` + optional `note`), `cheatsheet` (`cmd`, `does`) and `mistakes` (`mistake`, `fix`). Write the
+steps with `output: ''`, then let the simulator fill in the real output:
+
+```bash
+npm run learn:output -- --write linux-basics
+```
+
+`learn.test.ts` replays every example with the lesson's packs and fails when the output changes.
 
 ### Drafting lessons from your notes
 

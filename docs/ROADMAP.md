@@ -67,7 +67,9 @@ What is thinner, in order of impact:
 ## 3. Open gaps (good first tasks, each small)
 
 - **Commands:** `watch`, `rsync`, `zip`, `yq`, `python3 -c`, `kubectl explain/debug/diff/cp`, `select`
-  and `>(cmd)` in the shell; `read` cannot prompt.
+  and `>(cmd)` in the shell; `read` cannot prompt. Errors inside scripts say `bash:` instead of
+  `./script.sh: line N:`. PostgreSQL: single-table `SELECT` only (no JOIN, GROUP BY, table aliases).
+  `dig` cannot query SOA records.
 - **Kubernetes:** VPA, Kustomize components/remote bases, CRD authoring, Gatekeeper/Kyverno, keyless
   cosign and signature verification at admission, quota scopes, event aggregation ("x9 over 4m").
 - **Chaos/mesh:** NetworkChaos bandwidth/duplicate/corrupt, IOChaos/TimeChaos/HTTPChaos, Istio native

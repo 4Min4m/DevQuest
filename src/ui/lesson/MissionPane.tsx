@@ -7,6 +7,7 @@ import type { Lesson } from '../../game/types';
 import type { CheckResult } from '../../game/validators';
 import { Hearts } from './Hearts';
 import { Markdown } from '../Markdown';
+import { LearnPanel } from './LearnPanel';
 
 interface Props {
   lesson: Lesson;
@@ -117,6 +118,7 @@ export function MissionPane(props: Props) {
         <summary>Theory</summary>
         <Markdown text={lesson.theory} />
       </details>
+      {lesson.learn && !review && <LearnPanel learn={lesson.learn} />}
 
       <section className="mission">
         <div className="mission-meta">

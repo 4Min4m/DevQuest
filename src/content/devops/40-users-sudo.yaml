@@ -29,6 +29,91 @@ theory: |
     what you may run; `sudo -l -U deploy` shows it for someone else.
   - **Always edit sudoers with `visudo`** (or check with `visudo -c`): one syntax error in any sudoers
     file breaks `sudo` for *everyone*, and you may have just locked yourself out.
+learn:
+  concept: |
+    Linux decides what a process may do by **who it runs as**. Each account has a numeric **UID** and a
+    primary group (**GID**), and can belong to more groups. Accounts are lines in `/etc/passwd`:
+
+    ```
+    deploy:x:1001:1001:Deploy bot:/home/deploy:/bin/bash
+    name  pw uid  gid  comment    home         shell
+    ```
+
+    Groups are lines in `/etc/group` (`ops:x:1002:alice,student`); password hashes live apart, in
+    `/etc/shadow`, readable only by root. **Service accounts** (www-data, postgres) have a shell like
+    `/usr/sbin/nologin`, so nobody can log in as them.
+
+    Group membership is how teams share files. A **setgid** directory (`chmod 2770`) makes new files
+    inside inherit the directory's group, so everyone in the team can keep working on them. Group
+    changes apply to *new* login sessions; a running shell keeps its old groups.
+
+    **sudo** lets a user run commands as another user (root by default) according to rules in
+    `/etc/sudoers` and `/etc/sudoers.d/*`:
+
+    ```
+    %ops    ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx
+    who     host=(as whom)  options  commands
+    ```
+
+    Grant **exact commands** rather than `ALL` (least privilege), and always edit these files with
+    `visudo` or check them with `visudo -c`: a syntax error breaks sudo for everybody.
+  example:
+    intro: Create a deploy account, put it in a group and let it restart one service.
+    steps:
+      - cmd: sudo useradd -m -s /bin/bash deploy
+        output: ''
+      - cmd: sudo groupadd web
+        output: ''
+      - cmd: sudo usermod -aG web deploy
+        output: ''
+        note: '`-a` appends. Without it, `-G` replaces all the user''s extra groups.'
+      - cmd: id deploy
+        output: |-
+          uid=1001(deploy) gid=1001(deploy) groups=1001(deploy),1002(web)
+      - cmd: grep deploy /etc/passwd
+        output: |-
+          deploy:x:1001:1001::/home/deploy:/bin/bash
+      - cmd: "echo '%web ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx' | sudo tee /etc/sudoers.d/web"
+        output: |-
+          %web ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx
+      - cmd: sudo visudo -c
+        output: |-
+          /etc/sudoers: parsed OK
+          /etc/sudoers.d/README: parsed OK
+          /etc/sudoers.d/web: parsed OK
+      - cmd: sudo -l -U deploy
+        output: |-
+          Matching Defaults entries for deploy on devquest:
+              env_reset, mail_badpass, secure_path=/usr/local/sbin\:/usr/local/bin\:/usr/sbin\:/usr/bin\:/sbin\:/bin
+
+          User deploy may run the following commands on devquest:
+              (root) NOPASSWD: /usr/bin/systemctl restart nginx
+  cheatsheet:
+    - cmd: sudo useradd -m -s /bin/bash -G docker alice
+      does: create a user with a home, a shell and an extra group
+    - cmd: sudo usermod -aG ops alice
+      does: add to a group, keeping the others
+    - cmd: id alice · groups alice
+      does: UID, GID and groups
+    - cmd: getent passwd alice · getent group ops
+      does: look up an account or group
+    - cmd: sudo passwd alice
+      does: set a password
+    - cmd: sudo userdel -r alice
+      does: remove a user and their home
+    - cmd: sudo visudo -f /etc/sudoers.d/ops
+      does: edit a sudoers file safely (visudo -c checks them all)
+    - cmd: sudo -l · sudo -l -U alice
+      does: what I (or alice) may run with sudo
+  mistakes:
+    - mistake: '`usermod -G ops alice` and alice loses access to docker.'
+      fix: '`-G` alone replaces the list. Use `-aG` to append.'
+    - mistake: The user was added to a group but still gets "Permission denied".
+      fix: Groups are read at login. Log out and in again (or start a new session with `su - alice`).
+    - mistake: Editing `/etc/sudoers` with a normal editor and breaking sudo.
+      fix: Use `visudo`, which refuses to save a broken file, or run `visudo -c` after every change.
+    - mistake: 'Granting `ALL=(ALL) NOPASSWD: ALL` to a deploy account.'
+      fix: Grant only the commands it needs, with their arguments.
 missions:
   - id: add-deploy-user
     title: An account for the deploy bot

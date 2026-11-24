@@ -1,8 +1,8 @@
-import type { CompoundCommand, Script } from './ast';
+import type { CompoundCommand, CondExpr, Script } from './ast';
 import { evalCond } from './cond';
-import { evalArithParts, expandPattern, expandString, expandWord } from './expand';
+import { evalArithParts, expandArithText, expandPattern, expandString, expandWord, ExpandContext } from './expand';
 import { segmentToRegExp } from './glob';
-import type { Shell } from './shell';
+import { xtraceWord, type Shell } from './shell';
 import { LoopSignal } from './signals';
 
 /** Run `body` while `next()` says so, honouring `break` and `continue`. */
@@ -96,9 +96,37 @@ export function runCompound(sh: Shell, cmd: Exclude<CompoundCommand, { kind: 'fu
       return state.lastExit;
     case 'cond': {
       const vfs = sh.vfs();
-      return evalCond(cmd.expr, { ectx: sh.expandCtx(vfs), vfs, cwd: state.cwd }) ? 0 : 1;
+      const ectx = sh.expandCtx(vfs);
+      if (sh.opts.xtrace) sh.emit('stderr', `+ [[ ${traceCond(cmd.expr, ectx)} ]]\n`, true);
+      return evalCond(cmd.expr, { ectx, vfs, cwd: state.cwd }) ? 0 : 1;
     }
-    case 'arith':
-      return evalArithParts(cmd.expr, sh.expandCtx()) !== 0 ? 0 : 1;
+    case 'arith': {
+      const ectx = sh.expandCtx();
+      if (sh.opts.xtrace) sh.emit('stderr', `+ (( ${expandArithText(cmd.expr, ectx).trim()} ))\n`, true);
+      return evalArithParts(cmd.expr, ectx) !== 0 ? 0 : 1;
+    }
+  }
+}
+
+/** A `[[ ]]` test as `set -x` prints it: words expanded, operators kept. */
+function traceCond(e: CondExpr, ectx: ExpandContext): string {
+  const w = (word: Parameters<typeof expandString>[0]) => xtraceWord(expandString(word, ectx));
+  switch (e.op) {
+    case 'not':
+      return `! ${traceCond(e.a, ectx)}`;
+    case 'and':
+    case 'or':
+      return `${traceCond(e.a, ectx)} ${e.op === 'and' ? '&&' : '||'} ${traceCond(e.b, ectx)}`;
+    case 'unary':
+      return `${e.test} ${w(e.word)}`;
+    case 'binary': {
+      if (!['==', '=', '!=', '=~'].includes(e.test)) return `${w(e.left)} ${e.test} ${w(e.right)}`;
+      // A pattern prints bare; its quoted characters get a backslash (`a\ b*`).
+      const p = expandPattern(e.right, ectx);
+      const right = [...p.text].map((ch, i) => (!p.active[i] && /[\s*?[\]'"\\]/.test(ch) ? `\\${ch}` : ch)).join('');
+      return `${w(e.left)} ${e.test} ${right || "''"}`;
+    }
+    case 'word':
+      return w(e.word);
   }
 }

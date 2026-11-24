@@ -36,6 +36,84 @@ theory: |
     Public sites use ACME (Let's Encrypt, certbot) to automate exactly this.
   - Debug from the client: `curl -v https://host` (or `openssl s_client -connect host:443
     -servername host`) shows which certificate you got and why it isn't trusted.
+learn:
+  concept: |
+    **HTTPS** is HTTP sent inside a **TLS** connection. TLS gives three things: **encryption** (nobody
+    on the way can read it), **integrity** (nobody can change it) and **authentication** (you are
+    talking to the real server). Authentication is where certificates come in.
+
+    A **certificate** binds a public key to names. It says "the holder of this key may call itself
+    `shop.local`", and it is signed by a **certificate authority (CA)**. A client accepts it when:
+
+    1. it chains up to a CA the client already trusts (the system trust store, or an internal CA you
+       installed),
+    2. it is valid *now* (between `notBefore` and `notAfter`),
+    3. the host name you typed is in its **Subject Alternative Name (SAN)** list.
+
+    The server keeps the matching **private key** secret (mode `600`); the certificate itself is
+    public. To get one you create a key, a **CSR** (certificate signing request) with the names, and
+    send it to a CA. Public sites automate this with ACME (Let's Encrypt, certbot); companies often
+    run an internal CA.
+
+    In nginx a TLS site is a `server` block with `listen 443 ssl;`, `ssl_certificate` (certificate,
+    plus the intermediate chain) and `ssl_certificate_key`. A second block on port 80 usually just
+    redirects to HTTPS with `return 301 https://$host$request_uri;`.
+  example:
+    intro: Inspect the certificate the security team issued before you configure nginx with it.
+    from: https-enable
+    steps:
+      - cmd: ls -l /etc/ssl/shop/
+        output: |-
+          total 8
+          -rw-r--r-- 1 root root 484 Nov  3 09:00 shop.crt
+          -rw------- 1 root root 147 Nov  3 09:00 shop.key
+        note: The key is readable only by root; the certificate is public.
+      - cmd: openssl x509 -in /etc/ssl/shop/shop.crt -noout -subject -issuer
+        output: |-
+          subject=CN = shop.local
+          issuer=O = DevQuest, CN = Acme Internal CA
+      - cmd: openssl x509 -in /etc/ssl/shop/shop.crt -noout -enddate
+        output: |-
+          notAfter=Jan 22 09:00:00 2027 GMT
+      - cmd: openssl x509 -in /etc/ssl/shop/shop.crt -noout -ext subjectAltName
+        output: |-
+          X509v3 Subject Alternative Name:
+              DNS:shop.local
+        note: The names this certificate is valid for.
+      - cmd: openssl verify -CAfile /etc/ssl/acme-ca/ca.pem /etc/ssl/shop/shop.crt
+        output: |-
+          /etc/ssl/shop/shop.crt: OK
+        note: It chains to the internal CA.
+      - cmd: curl -sS https://shop.local
+        output: |-
+          curl: (7) Failed to connect to shop.local port 443 after 0 ms: Couldn't connect to server
+        note: Nothing listens on 443 yet — that is the mission.
+  cheatsheet:
+    - cmd: openssl x509 -in cert.pem -noout -text
+      does: everything in a certificate (subject, issuer, dates, SANs)
+    - cmd: openssl x509 -noout -enddate -in cert.pem
+      does: when it expires
+    - cmd: openssl verify -CAfile ca.pem cert.pem
+      does: does it chain to this CA
+    - cmd: openssl genrsa -out site.key 2048
+      does: a new private key
+    - cmd: openssl req -new -key site.key -subj /CN=site -addext subjectAltName=DNS:site -out site.csr
+      does: a certificate signing request with a SAN
+    - cmd: openssl s_client -connect host:443 -servername host
+      does: the certificate a server presents (with SNI)
+    - cmd: curl -v https://host
+      does: the TLS handshake and why a certificate is rejected
+    - cmd: return 301 https://$host$request_uri;
+      does: nginx redirect from HTTP to HTTPS
+  mistakes:
+    - mistake: '"certificate is not valid for this name" although the CN is right.'
+      fix: Clients check the SAN list, not the CN. Put every host name in subjectAltName.
+    - mistake: Browsers accept the site, but curl or other servers fail with "unable to get local issuer certificate".
+      fix: The intermediate certificate is missing. Serve the full chain (certificate + intermediate) in ssl_certificate.
+    - mistake: nginx won't reload after a renewal ("key values mismatch").
+      fix: The key doesn't belong to the certificate. Use the key the CSR was made from; `nginx -t` catches this.
+    - mistake: Private key readable by everyone.
+      fix: '`chmod 600` (owner root). Anyone with the key can impersonate the site.'
 missions:
   - id: https-enable
     title: Turn on HTTPS

@@ -36,12 +36,13 @@ function existingSig(state: SimState, dev: string): string | undefined {
 function mkfs(ctx: CommandContext, type: FsType, args: string[]): number {
   let label: string | undefined;
   let force = false;
+  let quiet = false;
   const ops: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '-L') label = args[++i];
     else if (a === '-F' || a === '-f') force = true;
-    else if (a === '-q') continue;
+    else if (a === '-q') quiet = true;
     else if (a === '-t') i++;
     else if (/^-[mbiNOEn]$/.test(a)) i++;
     else ops.push(a);
@@ -54,7 +55,7 @@ function mkfs(ctx: CommandContext, type: FsType, args: string[]): number {
   }
   const st = storageOf(ctx.state);
   const dev = canonical(st, dev0);
-  if (ext) ctx.out(E2 + '\n');
+  if (ext && !quiet) ctx.out(E2 + '\n');
   if (!dev) {
     ctx.err(ext ? `The file ${dev0} does not exist and no size was specified.\n` : `mkfs.xfs: Error accessing specified device ${dev0}: No such file or directory\n`);
     return 1;
@@ -99,7 +100,9 @@ function mkfs(ctx: CommandContext, type: FsType, args: string[]): number {
   delete st.pvs[dev];
   const f = newFs(ctx.state, dev, type, size, label);
   const blocks = size * 256;
-  if (ext) {
+  if (quiet) {
+    // -q: no report, like the real tools.
+  } else if (ext) {
     const b = backups(blocks);
     ctx.out(`${d.kind === 'lvm' ? '' : 'Discarding device blocks: done                            \n'}Creating filesystem with ${blocks} 4k blocks and ${size * 64} inodes\nFilesystem UUID: ${f.uuid}\n${b.length ? `Superblock backups stored on blocks: \n\t${b.join(', ')}\n\n` : '\n'}Allocating group tables: done                            \nWriting inode tables: done                            \nCreating journal (${Math.min(262144, Math.max(1024, blocks >> 6))} blocks): done\nWriting superblocks and filesystem accounting information: done\n\n`);
   } else ctx.out(xfsGeometry(dev0, blocks) + 'Discarding blocks...Done.\n');

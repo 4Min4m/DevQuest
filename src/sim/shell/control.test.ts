@@ -207,10 +207,18 @@ describe('scripts', () => {
     const t = makeShell();
     t.run("cat > t.sh <<'EOF'\ntrap 'echo cleanup' EXIT\necho work\nexit 3\nEOF");
     expect(t.run('bash t.sh; echo "code=$?"').out).toBe('work\ncleanup\ncode=3\n');
-    expect(t.run('bash -x t.sh').err).toBe("+ trap echo cleanup EXIT\n+ echo work\n+ exit 3\n+ echo cleanup\n");
+    expect(t.run('bash -x t.sh').err).toBe("+ trap 'echo cleanup' EXIT\n+ echo work\n+ exit 3\n+ echo cleanup\n");
     t.run("printf 'if true; then\\n' > bad.sh");
     expect(t.run('bash -n bad.sh')).toMatchObject({ err: 'bad.sh: syntax error: unexpected end of file\n', code: 2 });
     expect(t.run('bash -n t.sh')).toEqual({ out: '', err: '', code: 0 });
+  });
+
+  it('traces assignments, tests and arithmetic with -x, quoting like bash', () => {
+    const t = makeShell();
+    t.run(`cat > x.sh <<'EOF'\nn=2\nmsg="a b"\nempty=\nif [[ $msg == a* && -n $n && $msg != \"a b\"? ]]; then (( n > 1 )) && echo "$msg"; fi\nLANG=C printf '%s\\n' "it's"\nEOF`);
+    expect(t.run('bash -x x.sh').err).toBe(
+      "+ n=2\n+ msg='a b'\n+ empty=''\n+ [[ 'a b' == a* && -n 2 && 'a b' != a\\ b? ]]\n+ (( n > 1 ))\n+ echo 'a b'\n+ LANG=C printf '%s\\n' 'it'\\''s'\n",
+    );
   });
 
   it('sources files into the current shell', () => {

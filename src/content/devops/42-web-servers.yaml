@@ -38,6 +38,110 @@ theory: |
   - **502 Bad Gateway** = nginx reached no upstream (nothing listening, wrong port, all down).
     **504 Gateway Time-out** = an upstream did not answer in time (often a firewall dropping packets).
   - `location = /x` matches exactly; `location /x` matches by prefix, the longest prefix wins.
+learn:
+  concept: |
+    A **web server** such as nginx listens on ports 80/443 and decides what to do with each request:
+    serve a file from disk, answer directly, or pass the request to another server. Passing it on is
+    a **reverse proxy**: clients only ever talk to nginx, and nginx talks to the application servers
+    behind it. With several backends in an `upstream` block, nginx becomes a **load balancer**.
+
+    nginx's configuration is nested blocks of directives ending in `;`:
+
+    - `server { … }` — one site: which port (`listen`) and which host names (`server_name`).
+    - `location PATH { … }` — what to do for matching URLs. `location = /x` is an exact match,
+      `location /x` a prefix match, and the longest matching prefix wins.
+    - `root /var/www/site;` serves files, `return 200 "ok";` answers directly,
+      `proxy_pass http://backend;` forwards.
+    - `upstream backend { server app1; server app2; }` — a pool, used round-robin by default;
+      `weight=` shifts traffic, `backup` only takes over when the others fail.
+
+    The safe change routine is always the same: edit, **`sudo nginx -t`** to test the syntax and the
+    files it refers to, then **`sudo systemctl reload nginx`** (no dropped connections). When it goes
+    wrong, the status code tells you where: **502** nginx could not reach a backend, **504** a backend
+    was too slow, **404** no file or location matched.
+  example:
+    intro: Put nginx in front of an app that listens on port 8080, with a health check answered by nginx itself.
+    initialState:
+      files:
+        /etc/systemd/system/shop.service: |
+          [Unit]
+          Description=Shop app
+
+          [Service]
+          ExecStart=/opt/shop/shop
+          Environment=PORT=8080
+
+          [Install]
+          WantedBy=multi-user.target
+        /opt/shop/shop: { content: "\x7FELF (compiled program)\n", mode: '755' }
+      binaries:
+        /opt/shop/shop:
+          name: shop
+          portEnv: PORT
+          startLog: ['shop listening on :{port}']
+          http:
+            /: { body: "Acme shop\n" }
+      setup:
+        - sudo apt-get update -qq
+        - sudo apt-get install -y -qq nginx > /dev/null
+        - sudo systemctl start shop
+        - sudo rm /etc/nginx/sites-enabled/default
+    steps:
+      - cmd: |
+          sudo tee /etc/nginx/sites-enabled/shop > /dev/null <<'EOF'
+          server {
+              listen 80 default_server;
+              location = /health { return 200 "ok\n"; }
+              location / { proxy_pass http://127.0.0.1:8080 }
+          }
+          EOF
+        output: ''
+      - cmd: sudo nginx -t
+        output: |-
+          nginx: [emerg] directive "proxy_pass" is not terminated by ";" in /etc/nginx/sites-enabled/shop:4
+          nginx: configuration file /etc/nginx/nginx.conf test failed
+        note: A missing `;` — nginx -t names the file and line, and nothing was reloaded.
+      - cmd: sudo sed -i 's|8080 }|8080; }|' /etc/nginx/sites-enabled/shop
+        output: ''
+      - cmd: sudo nginx -t
+        output: |-
+          nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+          nginx: configuration file /etc/nginx/nginx.conf test is successful
+      - cmd: sudo systemctl reload nginx
+        output: ''
+      - cmd: curl -s localhost/health
+        output: |-
+          ok
+      - cmd: curl -s localhost/
+        output: |-
+          Acme shop
+        note: Served by the app, through nginx.
+  cheatsheet:
+    - cmd: sudo nginx -t
+      does: test the configuration (always before a reload)
+    - cmd: sudo systemctl reload nginx
+      does: apply a new configuration without dropping connections
+    - cmd: /etc/nginx/sites-enabled/
+      does: where enabled sites live (often symlinks to sites-available/)
+    - cmd: 'location / { proxy_pass http://app; }'
+      does: forward requests to a backend or an upstream pool
+    - cmd: 'upstream app { server a; server b backup; }'
+      does: a pool of backends (round-robin, weight=, backup)
+    - cmd: 'location = /health { return 200 "ok\n"; }'
+      does: answer an exact URL from nginx itself
+    - cmd: sudo tail /var/log/nginx/error.log
+      does: why requests fail (connect() refused, timeouts)
+    - cmd: curl -sI http://host/
+      does: status line and headers only
+  mistakes:
+    - mistake: Reloading (or restarting) nginx without testing the configuration.
+      fix: Run `sudo nginx -t` first. A restart with a broken file takes the site down.
+    - mistake: nginx won't start with "duplicate default server".
+      fix: The packaged `default` site also claims `default_server` on port 80. Remove it or drop the flag from one of them.
+    - mistake: 502 Bad Gateway and the app "looks fine".
+      fix: nginx can't connect. Check the backend listens on the host and port in `proxy_pass` (`ss -tlnp` on the backend).
+    - mistake: A `location /api` rule also catches `/apidocs`.
+      fix: Prefix matching is by characters. Use `location /api/` (with the slash) or an exact `=` match.
 missions:
   - id: lb-proxy
     title: Put nginx in front of the shop

@@ -38,6 +38,112 @@ theory: |
     second later. Always check `systemctl status` or the journal.
   - After editing a unit file, run `daemon-reload` and then restart, or systemd keeps using the old one.
   - Exit status **203/EXEC** means systemd couldn't run `ExecStart` at all: wrong path, or not executable.
+learn:
+  concept: |
+    **systemd** is PID 1 on almost every Linux distribution. It starts the system at boot and then
+    supervises long-running programs, called **services**: it starts them in the right order, restarts
+    them when they crash, collects their output in the **journal**, and stops them cleanly.
+
+    A service is described by a **unit file**, an INI-style text file. Your own units go in
+    `/etc/systemd/system/NAME.service` (the ones shipped by packages live in `/lib/systemd/system`).
+    The three sections answer three questions:
+
+    - `[Unit]` — what is it and what must run before it? (`Description=`, `After=`, `Requires=`)
+    - `[Service]` — how is it run? (`ExecStart=` with an **absolute path**, `User=`, `Environment=` or
+      `EnvironmentFile=`, `Restart=on-failure`, `WorkingDirectory=`)
+    - `[Install]` — when should it start at boot? (`WantedBy=multi-user.target`)
+
+    Two separate switches control a service: **active** (running now: `start`/`stop`) and **enabled**
+    (started at boot: `enable`/`disable`). `enable --now` flips both. systemd keeps a parsed copy of
+    each unit, so after editing a file you run `daemon-reload` before restarting.
+
+    When a service fails, `systemctl status` shows its state, its main PID, the exit code and the last
+    log lines; `journalctl -u NAME` shows its full log. Read the log before you change anything.
+  example:
+    intro: A notes service is installed but not running. Inspect it, start it and read its log.
+    initialState:
+      files:
+        /etc/systemd/system/notes.service: |
+          [Unit]
+          Description=Team notes service
+          After=network.target
+
+          [Service]
+          ExecStart=/opt/notes/notesd
+          Environment=PORT=8081
+          Restart=on-failure
+
+          [Install]
+          WantedBy=multi-user.target
+        /opt/notes/notesd: { content: "\x7FELF (compiled program)\n", mode: '755' }
+      binaries:
+        /opt/notes/notesd:
+          name: notesd
+          portEnv: PORT
+          startLog: ['notesd listening on :{port}']
+          http:
+            /: { body: "notes ok\n" }
+    steps:
+      - cmd: systemctl status notes
+        output: |-
+          ○ notes.service - Team notes service
+               Loaded: loaded (/etc/systemd/system/notes.service; disabled; preset: enabled)
+               Active: inactive (dead)
+        note: '`loaded` means systemd parsed the unit; `inactive (dead)` means it is not running; `disabled` means it won''t start at boot.'
+      - cmd: sudo systemctl start notes
+        output: ''
+        note: Silence means systemd launched the program, not that it stays up. Check.
+      - cmd: systemctl status notes
+        output: |-
+          ● notes.service - Team notes service
+               Loaded: loaded (/etc/systemd/system/notes.service; disabled; preset: enabled)
+               Active: active (running) since Tue 2026-11-03 09:00:03 UTC; 1s ago
+             Main PID: 1200 (notesd)
+                Tasks: 7 (limit: 4620)
+               Memory: 23.4M
+                  CPU: 120ms
+               CGroup: /system.slice/notes.service
+                       └─1200 /opt/notes/notesd
+
+          Nov 03 09:00:03 devquest systemd[1]: Started notes.service - Team notes service.
+          Nov 03 09:00:03 devquest notesd[1200]: notesd listening on :8081
+      - cmd: journalctl -u notes
+        output: |-
+          Nov 03 09:00:03 devquest systemd[1]: Started notes.service - Team notes service.
+          Nov 03 09:00:03 devquest notesd[1200]: notesd listening on :8081
+      - cmd: curl localhost:8081
+        output: |-
+          notes ok
+      - cmd: systemctl is-enabled notes
+        output: |-
+          disabled
+        note: Running now, but a reboot would leave it stopped. `sudo systemctl enable notes` fixes that.
+  cheatsheet:
+    - cmd: systemctl status NAME
+      does: state, main PID, exit code and recent log lines
+    - cmd: sudo systemctl start · stop · restart NAME
+      does: change the running state now
+    - cmd: sudo systemctl enable --now NAME
+      does: start now and at every boot
+    - cmd: sudo systemctl daemon-reload
+      does: re-read unit files after editing them
+    - cmd: systemctl list-units --type=service --state=failed
+      does: every failed service
+    - cmd: journalctl -u NAME -n 50
+      does: the last 50 log lines of a service (-f to follow)
+    - cmd: systemctl cat NAME
+      does: the unit file systemd is using
+    - cmd: systemctl is-active / is-enabled NAME
+      does: one-word answers, handy in scripts
+  mistakes:
+    - mistake: The service is gone after a reboot.
+      fix: '`start` only runs it now. `enable` (or `enable --now`) makes it start at boot.'
+    - mistake: Edits to the unit file have no effect.
+      fix: Run `sudo systemctl daemon-reload`, then restart the service.
+    - mistake: Status shows `status=203/EXEC`.
+      fix: systemd could not execute `ExecStart`. Check the path is absolute, exists and is executable.
+    - mistake: Assuming `systemctl start` succeeding means the app works.
+      fix: The program can crash a second later. Check `systemctl status` and `journalctl -u`, then test it (curl).
 missions:
   - id: webapp-up
     title: Start it now, and at every boot

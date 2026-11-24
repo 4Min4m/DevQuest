@@ -56,6 +56,100 @@ theory: |
 
   Netplan files are merged in name order, so a new `60-*.yaml` adds to the `50-cloud-init.yaml` of the
   image. `netplan get` prints the merged result.
+learn:
+  concept: |
+    For a Linux machine to talk to another, three things must be in place:
+
+    1. **A link that is up.** `ip link` lists the interfaces (`eth0`, `ens3`, `lo`) and whether they
+       are `UP`. A cable or virtual NIC that is down carries nothing.
+    2. **An address on that link.** `ip addr` shows them in CIDR form: `10.0.1.10/24` is the address
+       plus the size of its subnet (the first 24 bits are the network, so `10.0.1.0`–`10.0.1.255`).
+       Adding an address also adds a **connected route**: the whole subnet is reachable directly.
+    3. **A route to the destination.** `ip route` is the routing table. For each packet the kernel
+       picks the **most specific** matching route (`/24` beats `/16` beats `default`). Destinations
+       outside your subnets need a route **via** a router on one of them; the `default` route catches
+       everything else.
+
+    A **router** is just a machine with links in several subnets that forwards packets between them,
+    which Linux only does when `net.ipv4.ip_forward = 1`. The way back matters as much as the way
+    there: the destination needs a route to *your* subnet too.
+
+    `ip` commands change the running system only. To survive a reboot, write the configuration where
+    your distribution reads it — on Ubuntu, a YAML file in `/etc/netplan/` applied with
+    `netplan apply`; for sysctl settings, a file in `/etc/sysctl.d/`.
+  example:
+    intro: Your workstation can reach its own subnet but not the cache server behind a second router.
+    initialState:
+      routing:
+        links:
+          - { name: eth0, addresses: [10.0.1.10/24] }
+      machines:
+        - hostname: router2
+          ip: 10.0.1.2
+          user: student
+          forwarding: true
+          links:
+            - { name: eth0, addresses: [10.0.1.2/24] }
+            - { name: eth1, addresses: [10.0.4.1/24] }
+        - hostname: cache
+          ip: 10.0.4.40
+          user: student
+          links:
+            - { name: eth0, addresses: [10.0.4.40/24] }
+          routes:
+            - { to: default, via: 10.0.4.1, dev: eth0 }
+    steps:
+      - cmd: ip -br addr
+        output: |-
+          lo               UNKNOWN        127.0.0.1/8
+          eth0             UP             10.0.1.10/24
+      - cmd: ip route
+        output: |-
+          10.0.1.0/24 dev eth0 proto kernel scope link src 10.0.1.10
+        note: Only the connected route for 10.0.1.0/24 — no default route on this machine.
+      - cmd: ip route get 10.0.4.40
+        output: |-
+          RTNETLINK answers: Network is unreachable
+      - cmd: sudo ip route add 10.0.4.0/24 via 10.0.1.2
+        output: ''
+      - cmd: ip route get 10.0.4.40
+        output: |-
+          10.0.4.40 via 10.0.1.2 dev eth0 src 10.0.1.10 uid 1000
+              cache
+      - cmd: ping -c 1 10.0.4.40
+        output: |-
+          PING 10.0.4.40 (10.0.4.40) 56(84) bytes of data.
+          64 bytes from 10.0.4.40: icmp_seq=1 ttl=56 time=0.75 ms
+
+          --- 10.0.4.40 ping statistics ---
+          1 packets transmitted, 1 received, 0% packet loss, time 2ms
+          rtt min/avg/max/mdev = 0.750/0.750/0.750/0.000 ms
+  cheatsheet:
+    - cmd: ip -br link · ip -br addr
+      does: interfaces with their state and addresses, one per line
+    - cmd: sudo ip addr add 10.0.2.10/24 dev eth1
+      does: add an address (and its connected route)
+    - cmd: sudo ip link set dev eth1 up
+      does: bring an interface up
+    - cmd: ip route
+      does: the routing table
+    - cmd: sudo ip route add 10.0.3.0/24 via 10.0.1.1
+      does: reach a subnet through a router
+    - cmd: ip route get 10.0.3.30
+      does: which route and source address a packet would use
+    - cmd: sysctl net.ipv4.ip_forward
+      does: does this machine route between its links (1 = yes)
+    - cmd: sudo netplan apply
+      does: apply the persistent configuration in /etc/netplan/
+  mistakes:
+    - mistake: '`ping: connect: Network is unreachable`.'
+      fix: There is no route for that destination at all. Add one (or a default route) via a router on your subnet.
+    - mistake: The route is there but pings time out.
+      fix: Check the router forwards (`ip_forward = 1`) and the far side has a route back to your subnet.
+    - mistake: The network works until the next reboot.
+      fix: '`ip` changes are runtime only. Put addresses and routes in netplan and sysctl settings in /etc/sysctl.d/.'
+    - mistake: An address was added but nothing answers on the new interface.
+      fix: The link may still be down. `ip link set dev IFACE up`.
 missions:
   - id: net-bring-up
     title: Bring up an interface

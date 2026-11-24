@@ -516,6 +516,12 @@ new working session.
   loaded on demand; `guide.test.ts` checks every path refers to real lessons, projects and exams in an order
   that unlocks.
 
+- **Learn sections, Linux track (step 35):** every Linux lesson (17) gets "📖 Learn the topic" next to its
+  theory: the idea from scratch, a worked example whose output is the simulator's (replayed by
+  `learn.test.ts`; `npm run learn:output -- --write <lesson>` fills it in), a cheat-sheet and common mistakes.
+  Fidelity fixes found on the way: `set -x` traces assignments, `[[ ]]` and `(( ))` and quotes words like
+  bash; `mkfs -q` is quiet; `top -b` has no "single snapshot" note.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

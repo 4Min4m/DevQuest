@@ -18,6 +18,78 @@ theory: |
 
   Always try **SIGTERM first**: SIGKILL gives the program no chance to flush data or close connections.
   You can only signal **your own** processes (unless you're root).
+learn:
+  concept: |
+    A **process** is a running program. The kernel gives each one a **PID** (process ID), remembers its
+    **parent** (the process that started it), the **user** it runs as, and how much CPU and memory it
+    uses. PID 1 (`init`, today usually systemd) is the ancestor of everything else.
+
+    `ps aux` is the classic snapshot: `a` all users, `u` user-oriented columns, `x` include processes
+    without a terminal (daemons). Read it column by column: `USER` and `PID` say who and which,
+    `%CPU`/`%MEM` say how much, `STAT` says what it is doing (`R` running, `S` sleeping, `Z` zombie,
+    `T` stopped), and `COMMAND` is the command line. `top` shows the same live, sorted by CPU.
+
+    Processes are controlled with **signals**. The common ones:
+
+    | Signal | Number | Meaning |
+    |---|---|---|
+    | SIGTERM | 15 | please exit (the default of `kill`); the program can clean up |
+    | SIGKILL | 9 | stop now; cannot be caught, no clean-up |
+    | SIGHUP | 1 | hang-up; many daemons reload their configuration on it |
+    | SIGINT | 2 | what Ctrl+C sends |
+
+    The routine: find the PID, send SIGTERM, wait a moment, check again, and only then use SIGKILL.
+    `pgrep`/`pkill` find and signal processes by name instead of PID.
+  example:
+    intro: Inspect the processes on a machine, then look one up by name.
+    steps:
+      - cmd: ps aux
+        output: |-
+          USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+          root           1  0.0  0.1 167000 11800 ?        Ss   08:58   0:01 /sbin/init
+          root         412  0.0  0.0   6700  2600 ?        Ss   08:58   0:00 /usr/sbin/cron -f
+          root         655  0.0  0.1  15400  9100 ?        Ss   08:58   0:00 sshd: /usr/sbin/sshd -D
+          student     1001  0.0  0.1   8300  5200 pts/0    Ss   09:00   0:00 -bash
+          student     1200  0.0  0.0  10072  3400 pts/0    R+   09:00   0:00 ps aux
+        note: Daemons (cron, sshd) show `?` as their terminal; your shell runs on `pts/0`.
+      - cmd: ps aux | grep cron
+        output: |-
+          root         412  0.0  0.0   6700  2600 ?        Ss   08:58   0:00 /usr/sbin/cron -f
+        note: On a real machine the `grep cron` process can match its own pattern and show up too.
+      - cmd: pgrep -l cron
+        output: |-
+          412 cron
+        note: '`pgrep` searches by name without that noise.'
+      - cmd: kill 999999
+        output: |-
+          bash: kill: (999999) - No such process
+        note: Signalling a PID that does not exist is an error.
+  cheatsheet:
+    - cmd: ps aux
+      does: every process with owner, CPU, memory and command
+    - cmd: ps -ef --forest
+      does: processes with their parent (PPID), as a tree
+    - cmd: top
+      does: live view sorted by CPU (press q to quit)
+    - cmd: pgrep -l NAME
+      does: find PIDs by name
+    - cmd: kill PID
+      does: send SIGTERM (ask the process to exit)
+    - cmd: kill -9 PID
+      does: send SIGKILL (last resort)
+    - cmd: kill -HUP PID
+      does: ask a daemon to reload its configuration
+    - cmd: pkill NAME
+      does: signal every process with that name
+  mistakes:
+    - mistake: Reaching for `kill -9` first.
+      fix: SIGKILL loses unsaved data and leaves lock files behind. Send SIGTERM, check with `ps`, and escalate only if it is still there.
+    - mistake: '`kill` says "Operation not permitted".'
+      fix: You may only signal your own processes. Processes of other users need `sudo`.
+    - mistake: Killing a process that a supervisor (systemd) restarts at once.
+      fix: Stop the service instead (`systemctl stop NAME`); killing the process only makes it restart.
+    - mistake: Counting `grep NAME` in `ps aux | grep NAME` as a running copy.
+      fix: Use `pgrep NAME`, or `grep [n]ame` so the grep process does not match itself.
 missions:
   - id: runaway-miner
     title: Stop the runaway process

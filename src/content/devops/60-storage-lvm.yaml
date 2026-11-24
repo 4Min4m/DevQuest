@@ -51,6 +51,94 @@ theory: |
   **Swap** is disk space the kernel uses as overflow memory. A partition or a file:
   `fallocate -l 2G /swapfile`, `chmod 600 /swapfile`, `mkswap /swapfile`, `swapon /swapfile`, and a
   `swap` line in fstab to keep it. Check with `swapon --show` and `free -h`.
+learn:
+  concept: |
+    Raw disks become usable storage in layers, and each tool works on one layer:
+
+    ```
+    disk /dev/sdb ─▶ partition /dev/sdb1 ─▶ filesystem (ext4, xfs) ─▶ mounted at /srv/data
+    ```
+
+    A **partition table** (GPT today) splits a disk into partitions (`parted`, `fdisk`). A
+    **filesystem** (`mkfs.ext4`, `mkfs.xfs`) organises a partition into files and directories.
+    **Mounting** attaches that filesystem to a directory, which then shows its files. `/etc/fstab`
+    lists what to mount at boot; refer to filesystems by **UUID** or label, because device names like
+    `sdb` can change between boots.
+
+    **LVM** (Logical Volume Manager) adds a flexible layer in the middle:
+
+    - **Physical volumes (PV)** — disks or partitions handed to LVM (`pvcreate`).
+    - A **volume group (VG)** — one pool made of PVs (`vgcreate`); grow it with more disks (`vgextend`).
+    - **Logical volumes (LV)** — carved from the pool (`lvcreate`), used like partitions
+      (`/dev/VG/LV`), and resizable while mounted (`lvextend -r` grows the LV *and* its filesystem).
+
+    That is why servers use LVM: when `/srv/app` fills up, you add a disk to the volume group and grow
+    the volume, without downtime and without moving data. ext4 can grow and shrink; xfs can only grow.
+
+    **Swap** is disk space the kernel uses when RAM runs short: a partition or a file prepared with
+    `mkswap` and enabled with `swapon`.
+  example:
+    intro: Pool two new disks into one volume group and create a 6 GiB volume for backups.
+    initialState:
+      storage:
+        disks: { sdb: 5G, sdc: 3G }
+    steps:
+      - cmd: lsblk
+        output: |-
+          NAME   MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS
+          sda      8:0    0   20G  0 disk
+          └─sda1   8:1    0   20G  0 part /
+          sdb      8:16   0    5G  0 disk
+          sdc      8:32   0    3G  0 disk
+      - cmd: sudo pvcreate /dev/sdb /dev/sdc
+        output: |2-
+            Physical volume "/dev/sdb" successfully created.
+            Physical volume "/dev/sdc" successfully created.
+      - cmd: sudo vgcreate vault /dev/sdb /dev/sdc
+        output: |2-
+            Volume group "vault" successfully created
+      - cmd: sudo vgs
+        output: |2-
+            VG    #PV #LV #SN Attr   VSize VFree
+            vault   2   0   0 wz--n- 7.99g 7.99g
+        note: One pool of almost 8 GiB, bigger than either disk.
+      - cmd: sudo lvcreate -n backups -L 6G vault
+        output: |2-
+            Logical volume "backups" created.
+      - cmd: sudo mkfs.ext4 -q /dev/vault/backups
+        output: ''
+      - cmd: sudo mkdir -p /srv/backups && sudo mount /dev/vault/backups /srv/backups
+        output: ''
+      - cmd: df -h /srv/backups
+        output: |-
+          Filesystem                 Size  Used Avail Use% Mounted on
+          /dev/mapper/vault-backups  5.8G   24K  5.8G   1% /srv/backups
+  cheatsheet:
+    - cmd: lsblk -f
+      does: disks, partitions, filesystems, UUIDs and mount points
+    - cmd: sudo parted -s /dev/sdb mklabel gpt mkpart data 1MiB 100%
+      does: a GPT table with one partition
+    - cmd: sudo mkfs.ext4 -L data /dev/sdb1
+      does: create a filesystem with a label
+    - cmd: UUID=… /srv/data ext4 defaults 0 2
+      does: an /etc/fstab line (check with findmnt --verify, then mount -a)
+    - cmd: sudo pvcreate · vgcreate VG PV… · lvcreate -n LV -L 5G VG
+      does: build LVM from disks to a volume
+    - cmd: sudo vgextend VG /dev/sdd · lvextend -r -L +2G VG/LV
+      does: add a disk, then grow a volume and its filesystem
+    - cmd: pvs · vgs · lvs
+      does: LVM summaries
+    - cmd: sudo mkswap /swapfile && sudo swapon /swapfile
+      does: enable a swap file (chmod 600 first)
+  mistakes:
+    - mistake: The server doesn't boot after editing `/etc/fstab`.
+      fix: Run `sudo findmnt --verify` and `sudo mount -a` after every change, and use `nofail` for non-essential disks.
+    - mistake: Using `/dev/sdb1` in fstab and mounting the wrong disk after adding hardware.
+      fix: Device names can change. Use `UUID=` or `LABEL=` (see `blkid`).
+    - mistake: The LV was extended but `df` shows the old size.
+      fix: The filesystem must grow too. Use `lvextend -r`, or `resize2fs` (ext4) / `xfs_growfs` (xfs) afterwards.
+    - mistake: Files "disappear" after mounting a new filesystem on a directory.
+      fix: They are hidden under the mount, not deleted. Unmount to see them, and mount new disks on empty directories.
 missions:
   - id: disk-first-mount
     title: A new disk

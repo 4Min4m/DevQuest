@@ -19,6 +19,86 @@ theory: |
 
   `chown user:group FILE` changes the owner, and only `root` can give a file to someone else.
   Use `mv` to move or rename files and `cp` to copy them.
+learn:
+  concept: |
+    Every file has an **owner**, a **group** and three sets of **permission bits**: one for the owner
+    (*user*), one for members of the group, and one for everyone else (*other*). Each set says whether
+    that class of user may **r**ead, **w**rite or e**x**ecute the file.
+
+    ```
+    -rwxr-x---  1 student devs  120 Nov  3 09:00 deploy.sh
+    │└┬┘└┬┘└┬┘
+    │ u  g  o
+    └ type: - file, d directory, l symlink
+    ```
+
+    The kernel checks only **one** set: owner if you are the owner, else group if you are in the group,
+    else other. On a **directory**, `r` lets you list names, `w` lets you create and delete files in it,
+    and `x` lets you enter it and reach the files inside.
+
+    `chmod` changes the bits. In **octal** each digit adds r=4, w=2, x=1, so `750` is `rwxr-x---`.
+    In **symbolic** form you add or remove bits: `chmod u+x`, `chmod go-rwx`, `chmod a+r`.
+    New files get their default bits from the **umask** (usually `022`, giving `644` files and `755`
+    directories). `chown user:group` changes the owner; only root can give a file away.
+
+    Typical settings: scripts `755`, private keys and secrets `600`, shared team directories `770`.
+  example:
+    intro: Create a script and a secrets file, then give each the permissions it needs.
+    setup:
+      - "printf '#!/bin/bash\\necho deploying\\n' > deploy.sh"
+      - echo 'DB_PASSWORD=hunter2' > .env
+    steps:
+      - cmd: ls -l deploy.sh .env
+        output: |-
+          -rw-r--r-- 1 student student 20 Nov  3 09:00 .env
+          -rw-r--r-- 1 student student 27 Nov  3 09:00 deploy.sh
+        note: Both files are readable by everyone (`r--` for other) and nobody may run the script.
+      - cmd: ./deploy.sh
+        output: |-
+          bash: ./deploy.sh: Permission denied
+        note: Without the `x` bit the shell refuses to run it.
+      - cmd: chmod 755 deploy.sh
+        output: ''
+      - cmd: chmod 600 .env
+        output: ''
+      - cmd: ls -l deploy.sh .env
+        output: |-
+          -rw------- 1 student student 20 Nov  3 09:00 .env
+          -rwxr-xr-x 1 student student 27 Nov  3 09:00 deploy.sh
+      - cmd: ./deploy.sh
+        output: |-
+          deploying
+      - cmd: stat -c '%a %U:%G %n' deploy.sh .env
+        output: |-
+          755 student:student deploy.sh
+          600 student:student .env
+        note: '`stat` prints the octal mode and owner directly.'
+  cheatsheet:
+    - cmd: ls -l FILE · ls -ld DIR
+      does: show mode, owner and group (of a directory itself with -d)
+    - cmd: chmod 644 FILE
+      does: rw-r--r-- — the usual mode for a normal file
+    - cmd: chmod 755 FILE
+      does: rwxr-xr-x — scripts, programs and directories
+    - cmd: chmod 600 FILE
+      does: rw------- — secrets and private keys
+    - cmd: chmod u+x · go-w · a+r
+      does: add or remove single bits for user, group, other, all
+    - cmd: chmod -R g+w DIR
+      does: change a whole tree
+    - cmd: chown alice:devs FILE
+      does: change owner and group (needs root)
+    - cmd: umask
+      does: show the bits removed from new files
+  mistakes:
+    - mistake: '"Permission denied" when running `./script.sh`.'
+      fix: The file lacks the `x` bit. `chmod u+x script.sh` (or `755`), or run it as `bash script.sh`.
+    - mistake: Fixing access problems with `chmod 777`.
+      fix: That lets every user change the file. Find who really needs access and grant only that, usually through the group.
+    - mistake: A user can read a file but still can't open it in a directory.
+      fix: Every directory on the path needs `x` for that user. Check with `ls -ld` on each parent.
+    - mistake: Leaving secrets readable by everyone (`644`).
+      fix: '`chmod 600` for files only the owner should read; tools like ssh refuse keys that are too open.'
 missions:
   - id: make-executable
     title: Make the deploy script runnable

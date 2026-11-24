@@ -362,6 +362,30 @@ function checkMission(m: unknown, where: string, p: Problems): void {
   }
 }
 
+function checkLearn(l: unknown, missions: unknown, where: string, p: Problems): void {
+  if (!isObj(l)) return p.add(where, 'learn must be an object');
+  if (!isStr(l.concept)) p.add(where, "missing 'concept'");
+  const ex = l.example;
+  if (!isObj(ex)) p.add(where, "missing 'example'");
+  else {
+    if (ex.intro !== undefined && !isStr(ex.intro)) p.add(`${where}.example`, "'intro' must be text");
+    if (ex.from !== undefined && !(Array.isArray(missions) && missions.some((m) => isObj(m) && m.id === ex.from && m.type !== 'quiz')))
+      p.add(`${where}.example`, `'from' must name a hands-on mission of this lesson (got '${String(ex.from)}')`);
+    if (ex.from !== undefined && ex.initialState !== undefined) p.add(`${where}.example`, "use 'from' or 'initialState', not both");
+    if (ex.initialState !== undefined && !isObj(ex.initialState)) p.add(`${where}.example`, "'initialState' must be an object");
+    if (ex.setup !== undefined && (!Array.isArray(ex.setup) || !ex.setup.every(isStr))) p.add(`${where}.example`, "'setup' must be a list of command lines");
+    if (!Array.isArray(ex.steps) || !ex.steps.length) p.add(`${where}.example`, 'an example needs steps');
+    else
+      ex.steps.forEach((s, i) => {
+        if (!isObj(s) || !isStr(s.cmd) || typeof s.output !== 'string') p.add(`${where}.example.steps[${i}]`, "a step needs 'cmd' and 'output' ('' when it prints nothing)");
+      });
+  }
+  if (!Array.isArray(l.cheatsheet) || l.cheatsheet.length < 3) p.add(where, "'cheatsheet' needs at least three entries");
+  else l.cheatsheet.forEach((c, i) => (!isObj(c) || !isStr(c.cmd) || !isStr(c.does)) && p.add(`${where}.cheatsheet[${i}]`, "an entry needs 'cmd' and 'does'"));
+  if (!Array.isArray(l.mistakes) || l.mistakes.length < 2) p.add(where, "'mistakes' needs at least two entries");
+  else l.mistakes.forEach((m, i) => (!isObj(m) || !isStr(m.mistake) || !isStr(m.fix)) && p.add(`${where}.mistakes[${i}]`, "an entry needs 'mistake' and 'fix'"));
+}
+
 /** Validate an untrusted parsed lesson of `roadmap`. Throws with every problem listed. */
 export function assertLesson(data: unknown, source: string, roadmap: RoadmapId = 'devops'): Lesson {
   const p = new Problems();
@@ -370,6 +394,7 @@ export function assertLesson(data: unknown, source: string, roadmap: RoadmapId =
   if (!findRoadmap(roadmap).branches.some((b) => b.id === data.branch)) p.add(source, `unknown branch '${String(data.branch)}'`);
   if (!Array.isArray(data.prerequisites)) p.add(source, "missing 'prerequisites' (use [] for none)");
   if (data.sources !== undefined && (!Array.isArray(data.sources) || !data.sources.every(isStr))) p.add(source, "'sources' must be a list of note paths");
+  if (data.learn !== undefined) checkLearn(data.learn, data.missions, `${source} learn`, p);
   if (!Array.isArray(data.missions) || !data.missions.length) p.add(source, 'lesson needs missions');
   else {
     const ids = new Set<string>();

@@ -2287,3 +2287,109 @@ body {
 .reading-links a {
   color: var(--accent);
 }
+
+/* ---------- step 35: Learn sections ---------- */
+
+.learn summary {
+  color: var(--accent);
+}
+
+.learn h3 {
+  font-size: 15px;
+  margin: 16px 0 6px;
+}
+
+.learn-contents {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+.learn-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.learn-steps > li {
+  min-width: 0;
+}
+
+.learn {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.learn-term {
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow-x: auto;
+  font-size: 12.5px;
+  line-height: 1.45;
+  white-space: pre;
+}
+
+.learn-prompt {
+  color: var(--ok);
+  user-select: none;
+}
+
+.learn-note {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.learn-note p {
+  margin: 2px 0;
+}
+
+.learn-cheats {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.learn-cheats td {
+  border-top: 1px solid var(--border);
+  padding: 5px 6px 5px 0;
+  vertical-align: top;
+}
+
+.learn-cheats td:first-child {
+  width: 50%;
+  word-break: break-word;
+}
+
+.learn-mistakes {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.learn-mistake,
+.learn-fix {
+  display: flex;
+  gap: 4px;
+}
+
+.learn-mistake p,
+.learn-fix p {
+  margin: 0;
+}
+
+.learn-mistake > span {
+  color: var(--err);
+}
+
+.learn-fix > span {
+  color: var(--ok);
+}

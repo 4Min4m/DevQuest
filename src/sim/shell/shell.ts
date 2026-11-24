@@ -733,10 +733,14 @@ export class Shell {
     const write = io.write;
 
     if (argv.length === 0) {
-      for (const a of cmd.assignments) this.assign(a, ectx);
+      for (const a of cmd.assignments) {
+        this.assign(a, ectx);
+        if (this.opts.xtrace && !a.index && !(a.value.parts.length === 1 && a.value.parts[0].array))
+          this.emit('stderr', `+ ${a.name}${a.append ? '+=' : '='}${xtraceWord(expandString(a.value, ectx))}\n`, true);
+      }
       return { code: this.subExit ?? 0, piped: io.piped };
     }
-    if (this.opts.xtrace) this.emit('stderr', `+ ${argv.join(' ')}\n`, true);
+    if (this.opts.xtrace) this.emit('stderr', `+ ${[...assignments.map((a) => `${a.name}=${xtraceWord(a.value)}`), ...argv.map(xtraceWord)].join(' ')}\n`, true);
 
     const name = argv[0];
     const fn = state.functions?.[name];
@@ -930,3 +934,8 @@ export class Shell {
   }
 }
 
+/** How `set -x` prints a word: as is when it is plain, in single quotes otherwise (like bash). */
+export function xtraceWord(w: string): string {
+  if (w === '') return "''";
+  return /^[A-Za-z0-9_@%+=:,./-]+$/.test(w) ? w : `'${w.replace(/'/g, `'\\''`)}'`;
+}
