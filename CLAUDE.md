@@ -155,7 +155,8 @@ Skill tree with tracks (theory, linux, containers, git, kubernetes, delivery, cl
 locked branches; XP + bonuses (no hints, within par); levels; daily streak; 3 hearts per lesson (failed
 checks and broken guards cost one); badges; daily mission; spaced-review recall challenges; recommendations; timed
 Interview Mode; practice exams (LFCS, CKA, CKAD, CKS, Terraform, AWS style) with score history; exam simulators (CKA, CKAD, CKS).
-Stuck learners get a walkthrough (`MissionSession.walkthroughAvailable/showWalkthrough`; base XP only, the record is `assisted`).
+Stuck learners get a walkthrough (`walkthroughOffered` in `src/game/walkthrough.ts`, used by MissionSession, NotebookSession and CapstoneSession;
+missions: base XP only, the record is `assisted`; capstone stages: half XP).
 
 ## Current content
 62 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 199 guided/free missions, 56 boss fights, 72 knowledge checks, built

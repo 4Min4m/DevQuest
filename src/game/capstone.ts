@@ -17,6 +17,7 @@ import { SEED_KEYS } from './packTable';
 import type { RoadmapId } from './roadmaps';
 import type { Check, InitialStateSpec, Validator } from './types';
 import { brokenGuards, CheckResult, validate, ValidationResult } from './validators';
+import { walkthroughOffered } from './walkthrough';
 
 export interface CapstoneStage {
   id: string;
@@ -66,6 +67,9 @@ export interface CapstoneSnapshot {
   /** The current stage is solved and waiting for "next stage". */
   stagePassed: boolean;
   hintsRevealed: number;
+  /** Failed "Check" presses and whether the walkthrough was opened, for the current stage (absent in older saves). */
+  failedChecks?: number;
+  walkthroughShown?: boolean;
   outputs: string[];
   state: unknown;
   savedAt: string;
@@ -99,6 +103,8 @@ export class CapstoneSession {
   stage = 0;
   stagePassed = false;
   hintsRevealed = 0;
+  failedChecks = 0;
+  walkthroughShown = false;
   private outputs: string[] = [];
   private reportedGuards = new Set<string>();
 
@@ -111,6 +117,8 @@ export class CapstoneSession {
       this.stage = Math.min(snapshot.stage, capstone.stages.length);
       this.stagePassed = snapshot.stagePassed;
       this.hintsRevealed = snapshot.hintsRevealed;
+      this.failedChecks = snapshot.failedChecks ?? 0;
+      this.walkthroughShown = snapshot.walkthroughShown ?? false;
       this.outputs = [...snapshot.outputs];
     } else {
       this.shell = createShell(buildInitialState(capstone.initialState));
@@ -131,6 +139,8 @@ export class CapstoneSession {
     const stage = this.current;
     this.stagePassed = false;
     this.hintsRevealed = 0;
+    this.failedChecks = 0;
+    this.walkthroughShown = false;
     this.outputs = [];
     this.reportedGuards.clear();
     const state = this.shell.state;
@@ -192,7 +202,26 @@ export class CapstoneSession {
     const broken = brokenGuards(stage.validator, this.ctx());
     const passed = base.passed && broken.length === 0;
     if (passed) this.stagePassed = true;
+    else if (!this.stagePassed) this.failedChecks++;
     return { passed, results: [...base.results, ...broken] };
+  }
+
+  /** Offered once every hint is shown or after two failed checks (stages have no par). */
+  get walkthroughAvailable(): boolean {
+    const stage = this.current;
+    return walkthroughOffered({
+      active: !!stage && !this.stagePassed,
+      shown: this.walkthroughShown,
+      hasSolution: !!stage?.solution.length,
+      hintsTotal: stage?.hints.length ?? 0,
+      hintsRevealed: this.hintsRevealed,
+      failedChecks: this.failedChecks,
+    });
+  }
+
+  showWalkthrough(): string[] {
+    if (this.walkthroughAvailable) this.walkthroughShown = true;
+    return this.walkthroughShown ? this.current?.solution ?? [] : [];
   }
 
   revealHint(): string | undefined {
@@ -217,6 +246,8 @@ export class CapstoneSession {
       stage: this.stage,
       stagePassed: this.stagePassed,
       hintsRevealed: this.hintsRevealed,
+      ...(this.failedChecks ? { failedChecks: this.failedChecks } : {}),
+      ...(this.walkthroughShown ? { walkthroughShown: true } : {}),
       outputs: [...this.outputs],
       state: encodeSnapshot(this.shell.state),
       savedAt: now.toISOString(),

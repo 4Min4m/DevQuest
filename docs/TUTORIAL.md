@@ -188,7 +188,8 @@ Mode session once a week. Aim for "no hints, within par" on the second pass.
   `kubectl describe` / `logs`, `terraform plan`, `amtool alert`.
 - A command "isn't simulated"? The simulator says so explicitly — use the tool the lesson teaches.
 - Took a wrong turn? **Reset machine** and start clean.
-- Really stuck? Open the **walkthrough** (it appears after the last hint, or after two failed checks).
+- Really stuck? Open the **walkthrough** (it appears after the last hint, or after two failed checks) —
+  in terminal missions, notebook missions (the reference cells) and capstone stages alike.
   Don't just copy it: type each step, read its output, then **Replay** the mission later without it.
 
 ## 10. Writing your own lessons
@@ -260,6 +261,7 @@ to the expected list in `content.test.ts` and run `npm test`.
 what you build in one stage is what the next stage uses. Finish a stage (it completes by itself, or press
 **Check** to see what is missing), read the short debrief, then go to the next stage. Hints are free. The
 machine is saved in this browser after every command, so you can close the tab and continue later;
+stuck on a stage after two failed checks (or every hint), **Show walkthrough** gives its steps for half the stage's XP;
 **Restart the project** deletes the saved machine. Saved machines are not part of "Export progress".
 
 ### Practice exams

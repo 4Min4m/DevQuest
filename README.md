@@ -550,6 +550,11 @@ new working session.
   chaos engineering. **Every hands-on DevOps lesson (57) now has a Learn section**; `learn.test.ts` requires
   it and replays all 57 examples.
 
+- **Walkthrough everywhere (step 41):** notebook missions (the reference cells, base XP only, `assisted` like
+  terminal missions) and capstone stages (after two failed checks or every hint; the stage pays half its
+  XP; failed checks and the walkthrough are kept in the saved project) get "Stuck? Show walkthrough". One
+  rule for all three in `src/game/walkthrough.ts`; the panel is `src/ui/lesson/Walkthrough.tsx`.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

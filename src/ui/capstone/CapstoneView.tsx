@@ -10,6 +10,8 @@ import { Markdown } from '../Markdown';
 import { navigate } from '../router';
 import { actions } from '../state';
 import { TerminalPane } from '../terminal/TerminalPane';
+import { assistedStageXp } from '../../game/walkthrough';
+import { Walkthrough } from '../lesson/Walkthrough';
 
 const storage = browserCapstoneStorage();
 const plain = (s: string) => s.replace(/`/g, '');
@@ -105,7 +107,8 @@ function Project({ capstone, session, resumed, onRestart }: ProjectProps) {
       for (const e of events) {
         if (e.type !== 'stagePassed') continue;
         const stage = capstone.stages[e.stage];
-        const r = actions().completeCapstoneStage(capstone.id, e.stage, stage.xp, capstone.stages.length);
+        const xp = session.walkthroughShown ? assistedStageXp(stage.xp) : stage.xp;
+        const r = actions().completeCapstoneStage(capstone.id, e.stage, xp, capstone.stages.length);
         setReward({ xp: r.awarded, badges: r.badges });
         setFeedback(null);
         setTab('task');
@@ -113,7 +116,7 @@ function Project({ capstone, session, resumed, onRestart }: ProjectProps) {
       save();
       rerender();
     },
-    [capstone, save],
+    [capstone, session, save],
   );
 
   const stage = session.current;
@@ -181,6 +184,13 @@ function Project({ capstone, session, resumed, onRestart }: ProjectProps) {
                     <Markdown text={`💡 ${h}`} />
                   </div>
                 ))}
+                {session.walkthroughShown && (
+                  <Walkthrough
+                    steps={stage.solution}
+                    explain={stage.explain}
+                    note={`One way to finish this stage on your machine. Type the steps yourself and read what each one prints. The stage still counts, for ${assistedStageXp(stage.xp)} of its ${stage.xp} XP.`}
+                  />
+                )}
                 {feedback && (
                   <div className="notice error">
                     <strong>Not yet:</strong>
@@ -202,7 +212,10 @@ function Project({ capstone, session, resumed, onRestart }: ProjectProps) {
                       const before = session.stage;
                       const v = session.check();
                       if (v.passed) handle([{ type: 'stagePassed', stage: before }]);
-                      else setFeedback(v.results);
+                      else {
+                        setFeedback(v.results);
+                        save();
+                      }
                     }}
                   >
                     Check
@@ -217,6 +230,18 @@ function Project({ capstone, session, resumed, onRestart }: ProjectProps) {
                   >
                     {session.hintsRevealed >= stage.hints.length ? 'No more hints' : `Hint (${stage.hints.length - session.hintsRevealed} left)`}
                   </button>
+                  {session.walkthroughAvailable && (
+                    <button
+                      title="Shows the reference solution for this stage. The stage still counts, for half its XP."
+                      onClick={() => {
+                        session.showWalkthrough();
+                        save();
+                        rerender();
+                      }}
+                    >
+                      🧭 Stuck? Show walkthrough
+                    </button>
+                  )}
                 </div>
               </>
             )}

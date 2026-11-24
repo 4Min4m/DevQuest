@@ -76,7 +76,6 @@ What is thinner, in order of impact:
   sidecars.
 - **Storage:** RAID (mdadm), LUKS, NFS, filesystem quotas, LVM snapshots, shrinking.
 - **TLS:** certbot/ACME for nginx on servers, DNS-01, GRPCRoute/TLSRoute.
-- **Walkthrough:** offered in lessons only; capstone stages and notebook missions don't have it yet.
 
 ## 4. Larger options (for more users and more roadmaps)
 
@@ -102,7 +101,7 @@ Finish one job before starting another: the DevOps roadmap is complete as practi
    in plain words, a worked example with real output, a command cheat-sheet and "common mistakes" —
    so it can be learned without the vault notes. Order: Linux → containers → Git → Kubernetes →
    delivery → cloud → operations. Keep `sources:` pointing to your notes as the deeper reading.
-4. **Walkthrough for capstones and notebook missions** (small).
+4. ~~**Walkthrough for capstones and notebook missions**~~ — done in step 41 (small).
 
 After that: your notes (lessons 50–53, ML roadmap I), then a cloud capstone or the SRE roadmap.
 

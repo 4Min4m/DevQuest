@@ -8,6 +8,7 @@ import { CellResult, packagesImported, PyNamespace, python } from '../py/runtime
 import type { SessionEvent, SessionStats } from './session';
 import type { Check, Hint, Mission } from './types';
 import type { CheckResult, ValidationResult } from './validators';
+import { walkthroughOffered } from './walkthrough';
 
 export const describePyCheck = (c: Extract<Check, { type: 'pyCheck' }>): string => c.message ?? `\`${c.expr}\` should be true`;
 
@@ -16,6 +17,7 @@ export class NotebookSession {
   hintsRevealed = 0;
   failedChecks = 0;
   runs = 0;
+  walkthroughShown = false;
 
   private constructor(
     readonly mission: Mission,
@@ -80,6 +82,25 @@ export class NotebookSession {
     return this.mission.hints[this.hintsRevealed++];
   }
 
+  /** Same rule as terminal missions; the solution is the reference cells. */
+  get walkthroughAvailable(): boolean {
+    return walkthroughOffered({
+      active: this.status === 'active',
+      shown: this.walkthroughShown,
+      hasSolution: !!this.mission.solution?.length,
+      hintsTotal: this.mission.hints.length,
+      hintsRevealed: this.hintsRevealed,
+      failedChecks: this.failedChecks,
+      commands: this.runs,
+      par: this.mission.par,
+    });
+  }
+
+  showWalkthrough(): string[] {
+    if (this.walkthroughAvailable) this.walkthroughShown = true;
+    return this.walkthroughShown ? this.mission.solution ?? [] : [];
+  }
+
   get stats(): SessionStats {
     return {
       commands: this.runs,
@@ -88,6 +109,7 @@ export class NotebookSession {
       hintXpCost: this.revealedHints.reduce((s, h) => s + h.cost, 0),
       failedChecks: this.failedChecks,
       mistakes: 0,
+      ...(this.walkthroughShown ? { walkthrough: true } : {}),
     };
   }
 }

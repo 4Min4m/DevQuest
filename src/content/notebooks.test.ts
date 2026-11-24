@@ -87,5 +87,15 @@ describe.skipIf(!available)('Python runtime', () => {
       expect(s.stats.failedChecks).toBe(0);
       expect(mission.solution.length).toBeLessThanOrEqual(mission.par);
     });
+
+    it('offers its reference cells as a walkthrough to a stuck learner', async () => {
+      const s = await NotebookSession.create(mission);
+      expect(s.walkthroughAvailable).toBe(false);
+      s.check();
+      s.check();
+      expect(s.walkthroughAvailable).toBe(true);
+      expect(s.showWalkthrough()).toEqual(mission.solution);
+      expect(s.stats.walkthrough).toBe(true);
+    });
   });
 });
