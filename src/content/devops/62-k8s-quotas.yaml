@@ -56,6 +56,100 @@ theory: |
   - A Deployment is accepted even when its pods are not: the ReplicaSet reports `FailedCreate ...
     exceeded quota: compute, requested: ..., used: ..., limited: ...`. **`kubectl describe rs`** (or
     `kubectl get events`) is where to look when READY stays below the desired count.
+learn:
+  concept: |
+    On a shared cluster, one team's runaway deployment shouldn't starve everyone else. Two namespaced
+    objects keep things fair, and both act at **admission** — when an object is created — never on pods
+    that already run:
+
+    - A **LimitRange** sets per-container **defaults** (`defaultRequest`, `default` limits) for
+      containers that don't specify them, and **bounds** (`min`, `max`) that a container may not
+      exceed.
+    - A **ResourceQuota** caps the namespace's **total**: number of objects (`pods: 10`,
+      `count/deployments.apps: 5`) and the sum of requests and limits (`requests.cpu: 4`,
+      `limits.memory: 8Gi`), plus storage.
+
+    They work together: once a quota covers `requests.cpu`, every new pod in the namespace **must**
+    state a CPU request, or the API server rejects it with `must specify requests.cpu`. A LimitRange
+    default fills that in automatically.
+
+    When a quota is full, the API refuses new pods with `exceeded quota`. For a Deployment that refusal
+    is easy to miss: the Deployment object is fine, but its ReplicaSet can't create pods, so the
+    rollout just stalls — the reason is in the ReplicaSet's `FailedCreate` events.
+  example:
+    intro: Give a team namespace defaults and a budget, then try to exceed it.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: team-a}
+    steps:
+      - cmd: kubectl -n team-a create quota compute --hard=pods=2,requests.cpu=1,limits.cpu=2
+        output: |-
+          resourcequota/compute created
+      - cmd: kubectl -n team-a run first --image=nginx:1.27
+        output: |-
+          Error from server (Forbidden): pods "first" is forbidden: failed quota: compute: must specify limits.cpu for: first; requests.cpu for: first
+        note: No requests and no LimitRange to fill them in.
+      - cmd: |
+          kubectl apply -f - <<'EOF'
+          apiVersion: v1
+          kind: LimitRange
+          metadata: {name: defaults, namespace: team-a}
+          spec:
+            limits:
+            - type: Container
+              defaultRequest: {cpu: 400m}
+              default: {cpu: 800m}
+          EOF
+        output: |-
+          limitrange/defaults created
+      - cmd: kubectl -n team-a run first --image=nginx:1.27
+        output: |-
+          pod/first created
+      - cmd: kubectl -n team-a get pod first -o jsonpath='{.spec.containers[0].resources}{"\n"}'
+        output: |-
+          {"limits":{"cpu":"800m"},"requests":{"cpu":"400m"}}
+        note: The LimitRange filled in the request and limit.
+      - cmd: kubectl -n team-a run second --image=nginx:1.27 && kubectl -n team-a run third --image=nginx:1.27
+        output: |-
+          pod/second created
+          Error from server (Forbidden): pods "third" is forbidden: exceeded quota: compute, requested: limits.cpu=800m,pods=1,requests.cpu=400m, used: limits.cpu=1600m,pods=2,requests.cpu=800m, limited: limits.cpu=2,pods=2,requests.cpu=1
+      - cmd: kubectl -n team-a describe quota compute
+        output: |-
+          Name:            compute
+          Namespace:       team-a
+          Resource      Used   Hard
+          --------      ----   ----
+          limits.cpu    1600m  2
+          pods          2      2
+          requests.cpu  800m   1
+  cheatsheet:
+    - cmd: kubectl -n NS create quota q --hard=pods=10,requests.cpu=4,limits.memory=8Gi
+      does: a ResourceQuota
+    - cmd: kubectl -n NS describe quota
+      does: used vs hard for every resource
+    - cmd: 'kind: LimitRange · type: Container · defaultRequest / default / min / max'
+      does: defaults and bounds per container
+    - cmd: kubectl -n NS describe limitrange
+      does: the defaults in force
+    - cmd: kubectl -n NS get events --field-selector reason=FailedCreate
+      does: pods a ReplicaSet could not create, and why
+    - cmd: count/deployments.apps=5
+      does: quota on the number of objects of a kind
+    - cmd: requests.storage=50Gi · persistentvolumeclaims=10
+      does: quota on storage
+    - cmd: kubectl -n NS set resources deployment/x --requests=cpu=100m
+      does: make a rollout fit the budget
+  mistakes:
+    - mistake: '`must specify requests.cpu` right after adding a quota.'
+      fix: A quota on requests makes them mandatory. Add requests to the pods, or a LimitRange with defaultRequest.
+    - mistake: A Deployment shows 2/4 ready and no error anywhere.
+      fix: Look at the ReplicaSet's events (`FailedCreate ... exceeded quota`) and `describe quota`.
+    - mistake: Expecting a new quota to shrink running workloads.
+      fix: Quotas only act on creation. Running pods stay until they are replaced.
+    - mistake: A LimitRange max lower than an existing Deployment's request.
+      fix: The next rollout's pods are rejected. Check the workloads before tightening bounds.
 missions:
   - id: quota-limitrange
     title: Sensible defaults

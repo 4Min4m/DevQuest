@@ -41,6 +41,80 @@ theory: |
   | `helm template` / `helm lint` | render / check locally without touching the cluster |
 
   CHART is a directory (`./mychart`, made with `helm create`) or `repo/name` after `helm repo add`.
+learn:
+  concept: |
+    **RBAC** (role-based access control) answers one question for every API request: may *this
+    identity* perform *this verb* on *this resource* in *this namespace*? The default answer is **no**;
+    permissions only add up.
+
+    - A **Role** lists permissions inside one namespace: verbs (`get list watch create update patch
+      delete`) on resources (`pods`, `deployments`, `secrets`). A **ClusterRole** is the same,
+      cluster-wide or reusable anywhere (`view`, `edit`, `admin` are built in).
+    - A **RoleBinding** gives a Role or ClusterRole to **subjects** — users, groups, or
+      **ServiceAccounts** (the identities pods run as) — within one namespace. A
+      **ClusterRoleBinding** does so for the whole cluster.
+
+    `kubectl auth can-i VERB RESOURCE --as=USER -n NS` checks the result without trying it. Give each
+    application its own ServiceAccount with only what it needs.
+
+    **Helm** packages Kubernetes manifests as **charts**: templates plus a `values.yaml` of settings.
+    `helm install NAME CHART --set key=value` renders the templates with your values and applies them as
+    a **release**. Every `upgrade` creates a new **revision**, so `helm history` shows what changed and
+    `helm rollback NAME REV` returns to an earlier one. Pin chart versions (`--version`) so installs are
+    reproducible.
+  example:
+    intro: Give a developer read-only access to pods in one namespace, and check it.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: dev}
+    steps:
+      - cmd: kubectl auth can-i list pods -n dev --as=jane
+        output: |-
+          no
+      - cmd: kubectl create role pod-reader --verb=get,list,watch --resource=pods -n dev
+        output: |-
+          role.rbac.authorization.k8s.io/pod-reader created
+      - cmd: kubectl create rolebinding jane-pod-reader --role=pod-reader --user=jane -n dev
+        output: |-
+          rolebinding.rbac.authorization.k8s.io/jane-pod-reader created
+      - cmd: kubectl auth can-i list pods -n dev --as=jane
+        output: |-
+          yes
+      - cmd: kubectl auth can-i delete pods -n dev --as=jane
+        output: |-
+          no
+      - cmd: kubectl auth can-i list pods -n default --as=jane
+        output: |-
+          no
+        note: A RoleBinding only grants inside its own namespace.
+  cheatsheet:
+    - cmd: kubectl create role NAME --verb=get,list --resource=pods -n NS
+      does: a namespaced set of permissions
+    - cmd: kubectl create rolebinding NAME --role=NAME --user=jane -n NS
+      does: grant it (also --group, --serviceaccount=NS:SA, --clusterrole=view)
+    - cmd: kubectl auth can-i VERB RESOURCE --as=USER -n NS
+      does: test a permission
+    - cmd: kubectl create serviceaccount app -n NS
+      does: an identity for pods (spec.serviceAccountName)
+    - cmd: helm repo add NAME URL · helm search repo KEYWORD
+      does: find charts
+    - cmd: helm install REL CHART --version X -n NS --create-namespace --set k=v
+      does: install a release
+    - cmd: helm upgrade REL CHART -f values.yaml · helm get values REL
+      does: change a release · see its values
+    - cmd: helm history REL · helm rollback REL REV
+      does: list revisions · go back
+  mistakes:
+    - mistake: '`forbidden: User "jane" cannot list resource "pods"` after creating a Role.'
+      fix: A Role does nothing until a RoleBinding gives it to the user, in the same namespace.
+    - mistake: Giving every ServiceAccount `cluster-admin` to "make it work".
+      fix: Grant the specific verbs and resources the app uses, in its namespace.
+    - mistake: '`helm upgrade` silently resets settings to the chart defaults.'
+      fix: Values are not merged with the previous release by default. Keep them in a values file and pass it every time.
+    - mistake: Editing resources of a Helm release with kubectl.
+      fix: The next upgrade overwrites them. Change the values or chart instead.
 missions:
   - id: rbac-reader
     title: Read-only access for a teammate

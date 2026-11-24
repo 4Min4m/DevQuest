@@ -521,7 +521,8 @@ function scheduler(ks: KubeState, now: number): void {
         .map(([r, n]) => `${n} ${r}`)
         .sort();
       const helpful = nodes.length - notHelpful;
-      const pre = [notHelpful ? `${notHelpful} Preemption is not helpful for scheduling` : '', helpful ? `${helpful} No preemption victims found for incoming pod` : ''].filter(Boolean).join(', ');
+      // The scheduler sorts the reasons alphabetically, like the filter reasons.
+      const pre = [helpful ? `${helpful} No preemption victims found for incoming pod` : '', notHelpful ? `${notHelpful} Preemption is not helpful for scheduling` : ''].filter(Boolean).join(', ');
       const msg = `0/${nodes.length} nodes are available: ${parts.join(', ')}. preemption: 0/${nodes.length} nodes are available: ${pre}.`;
       const last = (pod.status as J)._lastSchedAttempt ?? 0;
       if (now - last >= 60 * SEC || pod.status.conditions?.[0]?.message !== msg) {

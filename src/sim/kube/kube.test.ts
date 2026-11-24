@@ -141,7 +141,7 @@ describe('pod failures', () => {
     write(t, '/home/student/b.yaml', 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: huge\nspec:\n  containers:\n  - name: c\n    image: nginx:1.27\n    resources:\n      requests:\n        memory: 9Gi\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: hog\nspec:\n  containers:\n  - name: c\n    image: mysql:8.4\n    env:\n    - name: MYSQL_ROOT_PASSWORD\n      value: x\n    resources:\n      limits:\n        memory: 64Mi\n');
     t.setup('kubectl apply -f b.yaml', 'sleep 8');
     expect(t.run('kubectl get pod huge').out).toMatch(/huge +0\/1 +Pending/);
-    expect(t.run('kubectl describe pod huge').out).toContain('0/3 nodes are available: 1 node(s) had untolerated taint {node-role.kubernetes.io/control-plane: }, 2 Insufficient memory.');
+    expect(t.run('kubectl describe pod huge').out).toContain('0/3 nodes are available: 1 node(s) had untolerated taint {node-role.kubernetes.io/control-plane: }, 2 Insufficient memory. preemption: 0/3 nodes are available: 2 No preemption victims found for incoming pod, 1 Preemption is not helpful for scheduling.');
     expect(t.run('kubectl describe pod hog').out).toMatch(/Reason: +OOMKilled\n +Exit Code: +137/);
   });
 

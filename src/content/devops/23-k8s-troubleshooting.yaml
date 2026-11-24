@@ -32,6 +32,104 @@ theory: |
 
   The troubleshooting loop: `kubectl get pods` → `kubectl describe pod` (Events!) →
   `kubectl logs [--previous]` → fix → `kubectl rollout status`.
+learn:
+  concept: |
+    When a pod misbehaves, Kubernetes has usually already written down why. Read it in this order:
+
+    1. **`kubectl get pods`** — the STATUS column names the problem:
+
+       | Status | Usual cause |
+       |---|---|
+       | `Pending` | no node fits (resources, taints, selectors) or a volume can't bind |
+       | `ImagePullBackOff` / `ErrImagePull` | wrong image name or tag, or no access to the registry |
+       | `CrashLoopBackOff` | the container starts and exits, again and again |
+       | `Running` but `0/1` READY | the readiness probe fails, so it gets no traffic |
+       | `OOMKilled` (last state) | it used more memory than its limit |
+
+    2. **`kubectl describe pod NAME`** — the **Events** at the bottom: scheduling decisions, pulls,
+       probe failures, kills, each with a reason.
+    3. **`kubectl logs NAME`** — what the application printed; `--previous` shows the run *before* the
+       last crash, which is the one that explains it.
+
+    **Probes** tell the kubelet about the application's health. A **readiness** probe failing removes
+    the pod from Service endpoints but leaves it running. A **liveness** probe failing restarts the
+    container — so a liveness probe that is too strict for a slow-starting app causes the very crash
+    loop it should prevent; give such apps a **startupProbe** or a longer `initialDelaySeconds`.
+  example:
+    intro: A new release never becomes ready. Find out why.
+    initialState:
+      kubeImages:
+        ghcr.io/acme/catalog:3.1:
+          listen: [8080]
+          logs: ['catalog 3.1 serving on :8080']
+          http:
+            /: { body: "{\"products\":42}\n" }
+            /ready: { body: "ready\n" }
+      kubeManifests: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: catalog
+          labels: { app: catalog }
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: catalog }
+          template:
+            metadata:
+              labels: { app: catalog }
+            spec:
+              containers:
+              - name: catalog
+                image: ghcr.io/acme/catalog:3.1
+                readinessProbe:
+                  httpGet: { path: /health, port: 8080 }
+                  periodSeconds: 5
+      setup:
+        - sleep 30
+    steps:
+      - cmd: kubectl get pods
+        output: |-
+          NAME                       READY   STATUS    RESTARTS   AGE
+          catalog-fj4245nwbx-rbgbm   0/1     Running   0          5m31s
+        note: Running, but not ready.
+      - cmd: kubectl describe pod -l app=catalog | tail -n 4
+        output: |2-
+            Normal    Pulled      5m30s                 kubelet             Successfully pulled image "ghcr.io/acme/catalog:3.1" in 1.334s (1.334s including waiting). Image size: 48211334 bytes.
+            Normal    Created     5m30s                 kubelet             Created container catalog
+            Normal    Started     5m30s                 kubelet             Started container catalog
+            Warning   Unhealthy   1s (x56 over 5m29s)   kubelet             Readiness probe failed: HTTP probe failed with statuscode: 404
+        note: The events name the probe and the answer it got.
+      - cmd: kubectl logs deploy/catalog
+        output: |-
+          catalog 3.1 serving on :8080
+        note: The app itself is fine — the probe asks for a path the app doesn't serve.
+  cheatsheet:
+    - cmd: kubectl get pods (-o wide)
+      does: status, readiness, restarts (and node)
+    - cmd: kubectl describe pod NAME
+      does: conditions, last state, exit code and events
+    - cmd: kubectl logs NAME (-c CONTAINER) (--previous)
+      does: application output, from the crashed run with --previous
+    - cmd: kubectl get events --sort-by=.lastTimestamp
+      does: everything that happened in the namespace
+    - cmd: kubectl exec -it NAME -- sh
+      does: look inside a running container
+    - cmd: kubectl debug -it NAME --image=busybox
+      does: attach a debug container (on real clusters)
+    - cmd: 'readinessProbe: {httpGet: {path: /ready, port: 8080}}'
+      does: gate traffic on readiness
+    - cmd: 'startupProbe: {failureThreshold: 30, periodSeconds: 5}'
+      does: give slow starters time before liveness kicks in
+  mistakes:
+    - mistake: Reading `kubectl logs` of a crash-looping pod and seeing a clean start.
+      fix: That is the new run. `kubectl logs --previous` shows the run that crashed.
+    - mistake: A liveness probe restarts the app while it is still starting.
+      fix: Add a startupProbe or raise initialDelaySeconds; liveness should only catch real hangs.
+    - mistake: Pointing liveness at a dependency check (database reachable).
+      fix: Then a database outage restarts every pod. Liveness checks the process itself; readiness can check dependencies.
+    - mistake: '`ImagePullBackOff` and retrying the deploy.'
+      fix: Read the event — usually a typo in the image or tag, or a missing imagePullSecret.
 missions:
   - id: readiness-path
     title: Running, but never Ready

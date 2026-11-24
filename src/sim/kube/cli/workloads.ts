@@ -420,7 +420,7 @@ export function kubectlRun(k: KCtx, argv: string[]): number {
   const exit = runs[0]?.exitCode ?? 0;
   if (f.flags.rm) {
     removeObj(k.ks, pod);
-    k.out(`pod "${name}" deleted from ${ns} namespace\n`);
+    k.out(`pod "${name}" deleted\n`);
   }
   if (exit !== 0) {
     k.err(`pod ${ns}/${name} terminated (Error)\n`);

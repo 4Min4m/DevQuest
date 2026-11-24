@@ -31,6 +31,110 @@ theory: |
   | `kubectl run tmp --rm -it --image=curlimages/curl --restart=Never -- curl -s http://web` | test from inside |
   | `kubectl create configmap NAME --from-literal=K=V` / `create secret generic ...` | config objects |
   | `kubectl set env deploy/web --from=configmap/NAME` | wire config into env vars |
+learn:
+  concept: |
+    Pods are replaced all the time and get a new IP each time, so nothing should connect to a pod
+    directly. A **Service** is a stable name and virtual IP in front of a set of pods. It finds them by
+    **label selector** and sends traffic only to pods that are **ready**; the current list of pod
+    addresses is the Service's **Endpoints**. Inside the cluster, DNS resolves the Service name:
+    `http://api` from the same namespace, `api.shop.svc.cluster.local` from anywhere.
+
+    Two port numbers matter: `port` is what clients connect to on the Service, `targetPort` is where
+    the container actually listens. Types build on each other:
+
+    - **ClusterIP** (default) — reachable inside the cluster only.
+    - **NodePort** — also on a port 30000–32767 of every node's IP.
+    - **LoadBalancer** — a cloud load balancer in front of the node ports.
+
+    Configuration stays out of images. A **ConfigMap** holds settings and a **Secret** holds sensitive
+    values (base64-encoded, *not* encrypted, so restrict who may read them). Pods consume both as
+    **environment variables** (`envFrom`, `valueFrom`) or as **files** in a volume. Environment
+    variables are read once at start, so changing a ConfigMap needs a rollout to take effect.
+  example:
+    intro: Put a Service in front of two API pods, check its endpoints, then add configuration.
+    initialState:
+      kubeImages:
+        ghcr.io/acme/api:2.0:
+          listen: [8080]
+          logs: ['api 2.0 listening on :8080']
+          http:
+            /: { body: "{\"service\":\"api\",\"pod\":\"{pod}\"}\n" }
+      kubeManifests: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: api
+          labels: { app: api }
+        spec:
+          replicas: 2
+          selector:
+            matchLabels: { app: api }
+          template:
+            metadata:
+              labels: { app: api }
+            spec:
+              containers:
+              - name: api
+                image: ghcr.io/acme/api:2.0
+    steps:
+      - cmd: kubectl expose deployment api --port=80 --target-port=8080
+        output: |-
+          service/api exposed
+      - cmd: kubectl get svc api
+        output: |-
+          NAME   TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)   AGE
+          api    ClusterIP   10.96.173.28   <none>        80/TCP    1s
+      - cmd: kubectl get endpoints api
+        output: |-
+          NAME   ENDPOINTS                           AGE
+          api    10.244.2.86:8080,10.244.1.87:8080   2s
+        note: The two pod IPs, on the target port.
+      - cmd: kubectl run tmp --rm -i --image=curlimages/curl --restart=Never -- curl -s http://api
+        output: |-
+          {"service":"api","pod":"api-sjgdclh8s7-9pmlx"}
+          pod "tmp" deleted
+        note: A throwaway pod calls the Service by name.
+      - cmd: kubectl create configmap api-config --from-literal=LOG_LEVEL=debug
+        output: |-
+          configmap/api-config created
+      - cmd: kubectl set env deployment/api --from=configmap/api-config
+        output: |-
+          deployment.apps/api env updated
+        note: This changes the pod template, so a rollout starts and new pods get the variable.
+      - cmd: kubectl rollout status deployment/api
+        output: |-
+          Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+          Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+          deployment "api" successfully rolled out
+      - cmd: kubectl exec deploy/api -- env | grep LOG_LEVEL
+        output: |-
+          LOG_LEVEL=debug
+  cheatsheet:
+    - cmd: kubectl expose deployment api --port=80 --target-port=8080
+      does: a ClusterIP Service for a Deployment
+    - cmd: kubectl get endpoints api
+      does: which pod IPs the Service sends traffic to
+    - cmd: kubectl create service nodeport web --tcp=80:80 --node-port=30080
+      does: a NodePort Service
+    - cmd: http://NAME · NAME.NAMESPACE.svc.cluster.local
+      does: how pods reach a Service by DNS
+    - cmd: kubectl create configmap app --from-literal=K=V --from-file=app.conf
+      does: configuration as a ConfigMap
+    - cmd: kubectl create secret generic db --from-literal=password=…
+      does: sensitive values as a Secret
+    - cmd: kubectl set env deployment/api --from=configmap/app
+      does: load all keys as environment variables
+    - cmd: kubectl run tmp --rm -it --image=curlimages/curl --restart=Never -- sh
+      does: a throwaway pod to test from inside the cluster
+  mistakes:
+    - mistake: The Service exists but `kubectl get endpoints` is empty.
+      fix: Its selector doesn't match the pods' labels (compare with `--show-labels`), or no pod is ready.
+    - mistake: Connection refused through the Service although the pods run.
+      fix: '`targetPort` must be the port the container listens on, not the Service port.'
+    - mistake: Changed a ConfigMap and the app still uses the old value.
+      fix: Environment variables are read at start. Restart the pods (`kubectl rollout restart deployment/NAME`).
+    - mistake: Treating Secrets as encrypted.
+      fix: They are only base64. Limit access with RBAC and enable encryption at rest on the cluster.
 missions:
   - id: expose-clusterip
     title: Give the API a stable address

@@ -10,6 +10,8 @@ const withLearn = lessons.filter((l) => l.learn);
 
 /** Tracks whose hands-on lessons all have a Learn section (grows one track per step). */
 const COVERED_TRACKS = ['linux', 'containers', 'git'];
+/** Kubernetes lessons covered so far (the track is finished in the next step). */
+const COVERED_LESSONS = ['k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting', 'k8s-storage', 'k8s-scheduling', 'k8s-quotas', 'k8s-ingress-netpol', 'k8s-rbac-helm'];
 
 describe('Learn sections', () => {
   it('cover every hands-on lesson of the finished tracks', () => {
@@ -19,6 +21,7 @@ describe('Learn sections', () => {
       .filter((l) => !l.learn)
       .map((l) => l.id);
     expect(missing).toEqual([]);
+    expect(COVERED_LESSONS.filter((id) => !lessons.find((l) => l.id === id)?.learn)).toEqual([]);
   });
 
   describe.each(withLearn.map((l) => [l.id, l] as const))('%s', (_id, lesson) => {

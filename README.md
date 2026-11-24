@@ -528,6 +528,13 @@ new working session.
   rejected pushes). Fidelity fixes: `git push -q` is silent; a Python app's `b"...\n"` reply keeps its
   escapes; `docker history` says it is not simulated.
 
+- **Learn sections, Kubernetes part 1 (step 37):** workloads, Services and configuration, troubleshooting,
+  storage, scheduling, quotas, Ingress/NetworkPolicies and RBAC/Helm (8 lessons): the declarative model
+  and the Deployment → ReplicaSet → Pod chain, endpoints and ports, reading pod status and events, PVCs and
+  StatefulSets, filters/taints/requests, LimitRange + ResourceQuota at admission, ingress classes and
+  default-deny, Roles vs bindings and Helm revisions. Fidelity fixes: `kubectl run --rm` prints
+  `pod "x" deleted` (v1.31 wording); FailedScheduling lists the preemption reasons in the scheduler's order.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

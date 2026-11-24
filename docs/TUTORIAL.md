@@ -59,7 +59,7 @@ A locked lesson tells you which lesson to finish first.
 
 **Inside a lesson** the left pane shows the lesson list, the theory (short, read it once) and the
 current mission; the right pane is your terminal on that mission's machine. Lessons of the Linux, container and
-Git tracks (more follow) also have **📖 Learn the topic**: the idea explained from scratch, a worked example
+Git tracks and most Kubernetes lessons (more follow) also have **📖 Learn the topic**: the idea explained from scratch, a worked example
 with the real terminal output, a cheat-sheet and common mistakes.
 
 ## 3. Playing a mission

@@ -36,6 +36,110 @@ theory: |
   status` waits for you. Common trouble: **ImagePullBackOff** (bad image name/tag),
   **CrashLoopBackOff** (the process keeps exiting — read the logs), **Pending** (no node fits:
   read the events).
+learn:
+  concept: |
+    Kubernetes is a **declarative** system: you tell the API server what you want ("three copies of
+    nginx 1.27, always"), it stores that in etcd, and **controllers** keep comparing what you asked
+    for (`spec`) with what exists (`status`), acting on any difference. You never start a container
+    by hand; you change the desired state and let the controllers converge.
+
+    The objects form a chain, each one managed by the one above it:
+
+    ```
+    Deployment ──▶ ReplicaSet ──▶ Pod ──▶ containers
+    (rollouts)     (keeps N pods)   (runs on a node)
+    ```
+
+    - A **Pod** is one or more containers that share a network address and volumes, scheduled together
+      onto one node. Pods are disposable: when one dies, nothing brings *that* pod back.
+    - A **ReplicaSet** keeps a number of identical pods alive, matched by **labels** (`app: web`).
+    - A **Deployment** manages ReplicaSets to roll out new versions: change the image and it creates a
+      new ReplicaSet, scales it up while scaling the old one down (a **rolling update**), and keeps the
+      old one for `kubectl rollout undo`.
+
+    So you almost always create Deployments, not bare pods. Delete a pod of a Deployment and a
+    replacement appears within seconds — that is self-healing, not a bug.
+  example:
+    intro: Create a Deployment, watch it heal itself, then roll out a new version.
+    initialState:
+      kubeManifests: ''
+    steps:
+      - cmd: kubectl create deployment web --image=nginx:1.27 --replicas=3
+        output: |-
+          deployment.apps/web created
+      - cmd: kubectl rollout status deployment/web
+        output: |-
+          Waiting for deployment "web" rollout to finish: 0 of 3 updated replicas are available...
+          deployment "web" successfully rolled out
+      - cmd: kubectl get deploy,rs,pods
+        output: |-
+          NAME                  READY   UP-TO-DATE   AVAILABLE   AGE
+          deployment.apps/web   3/3     3            3           3s
+
+          NAME                             DESIRED   CURRENT   READY   AGE
+          replicaset.apps/web-qzzw5gqks2   3         3         3       3s
+
+          NAME                       READY   STATUS    RESTARTS   AGE
+          pod/web-qzzw5gqks2-cjbcj   1/1     Running   0          3s
+          pod/web-qzzw5gqks2-mqjmz   1/1     Running   0          3s
+          pod/web-qzzw5gqks2-pcms4   1/1     Running   0          3s
+        note: One Deployment, one ReplicaSet, three pods. The names carry the chain.
+      - cmd: kubectl delete pod -l app=web --wait=false
+        output: |-
+          pod "web-qzzw5gqks2-cjbcj" deleted
+          pod "web-qzzw5gqks2-mqjmz" deleted
+          pod "web-qzzw5gqks2-pcms4" deleted
+      - cmd: kubectl get pods
+        output: |-
+          NAME                   READY   STATUS        RESTARTS   AGE
+          web-qzzw5gqks2-6nwln   1/1     Running       0          1s
+          web-qzzw5gqks2-bnxhm   1/1     Running       0          1s
+          web-qzzw5gqks2-cjbcj   1/1     Terminating   0          5s
+          web-qzzw5gqks2-hhnn4   1/1     Running       0          1s
+          web-qzzw5gqks2-mqjmz   1/1     Terminating   0          5s
+          web-qzzw5gqks2-pcms4   1/1     Terminating   0          5s
+        note: The ReplicaSet saw its pods go and created three new ones while the old ones terminate.
+      - cmd: kubectl set image deployment/web nginx=nginx:1.27-alpine
+        output: |-
+          deployment.apps/web image updated
+      - cmd: kubectl rollout status deployment/web
+        output: |-
+          Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+          Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+          Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+          deployment "web" successfully rolled out
+      - cmd: kubectl rollout history deployment/web
+        output: |-
+          deployment.apps/web
+          REVISION  CHANGE-CAUSE
+          1         <none>
+          2         <none>
+  cheatsheet:
+    - cmd: kubectl create deployment web --image=nginx:1.27 --replicas=3
+      does: create a Deployment imperatively
+    - cmd: kubectl apply -f web.yaml
+      does: create or update from a manifest (declarative)
+    - cmd: kubectl get pods -o wide · --show-labels
+      does: pods with node and IP · with their labels
+    - cmd: kubectl describe deployment web
+      does: spec, status, conditions and recent events
+    - cmd: kubectl scale deployment web --replicas=5
+      does: change the number of pods
+    - cmd: kubectl set image deployment/web nginx=nginx:1.28
+      does: start a rolling update
+    - cmd: kubectl rollout status · history · undo deployment/web
+      does: follow, list and roll back rollouts
+    - cmd: kubectl create deployment web --image=nginx --dry-run=client -o yaml
+      does: generate a manifest to edit and apply
+  mistakes:
+    - mistake: Deleting pods to "stop" an application, and they keep coming back.
+      fix: The ReplicaSet recreates them. Scale the Deployment to 0 or delete the Deployment.
+    - mistake: Running a bare pod (`kubectl run`) for a service.
+      fix: Nothing restarts it elsewhere if its node fails. Use a Deployment.
+    - mistake: Editing a pod's image directly to upgrade.
+      fix: Change the Deployment's pod template (`set image`, or edit and apply), which rolls out properly.
+    - mistake: A Deployment whose selector doesn't match its template's labels.
+      fix: The API rejects it. `spec.selector.matchLabels` must match `template.metadata.labels`.
 missions:
   - id: first-deployment
     title: Your first Deployment
