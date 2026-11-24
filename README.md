@@ -540,6 +540,12 @@ new working session.
   them. Fidelity fix: `kubectl exec` runs as the container's effective user (`runAsUser`, else the image's
   user such as bitnami's 1001), so `id` prints `uid=1001 gid=0(root)` and `whoami` cannot find a name.
 
+- **Learn sections, delivery and cloud (step 39):** GitHub Actions, GitLab pipeline design, deployment
+  strategies, Argo CD, AWS, Terraform basics and patterns, Ansible, FinOps, Packer and Crossplane (11
+  lessons). Fidelity fixes: the Deployment controller keeps copying `kubernetes.io/change-cause` onto the
+  newest ReplicaSet (annotating after `set image` labels the new revision); a Terraform `set(string)`
+  variable is a set for `for_each` even when its default is written as a list.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

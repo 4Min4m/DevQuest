@@ -27,6 +27,113 @@ theory: |
   `nginx.ingress.kubernetes.io/canary: "true"` and `canary-weight: "10"` (percent). `canary-by-header:
   X-Canary` lets testers force it with `X-Canary: always` (or `never`). `kubectl annotate ... --overwrite`
   changes the weight on the fly.
+learn:
+  concept: |
+    A deployment replaces running software with new software, and every strategy trades speed, cost
+    and risk differently:
+
+    | Strategy | How | Good | Watch out |
+    |---|---|---|---|
+    | **Recreate** | stop all old, start all new | simple | downtime |
+    | **Rolling update** | replace pods a few at a time | no downtime, no extra cost | old and new run side by side |
+    | **Blue-green** | run the new version beside the old, then switch all traffic | instant switch and rollback | double capacity during the switch |
+    | **Canary** | send a small share of traffic to the new version, grow it | real-traffic testing with little risk | needs traffic splitting and good metrics |
+
+    Kubernetes Deployments do rolling updates. Two settings shape them: **`maxSurge`** (how many extra
+    pods may exist during the rollout) and **`maxUnavailable`** (how many may be missing). `maxSurge: 1,
+    maxUnavailable: 0` never drops below full capacity. A rollout only waits for pods that are
+    **ready**, so a correct **readinessProbe** is what makes "zero downtime" true.
+
+    Whatever the strategy, plan the **rollback** first. A Deployment keeps old ReplicaSets, so
+    `kubectl rollout undo` returns to the previous version in seconds. Blue-green rolls back by switching
+    the Service selector back; a canary by setting its weight to zero. Database changes must stay
+    compatible with both versions, or no strategy can roll back cleanly.
+  example:
+    intro: Roll out version 2, find it isn't what you want, and roll back.
+    initialState:
+      kubeImages:
+        ghcr.io/acme/api:1.0:
+          listen: [8080]
+          http:
+            /: { body: "api 1.0\n" }
+        ghcr.io/acme/api:2.0:
+          listen: [8080]
+          http:
+            /: { body: "api 2.0\n" }
+      kubeManifests: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: api
+          labels: {app: api}
+          annotations: {kubernetes.io/change-cause: "api 1.0"}
+        spec:
+          replicas: 3
+          selector: {matchLabels: {app: api}}
+          template:
+            metadata: {labels: {app: api}}
+            spec: {containers: [{name: api, image: "ghcr.io/acme/api:1.0"}]}
+    steps:
+      - cmd: kubectl get deployment api -o jsonpath='{.spec.strategy}{"\n"}'
+        output: |-
+          {"rollingUpdate":{"maxSurge":"25%","maxUnavailable":"25%"},"type":"RollingUpdate"}
+        note: The defaults — a rolling update, 25% surge and 25% unavailable.
+      - cmd: kubectl set image deployment/api api=ghcr.io/acme/api:2.0
+        output: |-
+          deployment.apps/api image updated
+      - cmd: kubectl annotate deployment/api kubernetes.io/change-cause="api 2.0" --overwrite
+        output: |-
+          deployment.apps/api annotated
+      - cmd: kubectl rollout status deployment/api
+        output: |-
+          Waiting for deployment "api" rollout to finish: 1 out of 3 new replicas have been updated...
+          Waiting for deployment "api" rollout to finish: 2 out of 3 new replicas have been updated...
+          Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+          deployment "api" successfully rolled out
+      - cmd: kubectl rollout history deployment/api
+        output: |-
+          deployment.apps/api
+          REVISION  CHANGE-CAUSE
+          1         api 1.0
+          2         api 2.0
+      - cmd: kubectl rollout undo deployment/api
+        output: |-
+          deployment.apps/api rolled back
+      - cmd: kubectl rollout status deployment/api
+        output: |-
+          Waiting for deployment "api" rollout to finish: 1 out of 3 new replicas have been updated...
+          Waiting for deployment "api" rollout to finish: 2 out of 3 new replicas have been updated...
+          Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+          deployment "api" successfully rolled out
+      - cmd: kubectl get deployment api -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+        output: |-
+          ghcr.io/acme/api:1.0
+  cheatsheet:
+    - cmd: 'strategy: {rollingUpdate: {maxSurge: 1, maxUnavailable: 0}}'
+      does: roll out without ever dropping below full capacity
+    - cmd: 'strategy: {type: Recreate}'
+      does: stop everything, then start the new version
+    - cmd: kubectl rollout status deployment/x
+      does: wait for the rollout and see its progress
+    - cmd: kubectl rollout history · undo (--to-revision=N)
+      does: past revisions · go back
+    - cmd: kubectl rollout pause · resume deployment/x
+      does: hold a rollout half-way (a crude canary)
+    - cmd: kubectl patch service shop -p '{"spec":{"selector":{"version":"green"}}}'
+      does: blue-green switch through the Service selector
+    - cmd: kubectl annotate deployment/x kubernetes.io/change-cause="…"
+      does: a readable reason in the rollout history
+    - cmd: kubectl port-forward deploy/x 8080:8080
+      does: test the new version before it gets traffic
+  mistakes:
+    - mistake: '"Zero-downtime" rollout and users still see errors.'
+      fix: Without a readinessProbe, pods count as ready before the app is. Add one.
+    - mistake: A rollout hangs at "1 old replicas are pending termination".
+      fix: New pods never become ready. `kubectl describe` them; roll back with `rollout undo` while you look.
+    - mistake: A blue-green switch to a version that was never tested with real requests.
+      fix: Test green first (port-forward or a test Service), then switch the selector.
+    - mistake: A database migration that the old version can't read.
+      fix: Make schema changes backward compatible (expand, deploy, then contract), or rollback breaks.
 missions:
   - id: zero-downtime
     title: Rolling out without losing capacity

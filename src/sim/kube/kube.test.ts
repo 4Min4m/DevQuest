@@ -99,6 +99,9 @@ describe('deployments', () => {
     expect(t.run('kubectl rollout undo deploy/web').out).toBe('deployment.apps/web rolled back\n');
     expect(t.run('kubectl rollout status deploy/web').out).toMatch(/successfully rolled out/);
     expect(t.run('kubectl rollout history deploy/web').out).toMatch(/REVISION +CHANGE-CAUSE\n2 +<none>\n3 +<none>\n/);
+    // annotating after the rollout labels the newest revision (the controller keeps copying it)
+    t.setup('kubectl annotate deploy/web kubernetes.io/change-cause="back to 1.27"', 'sleep 2');
+    expect(t.run('kubectl rollout history deploy/web').out).toMatch(/2 +<none>\n3 +back to 1\.27\n/);
     expect(t.run('kubectl get deploy web -o jsonpath={.spec.template.spec.containers[0].image}').out).toBe('nginx:1.27');
   });
 

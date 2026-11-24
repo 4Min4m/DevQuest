@@ -43,6 +43,105 @@ theory: |
   **Variables** come from (lowest to highest priority): defaults, `terraform.tfvars`, `*.auto.tfvars`,
   `-var-file`, `-var`, and `TF_VAR_name` environment variables. `validation` blocks reject bad values
   before anything runs. **Data sources** (`data "aws_ami" "ubuntu"`) read things Terraform doesn't manage.
+learn:
+  concept: |
+    **Terraform** describes infrastructure as code in HCL files (`*.tf`). You declare **resources** —
+    "an S3 bucket called X with these tags" — and Terraform works out the API calls to make reality
+    match. The same files create staging and production the same way, and every change is reviewed as a
+    diff before it happens.
+
+    The workflow has four commands:
+
+    1. `terraform init` — download the **providers** (plugins that talk to AWS, Azure, Kubernetes...)
+       and set up the backend.
+    2. `terraform plan` — compare the code with the **state** and with reality, and print what would
+       change: `+` create, `~` update in place, `-` destroy, `-/+` replace.
+    3. `terraform apply` — make those changes (after you confirm), and record the result.
+    4. `terraform destroy` — remove everything this configuration manages.
+
+    The **state** (`terraform.tfstate`) maps each resource in your code to the real object's ID. It is
+    how Terraform knows that `aws_s3_bucket.hello` *is* bucket `devquest-tf-hello`. Never edit it by
+    hand; use `terraform state` commands.
+
+    Code is parameterised with **variables** (`var.env`, set in `terraform.tfvars` or `-var`), named
+    expressions with **locals**, and results exposed with **outputs**. Resources refer to each other
+    (`aws_s3_bucket.hello.id`), and those references tell Terraform the order to create things in.
+  example:
+    intro: Create a bucket, then change one tag and read the plan.
+    initialState:
+      aws: {}
+      files:
+        /home/student/tf-demo/main.tf: |
+          provider "aws" {
+            region = "us-east-1"
+          }
+
+          resource "aws_s3_bucket" "logs" {
+            bucket = "learn-tf-logs-5512"
+
+            tags = {
+              Env = "dev"
+            }
+          }
+
+          output "arn" {
+            value = aws_s3_bucket.logs.arn
+          }
+    setup:
+      - cd tf-demo
+    steps:
+      - cmd: terraform init | grep -E 'Installing|Installed|successfully'
+        output: |-
+          - Installing hashicorp/aws v5.72.1...
+          - Installed hashicorp/aws v5.72.1 (signed by HashiCorp)
+          Terraform has been successfully initialized!
+      - cmd: terraform apply -auto-approve | tail -n 4
+        output: |-
+
+          Outputs:
+
+          arn = "arn:aws:s3:::learn-tf-logs-5512"
+      - cmd: terraform state list
+        output: |-
+          aws_s3_bucket.logs
+      - cmd: sed -i 's/Env = "dev"/Env = "staging"/' main.tf
+        output: ''
+      - cmd: terraform plan -no-color | grep -E '^\s+[~+-]|Plan:'
+        output: |2-
+            ~ update in-place
+            ~ resource "aws_s3_bucket" "logs" {
+                ~ tags     = {
+                    ~ "Env" = "dev" -> "staging"
+                ~ tags_all = {
+                    ~ "Env" = "dev" -> "staging"
+          Plan: 0 to add, 1 to change, 0 to destroy.
+        note: An in-place update of one attribute — not a replacement.
+  cheatsheet:
+    - cmd: terraform init
+      does: download providers, set up the backend
+    - cmd: terraform fmt · terraform validate
+      does: format the code · check it
+    - cmd: terraform plan (-out plan.tfplan)
+      does: what would change (save it to apply exactly that)
+    - cmd: terraform apply (-auto-approve | plan.tfplan)
+      does: make the changes
+    - cmd: terraform output NAME
+      does: read an output value
+    - cmd: terraform state list · state show ADDR
+      does: what Terraform manages · one resource's attributes
+    - cmd: terraform destroy
+      does: remove everything in this configuration
+    - cmd: 'variable "env" {} · var.env · terraform.tfvars'
+      does: declare, use and set a variable
+  mistakes:
+    - mistake: Applying without reading the plan.
+      fix: Read every `-` and `-/+` line; a replacement means the old resource is destroyed.
+    - mistake: Changing infrastructure in the console after Terraform created it.
+      fix: The next plan reverts or fights your change. Change the code instead.
+    - mistake: Committing `terraform.tfstate` (or losing it).
+      fix: State contains secrets and is the only map to reality. Use a remote backend (next lesson).
+    - mistake: Hard-coding names that differ per environment.
+      fix: Use variables and locals, set per environment in tfvars files.
 missions:
   - id: tf-first-apply
     title: Your first apply

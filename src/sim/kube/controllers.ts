@@ -194,6 +194,10 @@ function deploymentController(ks: KubeState, now: number): void {
       newRs.metadata.annotations!['deployment.kubernetes.io/revision'] = String(maxRev + 1);
       if (d.metadata.annotations?.['kubernetes.io/change-cause']) newRs.metadata.annotations!['kubernetes.io/change-cause'] = d.metadata.annotations['kubernetes.io/change-cause'];
     }
+    // Like the real controller, keep copying the Deployment's change-cause onto its newest ReplicaSet,
+    // so `kubectl annotate` right after `set image` labels the new revision.
+    const cause = d.metadata.annotations?.['kubernetes.io/change-cause'];
+    if (cause && newRs.metadata.annotations?.['kubernetes.io/change-cause'] !== cause) newRs.metadata.annotations = { ...(newRs.metadata.annotations ?? {}), 'kubernetes.io/change-cause': cause };
     d.metadata.annotations = { ...(d.metadata.annotations ?? {}), 'deployment.kubernetes.io/revision': String(revisionOf(newRs)) };
     const desired = d.spec.replicas ?? 1;
     const olds = rss.filter((r) => r !== newRs).sort((a, b) => revisionOf(a) - revisionOf(b));

@@ -42,6 +42,83 @@ theory: |
 
   CLI: `argocd app list` · `app get` · `app create` · `app set` · `app sync` · `app wait` · `app diff` ·
   `app history`. Here the CLI is already logged in (core mode).
+learn:
+  concept: |
+    **GitOps** turns Git into the single source of truth for what runs in a cluster. Instead of a
+    pipeline that *pushes* changes with `kubectl apply`, an agent inside the cluster *pulls*: it watches
+    a repository and keeps the cluster equal to it. Every change is a commit — reviewed, versioned and
+    easy to revert — and nobody needs cluster credentials on their laptop or in CI.
+
+    **Argo CD** is such an agent. Its unit is an **Application**: a source (repository, revision, path)
+    and a destination (cluster and namespace). For each Application it shows two states:
+
+    - **Sync status** — `Synced` if the cluster matches Git, `OutOfSync` if they differ (a new commit,
+      or someone changed the cluster by hand).
+    - **Health** — `Healthy`, `Progressing`, `Degraded`: whether the resources actually work.
+
+    A **sync** applies Git to the cluster. With **automated** sync Argo CD does that on every new commit;
+    **`prune`** also deletes resources removed from Git, and **`selfHeal`** reverts manual changes in the
+    cluster — `kubectl scale` by hand gets undone within seconds, by design.
+
+    Rolling back therefore means `git revert`, not `kubectl`. The **app-of-apps** pattern manages the
+    Applications themselves from Git, so even Argo CD's configuration is GitOps.
+  example:
+    intro: An Application is already set up with automated sync. See what Argo CD knows about it.
+    from: argo-git-change
+    steps:
+      - cmd: argocd app list
+        output: |-
+          NAME         CLUSTER                         NAMESPACE  PROJECT  STATUS  HEALTH   SYNCPOLICY  CONDITIONS  REPO                                PATH       TARGET
+          argocd/shop  https://kubernetes.default.svc  shop       default  Synced  Healthy  Auto-Prune  <none>      https://github.com/acme/gitops.git  apps/shop  HEAD
+      - cmd: argocd app get shop | head -n 12
+        output: |-
+          Name:               argocd/shop
+          Project:            default
+          Server:             https://kubernetes.default.svc
+          Namespace:          shop
+          URL:                https://argocd.example.com/applications/shop
+          Source:
+          - Repo:             https://github.com/acme/gitops.git
+            Target:           HEAD
+            Path:             apps/shop
+          SyncWindow:         Sync Allowed
+          Sync Policy:        Automated (Prune, SelfHeal)
+          Sync Status:        Synced to HEAD (4a3844b)
+      - cmd: kubectl get application -n argocd shop -o jsonpath='{.spec.syncPolicy}{"\n"}'
+        output: |-
+          {"automated":{"prune":true,"selfHeal":true},"syncOptions":["CreateNamespace=true"]}
+        note: Automated, with prune and selfHeal — Git wins.
+      - cmd: cat apps/shop/deployment.yaml | grep -E 'replicas|image'
+        output: |2-
+            replicas: 2
+                  image: ghcr.io/acme/shop:1.0
+        note: Change these in Git and push — that is how this app is deployed.
+  cheatsheet:
+    - cmd: argocd app create NAME --repo URL --path DIR --dest-server … --dest-namespace NS
+      does: an Application from the command line
+    - cmd: argocd app list · argocd app get NAME
+      does: sync and health status
+    - cmd: argocd app sync NAME
+      does: apply Git to the cluster now
+    - cmd: argocd app wait NAME --health --timeout 120
+      does: wait until it is synced and healthy
+    - cmd: argocd app diff NAME
+      does: what differs between Git and the cluster
+    - cmd: 'syncPolicy: {automated: {prune: true, selfHeal: true}}'
+      does: sync on every commit, delete removed resources, undo drift
+    - cmd: argocd app history NAME · git revert SHA
+      does: past syncs · roll back the GitOps way
+    - cmd: 'syncOptions: [CreateNamespace=true]'
+      does: create the destination namespace if missing
+  mistakes:
+    - mistake: Fixing production with `kubectl edit`, and the change disappears.
+      fix: selfHeal reverts drift. Commit the fix to Git instead.
+    - mistake: An app stays OutOfSync after a push.
+      fix: Check the repo URL, `targetRevision` and `path`; `argocd app get NAME --refresh` re-reads Git.
+    - mistake: Deleting a manifest from Git and the resource keeps running.
+      fix: Without `prune`, Argo CD never deletes. Enable it or sync with `--prune`.
+    - mistake: Secrets committed in plain YAML to the GitOps repo.
+      fix: Use Sealed Secrets, SOPS or an external secret store; Git history is forever.
 missions:
   - id: argo-first-app
     title: Point Argo CD at Git

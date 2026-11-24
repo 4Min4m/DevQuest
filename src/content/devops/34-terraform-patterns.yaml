@@ -35,6 +35,92 @@ theory: |
   **State surgery:** `terraform state list | show | mv | rm`. `terraform import ADDRESS ID` adopts an
   object that already exists (you write the resource block first). `state rm` makes Terraform
   *forget* an object without deleting it — the next plan wants to create it again.
+learn:
+  concept: |
+    Once Terraform manages more than a handful of resources, a few patterns keep it maintainable and
+    safe for a team:
+
+    - **Modules.** A directory of `.tf` files with variables and outputs, used with
+      `module "logs" { source = "./modules/bucket" ... }`. Write the bucket-with-versioning-and-
+      encryption once, use it everywhere.
+    - **Many similar resources.** `count = 3` creates a list addressed by index (`this[0]`), and removing
+      the first item shifts all the others. **`for_each`** over a set or map addresses them by key
+      (`this["logs"]`), so adding or removing one leaves the rest alone — prefer it.
+    - **Remote state with locking.** The state file goes into shared storage (an S3 bucket, Terraform
+      Cloud) with a **lock** (DynamoDB or the S3 lockfile), so two people can't apply at once and nobody
+      depends on a laptop.
+    - **Moving and importing.** `moved { from = …, to = … }` (or `terraform state mv`) renames a
+      resource in state instead of destroying and recreating it. `import` blocks adopt resources that
+      were created by hand.
+    - **Environments.** Separate state per environment — a directory per environment calling shared
+      modules, or workspaces — so a mistake in staging can't touch production.
+
+    `terraform plan` stays the safety net: in a pull request, the plan *is* the review.
+  example:
+    intro: Create several buckets with for_each, then remove one without touching the others.
+    initialState:
+      aws: {}
+      files:
+        /home/student/buckets/main.tf: |
+          provider "aws" {
+            region = "us-east-1"
+          }
+
+          variable "buckets" {
+            type    = set(string)
+            default = ["assets", "logs", "backups"]
+          }
+
+          resource "aws_s3_bucket" "this" {
+            for_each = var.buckets
+            bucket   = "learn-${each.key}-3301"
+          }
+    setup:
+      - cd buckets
+      - terraform init > /dev/null
+    steps:
+      - cmd: terraform apply -auto-approve | tail -n 1
+        output: |-
+          Apply complete! Resources: 3 added, 0 changed, 0 destroyed.
+      - cmd: terraform state list
+        output: |-
+          aws_s3_bucket.this["assets"]
+          aws_s3_bucket.this["backups"]
+          aws_s3_bucket.this["logs"]
+        note: Each instance is addressed by its key, not by a position.
+      - cmd: sed -i 's/"logs", //' main.tf
+        output: ''
+      - cmd: terraform plan -no-color | grep -E 'will be|Plan:'
+        output: |2-
+            # aws_s3_bucket.this["logs"] will be destroyed
+          Plan: 0 to add, 0 to change, 1 to destroy.
+        note: Only the removed key is destroyed; with `count`, every bucket after it would shift.
+  cheatsheet:
+    - cmd: 'module "x" { source = "./modules/bucket" name = "…" }'
+      does: reuse a module (terraform init after adding it)
+    - cmd: 'for_each = toset(var.names) · each.key'
+      does: one resource per key
+    - cmd: 'count = var.enabled ? 1 : 0'
+      does: an optional resource
+    - cmd: 'backend "s3" { bucket = … key = … use_lockfile = true }'
+      does: remote state with locking
+    - cmd: 'moved { from = aws_s3_bucket.a to = aws_s3_bucket.b }'
+      does: rename without destroying
+    - cmd: 'import { to = aws_s3_bucket.x id = "name" }'
+      does: adopt an existing resource
+    - cmd: terraform state mv · state rm
+      does: edit state safely from the CLI
+    - cmd: terraform workspace new staging
+      does: a separate state for another environment
+  mistakes:
+    - mistake: Removing the first element of a `count` list recreates everything after it.
+      fix: Use `for_each` with stable keys.
+    - mistake: Renaming a resource in code and the plan wants to destroy and recreate it.
+      fix: Add a `moved` block (or `terraform state mv`).
+    - mistake: Two people apply at the same time and the state is corrupted.
+      fix: Use a remote backend with locking.
+    - mistake: One state for every environment.
+      fix: Split state per environment so a bad plan has a small blast radius.
 missions:
   - id: tf-module
     title: Reuse a module

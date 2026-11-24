@@ -40,6 +40,90 @@ theory: |
 
   From the terminal: `gh run list` · `gh run watch` · `gh run view ID --log-failed` · `gh run rerun ID`.
   This repo's tests run locally too: `npm ci && npm test` — reproduce before you push.
+learn:
+  concept: |
+    **Continuous integration** means every change is built and tested automatically, minutes after it
+    is pushed, so a broken change is found while it is small and its author still remembers it.
+
+    In **GitHub Actions**, a **workflow** is a YAML file in `.github/workflows/`. It has three layers:
+
+    - **`on:`** — the events that start it: `push` to some branches, `pull_request`, a schedule, a
+      manual `workflow_dispatch`.
+    - **`jobs:`** — units of work, each on a fresh **runner** (`runs-on: ubuntu-latest`). Jobs run in
+      parallel unless one `needs:` another.
+    - **`steps:`** — inside a job, in order: either a reusable **action** (`uses: actions/checkout@v4`,
+      `actions/setup-node@v4`) or a shell command (`run: npm test`). The first failing step fails the job.
+
+    Because every job starts clean, nothing carries over by itself: dependencies are reinstalled
+    (speed that up with a **cache**), and files a later job needs are passed as **artifacts**. Secrets
+    (`${{ secrets.NAME }}`) are injected by GitHub and masked in logs; they are never stored in the
+    repository.
+
+    When a run goes red, read it from the outside in: which job, which step, then the log of that step.
+    `gh run list`, `gh run view --log-failed` and running the same command locally usually find it fast.
+  example:
+    intro: The latest push made CI red. Find the failing step from the terminal.
+    from: red-build
+    steps:
+      - cmd: cat .github/workflows/ci.yml
+        output: |-
+          name: CI
+          on:
+            push:
+              branches: [main]
+          jobs:
+            test:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                - uses: actions/setup-node@v4
+                  with:
+                    node-version: 20
+                    cache: npm
+                - run: npm ci
+                - run: npm test
+      - cmd: gh run list
+        output: |-
+          STATUS  TITLE                        WORKFLOW  BRANCH  EVENT  ID           ELAPSED  AGE
+          X       Apply discounts at checkout  CI        main    push   11600007919  27s      about 5 minutes ago
+      - cmd: gh run view --log-failed | tail -n 8
+        output: |-
+          devquest: no interactive picker here; using the most recent run
+          test	Run npm test	2026-11-03T09:00:26.6660000Z
+          test	Run npm test	2026-11-03T09:00:26.7030000Z
+          test	Run npm test	2026-11-03T09:00:26.7400000Z Test Suites: 1 failed, 1 total
+          test	Run npm test	2026-11-03T09:00:26.7770000Z Tests:       1 failed, 1 passed, 2 total
+          test	Run npm test	2026-11-03T09:00:26.8140000Z Snapshots:   0 total
+          test	Run npm test	2026-11-03T09:00:26.8510000Z Time:        1.42 s
+          test	Run npm test	2026-11-03T09:00:26.8880000Z Ran all test suites.
+          test	Run npm test	2026-11-03T09:00:26.9250000Z ##[error]Process completed with exit code 1.
+        note: The job, the step and the test that failed — the next move is to run `npm test` locally.
+  cheatsheet:
+    - cmd: '.github/workflows/ci.yml · on: push / pull_request'
+      does: where workflows live and what starts them
+    - cmd: 'runs-on: ubuntu-latest · needs: build'
+      does: the runner, and ordering between jobs
+    - cmd: 'uses: actions/checkout@v4 · run: npm test'
+      does: a reusable action · a shell command
+    - cmd: 'with: {cache: npm}'
+      does: cache dependencies between runs
+    - cmd: actions/upload-artifact / download-artifact
+      does: pass files between jobs
+    - cmd: '${{ secrets.DEPLOY_TOKEN }}'
+      does: a secret, masked in logs
+    - cmd: gh run list · gh run watch
+      does: recent runs · follow the current one
+    - cmd: gh run view --log-failed · gh run rerun ID
+      does: the log of the failed steps · run again
+  mistakes:
+    - mistake: The workflow never runs.
+      fix: It must be in `.github/workflows/` on the pushed branch, and `on:` must match the event and branch.
+    - mistake: A later job can't find the build output.
+      fix: Each job has a fresh runner. Upload it as an artifact and download it in the next job.
+    - mistake: Re-running a red build hoping it turns green.
+      fix: Read `--log-failed` and reproduce the failing command locally; flaky tests are bugs too.
+    - mistake: Putting an API token in the workflow file.
+      fix: Store it as a repository secret and refer to it with `secrets.NAME`.
 missions:
   - id: first-workflow
     title: Your first green build

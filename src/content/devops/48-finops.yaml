@@ -28,6 +28,73 @@ theory: |
   ```
 
   (The simulated date is 3 November: "this month" runs from 2026-11-01 to 2026-11-04, end exclusive.)
+learn:
+  concept: |
+    In the cloud, every resource costs money for every hour it exists, and anyone with access can
+    create more. **FinOps** is the practice of making those costs visible, owned and deliberate — not
+    of spending as little as possible.
+
+    The loop has three phases:
+
+    1. **Inform.** Know where the money goes. **Cost Explorer** breaks the bill down by service, account,
+       region and **tags**. Tags (`team`, `env`, `project`) are the foundation: an untagged resource
+       can't be charged back to anyone. Activate cost allocation tags and enforce them.
+    2. **Optimize.** The usual waste: idle resources (unattached EBS volumes, unused Elastic IPs, old
+       snapshots, forgotten test instances), **oversized** instances (rightsizing from CPU and memory
+       metrics), and steady usage paid at on-demand prices (**Savings Plans** and **Reserved Instances**
+       for the base load, **Spot** for interruptible work).
+    3. **Operate.** Guard rails so it stays fixed: **Budgets** that alert at 80% of forecast,
+       tagging policies, schedules that stop dev environments at night, and costs reviewed with
+       the teams who cause them (**showback** or **chargeback**).
+
+    Engineers make most cost decisions — instance types, retention, data transfer — so cost is a
+    non-functional requirement like latency: measured, owned, and part of design reviews.
+  example:
+    intro: An account with a few servers. Look at the bill by team and find what isn't tagged.
+    from: finops-showback
+    steps:
+      - cmd: aws ce get-cost-and-usage --time-period Start=2026-11-01,End=2026-11-04 --granularity MONTHLY --metrics UnblendedCost --group-by Type=TAG,Key=team --query 'ResultsByTime[0].Groups[].[Keys[0],Metrics.UnblendedCost.Amount]' --output text
+        output: |-
+          team$	1.3854971629
+          team$data	21.8881066667
+          team$shop	4.7424231111
+        note: '`team$` with nothing after it is the untagged spend.'
+      - cmd: aws resourcegroupstaggingapi get-resources --resource-type-filters ec2:instance --query 'ResourceTagMappingList[].[ResourceARN,length(Tags)]' --output text
+        output: |-
+          arn:aws:ec2:us-east-1:123456789012:instance/i-0b764205761d0e205	3
+          arn:aws:ec2:us-east-1:123456789012:instance/i-060959d238a092684	3
+          arn:aws:ec2:us-east-1:123456789012:instance/i-009c71aefb242dc95	3
+          arn:aws:ec2:us-east-1:123456789012:instance/i-0b2f896f58c0e0ce6	2
+      - cmd: aws budgets describe-budgets --account-id 123456789012 --query 'Budgets[].BudgetName'
+        output: |-
+          []
+        note: No budget yet — nothing would warn anyone about a surprise.
+  cheatsheet:
+    - cmd: aws ce get-cost-and-usage --time-period Start=…,End=… --granularity MONTHLY --metrics UnblendedCost
+      does: the bill for a period
+    - cmd: --group-by Type=DIMENSION,Key=SERVICE · Type=TAG,Key=team
+      does: split it by service or by tag
+    - cmd: aws ec2 describe-volumes --filters Name=status,Values=available
+      does: unattached disks (paid for, used by nobody)
+    - cmd: aws ec2 describe-addresses
+      does: Elastic IPs (an unassociated one still costs)
+    - cmd: aws resourcegroupstaggingapi get-resources --tag-filters Key=team
+      does: find resources by tag
+    - cmd: aws budgets create-budget --account-id ID --budget file://b.json
+      does: a budget with alerts
+    - cmd: aws ec2 modify-instance-attribute --instance-type …
+      does: rightsize a (stopped) instance
+    - cmd: aws ec2 stop-instances --instance-ids …
+      does: stop what isn't needed now
+  mistakes:
+    - mistake: Looking at the bill once a month, after the money is spent.
+      fix: Budgets with forecast alerts, and a weekly look at Cost Explorer.
+    - mistake: Untagged resources that nobody claims.
+      fix: Make tags mandatory (in Terraform, policies or SCPs) and report untagged spend.
+    - mistake: Buying Reserved Instances for peak capacity.
+      fix: Commit only to the steady baseline; cover peaks with on-demand or Spot.
+    - mistake: Deleting "unused" volumes without checking snapshots and owners.
+      fix: Snapshot first, ask the owner (tags!), then delete.
 missions:
   - id: finops-showback
     title: Who spends what?

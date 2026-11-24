@@ -31,6 +31,76 @@ theory: |
   - `kubectl get managed`-style views per kind (`kubectl get buckets`), and
     `crossplane beta trace bucketclaim NAME -n NS` shows the whole tree with each resource's status —
     the first thing to run when a claim isn't Ready.
+learn:
+  concept: |
+    A **platform team** builds the paved road other teams use to get infrastructure: instead of every
+    team learning Terraform and AWS details, they ask for "a bucket for team-a's CI cache" and the
+    platform delivers it — with the company's tags, encryption and naming applied automatically.
+
+    **Crossplane** builds that API inside Kubernetes. It turns cloud resources into Kubernetes objects
+    and keeps them reconciled, like Deployments:
+
+    - **Providers** (`provider-aws-s3`) add **managed resources** — `Bucket`, `Instance`... — that map one
+      to one to cloud objects. A **ProviderConfig** says which credentials to use. Create a `Bucket`
+      object and Crossplane creates the S3 bucket, then keeps fixing drift.
+    - A **CompositeResourceDefinition (XRD)** defines *your own* API: a kind (`XBucket`), a claim kind for
+      teams (`BucketClaim`), and a schema of the few fields they may set (`team`, `size`).
+    - A **Composition** implements it: which managed resources to create for each claim, with
+      **patches** that copy fields (`spec.team` → the bucket's tags and name).
+
+    Teams then `kubectl apply` a short claim in their namespace; the platform's Composition does the
+    rest. `crossplane beta trace` shows the chain from claim to cloud resource with each step's status —
+    the first stop when a claim isn't `READY`.
+  example:
+    intro: A cluster with the AWS provider connected. Look at what Crossplane offers.
+    from: xp-api
+    steps:
+      - cmd: kubectl get providers
+        output: |-
+          NAME                          INSTALLED   HEALTHY   PACKAGE                                               AGE
+          provider-aws-s3               True        True      xpkg.upbound.io/upbound/provider-aws-s3:v1.16.0       101s
+          upbound-provider-family-aws   True        True      xpkg.upbound.io/upbound/provider-family-aws:v1.16.0   96s
+      - cmd: kubectl get providerconfig
+        output: |-
+          NAME      AGE
+          default   62s
+      - cmd: kubectl get buckets
+        output: |-
+          No resources found
+        note: No managed resources yet — they appear when someone creates a Bucket or a claim.
+      - cmd: grep -A3 'patches' composition.yaml | head -n 8
+        output: |2-
+                  patches:
+                  - fromFieldPath: spec.region
+                    toFieldPath: spec.forProvider.region
+                  - fromFieldPath: spec.team
+        note: The Composition copies a claim's fields onto the resources it creates.
+  cheatsheet:
+    - cmd: kubectl get providers · providerconfig
+      does: installed providers and their credentials config
+    - cmd: 'kind: Bucket (s3.aws.upbound.io) · spec.forProvider'
+      does: a managed resource — one cloud object
+    - cmd: kubectl get buckets (one kind at a time)
+      does: managed resources of a kind, and whether they are synced and ready
+    - cmd: 'kind: CompositeResourceDefinition · claimNames'
+      does: define your platform's own API
+    - cmd: 'kind: Composition · resources[] · patches[]'
+      does: implement it with managed resources
+    - cmd: kubectl get bucketclaim -n team-a
+      does: a team's claims
+    - cmd: crossplane beta trace bucketclaim NAME -n NS
+      does: the chain from claim to cloud resource
+    - cmd: kubectl describe bucket NAME
+      does: events and the provider's error messages
+  mistakes:
+    - mistake: A managed resource stays `SYNCED False`.
+      fix: Read its events — usually missing or wrong credentials in the ProviderConfig's Secret.
+    - mistake: A claim is rejected or stays empty.
+      fix: Its fields must match the XRD schema, and a Composition must exist for the XRD.
+    - mistake: Editing the cloud resource in the console.
+      fix: Crossplane reconciles it back. Change the claim or Composition.
+    - mistake: Exposing every provider field to teams.
+      fix: Keep the XRD small; the Composition sets the company defaults.
 missions:
   - id: xp-connect
     title: Connect Crossplane to AWS
