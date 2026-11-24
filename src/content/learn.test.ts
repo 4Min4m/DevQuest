@@ -9,7 +9,7 @@ import { lessons, parseLesson } from './index';
 const withLearn = lessons.filter((l) => l.learn);
 
 /** Tracks whose hands-on lessons all have a Learn section (grows one track per step). */
-const COVERED_TRACKS = ['linux'];
+const COVERED_TRACKS = ['linux', 'containers', 'git'];
 
 describe('Learn sections', () => {
   it('cover every hands-on lesson of the finished tracks', () => {

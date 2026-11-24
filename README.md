@@ -522,6 +522,12 @@ new working session.
   Fidelity fixes found on the way: `set -x` traces assignments, `[[ ]]` and `(( ))` and quotes words like
   bash; `mkfs -q` is quiet; `top -b` has no "single snapshot" note.
 
+- **Learn sections, containers and Git (step 36):** the 5 container lessons and 3 Git lessons get theirs
+  (containers vs images, Dockerfile layers and caching, volumes vs bind mounts and DNS on user networks,
+  Compose projects, exit codes; snapshots and the staging area, merge/rebase/conflicts, remotes and
+  rejected pushes). Fidelity fixes: `git push -q` is silent; a Python app's `b"...\n"` reply keeps its
+  escapes; `docker history` says it is not simulated.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

@@ -14,6 +14,92 @@ theory: |
   **126/127** command not executable / not found, **137** killed (SIGKILL, often out of memory or a stop timeout).
 
   Boss fights have **no hints**, and destructive mistakes cost hearts.
+learn:
+  concept: |
+    When a containerised service is down, resist the urge to restart it and hope. Work through the
+    evidence in the same order every time:
+
+    1. **State.** `docker ps -a` shows every container, its status (`Up`, `Restarting`,
+       `Exited (1) 2 minutes ago`) and its ports. A container that keeps restarting is crashing.
+    2. **Exit code.** It tells you what kind of failure it was:
+
+       | Code | Meaning |
+       |---|---|
+       | 0 | the process finished normally (maybe it was not meant to run forever) |
+       | 1 | the application reported an error — read the logs |
+       | 125 | `docker run` itself failed (bad option, name or port conflict) |
+       | 126 / 127 | the command is not executable / not found in the image |
+       | 137 | killed by SIGKILL — out of memory, or it ignored `docker stop` |
+       | 143 | stopped by SIGTERM |
+
+    3. **Logs.** `docker logs NAME` (`--tail 50`, `-f`) — the application almost always says what is
+       wrong: a missing variable, a config syntax error, a port already in use.
+    4. **Configuration.** `docker inspect NAME` shows the real command, environment, mounts, ports and
+       restart policy; `docker exec NAME …` lets you look inside while it runs.
+    5. **Fix the cause** — the configuration, the image, the environment — then recreate the
+       container and verify from the outside (`curl`).
+  example:
+    intro: A database container keeps exiting. Follow the evidence.
+    setup:
+      - docker pull -q postgres
+      - docker run -d --name db postgres
+    steps:
+      - cmd: docker ps -a
+        output: |-
+          CONTAINER ID   IMAGE      COMMAND                  CREATED        STATUS                    PORTS     NAMES
+          5748eda0015b   postgres   "docker-entrypoint.s…"   1 second ago   Exited (1) 1 second ago             db
+        note: Exited with code 1 — an application error.
+      - cmd: docker logs db | tail -n 5
+        output: |-
+          Error: Database is uninitialized and superuser password is not specified.
+                 You must specify POSTGRES_PASSWORD to a non-empty value for the
+                 superuser. For example, "-e POSTGRES_PASSWORD=password" on "docker run".
+
+                 You may also use "POSTGRES_HOST_AUTH_METHOD=trust" to allow all
+                 connections without a password. This is *not* recommended.
+
+                 See PostgreSQL documentation about "trust":
+                 https://www.postgresql.org/docs/current/auth-trust.html
+        note: The image refuses to start without a superuser password.
+      - cmd: docker inspect -f '{{.State.ExitCode}} {{.Config.Env}}' db
+        output: |-
+          1 [PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin PG_MAJOR=17 PGDATA=/var/lib/postgresql/data]
+      - cmd: docker rm db
+        output: |-
+          db
+      - cmd: docker run -d --name db -e POSTGRES_PASSWORD=s3cret postgres
+        output: |-
+          0d407d8f519a6016934e7d3276bf83f158a48c574328896a61dc5a02c6d9db8d
+      - cmd: docker ps
+        output: |-
+          CONTAINER ID   IMAGE      COMMAND                  CREATED        STATUS        PORTS      NAMES
+          0d407d8f519a   postgres   "docker-entrypoint.s…"   1 second ago   Up 1 second   5432/tcp   db
+  cheatsheet:
+    - cmd: docker ps -a
+      does: status, exit code and ports of every container
+    - cmd: docker logs --tail 50 NAME
+      does: the end of the container's output
+    - cmd: docker inspect NAME
+      does: command, environment, mounts, ports, restart policy, state
+    - cmd: docker inspect -f '{{.State.ExitCode}}' NAME
+      does: one field with a Go template
+    - cmd: docker exec -it NAME sh
+      does: look around inside a running container
+    - cmd: docker run --rm -it --entrypoint sh IMAGE
+      does: look inside an image whose command crashes
+    - cmd: docker stats --no-stream
+      does: CPU and memory per container
+    - cmd: sudo ss -tlnp
+      does: which host process already holds a port
+  mistakes:
+    - mistake: Restarting a crashing container over and over.
+      fix: Read `docker logs` first — a restart doesn't change the cause.
+    - mistake: '"port is already allocated" when starting a container.'
+      fix: Another container or host process uses the host port. Find it (`docker ps`, `ss -tlnp`) and stop it or pick another port.
+    - mistake: Fixing a problem with `docker exec` inside the container.
+      fix: The change is lost when the container is recreated. Fix the image, the mounted config or the run options.
+    - mistake: Exit code 137 treated as an application bug.
+      fix: It was killed. Check memory limits (`docker inspect`, `docker stats`) and the host's memory.
 missions:
   - id: crashloop
     title: CrashLoop at 3 AM

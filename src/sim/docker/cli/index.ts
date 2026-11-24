@@ -73,6 +73,7 @@ const IMAGE: Record<string, Handler> = {
 /** Real docker commands not simulated (yet). */
 const COMING_LATER: Record<string, string> = {
   swarm: 'Swarm mode',
+  history: 'per-layer build records',
 };
 
 const USAGE = `

@@ -28,6 +28,115 @@ theory: |
   Most teams **protect `main`**: nobody pushes to it directly; changes arrive through pull requests
   that CI and reviewers check first. In **GitOps** the same idea runs your infrastructure: Git is the
   single source of truth, and an agent like Argo CD *pulls* the desired state from it.
+learn:
+  concept: |
+    A **remote** is another copy of the repository, usually on GitHub or GitLab. `git clone` copies it
+    and names it **`origin`**. Your repository then has two kinds of branches:
+
+    - **local branches** (`main`) — yours, they move when you commit;
+    - **remote-tracking branches** (`origin/main`) — a read-only memory of where the remote's branches
+      were the last time you talked to it.
+
+    Talking to the remote is explicit:
+
+    - `git fetch` downloads new commits and moves `origin/*`; your branches do not change.
+    - `git pull` = fetch + integrate `origin/main` into `main` (merge by default, `--rebase` to replay).
+    - `git push` sends your commits and moves the remote branch — only if that is a **fast-forward**.
+      If someone pushed in the meantime, the push is **rejected**: pull first, then push.
+
+    On shared branches, never rewrite history. To undo a commit that is already pushed, **`git revert
+    SHA`** adds a new commit that reverses it; `git reset` + force-push would break everyone else's
+    copy. `git stash` shelves uncommitted changes when you need a clean working directory for a moment.
+  example:
+    intro: Clone a project, see a teammate's push arrive, and get a rejected push through.
+    initialState:
+      gitHosted:
+        - url: https://github.com/acme/docs.git
+      setup:
+        - git clone -q https://github.com/acme/docs.git /tmp/seed
+        - cd /tmp/seed && echo '# Docs' > README.md && git add . && git commit -qm "Initial docs" && git push -q origin main
+        - git clone -q https://github.com/acme/docs.git /tmp/teammate
+        - cd ~ && rm -rf /tmp/seed
+    steps:
+      - cmd: git clone https://github.com/acme/docs.git && cd docs
+        output: |-
+          Cloning into 'docs'...
+          remote: Enumerating objects: 3, done.
+          remote: Counting objects: 100% (3/3), done.
+          remote: Compressing objects: 100% (2/2), done.
+          remote: Total 3 (delta 0), reused 3 (delta 0), pack-reused 0
+          Receiving objects: 100% (3/3), done.
+      - cmd: git remote -v
+        output: |-
+          origin	https://github.com/acme/docs.git (fetch)
+          origin	https://github.com/acme/docs.git (push)
+      - cmd: (cd /tmp/teammate && echo 'Install with apt.' > install.md && git add . && git commit -qm "Add install page" && git push -q)
+        output: ''
+        note: Meanwhile, a teammate pushes.
+      - cmd: echo 'Run it with docs serve.' > usage.md && git add . && git commit -qm "Add usage page"
+        output: ''
+      - cmd: git push
+        output: |-
+          To https://github.com/acme/docs.git
+           ! [rejected]        main -> main (fetch first)
+          error: failed to push some refs to 'https://github.com/acme/docs.git'
+          hint: Updates were rejected because the remote contains work that you do not
+          hint: have locally. This is usually caused by another repository pushing to
+          hint: the same ref. If you want to integrate the remote changes, use
+          hint: 'git pull' before pushing again.
+          hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+        note: The remote has a commit you don't have, so your push would not be a fast-forward.
+      - cmd: git pull --rebase
+        output: |-
+          remote: Enumerating objects: 3, done.
+          remote: Counting objects: 100% (3/3), done.
+          remote: Compressing objects: 100% (2/2), done.
+          remote: Total 3 (delta 0), reused 3 (delta 0), pack-reused 0
+          Unpacking objects: 100% (3/3), done.
+          From https://github.com/acme/docs.git
+             3b7fb76..dbcad12  main       -> origin/main
+          Successfully rebased and updated refs/heads/main.
+      - cmd: git log --oneline
+        output: |-
+          ccd7960 (HEAD -> main) Add usage page
+          dbcad12 (origin/HEAD, origin/main) Add install page
+          3b7fb76 Initial docs
+      - cmd: git push
+        output: |-
+          Enumerating objects: 3, done.
+          Counting objects: 100% (3/3), done.
+          Delta compression using up to 2 threads
+          Compressing objects: 100% (2/2), done.
+          Writing objects: 100% (3/3), 291 bytes | 291 KiB/s, done.
+          Total 3 (delta 0), reused 0 (delta 0), pack-reused 0
+          To https://github.com/acme/docs.git
+             dbcad12..ccd7960  main -> main
+  cheatsheet:
+    - cmd: git clone URL
+      does: copy a repository and set up origin
+    - cmd: git remote -v
+      does: the remotes and their URLs
+    - cmd: git fetch · git status
+      does: update origin/* · see "ahead/behind"
+    - cmd: git pull --rebase
+      does: fetch and replay your commits on top
+    - cmd: git push -u origin BRANCH
+      does: publish a new branch and remember the upstream
+    - cmd: git revert SHA
+      does: undo a pushed commit with a new commit
+    - cmd: git stash · git stash pop
+      does: shelve uncommitted changes · bring them back
+    - cmd: git log origin/main..main
+      does: commits you have that the remote doesn't
+  mistakes:
+    - mistake: '`git push --force` after a rejected push.'
+      fix: That deletes your teammates' commits. Pull (or `pull --rebase`), then push normally.
+    - mistake: '`git reset --hard` to undo a commit that is already on the remote.'
+      fix: Use `git revert SHA`, which keeps history intact for everyone.
+    - mistake: Expecting `git fetch` to update your files.
+      fix: fetch only moves `origin/*`. Merge or rebase (or `git pull`) to bring the changes into your branch.
+    - mistake: '`git pull` refuses because of local changes.'
+      fix: Commit them, or `git stash`, pull, `git stash pop`.
 missions:
   - id: clone-and-push
     title: Clone, branch, push

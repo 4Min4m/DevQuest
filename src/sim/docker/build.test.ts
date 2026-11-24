@@ -15,6 +15,15 @@ function project(files: Record<string, string>) {
 }
 
 const APP = 'from http.server import HTTPServer\nprint("ready")\nHTTPServer(("", 8000), H).serve_forever()\n';
+const ESCAPED = 'from http.server import HTTPServer\nself.wfile.write(b"hi\\tthere\\n")\nHTTPServer(("", 8000), H).serve_forever()\n';
+
+describe('a Python app answers with its literal', () => {
+  it('turns escapes like \\n into characters', () => {
+    const t = project({ 'app.py': ESCAPED, Dockerfile: 'FROM python:3.12-slim\nCOPY app.py .\nCMD ["python3", "app.py"]\n' });
+    t.setup('docker build -q -t esc .', 'docker run -d -p 8000:8000 esc');
+    expect(t.run('curl -s localhost:8000').out).toBe('hi\tthere\n');
+  });
+});
 
 describe('Dockerfile parsing', () => {
   it('handles comments, continuations and case', () => {
@@ -46,6 +55,7 @@ describe('docker build', () => {
     expect(t.run('docker logs api').out).toBe('ready\n');
     expect(t.run('curl -s localhost:8000').code).toBe(0);
     expect(t.run('docker exec api ls /app').out).toBe('app.py\n');
+    expect(t.run('docker history myapp:1.0')).toMatchObject({ err: "devquest: 'docker history' is a real command, but it needs per-layer build records and is not simulated\n", code: 1 });
   });
 
   it('shell-form CMD runs the app, and RUN executes at build time', () => {

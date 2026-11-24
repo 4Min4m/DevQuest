@@ -28,6 +28,108 @@ theory: |
   Compose names things after the **project** (the folder name): containers are `stack-web-1`,
   the network is `stack_default`, and services reach each other by **service name** (`cache:6379`).
   YAML is indentation-sensitive: use spaces, never tabs.
+learn:
+  concept: |
+    An application is rarely one container: a web front end, an API, a database, a cache. **Docker
+    Compose** describes all of them in one file, `compose.yaml`, so the whole stack starts, stops and
+    is configured the same way on every machine.
+
+    ```yaml
+    services:
+      web:
+        image: nginx:1.27
+        ports: ["8080:80"]
+        depends_on: [api]
+      api:
+        build: ./api                  # build from a Dockerfile instead of pulling
+        environment:
+          DATABASE_URL: postgres://shop@db/shop
+      db:
+        image: postgres:16
+        volumes: [pgdata:/var/lib/postgresql/data]
+    volumes:
+      pgdata:
+    ```
+
+    Each key under `services` becomes one or more containers with the same options you would give
+    `docker run`. Compose also creates a **network for the project**, so services reach each other by
+    service name (`db`, `api`), and creates the named volumes. `depends_on` controls start order only;
+    it does not wait until a service is *ready*.
+
+    Everything is named after the **project**, by default the directory name: in `~/shop`, the `web`
+    service runs as container `shop-web-1` on network `shop_default`. `docker compose up -d` is
+    idempotent — run it again after editing the file and only the changed services are recreated.
+  example:
+    intro: Describe a web server and a cache, start them together and look at the project.
+    setup:
+      - docker pull -q nginx
+      - docker pull -q redis
+      - mkdir -p shop
+      - cd shop
+    steps:
+      - cmd: |
+          cat > compose.yaml <<'EOF'
+          services:
+            web:
+              image: nginx
+              ports:
+                - "8080:80"
+              depends_on:
+                - cache
+            cache:
+              image: redis
+          EOF
+        output: ''
+      - cmd: docker compose up -d
+        output: |-
+          [+] Running 3/3
+           ✔ Network shop_default     Created
+           ✔ Container shop-cache-1   Started
+           ✔ Container shop-web-1     Started
+        note: The network first, then the services in dependency order.
+      - cmd: docker compose ps
+        output: |-
+          NAME           IMAGE     COMMAND                  SERVICE   CREATED        STATUS        PORTS
+          shop-cache-1   redis     "docker-entrypoint.s…"   cache     1 second ago   Up 1 second   6379/tcp
+          shop-web-1     nginx     "/docker-entrypoint.…"   web       1 second ago   Up 1 second   0.0.0.0:8080->80/tcp
+      - cmd: curl -s -o /dev/null -w '%{http_code}\n' localhost:8080
+        output: |-
+          200
+      - cmd: docker compose logs cache | tail -n 1
+        output: |-
+          cache-1  | 1:M 03 Nov 2026 09:00:00.002 * Ready to accept connections tcp
+      - cmd: docker compose down
+        output: |-
+          [+] Running 3/3
+           ✔ Container shop-web-1     Removed
+           ✔ Container shop-cache-1   Removed
+           ✔ Network shop_default     Removed
+  cheatsheet:
+    - cmd: docker compose up -d
+      does: create or update and start every service
+    - cmd: docker compose ps
+      does: the project's containers and their ports
+    - cmd: docker compose logs -f SERVICE
+      does: one service's logs
+    - cmd: docker compose exec SERVICE sh
+      does: a shell in a running service
+    - cmd: docker compose up -d --build
+      does: 'rebuild images of services that have build:'
+    - cmd: docker compose down
+      does: stop and remove containers and the network (-v also volumes)
+    - cmd: docker compose config
+      does: the file as Compose understands it (catches mistakes)
+    - cmd: docker compose -p NAME …
+      does: use another project name
+  mistakes:
+    - mistake: The API crashes at start because the database "isn't there", despite `depends_on`.
+      fix: 'depends_on only orders the start. Retry in the app, or use a healthcheck with `condition: service_healthy`.'
+    - mistake: Containers from the same file appear twice with different names.
+      fix: The project name comes from the directory. Run Compose from the same folder or set `-p`/`name:`.
+    - mistake: '`docker compose down -v` wiped the database.'
+      fix: '`-v` removes the named volumes. Leave it off unless you want a clean slate.'
+    - mistake: A YAML indentation slip makes a service silently lose its ports.
+      fix: Check with `docker compose config`, which prints the file as Compose parsed it.
 missions:
   - id: compose-stack
     title: Compose a two-service app

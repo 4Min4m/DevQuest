@@ -17,6 +17,91 @@ theory: |
 
   `-p HOST:CONTAINER` is the classic source of confusion: the **left** side is the port on
   your machine, the **right** side is the port the app listens on inside the container.
+learn:
+  concept: |
+    A **container** is an ordinary Linux process that the kernel isolates: it gets its own view of
+    the filesystem, its own process list and its own network, plus limits on CPU and memory. It is
+    not a virtual machine — there is no second kernel, which is why containers start in milliseconds.
+
+    The filesystem a container starts with comes from an **image**: a read-only stack of layers plus
+    metadata (the default command, exposed ports, environment). Images are named
+    `registry/repository:tag` — `nginx` alone means `docker.io/library/nginx:latest`. `docker run`
+    pulls the image if it is missing, adds a thin writable layer on top and starts the command.
+
+    A container lives as long as its main process. When that process exits, the container is
+    **stopped** (`Exited (code)` in `docker ps -a`) but still exists, with its logs and its writable
+    layer, until you `docker rm` it.
+
+    Three options you will use on almost every `docker run`:
+
+    - `-d` — run in the background (*detached*) and print the container ID.
+    - `--name web` — a name to use instead of the ID.
+    - `-p 8080:80` — **publish** a port: connections to port 8080 on the host go to port 80 inside
+      the container. Without it, the service is only reachable from other containers.
+  example:
+    intro: Run a web server in a container, look at it from the outside and the inside, then remove it.
+    setup:
+      - docker pull -q nginx
+    steps:
+      - cmd: docker run -d --name web -p 8080:80 nginx
+        output: |-
+          15447ee27753f2685eb1fe2f497e71e184f140fa58f856bc80e26c7f229471fd
+        note: The full container ID. You can use its first few characters, or the name.
+      - cmd: docker ps
+        output: |-
+          CONTAINER ID   IMAGE     COMMAND                  CREATED        STATUS        PORTS                  NAMES
+          15447ee27753   nginx     "/docker-entrypoint.…"   1 second ago   Up 1 second   0.0.0.0:8080->80/tcp   web
+      - cmd: curl -s localhost:8080 | head -n 4
+        output: |-
+          <!DOCTYPE html>
+          <html>
+          <head>
+          <title>Welcome to nginx!</title>
+      - cmd: docker exec web grep PRETTY_NAME /etc/os-release
+        output: |-
+          PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
+        note: '`exec` runs a second process inside the running container.'
+      - cmd: docker logs --tail 2 web
+        output: |-
+          2026/11/03 09:00:02 [notice] 1#1: start worker processes
+          172.17.0.1 - - [03/Nov/2026:09:00:04 +0000] "GET / HTTP/1.1" 200 615 "-" "curl/8.5.0" "-"
+      - cmd: docker stop web
+        output: |-
+          web
+      - cmd: docker ps -a
+        output: |-
+          CONTAINER ID   IMAGE     COMMAND                  CREATED         STATUS                    PORTS     NAMES
+          15447ee27753   nginx     "/docker-entrypoint.…"   6 seconds ago   Exited (0) 1 second ago             web
+        note: Stopped, not gone.
+      - cmd: docker rm web
+        output: |-
+          web
+  cheatsheet:
+    - cmd: docker run -d --name web -p 8080:80 nginx
+      does: start a container in the background with a name and a published port
+    - cmd: docker run --rm -it alpine sh
+      does: a throwaway interactive shell, removed on exit
+    - cmd: docker ps · docker ps -a
+      does: running containers · all containers, with exit codes
+    - cmd: docker logs -f web
+      does: what the container printed (follow with -f)
+    - cmd: docker exec -it web sh
+      does: a shell inside a running container
+    - cmd: docker stop web · docker rm web
+      does: stop it (SIGTERM, then SIGKILL after 10 s) · delete it
+    - cmd: docker images · docker pull IMAGE:TAG
+      does: local images · download one
+    - cmd: docker container prune
+      does: delete every stopped container
+  mistakes:
+    - mistake: '`curl localhost:80` gets no answer although the container runs nginx.'
+      fix: Nothing is published. Use `-p HOST:CONTAINER` (e.g. `-p 8080:80`) and connect to the host port.
+    - mistake: '"Conflict. The container name "/web" is already in use".'
+      fix: A stopped container still holds the name. `docker rm web` first, or pick another name.
+    - mistake: The container exits right after `docker run -d`.
+      fix: Its main process ended. Read `docker logs NAME` and the exit code in `docker ps -a`.
+    - mistake: Changes made inside a container with `docker exec` vanish.
+      fix: They live in that container's writable layer only. Bake them into the image (Dockerfile) or use a volume.
 missions:
   - id: first-container
     title: Hello, container

@@ -21,6 +21,113 @@ theory: |
 
   Classic mistakes: confusing `RUN` (build time) with `CMD` (run time), and `COPY` paths that are
   relative to the build context, not to the Dockerfile's folder on your disk.
+learn:
+  concept: |
+    A **Dockerfile** is a script that builds an image. Each instruction produces a **layer** on top of
+    the previous one, and `docker build` caches layers: when an instruction and everything before it
+    are unchanged, the cached layer is reused. That is why dependency files are copied and installed
+    *before* the application code — changing your code then doesn't reinstall every package.
+
+    The instructions you use most:
+
+    | Instruction | Runs at | What it does |
+    |---|---|---|
+    | `FROM image:tag` | build | the base image (pin a tag, never rely on `latest`) |
+    | `WORKDIR /app` | build | the directory for the following instructions (created if needed) |
+    | `COPY src dest` | build | copy files from the **build context** into the image |
+    | `RUN command` | build | run a command and keep the resulting files as a layer |
+    | `ENV KEY=value` | build + run | an environment variable |
+    | `EXPOSE 8000` | — | documents the port; it does **not** publish it |
+    | `CMD ["python3", "app.py"]` | run | the default command of containers |
+
+    The **build context** is the directory you pass to `docker build` (usually `.`); `COPY` can only
+    see files inside it, and `.dockerignore` keeps junk (`.git`, `node_modules`) out of it.
+
+    Tag images with a name and version — `docker build -t shop-api:1.4 .` — so you know what runs
+    where. Small base images (`-slim`, `alpine`) mean faster pulls and fewer vulnerabilities.
+  example:
+    intro: Build an image for a tiny Python web app, run it, then rebuild after a code change.
+    setup:
+      - docker pull -q python:3.12-slim
+      - mkdir -p hello
+      - |
+        cat > hello/app.py <<'PY'
+        from http.server import HTTPServer, BaseHTTPRequestHandler
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"hello from an image\n")
+
+        HTTPServer(("", 8000), Handler).serve_forever()
+        PY
+      - cd hello
+    steps:
+      - cmd: |
+          cat > Dockerfile <<'EOF'
+          FROM python:3.12-slim
+          WORKDIR /app
+          COPY app.py .
+          EXPOSE 8000
+          CMD ["python3", "app.py"]
+          EOF
+        output: ''
+      - cmd: docker build -t hello:1.0 .
+        output: |-
+          [+] Building 2.4s (6/6) FINISHED                                      docker:default
+           => [internal] load build definition from Dockerfile                         0.0s
+           => => transferring dockerfile: 87B                                          0.0s
+           => [internal] load metadata for docker.io/library/python:3.12-slim          0.4s
+           => [internal] load .dockerignore                                            0.0s
+           => [1/3] FROM docker.io/library/python:3.12-slim                            0.0s
+           => [2/3] WORKDIR /app                                                       0.0s
+           => [3/3] COPY app.py .                                                      0.0s
+           => exporting to image                                                       0.1s
+           => => exporting layers                                                      0.1s
+           => => writing image sha256:1aba6957509d3aeed7877ff464275ec10808a637c5011b1add2d4564ffaf3efd 0.0s
+           => => naming to docker.io/library/hello:1.0                                 0.0s
+        note: One step per instruction. `FROM` reuses the image already on the machine.
+      - cmd: docker images hello
+        output: |-
+          REPOSITORY   TAG       IMAGE ID       CREATED        SIZE
+          hello        1.0       1aba6957509d   1 second ago   130MB
+      - cmd: docker run -d --name hello -p 8000:8000 hello:1.0
+        output: |-
+          57bb5888bd7939f828003c414cb385ddb6fe20bc70e545307e3042d581003cbd
+      - cmd: curl -s localhost:8000
+        output: |-
+          hello from an image
+      - cmd: docker image inspect -f '{{.Config.WorkingDir}} {{.Config.Cmd}} {{.Config.ExposedPorts}}' hello:1.0
+        output: |-
+          /app [python3 app.py] map[8000/tcp:map[]]
+        note: What the Dockerfile recorded in the image's configuration.
+  cheatsheet:
+    - cmd: docker build -t NAME:TAG .
+      does: build from ./Dockerfile with . as the context
+    - cmd: docker build -f docker/Dockerfile.prod -t NAME .
+      does: use another Dockerfile
+    - cmd: docker images · docker history IMAGE
+      does: local images · an image's layers
+    - cmd: docker tag shop:1.4 registry.example.com/shop:1.4
+      does: give an image another name (for pushing)
+    - cmd: docker push registry.example.com/shop:1.4
+      does: upload it to a registry
+    - cmd: COPY requirements.txt . then RUN pip install … then COPY . .
+      does: order for good layer caching
+    - cmd: '.dockerignore: .git, node_modules, *.log'
+      does: keep files out of the build context
+    - cmd: docker run --rm IMAGE env
+      does: check what an image really contains
+  mistakes:
+    - mistake: '`COPY failed: file not found in build context`.'
+      fix: COPY paths are relative to the context directory (`.`), not to the Dockerfile or your home. Check where you ran the build.
+    - mistake: Every small code change reinstalls all dependencies.
+      fix: Copy the dependency file and install first, then copy the code, so the install layer stays cached.
+    - mistake: '`EXPOSE 8000` but the port still isn''t reachable.'
+      fix: EXPOSE only documents it. Publish it with `docker run -p 8000:8000`.
+    - mistake: Using `RUN` to start the server.
+      fix: RUN happens at build time. The process a container runs goes in `CMD` (or `ENTRYPOINT`).
 missions:
   - id: first-dockerfile
     title: Your first Dockerfile
