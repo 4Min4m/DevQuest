@@ -535,6 +535,11 @@ new working session.
   default-deny, Roles vs bindings and Helm revisions. Fidelity fixes: `kubectl run --rm` prints
   `pod "x" deleted` (v1.31 wording); FailedScheduling lists the preemption reasons in the scheduler's order.
 
+- **Learn sections, Kubernetes part 2 (step 38):** Kustomize, workload security, runtime & supply chain,
+  cluster maintenance, service mesh, cert-manager and Gateway API — the whole Kubernetes track now has
+  them. Fidelity fix: `kubectl exec` runs as the container's effective user (`runAsUser`, else the image's
+  user such as bitnami's 1001), so `id` prints `uid=1001 gid=0(root)` and `whoami` cannot find a name.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

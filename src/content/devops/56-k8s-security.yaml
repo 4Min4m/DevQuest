@@ -61,6 +61,97 @@ theory: |
   RequestResponse per resource, verb, user or namespace — the first matching rule wins) and
   `--audit-log-path`. The API server is a static pod, so both files need **hostPath volumes**; if it does
   not come back after an edit, `crictl ps -a` and `crictl logs` on the control plane say why.
+learn:
+  concept: |
+    By default a container runs as whatever user its image says — often **root** — with a set of Linux
+    capabilities and the ability to gain more privileges. If an attacker breaks into the application,
+    those defaults decide how far they get. Workload security is about removing what the application
+    doesn't need.
+
+    The **securityContext** of a pod and of each container sets this:
+
+    - `runAsNonRoot: true` (and `runAsUser: 1000`) — refuse to start as root.
+    - `allowPrivilegeEscalation: false` — no setuid tricks to become root later.
+    - `capabilities: {drop: [ALL]}` — none of root's special powers (add back only what is needed,
+      such as `NET_BIND_SERVICE`).
+    - `readOnlyRootFilesystem: true` — nothing can be written into the image.
+    - `seccompProfile: {type: RuntimeDefault}` — block rarely needed system calls.
+    - never `privileged: true`, `hostNetwork`, `hostPID` or `hostPath` mounts for applications.
+
+    **Pod Security Admission** enforces this per namespace with labels. There are three standard
+    levels — `privileged` (anything), `baseline` (no host access or privileged containers) and
+    `restricted` (all of the above required) — and three modes: `enforce` rejects violating pods,
+    `warn` lets them in with a warning, `audit` only logs. A common rollout is `warn=restricted` first,
+    fix what it reports, then `enforce=restricted`.
+  example:
+    intro: Enforce the restricted level on a namespace and see what it asks for.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: secure}
+    steps:
+      - cmd: kubectl label namespace secure pod-security.kubernetes.io/enforce=restricted
+        output: |-
+          namespace/secure labeled
+      - cmd: kubectl -n secure run web --image=nginx:1.27
+        output: |-
+          Error from server (Forbidden): pods "web" is forbidden: violates PodSecurity "restricted:latest": allowPrivilegeEscalation != false (container "web" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container "web" must set securityContext.capabilities.drop=["ALL"]), runAsNonRoot != true (pod or container "web" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container "web" must set securityContext.seccompProfile.type to "RuntimeDefault" or "Localhost")
+        note: Every missing setting is listed — a to-do list for the manifest.
+      - cmd: |
+          kubectl apply -f - <<'EOF'
+          apiVersion: v1
+          kind: Pod
+          metadata:
+            name: web
+            namespace: secure
+          spec:
+            securityContext:
+              runAsNonRoot: true
+              seccompProfile: {type: RuntimeDefault}
+            containers:
+            - name: web
+              image: docker.io/bitnami/nginx:1.27.2-debian-12-r2
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL]}
+          EOF
+        output: |-
+          pod/web created
+        note: An image built to run as a non-root user.
+      - cmd: kubectl -n secure wait --for=condition=Ready pod/web --timeout=60s
+        output: |-
+          pod/web condition met
+      - cmd: kubectl -n secure exec web -- id
+        output: |-
+          uid=1001 gid=0(root) groups=0(root)
+        note: The image's own non-root user — exactly what `runAsNonRoot` demands.
+  cheatsheet:
+    - cmd: kubectl label ns NS pod-security.kubernetes.io/enforce=restricted
+      does: reject pods that break the restricted level
+    - cmd: pod-security.kubernetes.io/warn=restricted
+      does: warn only (good for a first rollout)
+    - cmd: 'securityContext: {runAsNonRoot: true, runAsUser: 1000}'
+      does: never run as root
+    - cmd: 'allowPrivilegeEscalation: false'
+      does: no privilege gain through setuid binaries
+    - cmd: 'capabilities: {drop: [ALL]}'
+      does: drop root's special powers
+    - cmd: 'readOnlyRootFilesystem: true'
+      does: the container can't modify its image
+    - cmd: 'seccompProfile: {type: RuntimeDefault}'
+      does: the runtime's default syscall filter
+    - cmd: 'automountServiceAccountToken: false'
+      does: no API token in pods that don't call the API
+  mistakes:
+    - mistake: '`runAsNonRoot: true` and the pod fails with "image will run as root".'
+      fix: The image's user is root. Use an image built for a non-root user or set `runAsUser`.
+    - mistake: Enforcing `restricted` on a namespace with running workloads and breaking the next rollout.
+      fix: Start with `warn` and `audit`, fix the manifests, then enforce.
+    - mistake: '`privileged: true` "to make it work".'
+      fix: It gives the container the host. Find the one capability or mount it really needs.
+    - mistake: Assuming the PSA label changes pods that already run.
+      fix: It is admission — only new pods are checked. Restart workloads to find violations.
 missions:
   - id: sec-psa-levels
     title: Pod Security levels

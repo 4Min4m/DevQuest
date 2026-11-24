@@ -74,6 +74,12 @@ describe('the kubelet before a container starts', () => {
     expect(t.run('kubectl get pod p0').out).toContain('CreateContainerConfigError');
     expect(t.run('kubectl describe pod p0').out).toContain('Error: container has runAsNonRoot and image will run as root');
     expect(t.run('kubectl get pod p16').out).toContain('Running');
+    // exec runs as the effective user: runAsUser, else the image's user, else root
+    expect(t.run('kubectl exec p16 -- id').out).toBe('uid=101 gid=0(root) groups=0(root)\n');
+    expect(t.run('kubectl exec p16 -- whoami')).toMatchObject({ err: 'whoami: cannot find name for user ID 101\ncommand terminated with exit code 1\n', code: 1 });
+    t.setup('kubectl run b --image=docker.io/bitnami/nginx:1.27.2-debian-12-r2', 'kubectl run r --image=nginx:1.27', 'sleep 10');
+    expect(t.run('kubectl exec b -- id').out).toBe('uid=1001 gid=0(root) groups=0(root)\n');
+    expect(t.run('kubectl exec r -- id').out).toBe('uid=0(root) gid=0(root) groups=0(root)\n');
   });
 
   it('AppArmor: a Localhost profile must be loaded on the node', () => {

@@ -74,6 +74,120 @@ theory: |
   `cosign verify --key cosign.pub IMAGE`; `cosign attest --type cyclonedx --predicate sbom.json` attaches
   the SBOM as a signed attestation. A signature belongs to a **digest**: sign `repo@sha256:...`, because a
   tag can later point at another image (which is then unsigned).
+learn:
+  concept: |
+    Pod Security limits what a pod may *ask for*. The CKS goes further, in three directions:
+
+    **Admission policy.** A **ValidatingAdmissionPolicy** is a rule the API server checks on every
+    matching request, written in **CEL** (Common Expression Language) — `object.spec.replicas <= 5`,
+    `object.metadata.labels.exists(k, k == 'team')`. A **ValidatingAdmissionPolicyBinding** decides where
+    it applies (for example namespaces with `env: prod`) and what happens on failure (`Deny`, `Warn`,
+    `Audit`). It is built in; Kyverno and OPA Gatekeeper do the same with their own languages.
+
+    **Isolation.** Containers share the host kernel; a kernel bug is a way out. A **RuntimeClass**
+    selects another runtime for sensitive pods — **gVisor** (`runsc`) puts a user-space kernel between the
+    container and the host, at some cost in speed.
+
+    **Detection.** Something will get through eventually. **Falco** watches system calls on each node
+    and raises alerts from rules such as "a shell was spawned in a container" or "a file under /etc was
+    opened for writing".
+
+    **Supply chain.** You should know what runs: an **SBOM** (software bill of materials, `syft`,
+    `trivy sbom`) lists every package in an image, and **cosign** signs images by digest so a cluster
+    can refuse unsigned ones.
+  example:
+    intro: Require a `team` label on every Deployment in namespaces marked as production.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: shop
+          labels: {env: prod}
+    steps:
+      - cmd: |
+          kubectl apply -f - <<'EOF'
+          apiVersion: admissionregistration.k8s.io/v1
+          kind: ValidatingAdmissionPolicy
+          metadata:
+            name: require-team
+          spec:
+            failurePolicy: Fail
+            matchConstraints:
+              resourceRules:
+              - apiGroups: ["apps"]
+                apiVersions: ["v1"]
+                operations: ["CREATE", "UPDATE"]
+                resources: ["deployments"]
+            validations:
+            - expression: "has(object.metadata.labels) && 'team' in object.metadata.labels"
+              message: "every Deployment needs a team label"
+          ---
+          apiVersion: admissionregistration.k8s.io/v1
+          kind: ValidatingAdmissionPolicyBinding
+          metadata:
+            name: require-team-prod
+          spec:
+            policyName: require-team
+            validationActions: [Deny]
+            matchResources:
+              namespaceSelector:
+                matchLabels: {env: prod}
+          EOF
+        output: |-
+          validatingadmissionpolicy.admissionregistration.k8s.io/require-team created
+          validatingadmissionpolicybinding.admissionregistration.k8s.io/require-team-prod created
+      - cmd: kubectl -n shop create deployment web --image=nginx:1.27
+        output: |-
+          The deployments "web" is invalid: : ValidatingAdmissionPolicy 'require-team' with binding 'require-team-prod' denied request: every Deployment needs a team label
+      - cmd: |
+          kubectl apply -f - <<'EOF'
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: web
+            namespace: shop
+            labels: {app: web, team: storefront}
+          spec:
+            replicas: 1
+            selector: {matchLabels: {app: web}}
+            template:
+              metadata: {labels: {app: web}}
+              spec: {containers: [{name: web, image: "nginx:1.27"}]}
+          EOF
+        output: |-
+          deployment.apps/web created
+        note: The same Deployment with a `team` label passes.
+      - cmd: kubectl create deployment scratch --image=nginx:1.27
+        output: |-
+          deployment.apps/scratch created
+        note: The default namespace isn't marked prod, so the policy doesn't apply there.
+  cheatsheet:
+    - cmd: 'kind: ValidatingAdmissionPolicy · validations: [{expression: …}]'
+      does: a CEL rule checked by the API server
+    - cmd: 'kind: ValidatingAdmissionPolicyBinding · validationActions: [Deny]'
+      does: where the policy applies and what a failure does
+    - cmd: object.spec.replicas <= 5 · 'team' in object.metadata.labels
+      does: typical CEL expressions
+    - cmd: 'kind: RuntimeClass · handler: runsc'
+      does: a sandboxed runtime (gVisor)
+    - cmd: 'spec.runtimeClassName: gvisor'
+      does: run a pod in it
+    - cmd: sudo journalctl -u falco · falco -L
+      does: Falco alerts · the loaded rules
+    - cmd: syft IMAGE -o spdx-json
+      does: an SBOM of an image
+    - cmd: cosign sign --key cosign.key IMAGE@sha256:… · cosign verify
+      does: sign an image by digest · check the signature
+  mistakes:
+    - mistake: A ValidatingAdmissionPolicy with no binding, and nothing is enforced.
+      fix: A policy only takes effect through a ValidatingAdmissionPolicyBinding.
+    - mistake: A CEL expression that fails on objects without labels.
+      fix: Guard with `has(object.metadata.labels)` before reading the map.
+    - mistake: Signing an image by tag.
+      fix: Tags move. Sign and verify the digest (`IMAGE@sha256:…`).
+    - mistake: Running every pod under gVisor.
+      fix: It costs performance and some syscalls are unsupported. Use it for untrusted workloads.
 missions:
   - id: rt-gvisor
     title: A pod in gVisor

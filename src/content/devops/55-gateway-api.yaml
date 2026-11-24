@@ -36,6 +36,132 @@ theory: |
   address such as `172.18.255.200`; test with `curl --resolve shop.example.com:80:172.18.255.200
   http://shop.example.com/`. Envoy's own answers: `404` with an empty body (no route matched), `500`
   (a broken backend reference), `503 no healthy upstream` (no ready endpoints).
+learn:
+  concept: |
+    The **Gateway API** is the successor of Ingress. Ingress put routing in one object and left
+    everything else — header matching, traffic splitting, TLS options — to controller-specific
+    annotations. The Gateway API standardises those features and splits the job by **role**:
+
+    | Kind | Owned by | Says |
+    |---|---|---|
+    | **GatewayClass** | the infrastructure provider | which controller implements gateways (Envoy Gateway, Istio, cloud LBs) |
+    | **Gateway** | the platform team | a load balancer: listeners (port, protocol, host names, TLS) and which namespaces may attach routes |
+    | **HTTPRoute** | each application team | for these host names and matches (path, header, method), send to these Services, with weights and filters |
+
+    A route attaches to a gateway through **`parentRefs`**, and the Gateway's `allowedRoutes` decides
+    which namespaces may do that. A route that may send traffic to a Service in *another* namespace
+    needs a **ReferenceGrant** there — so one team can't silently route to another team's backends.
+
+    Everything reports **status conditions**: a Gateway becomes `Programmed` when the controller has
+    configured a proxy and assigned an address; a route shows `Accepted` and `ResolvedRefs` per parent.
+    When traffic doesn't flow, read those conditions first.
+  example:
+    intro: Put a blog behind a Gateway with one HTTPRoute.
+    initialState:
+      gatewayApi: true
+      kubeImages:
+        ghcr.io/acme/blog:1.0:
+          listen: [8080]
+          http:
+            /: { body: "Acme blog\n" }
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: web}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: blog, namespace: web}
+        spec:
+          replicas: 1
+          selector: {matchLabels: {app: blog}}
+          template:
+            metadata: {labels: {app: blog}}
+            spec: {containers: [{name: blog, image: "ghcr.io/acme/blog:1.0"}]}
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata: {name: blog, namespace: web}
+        spec: {selector: {app: blog}, ports: [{port: 80, targetPort: 8080}]}
+    steps:
+      - cmd: kubectl get gatewayclass
+        output: |-
+          NAME   CONTROLLER                                      ACCEPTED   AGE
+          eg     gateway.envoyproxy.io/gatewayclass-controller   True       5m1s
+      - cmd: |
+          kubectl apply -f - <<'EOF'
+          apiVersion: gateway.networking.k8s.io/v1
+          kind: Gateway
+          metadata:
+            name: public
+            namespace: web
+          spec:
+            gatewayClassName: eg
+            listeners:
+            - name: http
+              protocol: HTTP
+              port: 80
+          ---
+          apiVersion: gateway.networking.k8s.io/v1
+          kind: HTTPRoute
+          metadata:
+            name: blog
+            namespace: web
+          spec:
+            parentRefs:
+            - name: public
+            hostnames: [blog.example.com]
+            rules:
+            - backendRefs:
+              - name: blog
+                port: 80
+          EOF
+        output: |-
+          gateway.gateway.networking.k8s.io/public created
+          httproute.gateway.networking.k8s.io/blog created
+      - cmd: kubectl -n web wait --for=condition=Programmed gateway/public
+        output: |-
+          gateway.gateway.networking.k8s.io/public condition met
+      - cmd: kubectl -n web get gateway,httproute
+        output: |-
+          NAME                                       CLASS   ADDRESS          PROGRAMMED   AGE
+          gateway.gateway.networking.k8s.io/public   eg      172.18.255.200   True         4s
+
+          NAME                                       HOSTNAMES              AGE
+          httproute.gateway.networking.k8s.io/blog   ["blog.example.com"]   4s
+      - cmd: curl -s --resolve blog.example.com:80:172.18.255.200 http://blog.example.com/
+        output: |-
+          Acme blog
+      - cmd: curl -s -o /dev/null -w '%{http_code}\n' --resolve other.example.com:80:172.18.255.200 http://other.example.com/
+        output: |-
+          404
+        note: No route claims that host name.
+  cheatsheet:
+    - cmd: kubectl get gatewayclass
+      does: which gateway controllers exist
+    - cmd: 'kind: Gateway · gatewayClassName · listeners[{port, protocol, hostname}]'
+      does: a load balancer and what it listens for
+    - cmd: 'kind: HTTPRoute · parentRefs · hostnames · rules[{matches, backendRefs}]'
+      does: routing for one application
+    - cmd: 'backendRefs: [{name: v1, weight: 90}, {name: v2, weight: 10}]'
+      does: a weighted canary
+    - cmd: 'matches: [{headers: [{name: x-canary, value: "true"}]}]'
+      does: route by header
+    - cmd: 'allowedRoutes: {namespaces: {from: All | Same | Selector}}'
+      does: which namespaces may attach routes to a listener
+    - cmd: 'kind: ReferenceGrant'
+      does: allow routes in another namespace to use this namespace's Services
+    - cmd: kubectl describe httproute NAME
+      does: Accepted / ResolvedRefs conditions per parent
+  mistakes:
+    - mistake: The HTTPRoute exists but requests get 404.
+      fix: 'Check its status — `Accepted: False` (wrong parentRef, namespace not allowed, hostname mismatch with the listener).'
+    - mistake: 'A route to a Service in another namespace shows `ResolvedRefs: False`.'
+      fix: That namespace needs a ReferenceGrant allowing HTTPRoutes from yours.
+    - mistake: The Gateway never gets an address.
+      fix: Its gatewayClassName must name an installed GatewayClass whose controller accepted it.
+    - mistake: Treating Ingress annotations as portable.
+      fix: In the Gateway API the same features are standard fields — prefer them when moving.
 missions:
   - id: gw-first-route
     title: A Gateway and a first route

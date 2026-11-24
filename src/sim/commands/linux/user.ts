@@ -10,6 +10,12 @@ export const whoami: CommandDef = {
       ctx.err(`whoami: extra operand '${ctx.args[0]}'\nTry 'whoami --help' for more information.\n`);
       return 1;
     }
+    const me = findUser(ctx.state, ctx.state.user);
+    // A uid without a name (a container's runAsUser) is stored under its number.
+    if (me && me.name === String(me.uid) && me.uid !== 0) {
+      ctx.err(`whoami: cannot find name for user ID ${me.uid}\n`);
+      return 1;
+    }
     ctx.out(ctx.state.user + '\n');
     return 0;
   },
@@ -39,7 +45,7 @@ export const id: CommandDef = {
         return 1;
       }
       ctx.out(
-        `uid=${user.uid}(${user.name}) gid=${groups[0].gid}(${groups[0].name}) groups=` +
+        `uid=${user.uid}${user.name === String(user.uid) ? '' : `(${user.name})`} gid=${groups[0].gid}(${groups[0].name}) groups=` +
           groups.map((g) => `${g.gid}(${g.name})`).join(',') +
           '\n',
       );

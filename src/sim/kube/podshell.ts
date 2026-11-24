@@ -16,9 +16,20 @@ export function podShell(state: SimState): ShellLike | null {
   return factory ? factory(state) : null;
 }
 
+/** The uid a container runs as: its runAsUser, the pod's, the image's user, else root (as the kubelet decides). */
+export function containerUid(pod: KObj, container: string, image: ResolvedImage): number {
+  const c = (pod.spec?.containers ?? []).find((x: { name: string }) => x.name === container);
+  const uid = c?.securityContext?.runAsUser ?? pod.spec?.securityContext?.runAsUser ?? image.spec.user ?? 0;
+  return typeof uid === 'number' ? uid : 0;
+}
+
 export function podState(host: SimState, pod: KObj, container: string, fs: DirNode, env: Record<string, string>, image: ResolvedImage): SimState {
   const { shells, lacks } = imageShell(image);
   const name = pod.metadata.name;
+  const uid = containerUid(pod, container, image);
+  // A uid with no passwd entry in the image is known only by its number (`uid=1001 gid=0(root)`).
+  const user = uid === 0 ? 'root' : String(uid);
+  const shell = shells.includes('bash') ? '/bin/bash' : '/bin/sh';
   const vars: Record<string, string> = {
     PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
     ...env,
@@ -31,14 +42,14 @@ export function podState(host: SimState, pod: KObj, container: string, fs: DirNo
   };
   return {
     hostname: name,
-    user: 'root',
+    user,
     cwd: '/',
     fs,
     vars,
     exported: Object.keys(vars),
-    users: [{ name: 'root', uid: 0, gid: 0, home: '/root', shell: shells.includes('bash') ? '/bin/bash' : '/bin/sh' }],
+    users: [{ name: 'root', uid: 0, gid: 0, home: '/root', shell }, ...(uid ? [{ name: user, uid, gid: 0, home: '/', shell }] : [])],
     groups: [{ name: 'root', gid: 0, members: [] }],
-    processes: [{ pid: 1, ppid: 0, user: 'root', command: 'sleep infinity', tty: '?', stat: 'Ss', cpu: 0, mem: 0, vsz: 1600, rss: 900, start: '09:00', time: '0:00' }],
+    processes: [{ pid: 1, ppid: 0, user, command: 'sleep infinity', tty: '?', stat: 'Ss', cpu: 0, mem: 0, vsz: 1600, rss: 900, start: '09:00', time: '0:00' }],
     nextPid: 40,
     disks: [{ filesystem: 'overlay', mount: '/', size: 61_202_244, used: 18_400_312 }],
     network: {},
