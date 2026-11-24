@@ -40,6 +40,83 @@ theory: |
     respects **PodDisruptionBudgets**: `kubectl create pdb web --selector=app=web --min-available=2`.
     A drain waits (and retries every 5s) rather than take a workload below its budget. A budget that
     allows no disruption at all (1 replica, `minAvailable: 1`) blocks node maintenance forever.
+learn:
+  concept: |
+    **Chaos engineering** is running experiments that inject failure on purpose, to find weaknesses
+    before they find you. It is not random breakage — each experiment follows a method:
+
+    1. Define the **steady state**: a measurable sign that the system works ("3/3 pods ready, checkout
+       error ratio below 0.1%").
+    2. Form a **hypothesis**: "if one shop pod is killed, the steady state holds".
+    3. **Inject** a realistic failure, with the smallest **blast radius** that tests the hypothesis — one
+       pod, one node, 100 ms of latency, in staging first.
+    4. **Observe** and compare with the steady state. Stop the experiment at once if users are hurt.
+    5. **Learn**: either confidence grows, or you found a weakness to fix (a missing readiness probe, a
+       single replica, a timeout that is too long).
+
+    In Kubernetes, **Chaos Mesh** describes experiments as resources: **PodChaos** (`pod-kill`,
+    `pod-failure`, `container-kill`), **NetworkChaos** (delay, loss, partition), **StressChaos** (CPU and
+    memory) — each with a `selector`, a `mode` (`one`, `all`, `fixed-percent`) and a `duration`.
+
+    The same mindset covers planned disruptions: a **PodDisruptionBudget** (`minAvailable: 2`) tells
+    `kubectl drain` and other voluntary evictions how many replicas must stay up, so node maintenance
+    can't take an application down.
+  example:
+    intro: Before an experiment, measure the steady state and protect it with a disruption budget.
+    from: chaos-first
+    steps:
+      - cmd: kubectl get deploy shop
+        output: |-
+          NAME   READY   UP-TO-DATE   AVAILABLE   AGE
+          shop   3/3     3            3           5m1s
+        note: The steady state — three ready replicas.
+      - cmd: cat pod-kill.yaml
+        output: |-
+          apiVersion: chaos-mesh.org/v1alpha1
+          kind: PodChaos
+          metadata:
+            name: shop-pod-kill
+          spec:
+            action: pod-kill
+            mode: one
+            selector:
+              labelSelectors:
+                app: shop
+        note: The experiment to run next — one random shop pod.
+      - cmd: kubectl create poddisruptionbudget shop --selector=app=shop --min-available=2
+        output: |-
+          poddisruptionbudget.policy/shop created
+      - cmd: kubectl get pdb shop
+        output: |-
+          NAME   MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+          shop   2               N/A               1                     1s
+        note: Voluntary evictions (drain) may now take at most one pod at a time.
+  cheatsheet:
+    - cmd: 'kind: PodChaos · action: pod-kill · mode: one'
+      does: kill one matching pod
+    - cmd: 'action: pod-failure · duration: 2m'
+      does: make a pod unavailable for a while
+    - cmd: 'kind: NetworkChaos · action: delay · latency: 100ms'
+      does: slow down a service's network
+    - cmd: kubectl describe podchaos NAME
+      does: which pods were hit and when
+    - cmd: kubectl delete podchaos NAME
+      does: stop an experiment
+    - cmd: kubectl create pdb NAME --selector=app=x --min-available=2
+      does: protect replicas from voluntary evictions
+    - cmd: kubectl get pdb
+      does: allowed disruptions right now
+    - cmd: kubectl drain NODE --ignore-daemonsets --timeout=60s
+      does: a planned disruption that respects PDBs
+  mistakes:
+    - mistake: Starting chaos in production without a steady-state metric.
+      fix: Decide first what "healthy" looks like and watch it during the experiment.
+    - mistake: A blast radius of the whole service.
+      fix: 'Start with one pod (`mode: one`), short durations, staging before production.'
+    - mistake: A PDB with minAvailable equal to the replica count.
+      fix: No pod can ever be evicted, so drains hang. Leave room for at least one disruption.
+    - mistake: Leaving an experiment running after the test.
+      fix: Set a `duration`, and delete the resource when done.
 missions:
   - id: chaos-first
     title: Kill a pod on purpose

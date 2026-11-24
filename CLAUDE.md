@@ -159,7 +159,7 @@ Stuck learners get a walkthrough (`MissionSession.walkthroughAvailable/showWalkt
 
 ## Current content
 62 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 199 guided/free missions, 56 boss fights, 72 knowledge checks, built
-from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; lessons 56–62 (workload security, cluster maintenance, Linux networking, Kustomize, disks/LVM, runtime & supply chain, quotas & limits) are written for DevOps Quest; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 3 exam simulators (CKA 18 tasks, CKAD 17, CKS 14).
+from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; lessons 56–62 (workload security, cluster maintenance, Linux networking, Kustomize, disks/LVM, runtime & supply chain, quotas & limits) are written for DevOps Quest; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 3 exam simulators (CKA 18 tasks, CKAD 17, CKS 14). Every hands-on DevOps lesson (57) has a `learn` section (steps 35–40) and the roadmap has a "Start here" guide (step 34).
 Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
 
 ## Working rules (the owner's)

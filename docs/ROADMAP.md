@@ -95,10 +95,10 @@ Finish one job before starting another: the DevOps roadmap is complete as practi
 **learning support**. Recommended order (each line is roughly one step):
 
 1. ~~**"Stuck? Show walkthrough"**~~ — done in step 33.
-2. **A "Start here" page** (half a step): how a lesson works (theory → missions → hints → walkthrough),
+2. ~~**A "Start here" page**~~ — done in step 34 (half a step): how a lesson works (theory → missions → hints → walkthrough),
    suggested orders per goal (first DevOps job, LFCS, CKA, CKAD, CKS, Terraform), what to read in your
    vault or in free official docs before each track.
-3. **Richer theory, one track per step** (4–6 steps): each lesson gets a "Learn" section — the concept
+3. ~~**Richer theory, one track per step**~~ — done in steps 35–40 (57 lessons, examples replayed by tests) (4–6 steps): each lesson gets a "Learn" section — the concept
    in plain words, a worked example with real output, a command cheat-sheet and "common mistakes" —
    so it can be learned without the vault notes. Order: Linux → containers → Git → Kubernetes →
    delivery → cloud → operations. Keep `sources:` pointing to your notes as the deeper reading.

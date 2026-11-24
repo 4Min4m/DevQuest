@@ -546,6 +546,10 @@ new working session.
   newest ReplicaSet (annotating after `set image` labels the new revision); a Terraform `set(string)`
   variable is a set for `for_each` even when its default is written as a list.
 
+- **Learn sections, operations (step 40):** observability, security, incident response, Vault, Kafka and
+  chaos engineering. **Every hands-on DevOps lesson (57) now has a Learn section**; `learn.test.ts` requires
+  it and replays all 57 examples.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

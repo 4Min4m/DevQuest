@@ -58,8 +58,7 @@ Terraform, Ansible) → Observability & Security (metrics, alerts, DevSecOps, in
 A locked lesson tells you which lesson to finish first.
 
 **Inside a lesson** the left pane shows the lesson list, the theory (short, read it once) and the
-current mission; the right pane is your terminal on that mission's machine. Every hands-on lesson outside the
-observability & security track (it follows) also has **📖 Learn the topic**: the idea explained from scratch, a worked example
+current mission; the right pane is your terminal on that mission's machine. Every hands-on lesson also has **📖 Learn the topic**: the idea explained from scratch, a worked example
 with the real terminal output, a cheat-sheet and common mistakes.
 
 ## 3. Playing a mission

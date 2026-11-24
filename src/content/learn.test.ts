@@ -1,24 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { replayExample } from '../game/learn';
 import { packsForMissions } from '../game/packs';
-import { findRoadmap } from '../game/roadmaps';
 import { withOnlyPacks } from '../sim/registry';
 import '../sim/index';
 import { lessons, parseLesson } from './index';
 
 const withLearn = lessons.filter((l) => l.learn);
 
-/** Tracks whose hands-on lessons all have a Learn section (grows one track per step). */
-const COVERED_TRACKS = ['linux', 'containers', 'git', 'kubernetes', 'delivery', 'cloud'];
-
 describe('Learn sections', () => {
-  it('cover every hands-on lesson of the finished tracks', () => {
-    const roadmap = findRoadmap('devops');
-    const missing = lessons
-      .filter((l) => l.roadmap === 'devops' && l.missions.some((m) => m.type !== 'quiz') && COVERED_TRACKS.includes(roadmap.branches.find((b) => b.id === l.branch)!.track))
-      .filter((l) => !l.learn)
-      .map((l) => l.id);
+  it('every hands-on DevOps lesson has one (theory lessons are knowledge checks only)', () => {
+    const missing = lessons.filter((l) => l.roadmap === 'devops' && l.missions.some((m) => m.type !== 'quiz') && !l.learn).map((l) => l.id);
     expect(missing).toEqual([]);
+    expect(withLearn.filter((l) => l.roadmap === 'devops')).toHaveLength(57);
   });
 
   describe.each(withLearn.map((l) => [l.id, l] as const))('%s', (_id, lesson) => {

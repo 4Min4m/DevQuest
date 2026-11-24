@@ -32,6 +32,91 @@ theory: |
 
   In this simulator the console consumer stops once it has read what is there (like pressing Ctrl+C),
   and the producer reads its records from stdin (a pipe, a file or a here-document).
+learn:
+  concept: |
+    **Apache Kafka** is a distributed **log**: producers append **records** (an optional key, a value,
+    a timestamp) to **topics**, and consumers read them in order, at their own pace. Records aren't
+    deleted when read — they stay for the **retention** period, so several systems can consume the same
+    events and a consumer can replay history.
+
+    How it scales and survives failures:
+
+    - A topic is split into **partitions**, the unit of parallelism and ordering. Records with the same
+      **key** always go to the same partition (by a hash of the key), so per-key order is kept.
+    - Each partition is copied to `replication-factor` **brokers**. One copy is the **leader**; the
+      copies that are up to date form the **ISR** (in-sync replicas). With `acks=all` and
+      `min.insync.replicas=2`, a write is confirmed only when two copies have it, so one broker can die
+      without losing data.
+    - Consumers in a **consumer group** share the partitions: each partition is read by one member, so
+      adding consumers (up to the number of partitions) adds throughput. The group commits its
+      **offsets** — how far it has read — and resumes from there after a restart. **Lag** is how far
+      behind the latest record it is.
+
+    Offsets can be **reset** (`--to-earliest`, `--to-datetime`) to reprocess events — always with
+    `--dry-run` first, and with the group's consumers stopped.
+  example:
+    intro: Write keyed events to a replicated topic and read them with a consumer group.
+    initialState:
+      machines:
+        - { hostname: kafka1, ip: 10.0.4.11 }
+        - { hostname: kafka2, ip: 10.0.4.12 }
+        - { hostname: kafka3, ip: 10.0.4.13 }
+      kafka:
+        brokers: [kafka1, kafka2, kafka3]
+        topics:
+          - { name: events, partitions: 3, replication: 3 }
+    steps:
+      - cmd: kafka-topics.sh --bootstrap-server kafka1:9092 --describe --topic events
+        output: |-
+          Topic: events	TopicId: 50XZFqt7-5pJKjN7XZZBQQ	PartitionCount: 3	ReplicationFactor: 3	Configs:
+          	Topic: events	Partition: 0	Leader: 1	Replicas: 1,2,3	Isr: 1,2,3
+          	Topic: events	Partition: 1	Leader: 2	Replicas: 2,3,1	Isr: 2,3,1
+          	Topic: events	Partition: 2	Leader: 3	Replicas: 3,1,2	Isr: 3,1,2
+        note: Each partition has a leader, three replicas and a full ISR.
+      - cmd: "printf 'user1:login\\nuser2:login\\nuser1:logout\\n' | kafka-console-producer.sh --bootstrap-server kafka1:9092 --topic events --property parse.key=true --property key.separator=:"
+        output: ''
+      - cmd: kafka-console-consumer.sh --bootstrap-server kafka1:9092 --topic events --group audit --from-beginning --property print.key=true --property print.partition=true --timeout-ms 3000
+        output: |-
+          Partition:0	user1	login
+          Partition:0	user1	logout
+          Partition:2	user2	login
+          Processed a total of 3 messages
+        note: Both events of user1 landed in the same partition, in order.
+      - cmd: kafka-consumer-groups.sh --bootstrap-server kafka1:9092 --describe --group audit
+        output: |-
+
+          Consumer group 'audit' has no active members.
+
+          GROUP  TOPIC   PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG  CONSUMER-ID  HOST  CLIENT-ID
+          audit  events  0          2               2               0    -            -     -
+          audit  events  1          0               0               0    -            -     -
+          audit  events  2          1               1               0    -            -     -
+  cheatsheet:
+    - cmd: kafka-topics.sh --bootstrap-server B --create --topic T --partitions 6 --replication-factor 3
+      does: a topic spread over brokers
+    - cmd: kafka-topics.sh --bootstrap-server B --describe --topic T
+      does: partitions, leaders, replicas, ISR
+    - cmd: 'kafka-console-producer.sh … --property parse.key=true --property key.separator=:'
+      does: produce keyed records from stdin
+    - cmd: kafka-console-consumer.sh … --group G --from-beginning
+      does: read as a member of a consumer group
+    - cmd: kafka-consumer-groups.sh … --describe --group G
+      does: committed offsets and lag per partition
+    - cmd: kafka-consumer-groups.sh … --reset-offsets --to-earliest --dry-run
+      does: preview a replay (then --execute)
+    - cmd: kafka-configs.sh … --alter --add-config retention.ms=…
+      does: change a topic's settings
+    - cmd: --config min.insync.replicas=2
+      does: with acks=all, survive one broker loss without data loss
+  mistakes:
+    - mistake: Expecting order across a whole topic.
+      fix: Order is only guaranteed within a partition. Key related records so they share one.
+    - mistake: More consumers than partitions, and some sit idle.
+      fix: A partition has one consumer per group. Plan partitions for the parallelism you need.
+    - mistake: Resetting offsets while the group's consumers run.
+      fix: Stop them first and use --dry-run before --execute.
+    - mistake: replication-factor 1 in production.
+      fix: Use 3 with min.insync.replicas=2 so a broker failure loses nothing.
 missions:
   - id: kafka-topic
     title: A topic that survives a broker
