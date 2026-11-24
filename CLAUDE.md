@@ -13,7 +13,7 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
 ## Stack
 - Vite + React + TypeScript (strict), xterm.js terminal, Zustand store persisted to localStorage
   (export/import progress as JSON), `yaml` for content and manifests.
-- Vitest: ~1550 tests. The simulators **and every lesson's reference solution** are tested.
+- Vitest: ~1730 tests. The simulators **and every lesson's reference solution** are tested.
 - Static hosting: `.github/workflows/deploy.yml` publishes `main` to GitHub Pages; `ci.yml` runs tests.
 - Scripts: `npm run dev | test | typecheck | build | preview | check:bundle` (first-load budget, also in CI), `npm run sim -- 'cmd' 'cmd'` (drive the
   simulator from a real terminal), `npm run learn:output -- [--write] <lesson>` (fill Learn example outputs), `npm run draft:lesson -- note.md --branch x --id y` (authoring-time

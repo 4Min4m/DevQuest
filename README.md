@@ -9,7 +9,9 @@ hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
 **Content:** 62 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 199
 hands-on missions, 56 boss fights and 72 knowledge checks, plus three capstone projects, six practice
-exams and three exam simulators (CKA, CKAD, CKS) — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
+exams and three exam simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
+offers learning paths per goal, and every hands-on lesson has a **Learn** section (concept, worked
+example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.md) for the design.
 
 **Continuing the project?** [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
 the last merge; [docs/ROADMAP.md](docs/ROADMAP.md) shows where the project stands and the must-have /
@@ -554,6 +556,10 @@ new working session.
   terminal missions) and capstone stages (after two failed checks or every hint; the stage pays half its
   XP; failed checks and the walkthrough are kept in the saved project) get "Stuck? Show walkthrough". One
   rule for all three in `src/game/walkthrough.ts`; the panel is `src/ui/lesson/Walkthrough.tsx`.
+
+- **Handover (step 42):** `docs/AFTER_MERGE.md` (to-do list for merging `claude/zen-keller-7xq3yy`),
+  `docs/ROADMAP.md` (state after step 42, open gaps, recommended next job: the ML Engineer roadmap from
+  the owner's notes, else a cloud capstone) and `docs/NEXT_SESSION_PROMPT.md` (steps from 43).
 
 ### Roadmap (from the knowledge vault)
 
