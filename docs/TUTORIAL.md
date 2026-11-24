@@ -41,10 +41,11 @@ skipped.
 
 ## 2. The screens
 
-The header has four tabs and your level, XP bar and streak 🔥.
+The header has its tabs and your level, XP bar and streak 🔥.
 
 | Screen | What it's for |
 |---|---|
+| **Start here** | How a lesson works, a **learning path** for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) with your progress on each step, and what to read before each track. |
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
 | **Interview** | A timed mock interview: 3 random missions you've already solved, 10 minutes, no hints. |
 | **Sandbox** | A throwaway Linux + Docker machine with no task — experiment freely. |
@@ -57,7 +58,8 @@ Terraform, Ansible) → Observability & Security (metrics, alerts, DevSecOps, in
 A locked lesson tells you which lesson to finish first.
 
 **Inside a lesson** the left pane shows the lesson list, the theory (short, read it once) and the
-current mission; the right pane is your terminal on that mission's machine.
+current mission; the right pane is your terminal on that mission's machine. Every hands-on lesson also has **📖 Learn the topic**: the idea explained from scratch, a worked example
+with the real terminal output, a cheat-sheet and common mistakes.
 
 ## 3. Playing a mission
 
@@ -157,6 +159,8 @@ Clearing site data for the page also erases progress, so export now and then.
 
 ## 8. A suggested learning path
 
+The **Start here** tab has these paths step by step, with your progress and a button to the next step.
+
 1. Linux Basics → Files & Permissions → Processes → Text Processing (the foundation for everything).
 2. Docker Basics → Images & Dockerfile → Volumes & Networks → Compose → Troubleshooting.
 3. Services (systemd), Network Troubleshooting, Addresses/Routes & Forwarding, Performance & Disks,
@@ -184,7 +188,8 @@ Mode session once a week. Aim for "no hints, within par" on the second pass.
   `kubectl describe` / `logs`, `terraform plan`, `amtool alert`.
 - A command "isn't simulated"? The simulator says so explicitly — use the tool the lesson teaches.
 - Took a wrong turn? **Reset machine** and start clean.
-- Really stuck? Open the **walkthrough** (it appears after the last hint, or after two failed checks).
+- Really stuck? Open the **walkthrough** (it appears after the last hint, or after two failed checks) —
+  in terminal missions, notebook missions (the reference cells) and capstone stages alike.
   Don't just copy it: type each step, read its output, then **Replay** the mission later without it.
 
 ## 10. Writing your own lessons
@@ -228,6 +233,19 @@ containers, Kubernetes objects, Git, CI runs, AWS resources, Terraform state, Pr
 certificates, firewall reachability…). `npm test` verifies that each mission starts unsolved, that its
 reference solution solves it within par, and that the solution prints no errors.
 
+### Learn sections
+
+A lesson can have a `learn:` block (between `theory:` and `missions:`): `concept` (markdown),
+`example` (`intro`, `initialState` or `from: <mission id>`, hidden `setup` lines, `steps` of `cmd` +
+`output` + optional `note`), `cheatsheet` (`cmd`, `does`) and `mistakes` (`mistake`, `fix`). Write the
+steps with `output: ''`, then let the simulator fill in the real output:
+
+```bash
+npm run learn:output -- --write linux-basics
+```
+
+`learn.test.ts` replays every example with the lesson's packs and fails when the output changes.
+
 ### Drafting lessons from your notes
 
 `npm run draft:lesson -- notes/my-note.md --roadmap ml-engineer --branch numpy --id ml-numpy --prereq
@@ -243,6 +261,7 @@ to the expected list in `content.test.ts` and run `npm test`.
 what you build in one stage is what the next stage uses. Finish a stage (it completes by itself, or press
 **Check** to see what is missing), read the short debrief, then go to the next stage. Hints are free. The
 machine is saved in this browser after every command, so you can close the tab and continue later;
+stuck on a stage after two failed checks (or every hint), **Show walkthrough** gives its steps for half the stage's XP;
 **Restart the project** deletes the saved machine. Saved machines are not part of "Export progress".
 
 ### Practice exams

@@ -29,6 +29,108 @@ theory: |
   - **Backups:** `pg_dump` takes a consistent copy of one database: plain SQL (restore with `psql -f`) or
     the custom format `-Fc` (restore with `pg_restore`, list with `pg_restore -l`). A backup you have never
     restored is only a hope.
+learn:
+  concept: |
+    A **PostgreSQL cluster** is one server process (the *postmaster*) managing several **databases**.
+    Access is granted to **roles** — a role with `LOGIN` is what other systems call a user. Each
+    application normally gets its own role and its own database owned by that role, so it can manage
+    its tables but nothing else.
+
+    Whether a client may connect is decided in two steps:
+
+    1. **`listen_addresses`** in `postgresql.conf` — which network interfaces the server accepts
+       connections on (default `localhost`). Changing it needs a **restart**.
+    2. **`pg_hba.conf`** — host-based authentication. The **first** line that matches the connection
+       type, database, role and client address decides the method: `peer` (local socket, the Linux
+       user name must equal the role), `scram-sha-256` (password), or `reject`. A **reload** applies it.
+
+    That is why `sudo -u postgres psql` works without a password: it connects over the local socket
+    as the Linux user `postgres`, and `peer` maps it to the superuser role `postgres`.
+
+    Backups are part of running a database. `pg_dump -Fc` writes one database to a compressed archive
+    that `pg_restore` can load into another database — test the restore, or you don't have a backup.
+  example:
+    intro: Look around the database server of a shop and query it.
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+      postgres:
+        - host: db1
+          sql: CREATE ROLE shop LOGIN PASSWORD 'shop-pw'; CREATE DATABASE shop OWNER shop;
+        - host: db1
+          db: shop
+          sql: >-
+            CREATE TABLE customers (id serial PRIMARY KEY, name text NOT NULL);
+            INSERT INTO customers (name) VALUES ('alice'), ('bob');
+            CREATE TABLE orders (id serial PRIMARY KEY, customer_id int NOT NULL, total numeric(10,2));
+            INSERT INTO orders (customer_id, total) VALUES (1, 12.5), (1, 30), (2, 7.25);
+            ALTER TABLE customers OWNER TO shop; ALTER TABLE orders OWNER TO shop;
+    steps:
+      - cmd: ssh ubuntu@db1
+        output: |-
+          Warning: Permanently added 'db1' (ED25519) to the list of known hosts.
+          Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-1015-aws x86_64)
+
+           * Documentation:  https://help.ubuntu.com
+
+          Last login: Thu Nov  5 09:12:44 2026 from 10.0.1.15
+      - cmd: pg_lsclusters
+        output: |-
+          Ver Cluster Port Status Owner    Data directory              Log file
+          16  main    5432 online postgres /var/lib/postgresql/16/main /var/log/postgresql/postgresql-16-main.log
+      - cmd: sudo -u postgres psql -c '\l'
+        output: |2-
+                                                           List of databases
+             Name    |  Owner   | Encoding | Locale Provider | Collate |  Ctype  | ICU Locale | ICU Rules | Access privileges
+          -----------+----------+----------+-----------------+---------+---------+------------+-----------+-------------------
+           postgres  | postgres | UTF8     | libc            | C.UTF-8 | C.UTF-8 |            |           |
+           shop      | shop     | UTF8     | libc            | C.UTF-8 | C.UTF-8 |            |           |
+           template1 | postgres | UTF8     | libc            | C.UTF-8 | C.UTF-8 |            |           | =c/postgres
+          (3 rows)
+        note: Every database, its owner and who may connect.
+      - cmd: sudo -u postgres psql -d shop -c 'SELECT * FROM orders WHERE total > 10 ORDER BY total DESC'
+        output: |2-
+           id | customer_id | total
+          ----+-------------+-------
+            2 |           1 | 30.00
+            1 |           1 | 12.50
+          (2 rows)
+      - cmd: PGPASSWORD=wrong psql -h localhost -U shop -d shop -c 'SELECT 1'
+        output: |-
+          psql: error: connection to server at "localhost" (127.0.0.1), port 5432 failed: FATAL:  password authentication failed for user "shop"
+        note: The pg_hba.conf line for localhost asks for a password, and this one is wrong.
+      - cmd: PGPASSWORD=shop-pw psql -h localhost -U shop -d shop -c 'SELECT current_user'
+        output: |2-
+           current_user
+          --------------
+           shop
+          (1 row)
+  cheatsheet:
+    - cmd: sudo -u postgres psql
+      does: an admin session (peer authentication)
+    - cmd: psql -h HOST -U ROLE -d DB -c 'SQL'
+      does: run one statement as an application role
+    - cmd: \l · \du · \dt · \d TABLE
+      does: in psql — databases, roles, tables, a table's columns
+    - cmd: CREATE ROLE app LOGIN PASSWORD '…'
+      does: a role that can log in
+    - cmd: sudo -u postgres createdb -O app app
+      does: a database owned by the role
+    - cmd: /etc/postgresql/16/main/pg_hba.conf
+      does: who may connect from where, with which method (reload)
+    - cmd: pg_dump -Fc -f db.dump DB · pg_restore -d NEWDB db.dump
+      does: back up one database and restore it elsewhere
+    - cmd: pg_lsclusters · journalctl -u postgresql@16-main
+      does: cluster status and its log
+  mistakes:
+    - mistake: '`psql: error: ... Peer authentication failed for user "shop"`.'
+      fix: Over the local socket peer needs a Linux user with that name. Connect with `-h localhost` to use password authentication.
+    - mistake: '`no pg_hba.conf entry for host ...` from the application server.'
+      fix: Add a `host DB ROLE SUBNET scram-sha-256` line to pg_hba.conf and reload; check `listen_addresses` too (restart).
+    - mistake: Giving the application the `postgres` superuser.
+      fix: Create a role per application and make it the owner of its own database only.
+    - mistake: Backups that were never restored.
+      fix: Regularly `pg_restore` into a scratch database and check the data.
 missions:
   - id: pg-app-db
     title: A database for the app

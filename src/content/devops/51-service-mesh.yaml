@@ -45,6 +45,79 @@ theory: |
   - **mTLS**: sidecars encrypt pod-to-pod traffic automatically. A **PeerAuthentication** with
     `mode: STRICT` makes the workloads *refuse* plaintext — clients without a sidecar get
     `Connection reset by peer`. `PERMISSIVE` (the default) accepts both.
+learn:
+  concept: |
+    In a microservice system, every service needs the same networking features: retries and timeouts,
+    traffic splitting for canary releases, encryption between services, and metrics for every call.
+    A **service mesh** provides them without changing the applications, by putting a proxy next to each
+    one.
+
+    In **Istio**, labelling a namespace `istio-injection=enabled` makes every *new* pod in it get a
+    second container, the **Envoy sidecar** (`istio-proxy`). All traffic in and out of the application
+    container goes through it. The control plane, **istiod**, tells every sidecar what to do, based on
+    a few resources:
+
+    - A **DestinationRule** defines **subsets** of a service by pod labels (`version: v1`,
+      `version: v2`) and connection policies.
+    - A **VirtualService** routes requests to those subsets — by weight (90/10 for a canary), by header
+      (testers get v2), with retries and timeouts.
+    - **PeerAuthentication** sets **mutual TLS**: in `STRICT` mode, sidecars only accept encrypted
+      connections from other mesh workloads, each proving its identity with a certificate.
+
+    `istioctl analyze` checks the configuration for mistakes; `istioctl proxy-status` shows whether
+    every sidecar has received it.
+  example:
+    intro: A namespace where injection is on. See the sidecars and how requests spread before any routing rule.
+    from: mesh-canary
+    steps:
+      - cmd: kubectl get pods -n shop
+        output: |-
+          NAME                          READY   STATUS    RESTARTS   AGE
+          reviews-v1-f695mzg6pn-nmfn8   2/2     Running   0          5m
+          reviews-v2-dccvzpptjf-wtt86   2/2     Running   0          5m
+          sleep-265gzhz4ql-mfpd7        2/2     Running   0          5m
+        note: '`2/2` — the application container plus its sidecar.'
+      - cmd: kubectl get pod -n shop -l app=sleep -o jsonpath='{.items[0].spec.containers[*].name}{"\n"}'
+        output: |-
+          sleep istio-proxy
+      - cmd: "kubectl exec -n shop deploy/sleep -- sh -c 'for i in $(seq 6); do curl -s http://reviews:9080/; done'"
+        output: |-
+          reviews v2 ★★★★★
+          reviews v1
+          reviews v2 ★★★★★
+          reviews v1
+          reviews v2 ★★★★★
+          reviews v1
+        note: Without a VirtualService, requests go to both versions in turn.
+      - cmd: istioctl analyze -n shop
+        output: |-
+          ✔ No validation issues found when analyzing namespace: shop.
+  cheatsheet:
+    - cmd: kubectl label namespace NS istio-injection=enabled
+      does: inject sidecars into new pods (restart existing ones)
+    - cmd: kubectl rollout restart deployment -n NS
+      does: recreate pods so they get the sidecar
+    - cmd: 'DestinationRule: subsets by labels (version: v1)'
+      does: name the versions of a service
+    - cmd: 'VirtualService: route with weight: 90 / 10'
+      does: a canary split
+    - cmd: 'VirtualService: match headers → subset v2'
+      does: send testers to the new version
+    - cmd: 'PeerAuthentication: mtls.mode: STRICT'
+      does: only encrypted, authenticated traffic between workloads
+    - cmd: istioctl analyze -n NS
+      does: find configuration mistakes
+    - cmd: istioctl proxy-status
+      does: has every sidecar received the latest configuration
+  mistakes:
+    - mistake: Labelled the namespace and the pods still have no sidecar.
+      fix: Injection happens when a pod is created. Restart the workloads.
+    - mistake: A VirtualService routes to subset v2 and requests fail.
+      fix: The subset must be defined in a DestinationRule whose labels match the pods.
+    - mistake: Turning on STRICT mTLS and breaking calls from outside the mesh.
+      fix: Clients without a sidecar can't do mutual TLS. Start with PERMISSIVE, then switch.
+    - mistake: Weights that don't add up to 100.
+      fix: Istio rejects the route. Make the weights of one route sum to 100.
 missions:
   - id: mesh-inject
     title: Join the mesh

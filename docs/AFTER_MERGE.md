@@ -1,55 +1,76 @@
-# After merging `claude/great-fermi-yeldnt` — your to-do list
+# After merging `claude/zen-keller-7xq3yy` — your to-do list
 
-This branch holds plan steps 17–33 (37 commits on top of `main`). This page lists everything **you**
-have to do or decide; you don't need to have read the chat. Work top to bottom; the first block takes
-about 15 minutes.
+This branch holds plan steps 34–42 (9 commits on top of `main` after the merge of
+`claude/great-fermi-yeldnt`). This page lists everything **you** have to do or decide; you don't need
+to have read the chat. Work top to bottom; the first block takes about 15 minutes.
 
-**What the branch adds, in one paragraph.** Fidelity and shell gaps (arrays, background jobs,
-`getopts`, process substitution, a GNU `sed` engine, `jq`, hashes, `scp`...), a backup reminder,
-two capstones (*Stand up a server*, *Run a Kubernetes platform*), cert-manager with a simulated Let's
-Encrypt, the Gateway API, CKAD/CKS practice exams with history, **exam simulators** for the CKA, CKAD
-and CKS (kubeadm clusters whose nodes you `ssh` to: kubelet, static pods, etcd backup/restore, kubeadm
-upgrade, Pod Security, audit logs, encryption at rest, AppArmor), routed Linux networks (`ip`,
-`sysctl`, `netplan`), Kustomize, disks/LVM/swap (a new `storage` pack), runtime and supply-chain
-security (RuntimeClass/gVisor, ValidatingAdmissionPolicy with CEL, Falco, `syft`, `cosign`),
-ResourceQuota/LimitRange, seven new lessons (56–62) and the **"Stuck? Show walkthrough"** button.
+**What the branch adds, in one paragraph.** Learning support, so the app can teach and not only
+exercise: a **"Start here"** page (how a lesson works, six learning paths — first DevOps job, LFCS,
+CKA, CKAD, CKS, cloud — with your progress on each step, and what to read before each track); a
+**"📖 Learn the topic"** section on all 57 hands-on lessons (the idea from scratch, a worked example
+whose output is the simulator's real output and is replayed by the tests, a cheat-sheet, common
+mistakes); and the **walkthrough** on notebook missions and capstone stages too. Writing the examples
+turned up about a dozen simulator fidelity bugs, all fixed with tests (`bash -x`, `git push -q`,
+`kubectl exec` users, rollout change-causes, Terraform `set()` variables, scheduler messages...).
 
 ---
 
 ## 1. Merge and deploy (do this first)
 
 - [ ] **Merge the branch into `main`.** No pull request was opened (your rule). On GitHub: *Pull
-      requests → New → base `main`, compare `claude/great-fermi-yeldnt`* → merge. Or locally:
+      requests → New → base `main`, compare `claude/zen-keller-7xq3yy`* → merge. Or locally:
 
   ```bash
   git checkout main && git pull
   ```
 
   ```bash
-  git merge --no-ff origin/claude/great-fermi-yeldnt
+  git merge --no-ff origin/claude/zen-keller-7xq3yy
   ```
 
   ```bash
   git push origin main
   ```
 
-- [ ] **Watch the workflows on `main`** (Actions tab): `ci.yml` runs the typecheck, about 1640 tests
-      (including every lesson's reference solution) and the first-load budget; it downloads Pyodide
-      (about 30 MB, cached) because the notebook tests are required in CI. `deploy.yml` publishes to
-      GitHub Pages. You also host on Netlify: check that its build ran from `main`.
-- [ ] **Open the deployed site** and play one mission of each new kind: an exam simulator task
-      (*Exams → Simulators*), the Kustomize lesson, *Disks, LVM & Swap*, *Runtime & supply-chain
-      security* (the Falco mission) and *Quotas & limits*. On a free mission, fail **Check** twice to see
-      the walkthrough button.
-- [ ] Optionally **delete the branch** after the merge.
+- [ ] **Watch the workflows on `main`** (Actions tab): `ci.yml` runs the typecheck, about 1730 tests
+      (every lesson's reference solution, every Learn example, every capstone stage and exam task,
+      and the notebook missions with Pyodide) and the first-load budget (250 kB of 300 kB).
+      `deploy.yml` publishes to GitHub Pages; check that Netlify also built from `main`.
+- [ ] **Open the deployed site** and try the new parts:
+  - [ ] **Start here** (header): pick a path, see the first step highlighted, press *Start*.
+  - [ ] In any hands-on lesson, open **📖 Learn the topic** under the theory.
+  - [ ] **Projects → Stand up a server**: press **Check** twice on the first stage — *Stuck? Show
+        walkthrough* appears; the stage would then pay half its XP.
+  - [ ] Switch to the **ML Engineer** roadmap, first lesson: the same button after two failed checks.
 
-## 2. Your existing progress
+## 2. Decide (each is a one-line change if you disagree)
 
-- [ ] **Export your progress first** (Profile → Export) if you have any in the deployed app. The save
-      format did not change (v3); missions solved with the walkthrough get an `assisted` flag, which old
-      saves simply don't have.
+- [ ] **Capstone stages solved with the walkthrough pay half their XP** (`assistedStageXp` in
+      `src/game/walkthrough.ts`). Missions keep base XP without bonuses, as before.
+- [ ] **The learning paths** in `src/content/devops/guide/start.yaml`: the order and the notes on each
+      step are my proposal. The test only requires every lesson's prerequisites to come earlier in its
+      path.
+- [ ] **"In your notes" chapter names** in the same file (e.g. `03-Linux`, `05-Kubernetes`,
+      `13-SRE-Practices`) were taken from lessons' `sources:` — check they match your vault.
 
-## 3. Run it locally (only if you want to)
+## 3. Your existing progress
+
+- [ ] Nothing to migrate: the save format is unchanged (v3). Saved capstone projects get two optional
+      fields (failed checks and walkthrough for the current stage); older saves load as before.
+      Exporting your progress first is still good practice (**Profile → Export**).
+
+## 4. Read once (content written without your notes)
+
+| What | Where | Note |
+|---|---|---|
+| Learn sections of all 57 hands-on lessons | the `learn:` block of each lesson in `src/content/devops/` | Written for DevOps Quest from general knowledge. The examples are checked against the simulator; the prose isn't. Skim a track you know well first. |
+| Learn sections of lessons 50–55 | chaos, service mesh, Crossplane, HTTPS, cert-manager, Gateway API | Their **theory** is still a placeholder waiting for your notes; the Learn sections don't claim to be from your notes. |
+| The "Start here" texts | `src/content/devops/guide/start.yaml`, `src/content/ml-engineer/guide/start.yaml` | Intro, how a lesson works, paths, what to read per track (with free official doc links). |
+
+The rest of the content list from the previous handover still applies: ML Engineer lessons 01–04 and
+lessons 50–53 need your notes; `npm run draft:lesson` drafts lessons from a note (authoring time only).
+
+## 5. Run it locally (only if you want to)
 
 ```bash
 npm ci
@@ -63,55 +84,25 @@ npm run fetch:python
 npm run dev
 ```
 
-- `npm run fetch:python` downloads Pyodide into `public/pyodide/` (git-ignored). Without it everything
-  works except notebook missions, and `notebooks.test.ts` is skipped locally.
-- `npm test` and `npm run typecheck` before you commit. `npm run check:bundle` keeps the first load
-  under 300 kB (it is about 249 kB now).
-- `npm run sim -- 'kubectl get pods' 'lsblk'` drives the simulator from a real terminal.
-
-## 4. Content that is waiting for your notes
-
-All missions are tested and work. What needs you is **theory text** written without your Obsidian
-notes:
-
-| Lesson(s) | State | What to do |
-|---|---|---|
-| ML Engineer 01–04 (`src/content/ml-engineer/`) | Sample lessons; `sources:` says "TODO: your notes" | Replace with lessons drafted from your notes (see §5). Keep or adapt the missions. |
-| 50 Chaos engineering, 51 Service mesh, 52 Crossplane, 53 HTTPS with nginx | Theory starts with "Placeholder theory until the owner's notes…" | Rewrite the theory from your notes, and fix `sources:`. |
-| 54 cert-manager, 55 Gateway API | Theory written from general knowledge, `sources: []` | Skim; add your notes as `sources:` if you have them. |
-| 56–62 (workload security, cluster maintenance, Linux networking, Kustomize, disks/LVM, runtime & supply chain, quotas & limits) | Written for DevOps Quest on purpose ("not from the vault notes") | Read once; nothing to replace. |
-| 45–49 (Vault, PostgreSQL, Kafka, FinOps, Packer) | `sources:` name the chapter I expected | Correct the `sources:` paths if your vault uses other names. |
-| ML roadmap I (Python & data → statistics → classical ML) | Not started | Needs your notes. |
-
-## 5. Drafting lessons from your notes (when you're ready)
-
-- [ ] Get an Anthropic API key. This is the only paid part, and it runs at **authoring time** only; the
-      app itself never calls an API.
-- [ ] Draft a lesson from a note:
+- `npm test` and `npm run typecheck` before you commit; `npm run check:bundle` for the first-load budget.
+- **Writing a Learn section:** add a `learn:` block between `theory:` and `missions:` (format in
+  `docs/TUTORIAL.md` §10, "Learn sections"), write the example steps with `output: ''`, then let the
+  simulator fill in the real output:
 
   ```bash
-  ANTHROPIC_API_KEY=... npm run draft:lesson -- path/to/note.md --roadmap ml-engineer --branch python-basics --id python-basics
+  npm run learn:output -- --write <lesson-id>
   ```
 
-  Add `--prereq <lesson-id>` for a hands-on lesson. The draft is checked like a published lesson
-  (schema, unique ids, every reference solution played in the simulator) and written to
-  `drafts/<id>.yaml`. Review it, move it into `src/content/<roadmap>/`, add the branch to
-  `src/game/roadmaps.ts` and to the expected list in `content.test.ts`, then run `npm test`.
-- [ ] Never put real secrets in lessons. Fake keys go through `FAKE_SECRETS` in
-      `src/content/index.ts`.
+  `npm test` then fails if a simulator change ever alters that output.
 
-## 6. Small things to know while you practise
+## 6. Small things to know
 
-- Progress lives in your browser only (localStorage, plus IndexedDB for capstones and exam
-  simulators). **Export now and then.** Clearing site data erases it.
-- When a command or flag isn't supported, the terminal says "devquest: … not simulated". That is
-  expected. Note the ones you miss and add them to `docs/ROADMAP.md` §3.
-- **Stuck?** Guided missions: use the hints; after the last one, **Show walkthrough** appears. Free
-  missions and bosses offer it after two failed checks or twice the par. The mission still counts
-  (base XP, no bonuses) and comes back in recall challenges.
+- **Simulator gaps found this session** (worked around in the examples, listed in `docs/ROADMAP.md`
+  §3): errors inside scripts say `bash:` instead of `./script.sh: line N:`; PostgreSQL has no JOIN /
+  GROUP BY; `dig` can't query SOA; `docker history`, `column`, `kubectl run --overrides`, `kubectl get
+  managed`/`crd` aren't simulated; the `alpine` image has no `wget`.
 - If a mission rejects something that should work, the fastest fix in a new chat is: "mission `<id>`
-  rejects `<command>`; expected it to pass". Every mission has a tested reference solution, so this is
-  usually a missing alternative path.
+  rejects `<command>`; expected it to pass".
 
 ## 7. Continuing in a new chat
 

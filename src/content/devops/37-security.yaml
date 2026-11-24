@@ -28,6 +28,76 @@ theory: |
   **TLS:** clients check the chain up to a trusted CA, the validity dates and that the host name is in
   the certificate's **Subject Alternative Names** (the CN alone isn't enough any more). A service reads
   its certificate at start — restart it after replacing the file.
+learn:
+  concept: |
+    **DevSecOps** moves security checks into the everyday workflow, where they are cheap, instead of a
+    review at the end, where they are expensive. The pipeline itself becomes a safety net:
+
+    - **Dependencies and images.** Most code you ship is other people's. **Scanners** such as `trivy`
+      compare the packages in an image or lock file against vulnerability databases (CVEs) and report
+      them by severity. Small, recent base images (`-slim`, distroless) remove most findings at once;
+      the rest is upgrading the vulnerable package.
+    - **Secrets.** Passwords and keys in Git are found by attackers within minutes of a push to a public
+      repository. **Secret scanners** (`gitleaks`) check commits and history. A leaked secret must be
+      **rotated** — deleting the file doesn't remove it from history.
+    - **Least privilege.** Every identity — user, CI job, pod, service account — gets only the
+      permissions it needs, for as long as it needs them. Short-lived credentials beat long-lived keys.
+    - **Encryption.** TLS for data in transit (certificates that are valid, trusted and not about to
+      expire), encryption at rest for disks, buckets and backups.
+    - **Hardening.** Fewer open ports, no root containers, patched systems, firewalls by default.
+
+    Treat findings like bugs: triage by severity *and* exposure (a critical CVE in a package that never
+    runs is less urgent than a medium one on the internet-facing path), fix, and add the check to CI so
+    it can't come back.
+  example:
+    intro: A repository where someone once committed credentials. Find it and see why deleting the file isn't enough.
+    setup:
+      - mkdir -p billing && cd billing && git init -q
+      - echo 'print("billing")' > app.py && git add app.py && git commit -qm "Initial billing service"
+      - printf 'AWS_ACCESS_KEY_ID=__LEAKED_AWS_KEY_ID__\nAWS_SECRET_ACCESS_KEY=__LEAKED_AWS_SECRET__\n' > .env && git add .env && git commit -qm "Add config"
+      - git rm -q .env && git commit -qm "Remove config"
+    steps:
+      - cmd: ls -a
+        output: |-
+          .  ..  .git  app.py
+        note: The file is gone from the working tree...
+      - cmd: git log --oneline -- .env
+        output: |-
+          ddc5dee (HEAD -> main) Remove config
+          1da3ccd Add config
+        note: '... but two commits still know it.'
+      - cmd: gitleaks git -v 2>&1 | grep -E 'RuleID|File|Commit:' | head -n 3
+        output: |-
+          RuleID:      aws-access-token
+          File:        .env
+          Commit:      1da3ccd473f39951ee8ee8c6e596a1f6c6f3e91b
+        note: The scanner reads the whole history. The fix is to rotate the key, not to rewrite Git.
+  cheatsheet:
+    - cmd: trivy image --severity HIGH,CRITICAL IMAGE
+      does: vulnerabilities in an image's packages
+    - cmd: trivy fs --scanners vuln,secret .
+      does: scan a project directory (lock files, secrets)
+    - cmd: gitleaks git -v · gitleaks dir .
+      does: secrets in the Git history · in files
+    - cmd: aws iam update-access-key --status Inactive
+      does: disable a leaked key (after creating its replacement)
+    - cmd: openssl x509 -in cert.pem -noout -enddate -subject
+      does: when a certificate expires and for which name
+    - cmd: echo .env >> .gitignore
+      does: keep local secrets out of Git
+    - cmd: sudo ufw default deny incoming · ufw allow 443/tcp
+      does: a host firewall that only opens what is needed
+    - cmd: 'FROM python:3.12-slim'
+      does: a smaller base image with fewer vulnerable packages
+  mistakes:
+    - mistake: Deleting a committed secret in a new commit and calling it fixed.
+      fix: It stays in history and in every clone. Rotate it (create a new one, disable the old).
+    - mistake: Ignoring scanner output because there are hundreds of findings.
+      fix: Switch to a slim base image first, then fix HIGH/CRITICAL on the exposed path; fail CI on new ones.
+    - mistake: Giving a CI job admin credentials "to be safe".
+      fix: Scope its role to the exact actions and resources it touches.
+    - mistake: Certificates that expire on a Saturday night.
+      fix: Automate renewal (ACME, cert-manager) and alert well before expiry.
 missions:
   - id: trivy-base-image
     title: Patch an image with known CVEs

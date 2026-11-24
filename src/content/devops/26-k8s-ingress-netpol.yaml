@@ -38,6 +38,122 @@ theory: |
   Blocked traffic isn't refused, it's **dropped** — the client hangs until it times out. Use
   `curl -m 3` when testing. Policies are additive (allow-lists): there is no "deny" rule, only "not
   allowed by anything".
+learn:
+  concept: |
+    **Ingress** routes HTTP from outside into the cluster: one public entry point, many applications,
+    chosen by **host name** and **path**. The Ingress object is only a set of rules; an **ingress
+    controller** (ingress-nginx, Traefik, a cloud load balancer) reads them and does the routing — and
+    only for Ingresses of **its class** (`spec.ingressClassName`).
+
+    ```yaml
+    rules:
+    - host: shop.local
+      http:
+        paths:
+        - path: /api
+          pathType: Prefix          # /api, /api/, /api/orders...
+          backend:
+            service: { name: api, port: { number: 80 } }
+    ```
+
+    `pathType: Exact` matches only the exact path; `Prefix` matches by whole path segments, and the
+    longest matching path wins. Requests matching no rule go to the controller's default backend (404).
+
+    **NetworkPolicies** are the firewall *between* pods. By default every pod can talk to every pod.
+    As soon as a policy **selects** a pod (`podSelector`), that pod only accepts the traffic some policy
+    explicitly allows — for example "port 8080 only from pods labelled `app: api`". Policies only add
+    permissions; there is no "deny" rule. A common baseline is a **default-deny** policy per namespace
+    (empty `podSelector`, no rules) plus one allow policy per legitimate flow.
+  example:
+    intro: Route two host names to two Services through the ingress controller.
+    initialState:
+      kubeImages:
+        ghcr.io/acme/shop:1.0:
+          listen: [8080]
+          http:
+            /: { body: "<h1>Acme Shop</h1>\n" }
+        ghcr.io/acme/blog:1.0:
+          listen: [8080]
+          http:
+            /: { body: "<h1>Acme Blog</h1>\n" }
+      kubeManifests: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: shop}
+        spec:
+          replicas: 1
+          selector: {matchLabels: {app: shop}}
+          template:
+            metadata: {labels: {app: shop}}
+            spec: {containers: [{name: shop, image: "ghcr.io/acme/shop:1.0"}]}
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata: {name: shop}
+        spec: {selector: {app: shop}, ports: [{port: 80, targetPort: 8080}]}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: blog}
+        spec:
+          replicas: 1
+          selector: {matchLabels: {app: blog}}
+          template:
+            metadata: {labels: {app: blog}}
+            spec: {containers: [{name: blog, image: "ghcr.io/acme/blog:1.0"}]}
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata: {name: blog}
+        spec: {selector: {app: blog}, ports: [{port: 80, targetPort: 8080}]}
+    steps:
+      - cmd: kubectl get ingressclass
+        output: |-
+          NAME    CONTROLLER             PARAMETERS   AGE
+          nginx   k8s.io/ingress-nginx   <none>       10d
+      - cmd: kubectl create ingress sites --class=nginx --rule="shop.local/*=shop:80" --rule="blog.local/*=blog:80"
+        output: |-
+          ingress.networking.k8s.io/sites created
+      - cmd: kubectl get ingress sites
+        output: |-
+          NAME    CLASS   HOSTS                   ADDRESS     PORTS   AGE
+          sites   nginx   shop.local,blog.local   localhost   80      1s
+      - cmd: 'curl -s -H "Host: shop.local" localhost'
+        output: |-
+          <h1>Acme Shop</h1>
+      - cmd: 'curl -s -H "Host: blog.local" localhost'
+        output: |-
+          <h1>Acme Blog</h1>
+      - cmd: 'curl -s -H "Host: other.local" localhost | grep title'
+        output: |-
+          <head><title>404 Not Found</title></head>
+        note: No rule for that host — the controller's default backend answers.
+  cheatsheet:
+    - cmd: kubectl get ingressclass
+      does: which ingress controllers exist (their class names)
+    - cmd: kubectl create ingress NAME --class=nginx --rule="host/path*=svc:80"
+      does: an Ingress from the command line
+    - cmd: kubectl describe ingress NAME
+      does: rules, backends and whether the controller picked it up
+    - cmd: 'curl -H "Host: shop.local" http://CONTROLLER'
+      does: test host routing without DNS
+    - cmd: 'pathType: Prefix · Exact'
+      does: match by path segments · only the exact path
+    - cmd: 'NetworkPolicy: podSelector + policyTypes: [Ingress] + ingress.from'
+      does: who may connect to the selected pods
+    - cmd: 'podSelector: {} with no rules'
+      does: default-deny for the namespace
+    - cmd: kubectl get netpol · describe netpol NAME
+      does: the policies and what they allow
+  mistakes:
+    - mistake: The Ingress has no ADDRESS and nothing is routed.
+      fix: Its class doesn't match an installed controller. Set `ingressClassName` to one from `kubectl get ingressclass`.
+    - mistake: '`/api/orders` returns 404 with `pathType: Exact` on `/api`.'
+      fix: Exact means exactly `/api`. Use Prefix for a subtree.
+    - mistake: A NetworkPolicy allowing the API to reach the database blocks it anyway.
+      fix: Its `from.podSelector` must match the API pods' actual labels (and the port the database listens on).
+    - mistake: A default-deny policy breaks DNS for every pod.
+      fix: With egress policies, explicitly allow UDP/TCP 53 to kube-dns.
 missions:
   - id: ingress-hosts
     title: One address, many sites

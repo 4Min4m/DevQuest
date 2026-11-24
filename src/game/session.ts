@@ -2,6 +2,7 @@ import { createShell } from '../sim/core';
 import type { Shell } from '../sim/shell/shell';
 import type { RunResult } from '../sim/shell/types';
 import { buildInitialState } from './initialState';
+import { walkthroughOffered } from './walkthrough';
 import type { Hint, Mission } from './types';
 import { brokenGuards, CheckResult, validate, ValidationContext, ValidationResult } from './validators';
 
@@ -123,9 +124,16 @@ export class MissionSession {
    * guided mission once every hint is used, otherwise after two failed checks or twice the par in commands.
    */
   get walkthroughAvailable(): boolean {
-    if (this.status !== 'active' || this.walkthroughShown || !this.mission.solution?.length || this.mission.type === 'quiz') return false;
-    if (this.mission.hints.length && this.hintsRevealed >= this.mission.hints.length) return true;
-    return this.failedChecks >= 2 || this.commands >= 2 * this.mission.par;
+    return walkthroughOffered({
+      active: this.status === 'active' && this.mission.type !== 'quiz',
+      shown: this.walkthroughShown,
+      hasSolution: !!this.mission.solution?.length,
+      hintsTotal: this.mission.hints.length,
+      hintsRevealed: this.hintsRevealed,
+      failedChecks: this.failedChecks,
+      commands: this.commands,
+      par: this.mission.par,
+    });
   }
 
   showWalkthrough(): string[] {

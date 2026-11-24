@@ -45,6 +45,100 @@ theory: |
   unhold kubeadm`, install the new `kubeadm`, `kubeadm upgrade plan`, `kubeadm upgrade apply vX.Y.Z`; then
   drain it, upgrade `kubelet` and `kubectl`, `systemctl daemon-reload && systemctl restart kubelet`,
   uncordon. Workers run `kubeadm upgrade node` instead of `apply`.
+learn:
+  concept: |
+    On a cluster built with **kubeadm**, Kubernetes itself is a set of ordinary Linux pieces you can
+    inspect with the tools from the Linux track:
+
+    - Each **node** runs the **kubelet** as a systemd service (`/var/lib/kubelet/config.yaml`). If the
+      kubelet stops, the node goes `NotReady` and, after a few minutes, its pods are evicted.
+    - The **control plane** — `kube-apiserver`, `kube-controller-manager`, `kube-scheduler` and `etcd` —
+      runs as **static pods**: manifests in `/etc/kubernetes/manifests/` that the kubelet starts
+      directly, without the API server. Edit a file there and the kubelet restarts that component.
+    - **etcd** is the cluster's database. Back it up with `etcdctl snapshot save` (with the certificates
+      from `/etc/kubernetes/pki/etcd/`); restoring means `etcdctl snapshot restore` into a new data
+      directory and pointing the etcd static pod at it.
+
+    Routine work follows from that. **Node maintenance**: `kubectl drain NODE --ignore-daemonsets`
+    evicts the pods (respecting PodDisruptionBudgets), you do the work, then `kubectl uncordon NODE`.
+    **Upgrades** go one minor version at a time, control plane first: upgrade the `kubeadm` package,
+    `kubeadm upgrade plan`, `kubeadm upgrade apply v1.x.y`, then on each node `kubeadm upgrade node`
+    and the `kubelet`/`kubectl` packages — draining each node around it.
+  example:
+    intro: Look at a kubeadm cluster from the inside.
+    from: maint-drain
+    steps:
+      - cmd: kubectl get nodes -o wide | awk '{print $1, $2, $6}'
+        output: |-
+          NAME STATUS INTERNAL-IP
+          lab-controlplane Ready 192.168.100.10
+          lab-node1 Ready 192.168.100.11
+          lab-node2 Ready 192.168.100.12
+      - cmd: kubectl -n kube-system get pods -o wide | grep lab-controlplane | awk '{print $1, $3}'
+        output: |-
+          etcd-lab-controlplane Running
+          kindnet-6xfp6 Running
+          kube-apiserver-lab-controlplane Running
+          kube-controller-manager-lab-controlplane Running
+          kube-proxy-gvfwq Running
+          kube-scheduler-lab-controlplane Running
+        note: The control plane components, as pods named after their node.
+      - cmd: ssh lab-controlplane 'ls /etc/kubernetes/manifests'
+        output: |-
+          Warning: Permanently added 'lab-controlplane' (ED25519) to the list of known hosts.
+          etcd.yaml            kube-controller-manager.yaml
+          kube-apiserver.yaml  kube-scheduler.yaml
+        note: '... because they are static pods: files the kubelet runs directly.'
+      - cmd: ssh lab-node1 'systemctl is-active kubelet'
+        output: |-
+          Warning: Permanently added 'lab-node1' (ED25519) to the list of known hosts.
+          active
+      - cmd: kubectl drain lab-node1 --ignore-daemonsets
+        output: |-
+          node/lab-node1 cordoned
+          Warning: ignoring DaemonSet-managed Pods: kube-system/kindnet-qkwd5, kube-system/kube-proxy-ktbfx
+          evicting pod default/web-m2m2hd22h8-sctrl
+          evicting pod kube-system/coredns-9g4pxpn7qv-rvk27
+          evicting pod kube-system/metrics-server-6l74ws5cdj-6sjbz
+          pod/web-m2m2hd22h8-sctrl evicted
+          pod/coredns-9g4pxpn7qv-rvk27 evicted
+          pod/metrics-server-6l74ws5cdj-6sjbz evicted
+          node/lab-node1 drained
+      - cmd: kubectl get nodes
+        output: |-
+          NAME               STATUS                     ROLES           AGE   VERSION
+          lab-controlplane   Ready                      control-plane   10d   v1.31.2
+          lab-node1          Ready,SchedulingDisabled   <none>          10d   v1.31.2
+          lab-node2          Ready                      <none>          10d   v1.31.2
+      - cmd: kubectl uncordon lab-node1
+        output: |-
+          node/lab-node1 uncordoned
+  cheatsheet:
+    - cmd: kubectl drain NODE --ignore-daemonsets · uncordon NODE
+      does: move pods off a node for maintenance, then reopen it
+    - cmd: ssh NODE 'systemctl status kubelet' · journalctl -u kubelet
+      does: why a node is NotReady
+    - cmd: /etc/kubernetes/manifests/*.yaml
+      does: static pods of the control plane (edit to change a flag)
+    - cmd: ETCDCTL_API=3 etcdctl snapshot save /backup/etcd.db --endpoints=… --cacert … --cert … --key …
+      does: back up etcd
+    - cmd: etcdctl snapshot restore /backup/etcd.db --data-dir /var/lib/etcd-restore
+      does: restore into a new data directory (then point etcd at it)
+    - cmd: sudo kubeadm upgrade plan · upgrade apply v1.x.y
+      does: upgrade the control plane
+    - cmd: sudo kubeadm upgrade node
+      does: upgrade a worker's configuration (then the kubelet package)
+    - cmd: sudo kubeadm certs check-expiration
+      does: when the cluster certificates expire
+  mistakes:
+    - mistake: Upgrading from 1.29 straight to 1.31.
+      fix: kubeadm upgrades one minor version at a time.
+    - mistake: '`kubectl apply` to change the API server''s flags.'
+      fix: It is a static pod. Edit `/etc/kubernetes/manifests/kube-apiserver.yaml` on the control-plane node.
+    - mistake: An etcd backup taken without the TLS certificates and endpoint.
+      fix: etcdctl needs `--cacert`, `--cert`, `--key` and the endpoint, or it can't connect.
+    - mistake: Draining fails on pods managed by a DaemonSet or with local data.
+      fix: Add `--ignore-daemonsets` (and `--delete-emptydir-data` if that data may go).
 missions:
   - id: maint-drain
     title: Drain a node

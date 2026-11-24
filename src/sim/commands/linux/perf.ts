@@ -165,7 +165,8 @@ export const top: CommandDef = {
       out += `${String(q.pid).padStart(7)} ${q.user.slice(0, 8).padEnd(8)}  20   0 ${String(q.vsz).padStart(7)} ${String(q.rss).padStart(6)} ${String(Math.round(q.rss * 0.6)).padStart(6)} ${q.stat[0]} ${q.cpu.toFixed(1).padStart(5)} ${q.mem.toFixed(1).padStart(5)} ${`${mm}:${ss}.00`.padStart(9)} ${procName(q.command)}\n`;
     }
     ctx.out(out);
-    ctx.note('devquest: top shows a single snapshot here (like top -bn1); press q is not needed\n');
+    // Batch mode (-b, -bn1) is exactly what is simulated, so only interactive use gets the note.
+    if (!ctx.args.some((a) => /^-b/.test(a))) ctx.note('devquest: top shows a single snapshot here (like top -bn1); press q is not needed\n');
     return 0;
   },
 };

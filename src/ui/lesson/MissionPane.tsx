@@ -7,6 +7,8 @@ import type { Lesson } from '../../game/types';
 import type { CheckResult } from '../../game/validators';
 import { Hearts } from './Hearts';
 import { Markdown } from '../Markdown';
+import { LearnPanel } from './LearnPanel';
+import { Walkthrough } from './Walkthrough';
 
 interface Props {
   lesson: Lesson;
@@ -117,6 +119,7 @@ export function MissionPane(props: Props) {
         <summary>Theory</summary>
         <Markdown text={lesson.theory} />
       </details>
+      {lesson.learn && !review && <LearnPanel learn={lesson.learn} />}
 
       <section className="mission">
         <div className="mission-meta">
@@ -155,25 +158,16 @@ export function MissionPane(props: Props) {
         )}
 
         {walk?.walkthroughShown && (
-          <div className="walkthrough" aria-label="Walkthrough">
-            <h3>🧭 Walkthrough</h3>
-            <p className="stats">One way to solve it. Type the steps yourself and read what each one prints — that is where the learning happens. The mission still counts, without bonus XP.</p>
-            <ol>
-              {(mission.solution ?? []).map((step, i) => (
-                <li key={i}>
-                  <pre>
-                    <code>{step.replace(/\n$/, '')}</code>
-                  </pre>
-                </li>
-              ))}
-            </ol>
-            {mission.explain && (
-              <>
-                <h4>Why it works</h4>
-                <Markdown text={mission.explain} />
-              </>
-            )}
-          </div>
+          <Walkthrough
+            steps={mission.solution ?? []}
+            explain={mission.explain}
+            stepLabel={mission.notebook ? 'Cell' : undefined}
+            note={
+              mission.notebook
+                ? 'One way to solve it, cell by cell. Type each cell yourself and run it — that is where the learning happens. The mission still counts, without bonus XP.'
+                : 'One way to solve it. Type the steps yourself and read what each one prints — that is where the learning happens. The mission still counts, without bonus XP.'
+            }
+          />
         )}
 
         {mistakes.length > 0 && !failed && (

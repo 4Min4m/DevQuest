@@ -42,6 +42,93 @@ theory: |
   Every job runs in a fresh container on a **runner**; `tags:` pick runners — a tag no runner has means
   the job waits forever ("stuck"). From the terminal: `glab ci status [--live]` ·
   `glab ci trace JOB` · `glab ci trigger JOB` · `glab ci retry JOB` · `glab ci lint`.
+learn:
+  concept: |
+    A good pipeline is fast for the common case, safe for production, and tells you exactly what
+    broke. The usual shape is a series of **stages** — build → test → package → deploy — where each
+    stage runs only if the previous one passed, and the deploy to production waits for a person.
+
+    In **GitLab CI** the pipeline lives in `.gitlab-ci.yml` at the root of the repository:
+
+    - `stages: [build, test, deploy]` sets the order; every **job** names its `stage:`, and jobs of
+      the same stage run in parallel.
+    - A job has an `image:` (the container it runs in) and a `script:` (the commands). A non-zero exit
+      code fails it.
+    - Jobs don't share a filesystem. **`artifacts: paths:`** keeps files from one job for later stages
+      (the build output); **`cache:`** speeds up dependency installs but can disappear at any time.
+    - **`rules:`** decide when a job exists (only on `main`, only for tags); **`when: manual`** turns a
+      job into a button — the classic gate before production; **`environment:`** records deployments.
+    - **CI/CD variables** set in the project settings hold credentials (`protected` = only on protected
+      branches, `masked` = hidden in logs).
+
+    Design for feedback: cheap checks (lint, unit tests) first, slow ones later; build the artifact
+    **once** and promote the same one through every environment.
+  example:
+    intro: A pipeline is failing in its test stage. Inspect it from the terminal.
+    from: gl-artifacts
+    steps:
+      - cmd: cat .gitlab-ci.yml
+        output: |-
+          stages: [build, test]
+
+          build:
+            stage: build
+            image: node:20-alpine
+            script:
+              - npm ci
+              - npm run build
+
+          smoke-test:
+            stage: test
+            image: node:20-alpine
+            script:
+              - test -f dist/index.html
+              - echo "dist/index.html is there"
+      - cmd: glab ci status
+        output: |-
+          (success) • 00m 17s	build		build
+          (failed) • 00m 08s	test		smoke-test
+
+          https://gitlab.com/acme/web/-/pipelines/1540007919
+          SHA: a7568568c66f1967684eac584d209d9158db027c
+          Pipeline state: failed
+      - cmd: glab ci trace smoke-test | tail -n 4
+        output: |-
+          Executing "step_script" stage of the job script
+          $ test -f dist/index.html
+          Cleaning up project directory and file based variables
+          ERROR: Job failed: exit code 1
+        note: The build produced `dist/`, but nothing handed it to the test stage — that is what `artifacts:` is for.
+      - cmd: glab ci lint
+        output: |-
+          Validating...
+          ✓ CI/CD YAML is valid!
+  cheatsheet:
+    - cmd: 'stages: [build, test, deploy] · stage: test'
+      does: the order, and a job's place in it
+    - cmd: 'image: node:20-alpine · script: [npm ci, npm test]'
+      does: where and what a job runs
+    - cmd: 'artifacts: {paths: [dist/]}'
+      does: keep files for later stages
+    - cmd: 'cache: {key: $CI_COMMIT_REF_SLUG, paths: [node_modules/]}'
+      does: reuse dependencies between pipelines
+    - cmd: 'rules: [{if: $CI_COMMIT_BRANCH == "main"}]'
+      does: create a job only in some pipelines
+    - cmd: 'when: manual · environment: production'
+      does: a manual gate · track deployments
+    - cmd: glab ci status · glab ci trace JOB
+      does: the pipeline's jobs · one job's log
+    - cmd: glab ci lint · glab ci trigger JOB
+      does: validate the file · start a manual job
+  mistakes:
+    - mistake: A test job fails with "file not found" for the build output.
+      fix: 'Jobs don''t share files. Declare `artifacts: paths:` on the build job.'
+    - mistake: Using `cache:` to pass the build output.
+      fix: Caches are best-effort and may be missing. Artifacts are guaranteed.
+    - mistake: Production deploys on every merge by accident.
+      fix: 'Gate the job with `when: manual` (and `rules:` for the branch) and a protected environment.'
+    - mistake: Rebuilding the image in every environment's job.
+      fix: Build once (tag it with the commit SHA) and deploy that same artifact everywhere.
 missions:
   - id: gl-artifacts
     title: The test stage can't see the build

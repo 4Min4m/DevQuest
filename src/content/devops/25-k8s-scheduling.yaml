@@ -32,6 +32,97 @@ theory: |
 
   `kubectl autoscale deployment web --cpu-percent=50 --min=2 --max=10` · `kubectl get hpa` ·
   `kubectl describe hpa` (Conditions + events explain everything).
+learn:
+  concept: |
+    When a pod is created, the **scheduler** picks a node for it in two passes. **Filtering** removes
+    nodes that cannot run it; **scoring** ranks the rest. A pod that no node passes stays `Pending`, and
+    its events say which filter failed on how many nodes.
+
+    What you control:
+
+    - **Resource requests** (`resources.requests.cpu: 250m`, `memory: 256Mi`) — the scheduler only
+      places a pod where that much is still unreserved. **Limits** are enforced at runtime: CPU is
+      throttled, memory over the limit kills the container (`OOMKilled`).
+    - **nodeSelector / node affinity** — only nodes with certain **labels** (`disktype=ssd`).
+    - **Taints and tolerations** — a taint on a node (`gpu=true:NoSchedule`) repels every pod that
+      doesn't **tolerate** it. Taints keep pods *off* nodes; to put pods *on* them you also need a
+      selector or affinity.
+    - **Pod anti-affinity / topology spread** — keep replicas on different nodes or zones.
+
+    Maintenance uses the same machinery: `kubectl cordon` marks a node unschedulable, `kubectl drain`
+    also evicts its pods so their controllers recreate them elsewhere, and `uncordon` brings it back.
+
+    The **HorizontalPodAutoscaler** changes a Deployment's replica count from metrics: with
+    `--cpu-percent=50` it adds pods while average CPU use is above 50% *of the request* — so
+    autoscaling on CPU needs CPU requests.
+  example:
+    intro: Reserve a node for GPU work with a taint, and see what happens to a pod that doesn't fit.
+    initialState:
+      kubeManifests: ''
+    steps:
+      - cmd: kubectl get nodes
+        output: |-
+          NAME                     STATUS   ROLES           AGE   VERSION
+          devquest-control-plane   Ready    control-plane   10d   v1.31.2
+          devquest-worker          Ready    <none>          10d   v1.31.2
+          devquest-worker2         Ready    <none>          10d   v1.31.2
+      - cmd: kubectl taint nodes devquest-worker2 gpu=true:NoSchedule
+        output: |-
+          node/devquest-worker2 tainted
+      - cmd: kubectl describe node devquest-worker2 | grep Taints
+        output: |-
+          Taints:             gpu=true:NoSchedule
+      - cmd: |
+          kubectl apply -f - <<'EOF'
+          apiVersion: v1
+          kind: Pod
+          metadata:
+            name: huge
+          spec:
+            containers:
+            - name: huge
+              image: nginx:1.27
+              resources:
+                requests: {cpu: "64"}
+          EOF
+        output: |-
+          pod/huge created
+        note: A pod that asks for 64 CPUs.
+      - cmd: kubectl get pod huge
+        output: |-
+          NAME   READY   STATUS    RESTARTS   AGE
+          huge   0/1     Pending   0          1s
+      - cmd: kubectl describe pod huge | tail -n 2
+        output: |2-
+            ----      ------             ----   ----                -------
+            Warning   FailedScheduling   2s     default-scheduler   0/3 nodes are available: 1 Insufficient cpu, 1 node(s) had untolerated taint {gpu: true}, 1 node(s) had untolerated taint {node-role.kubernetes.io/control-plane: }. preemption: 0/3 nodes are available: 1 No preemption victims found for incoming pod, 2 Preemption is not helpful for scheduling.
+        note: Each node is listed with the reason it was filtered out.
+  cheatsheet:
+    - cmd: kubectl describe node NAME
+      does: labels, taints, capacity and what is already requested
+    - cmd: kubectl label node NAME disktype=ssd
+      does: label a node (for nodeSelector or affinity)
+    - cmd: kubectl taint nodes NAME key=value:NoSchedule (append - to remove)
+      does: repel pods without a matching toleration
+    - cmd: kubectl set resources deployment/x --requests=cpu=100m,memory=128Mi
+      does: set requests (and --limits)
+    - cmd: kubectl top nodes · top pods
+      does: current CPU and memory use
+    - cmd: kubectl cordon · drain --ignore-daemonsets · uncordon NODE
+      does: node maintenance
+    - cmd: kubectl autoscale deployment x --cpu-percent=50 --min=2 --max=8
+      does: a HorizontalPodAutoscaler
+    - cmd: kubectl get hpa
+      does: current vs target utilisation and replicas
+  mistakes:
+    - mistake: A pod stays Pending forever.
+      fix: Read its events — `Insufficient cpu`, untolerated taints or no node matching the selector.
+    - mistake: Tainting a node and expecting the GPU pods to go there.
+      fix: A toleration only allows the node. Add a nodeSelector or affinity to require it.
+    - mistake: The HPA shows `<unknown>` and never scales.
+      fix: The pods have no CPU request (utilisation is relative to it), or metrics aren't available yet.
+    - mistake: Requests far above real use.
+      fix: Nodes fill up on paper while sitting idle. Size requests from `kubectl top` over time.
 missions:
   - id: taints
     title: A node just for training jobs

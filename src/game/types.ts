@@ -39,7 +39,33 @@ export interface Lesson {
   theory: string;
   /** Notes in the learner's knowledge vault this lesson is based on (e.g. "02-Networking/02-DNS"). */
   sources?: string[];
+  /** Deeper material for learning the topic without the notes (see `LessonLearn`). */
+  learn?: LessonLearn;
   missions: Mission[];
+}
+
+/**
+ * A lesson's "Learn" section: the concept in plain words, a worked example whose output is real
+ * simulator output (`learn.test.ts` replays it), a cheat-sheet and common mistakes.
+ */
+export interface LessonLearn {
+  /** Markdown: the idea explained from scratch. */
+  concept: string;
+  example: LearnExample;
+  cheatsheet: { cmd: string; does: string }[];
+  mistakes: { mistake: string; fix: string }[];
+}
+
+export interface LearnExample {
+  /** Markdown shown above the commands. */
+  intro?: string;
+  /** Start from this mission's `initialState` (a mission of the same lesson)... */
+  from?: string;
+  /** ...or from this state (an empty machine when neither is given). */
+  initialState?: InitialStateSpec;
+  /** Run before the example, not shown (e.g. to create files). */
+  setup?: string[];
+  steps: { cmd: string; output: string; note?: string }[];
 }
 
 /** `quiz` missions are knowledge checks answered in the lesson pane (no terminal). */

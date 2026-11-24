@@ -13,10 +13,10 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
 ## Stack
 - Vite + React + TypeScript (strict), xterm.js terminal, Zustand store persisted to localStorage
   (export/import progress as JSON), `yaml` for content and manifests.
-- Vitest: ~1550 tests. The simulators **and every lesson's reference solution** are tested.
+- Vitest: ~1730 tests. The simulators **and every lesson's reference solution** are tested.
 - Static hosting: `.github/workflows/deploy.yml` publishes `main` to GitHub Pages; `ci.yml` runs tests.
 - Scripts: `npm run dev | test | typecheck | build | preview | check:bundle` (first-load budget, also in CI), `npm run sim -- 'cmd' 'cmd'` (drive the
-  simulator from a real terminal), `npm run draft:lesson -- note.md --branch x --id y` (authoring-time
+  simulator from a real terminal), `npm run learn:output -- [--write] <lesson>` (fill Learn example outputs), `npm run draft:lesson -- note.md --branch x --id y` (authoring-time
   Claude API draft from vault notes, verified by `src/content/verify.ts`, written to `drafts/`; the
   SDK is a devDependency and must never be imported by `src/`).
 
@@ -101,13 +101,18 @@ User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas an
    interview, profile. Hash router (works on any static host).
 
 ## Content format (see docs/TUTORIAL.md §10)
-Lesson: `id, title, branch, prerequisites, sources (vault notes), theory (markdown), missions[]`.
+Lesson: `id, title, branch, prerequisites, sources (vault notes), theory (markdown), learn?, missions[]`.
+`learn` = `concept, example {intro?, from? | initialState?, setup?, steps[] {cmd, output, note?}}, cheatsheet[] {cmd, does},
+mistakes[] {mistake, fix}`; outputs are real simulator output (`npm run learn:output -- --write <id>`, checked by `learn.test.ts`).
 Mission: `id (globally unique), title, type (guided | free | boss | quiz), prompt, initialState,
 hints[] ({text, cost}; free/boss: []), validator {checks[], guards[]}, xp, par, solution[], explain`.
 Quiz missions: `questions[]` (kind single, options, answer index), no validator/solution.
 Capstones (`src/content/<roadmap>/capstones/*.yaml`): `id, title, summary, intro, initialState, stages[]`;
 a stage is `id, title, prompt, hints[] (strings), validator, xp, setup[] (hidden commands), solution[],
 explain`. `capstones.test.ts` plays every stage on the one machine, with a save/restore between stages.
+"Start here" guide (`src/content/<roadmap>/guide/start.yaml`, model `src/game/guide.ts`, page `src/ui/guide/`): `title, intro,
+howItWorks, paths[] {id, title, icon, goal, summary, steps[] (one of lesson/capstone/exam/examSim, + note)}, reading[] {track,
+before, notes?, links[]}`; `guide.test.ts` requires every lesson's prerequisites earlier in the same path.
 Exam simulators (`src/content/<roadmap>/exams/*.yaml`, engine `src/game/examSim.ts`): `id, title, modelledOn,
 summary, intro, minutes, passPercent, xp, initialState, tasks[]`; a task is `id, title, context (kubeconfig
 context its checks run in), weight (all add up to 100), domain, prompt, setup[], validator, solution[],
@@ -150,11 +155,12 @@ Skill tree with tracks (theory, linux, containers, git, kubernetes, delivery, cl
 locked branches; XP + bonuses (no hints, within par); levels; daily streak; 3 hearts per lesson (failed
 checks and broken guards cost one); badges; daily mission; spaced-review recall challenges; recommendations; timed
 Interview Mode; practice exams (LFCS, CKA, CKAD, CKS, Terraform, AWS style) with score history; exam simulators (CKA, CKAD, CKS).
-Stuck learners get a walkthrough (`MissionSession.walkthroughAvailable/showWalkthrough`; base XP only, the record is `assisted`).
+Stuck learners get a walkthrough (`walkthroughOffered` in `src/game/walkthrough.ts`, used by MissionSession, NotebookSession and CapstoneSession;
+missions: base XP only, the record is `assisted`; capstone stages: half XP).
 
 ## Current content
 62 DevOps lessons (one per branch) + 4 sample ML Engineer lessons (notebooks, MLflow, DVC, monitoring; placeholders until the owner's notes): 199 guided/free missions, 56 boss fights, 72 knowledge checks, built
-from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; lessons 56–62 (workload security, cluster maintenance, Linux networking, Kustomize, disks/LVM, runtime & supply chain, quotas & limits) are written for DevOps Quest; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 3 exam simulators (CKA 18 tasks, CKAD 17, CKS 14).
+from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; lessons 56–62 (workload security, cluster maintenance, Linux networking, Kustomize, disks/LVM, runtime & supply chain, quotas & limits) are written for DevOps Quest; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 3 exam simulators (CKA 18 tasks, CKAD 17, CKS 14). Every hands-on DevOps lesson (57) has a `learn` section (steps 35–40) and the roadmap has a "Start here" guide (step 34).
 Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
 
 ## Working rules (the owner's)

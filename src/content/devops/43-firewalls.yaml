@@ -31,6 +31,85 @@ theory: |
     stores them; `iptables-restore` (or the `iptables-persistent` package) loads them at boot.
   - **Always allow ssh before setting the policy to DROP**, and keep a second session open while you
     change a remote firewall.
+learn:
+  concept: |
+    A **host firewall** filters network packets inside the kernel (netfilter) before any program sees
+    them. `iptables` edits its rules; `ufw` and `nft` are other front ends to the same machinery.
+
+    Rules live in **chains**. Packets addressed to the machine itself go through **INPUT**, packets
+    it sends through **OUTPUT**, and packets it routes for others through **FORWARD**. Each chain is
+    read **top to bottom** and the **first matching rule decides**; when nothing matches, the chain's
+    **policy** applies. A rule is a match plus a target:
+
+    ```
+    iptables -A INPUT -p tcp --dport 5432 -s 10.0.2.0/24 -j ACCEPT
+             append   protocol  port       source subnet   target
+    ```
+
+    The three targets that matter: **ACCEPT** lets the packet in, **DROP** discards it silently (the
+    client waits until it times out), **REJECT** sends back an error (the client fails at once with
+    "connection refused"). DROP hides the port; REJECT makes problems quicker to diagnose.
+
+    The usual design is a whitelist: accept loopback, accept replies to connections the server opened
+    (`-m conntrack --ctstate ESTABLISHED,RELATED`), accept each service you offer — **ssh first** —
+    then set the policy to DROP. Rules added with `iptables` are lost at reboot unless you save them
+    (`iptables-save > /etc/iptables/rules.v4`, restored by the `iptables-persistent` package).
+  example:
+    intro: Close web1 down to ssh only, see what a client experiences, then open HTTP again.
+    initialState:
+      machines:
+        - { hostname: web1, ip: 10.0.2.11, packages: [nginx] }
+    steps:
+      - cmd: "curl -s -o /dev/null -w '%{http_code}\\n' web1"
+        output: |-
+          200
+      - cmd: ssh ubuntu@web1 sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT
+        output: |-
+          Warning: Permanently added 'web1' (ED25519) to the list of known hosts.
+        note: Allow ssh before anything else, or the next command locks you out.
+      - cmd: ssh ubuntu@web1 sudo iptables -P INPUT DROP
+        output: ''
+      - cmd: curl -sS -m 5 web1
+        output: |-
+          curl: (28) Failed to connect to web1 port 80 after 5001 ms: Timeout was reached
+        note: DROP gives the client no answer, so it waits until its own timeout.
+      - cmd: ssh ubuntu@web1 sudo iptables -A INPUT -p tcp --dport 80 -j ACCEPT
+        output: ''
+      - cmd: ssh ubuntu@web1 sudo iptables -L INPUT -n --line-numbers
+        output: |-
+          Chain INPUT (policy DROP)
+          num  target     prot opt source               destination
+          1    ACCEPT     tcp  --  0.0.0.0/0            0.0.0.0/0            tcp dpt:22
+          2    ACCEPT     tcp  --  0.0.0.0/0            0.0.0.0/0            tcp dpt:80
+      - cmd: "curl -s -o /dev/null -w '%{http_code}\\n' web1"
+        output: |-
+          200
+  cheatsheet:
+    - cmd: sudo iptables -L INPUT -n -v --line-numbers
+      does: list a chain with packet counters and rule numbers
+    - cmd: sudo iptables -S
+      does: the rules as the commands that create them
+    - cmd: sudo iptables -A INPUT -p tcp --dport 443 -j ACCEPT
+      does: append a rule
+    - cmd: sudo iptables -I INPUT 1 -s 203.0.113.9 -j DROP
+      does: insert at the top (checked first)
+    - cmd: sudo iptables -D INPUT 3
+      does: delete rule number 3
+    - cmd: sudo iptables -P INPUT DROP
+      does: the chain's default policy
+    - cmd: sudo iptables-save > /etc/iptables/rules.v4
+      does: save rules so they survive a reboot
+    - cmd: sudo ufw allow 22/tcp · sudo ufw enable
+      does: the same ideas with ufw
+  mistakes:
+    - mistake: Setting the policy to DROP before allowing ssh — and losing the connection.
+      fix: Always accept port 22 (and ESTABLISHED,RELATED) first, then change the policy.
+    - mistake: A new ACCEPT rule has no effect.
+      fix: An earlier rule already matched (DROP or REJECT). Order matters; `-I` to insert above it, and read `--line-numbers`.
+    - mistake: The firewall is gone after a reboot.
+      fix: iptables rules live in memory. Save them with `iptables-save` (iptables-persistent restores them).
+    - mistake: Outgoing connections from the server stop working after DROP.
+      fix: Replies come back through INPUT. Accept `-m conntrack --ctstate ESTABLISHED,RELATED`.
 missions:
   - id: fw-basic
     title: Close everything but the web

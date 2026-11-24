@@ -1,0 +1,50 @@
+title: Start here
+intro: |
+  The ML Engineer roadmap is young: four sample lessons show what it will look like, with Python
+  notebooks that run in your browser and the MLOps tools (MLflow, DVC, a model server) in the
+  simulated terminal. More lessons arrive as the curriculum is written.
+
+  The first notebook lesson downloads a Python runtime (about 30 MB) once; after that it is cached.
+howItWorks: |
+  1. **Theory** opens each lesson; it stays one click away while you play.
+  2. **Notebook missions** run real Python (NumPy, pandas, scikit-learn) in cells. **Check** runs the
+     mission's tests against your notebook.
+  3. **Terminal missions** use the simulated MLOps tools: train with a script, track runs in MLflow,
+     version data with DVC, serve a model and watch its drift metrics.
+  4. **Hints** cost a little XP; three **hearts** per lesson; **Show walkthrough** appears when you are
+     stuck in a terminal mission. Progress lives in this browser: **Profile → Export** now and then.
+paths:
+  - id: mlops-sample
+    title: MLOps, a first look
+    icon: 🧠
+    goal: You want to see how a model goes from a notebook to production and stays healthy there.
+    summary: |
+      The four sample lessons in order: a notebook, experiment tracking, data versioning and
+      monitoring a served model for drift.
+    steps:
+      - lesson: ml-python-basics
+      - lesson: ml-experiment-tracking
+      - lesson: ml-data-versioning
+      - lesson: ml-model-monitoring
+reading:
+  - track: ml-python
+    before: |
+      Python with NumPy arrays and pandas DataFrames is the working language of ML. Prefer whole-array
+      operations to loops, and look at your data (`head`, `describe`, missing values) before modelling.
+    links:
+      - title: Python tutorial
+        url: https://docs.python.org/3/tutorial/
+      - title: pandas — getting started
+        url: https://pandas.pydata.org/docs/getting_started/
+  - track: ml-ops
+    before: |
+      A model is code plus data plus parameters. MLOps makes all three reproducible (tracked runs,
+      versioned data, a model registry) and keeps watching the model once it serves real traffic,
+      because the world it learned from drifts.
+    links:
+      - title: MLflow documentation
+        url: https://mlflow.org/docs/latest/
+      - title: DVC documentation
+        url: https://dvc.org/doc
+      - title: scikit-learn user guide
+        url: https://scikit-learn.org/stable/user_guide.html

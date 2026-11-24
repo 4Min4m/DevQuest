@@ -33,6 +33,106 @@ theory: |
 
   `git cherry-pick SHA` copies one commit onto the current branch — the classic way to bring a
   hotfix to a release branch.
+learn:
+  concept: |
+    A **branch** is only a name that points at a commit. Committing on a branch moves its name
+    forward to the new commit. **HEAD** is the branch you are on. Creating a branch costs nothing, so
+    every feature and fix gets its own: `git switch -c feature/search`.
+
+    Bringing work back together:
+
+    - **Merge** (`git merge feature`) — if `main` has not moved since you branched, Git just moves the
+      `main` pointer forward (**fast-forward**). Otherwise it creates a **merge commit** with two
+      parents. History stays exactly as it happened.
+    - **Rebase** (`git rebase main` on the feature branch) — replays your commits on top of the latest
+      `main`, producing new commits with new hashes and a straight line of history. Never rebase
+      commits others already have.
+    - **Cherry-pick** (`git cherry-pick SHA`) — copy one commit onto the current branch, e.g. a fix
+      onto a release branch.
+
+    A **conflict** happens when both sides changed the same lines. Git stops, marks the file:
+
+    ```
+    <<<<<<< HEAD
+    timeout: 30
+    =======
+    timeout: 60
+    >>>>>>> feature/timeouts
+    ```
+
+    You edit the file to the correct result, remove the markers, `git add` it and finish with
+    `git commit` (merge) or `git rebase --continue`. `git merge --abort` goes back if you'd rather not.
+  example:
+    intro: Two branches change the same line. Merge them and resolve the conflict.
+    setup:
+      - |-
+        mkdir -p infra && cd infra && git init -q && printf 'timeout: 10\nretries: 3\n' > config.yaml && git add . && git commit -qm "Add config"
+    steps:
+      - cmd: git switch -c feature/timeouts
+        output: |-
+          Switched to a new branch 'feature/timeouts'
+      - cmd: |-
+          sed -i 's/timeout: 10/timeout: 30/' config.yaml && git commit -qam "Raise timeout to 30s"
+        output: ''
+      - cmd: git switch main
+        output: |-
+          Switched to branch 'main'
+      - cmd: |-
+          sed -i 's/timeout: 10/timeout: 60/' config.yaml && git commit -qam "Timeout 60s for slow DBs"
+        output: ''
+      - cmd: git merge feature/timeouts
+        output: |-
+          Auto-merging config.yaml
+          CONFLICT (content): Merge conflict in config.yaml
+          Automatic merge failed; fix conflicts and then commit the result.
+      - cmd: cat config.yaml
+        output: |-
+          <<<<<<< HEAD
+          timeout: 60
+          =======
+          timeout: 30
+          >>>>>>> feature/timeouts
+          retries: 3
+      - cmd: |-
+          printf 'timeout: 60\nretries: 3\n' > config.yaml && git add config.yaml
+        output: ''
+        note: Decide the result, remove the markers, stage it.
+      - cmd: git commit -qm "Merge feature/timeouts, keep 60s"
+        output: ''
+      - cmd: git log --oneline --graph
+        output: |-
+          *   122358c (HEAD -> main) Merge feature/timeouts, keep 60s
+          |\
+          | * e88d047 (feature/timeouts) Raise timeout to 30s
+          * | ff945ff Timeout 60s for slow DBs
+          |/
+          * 596939c Add config
+  cheatsheet:
+    - cmd: git switch -c NAME · git switch NAME
+      does: create and switch · switch to a branch
+    - cmd: git branch -v · git branch -d NAME
+      does: list branches with their last commit · delete a merged one
+    - cmd: git merge NAME
+      does: bring NAME into the current branch
+    - cmd: git rebase main
+      does: replay the current branch on top of main (unshared branches only)
+    - cmd: git cherry-pick SHA
+      does: copy one commit onto the current branch
+    - cmd: git merge --abort · git rebase --abort
+      does: give up and return to the state before
+    - cmd: git diff --name-only --diff-filter=U
+      does: files that still have conflicts
+    - cmd: git log --oneline --graph --all
+      does: all branches as a graph
+  mistakes:
+    - mistake: Committing the conflict markers (`<<<<<<<`).
+      fix: Check the file (`git diff`, `grep -n '<<<<<<<'`) before `git add`; tests and linters catch them too.
+    - mistake: Rebasing a branch that others already pulled, then force-pushing.
+      fix: Rebase only your own unpublished commits; merge shared branches.
+    - mistake: Working for days on a branch and facing a huge conflict.
+      fix: Merge or rebase from main often, and keep branches short-lived.
+    - mistake: Starting work on `main` by accident.
+      fix: '`git switch -c feature/x` carries the uncommitted changes to a new branch.'
 missions:
   - id: feature-branch
     title: Work on a branch

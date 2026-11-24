@@ -78,6 +78,135 @@ theory: |
   `kustomize create --autodetect` writes a kustomization for the YAML files of a directory;
   `kustomize edit set image|namespace|nameprefix|replicas` and `kustomize edit add resource` change it.
   Remote bases (`github.com/...`) are not simulated here: copy them into a directory.
+learn:
+  concept: |
+    Most applications run in several environments — dev, staging, production — with the same
+    manifests and a few differences: the namespace, the number of replicas, an image tag, a setting.
+    Copying the YAML per environment drifts apart within weeks. **Kustomize** keeps one copy and
+    describes the differences, without templates: every file stays valid Kubernetes YAML.
+
+    The building block is a directory with a **`kustomization.yaml`**:
+
+    - A **base** lists the shared manifests under `resources:`.
+    - An **overlay** lists the base as a resource (`- ../../base`) and adds changes: `namespace:`,
+      `namePrefix:`, `labels:`, `images:` (new name or tag), `replicas:`, `patches:` (any field, as a
+      strategic-merge or JSON patch), and `configMapGenerator:` / `secretGenerator:`.
+
+    Generated ConfigMaps get a **hash suffix** from their content (`app-config-7g2h9k`), and Kustomize
+    rewrites every reference to them — so changing a setting changes the name, which changes the pod
+    template, which triggers a rollout. Configuration changes can no longer be silently ignored.
+
+    Kustomize is built into kubectl: `kubectl kustomize DIR` prints the result (always look before
+    applying) and `kubectl apply -k DIR` applies it. The standalone `kustomize` CLI adds helpers such as
+    `kustomize edit set image`.
+  example:
+    intro: A base and a production overlay that changes the namespace, the image tag and the replicas.
+    initialState:
+      kubeManifests: ''
+      files:
+        /home/student/app/base/deployment.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: web
+          spec:
+            replicas: 1
+            selector:
+              matchLabels: {app: web}
+            template:
+              metadata:
+                labels: {app: web}
+              spec:
+                containers:
+                - name: web
+                  image: nginx:1.27
+        /home/student/app/base/kustomization.yaml: |
+          resources:
+          - deployment.yaml
+        /home/student/app/overlays/prod/kustomization.yaml: |
+          resources:
+          - ../../base
+          namespace: prod
+          images:
+          - name: nginx
+            newTag: 1.27-alpine
+          replicas:
+          - name: web
+            count: 3
+    setup:
+      - cd app
+    steps:
+      - cmd: cat overlays/prod/kustomization.yaml
+        output: |-
+          resources:
+          - ../../base
+          namespace: prod
+          images:
+          - name: nginx
+            newTag: 1.27-alpine
+          replicas:
+          - name: web
+            count: 3
+      - cmd: kubectl kustomize overlays/prod
+        output: |-
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: web
+            namespace: prod
+          spec:
+            replicas: 3
+            selector:
+              matchLabels:
+                app: web
+            template:
+              metadata:
+                labels:
+                  app: web
+              spec:
+                containers:
+                  - image: nginx:1.27-alpine
+                    name: web
+        note: The base with the overlay's changes applied — check it before you apply it.
+      - cmd: kubectl create namespace prod
+        output: |-
+          namespace/prod created
+      - cmd: kubectl apply -k overlays/prod
+        output: |-
+          deployment.apps/web created
+      - cmd: kubectl -n prod rollout status deployment/web
+        output: |-
+          Waiting for deployment "web" rollout to finish: 0 of 3 updated replicas are available...
+          deployment "web" successfully rolled out
+      - cmd: kubectl -n prod get deploy web -o jsonpath='{.spec.replicas} {.spec.template.spec.containers[0].image}{"\n"}'
+        output: |-
+          3 nginx:1.27-alpine
+  cheatsheet:
+    - cmd: kubectl kustomize DIR
+      does: print the rendered manifests
+    - cmd: kubectl apply -k DIR · kubectl delete -k DIR
+      does: apply or delete the rendered manifests
+    - cmd: 'resources: [../../base]'
+      does: an overlay builds on a base
+    - cmd: 'namespace: · namePrefix: · labels:'
+      does: change every resource at once
+    - cmd: 'images: [{name: nginx, newTag: 1.27-alpine}]'
+      does: change an image without touching the base
+    - cmd: 'replicas: [{name: web, count: 3}]'
+      does: change replica counts
+    - cmd: 'patches: [{path: patch.yaml, target: {kind: Deployment}}]'
+      does: change any other field
+    - cmd: 'configMapGenerator: [{name: app, literals: [K=V]}]'
+      does: a ConfigMap with a content hash in its name
+  mistakes:
+    - mistake: '`kubectl apply -f overlays/prod` and nothing from the overlay is applied.'
+      fix: '`-f` reads plain manifests. Use `-k` for a kustomization directory.'
+    - mistake: An overlay that copies the whole Deployment to change one field.
+      fix: Use `images`, `replicas` or a small patch; the base stays the single source.
+    - mistake: '`apply -k` fails because the namespace does not exist.'
+      fix: Kustomize sets `metadata.namespace` but doesn't create it. Create it first or add a Namespace resource.
+    - mistake: A ConfigMap changed but the pods keep the old values.
+      fix: Use configMapGenerator; the new hash in its name triggers a rollout.
 missions:
   - id: kz-base
     title: A kustomization for the base

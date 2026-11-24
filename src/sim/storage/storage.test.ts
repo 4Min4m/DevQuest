@@ -97,6 +97,9 @@ describe('filesystems and mounts', () => {
     expect(t.run('sudo mkfs.ext4 /dev/sdb1').out).toContain('/dev/sdb1 contains a xfs file system\nProceed anyway? (y,N) ');
     expect(t.run('echo y | sudo mkfs.ext4 /dev/sdb1').code).toBe(0);
     expect(t.run('sudo blkid -s TYPE -o value /dev/sdb1').out).toBe('ext4\n');
+    // -q: no report on success
+    expect(t.run('sudo mkfs.xfs -q -f /dev/sdb1')).toMatchObject({ out: '', err: '', code: 0 });
+    expect(t.run('echo y | sudo mkfs.ext4 -q /dev/sdb1')).toMatchObject({ out: '/dev/sdb1 contains a xfs file system\nProceed anyway? (y,N) \n', code: 0 });
   });
 
   it('fstab: mount -a, findmnt --verify, the boot report', () => {

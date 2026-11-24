@@ -298,7 +298,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
           rerender();
         }}
         onWalkthrough={() => {
-          if (session instanceof MissionSession) session.showWalkthrough();
+          if (session instanceof MissionSession || session instanceof NotebookSession) session.showWalkthrough();
           rerender();
         }}
         onReset={restart}

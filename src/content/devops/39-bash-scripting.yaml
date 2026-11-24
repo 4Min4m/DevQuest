@@ -33,6 +33,94 @@ theory: |
     part of a pipeline runs in a **subshell**, so variables set inside the loop are gone afterwards.
   - **Functions** keep scripts readable: `log() { echo "[$(date +%T)] $*"; }`. Use `local` inside them.
   - Debug with `bash -x script.sh` (prints each command as it runs) and check syntax with `bash -n`.
+learn:
+  concept: |
+    A shell script is a text file of commands, run one after the other exactly as if you typed them.
+    The first line, the **shebang** (`#!/bin/bash`), says which interpreter runs it; `chmod +x` makes
+    it executable so you can start it as `./script.sh`.
+
+    Four ideas carry most scripts:
+
+    - **Variables** hold strings: `name=web` (no spaces around `=`), used as `"$name"`. **Always quote**
+      expansions: unquoted, a value with spaces becomes several words. `$(cmd)` captures a command's
+      output; `$1`, `$2`… are the arguments, `$#` their count, `"$@"` all of them.
+    - **Exit status.** Every command returns a number: 0 means success, anything else failure. `if`,
+      `while`, `&&` and `||` branch on it, and `$?` holds the last one. `[[ … ]]` (strings, files) and
+      `(( … ))` (numbers) are commands that only return a status.
+    - **Loops** repeat work: `for f in *.log; do …; done` over words or files, `while read -r line; do
+      …; done < file` over the lines of a file.
+    - **Functions** name a block: `greet() { echo "hi $1"; }`, with `local` variables inside.
+
+    Make scripts fail loudly: `set -euo pipefail` stops at the first failing command (`-e`), treats
+    unset variables as errors (`-u`) and makes a pipeline fail if any part fails (`pipefail`). Debug
+    with `bash -x script.sh`, which prints each command before running it.
+  example:
+    intro: Write a small script that reports which services are up, with an argument and a default.
+    setup:
+      - "printf 'web 8080\\napi 3000\\n' > services.txt"
+    steps:
+      - cmd: |
+          cat > report.sh <<'EOF'
+          #!/bin/bash
+          set -euo pipefail
+          file=${1:-services.txt}
+          if [[ ! -f $file ]]; then
+            echo "no such file: $file" >&2
+            exit 1
+          fi
+          count=0
+          while read -r name port; do
+            echo "checking $name on port $port"
+            count=$((count + 1))
+          done < "$file"
+          echo "$count services in $file"
+          EOF
+        output: ''
+      - cmd: chmod +x report.sh
+        output: ''
+      - cmd: ./report.sh
+        output: |-
+          checking web on port 8080
+          checking api on port 3000
+          2 services in services.txt
+      - cmd: ./report.sh missing.txt; echo "exit status $?"
+        output: |-
+          no such file: missing.txt
+          exit status 1
+        note: The script checks its input, says what is wrong on stderr and exits with a non-zero status.
+      - cmd: bash -x report.sh 2>&1 | head -n 4
+        output: |-
+          + set -euo pipefail
+          + file=services.txt
+          + [[ ! -f services.txt ]]
+          + count=0
+        note: '`-x` traces each command (after expansion) on stderr, prefixed with `+`.'
+  cheatsheet:
+    - cmd: '#!/bin/bash + chmod +x f.sh'
+      does: make a script runnable as ./f.sh
+    - cmd: set -euo pipefail
+      does: stop on errors, unset variables and failed pipes
+    - cmd: '"$1" · "${1:-default}" · "$@" · $#'
+      does: arguments, with a default, all of them, how many
+    - cmd: x=$(cmd)
+      does: store a command's output
+    - cmd: if [[ -f $f ]]; then …; fi
+      does: test files and strings (-f file, -d dir, -z empty, ==)
+    - cmd: (( n > 3 ))
+      does: arithmetic test; $((n + 1)) computes
+    - cmd: while read -r a b; do …; done < file
+      does: loop over the lines (and fields) of a file
+    - cmd: bash -x f.sh · bash -n f.sh
+      does: trace each command · check syntax only
+  mistakes:
+    - mistake: '`name = web` gives "name: command not found".'
+      fix: No spaces around `=` in an assignment.
+    - mistake: A file name with a space breaks the script.
+      fix: Quote every expansion, `"$f"`, so it stays one word.
+    - mistake: A script keeps going after a command failed and does damage.
+      fix: Start with `set -euo pipefail`, and check commands whose failure you expect with `if` or `||`.
+    - mistake: Variables set inside `cat file | while read …` are empty after the loop.
+      fix: Each part of a pipeline runs in a subshell. Use `while read …; done < file` instead.
 missions:
   - id: first-script
     title: Your first script

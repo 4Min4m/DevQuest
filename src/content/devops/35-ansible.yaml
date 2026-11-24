@@ -50,6 +50,112 @@ theory: |
   **Variables** live in the play (`vars:`), `group_vars/<group>.yml`, `host_vars/<host>.yml` and
   `-e` (highest). Templates use Jinja2: `{{ inventory_hostname }}`, `{% for %}`, filters like
   `| default('x')`. **Roles** package tasks, handlers, templates and defaults for reuse.
+learn:
+  concept: |
+    **Ansible** configures servers that already exist: packages, files, users, services. It needs no
+    agent — it connects over **ssh**, runs small Python programs (**modules**) on each host, and reports
+    what changed.
+
+    Three pieces:
+
+    - The **inventory** lists hosts and groups (`[web]`, `[db]`), plus variables such as
+      `ansible_user`.
+    - **Modules** each manage one kind of thing: `apt` (packages), `copy` / `template` (files), `service`
+      (services), `user`, `lineinfile`... `ansible web -m ping` runs one module ad hoc.
+    - A **playbook** (YAML) maps groups of hosts to **tasks** — module calls with arguments, run in
+      order. `become: true` runs them with sudo. **Handlers** run only when notified by a task that
+      changed something (restart nginx only if its config changed).
+
+    The key property is **idempotence**: a task describes a desired *state* ("nginx installed",
+    "this line present"), not an action. Running the playbook twice changes nothing the second time,
+    and the recap says `changed=0`. That is what makes it safe to run Ansible again and again to keep a
+    fleet consistent.
+
+    **Variables** (in the inventory, `group_vars/`, or the play) and **Jinja2 templates** adapt the same
+    playbook to each host; **roles** package tasks, templates and defaults for reuse.
+  example:
+    intro: Install and start nginx on the web servers with a playbook, then run it again.
+    from: ansible-adhoc
+    steps:
+      - cmd: ansible-inventory --graph
+        output: |-
+          @all:
+            |--@ungrouped:
+            |--@web:
+            |  |--web1
+            |  |--web2
+            |--@db:
+            |  |--db1
+      - cmd: ansible web -m ping
+        output: |-
+          web1 | SUCCESS => {
+              "ansible_facts": {
+                  "discovered_interpreter_python": "/usr/bin/python3"
+              },
+              "changed": false,
+              "ping": "pong"
+          }
+          web2 | SUCCESS => {
+              "ansible_facts": {
+                  "discovered_interpreter_python": "/usr/bin/python3"
+              },
+              "changed": false,
+              "ping": "pong"
+          }
+      - cmd: |
+          cat > web.yml <<'EOF'
+          - name: Web servers
+            hosts: web
+            become: true
+            tasks:
+              - name: nginx is installed
+                apt:
+                  name: nginx
+                  update_cache: true
+              - name: nginx is running
+                service:
+                  name: nginx
+                  state: started
+                  enabled: true
+          EOF
+        output: ''
+      - cmd: ansible-playbook web.yml | tail -n 4
+        output: |-
+          PLAY RECAP ********************************************************************
+          web1                       : ok=3    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+          web2                       : ok=3    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+      - cmd: ansible-playbook web.yml | tail -n 4
+        output: |-
+          PLAY RECAP ********************************************************************
+          web1                       : ok=3    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+          web2                       : ok=3    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+        note: The second run finds everything already as described — `changed=0`.
+  cheatsheet:
+    - cmd: ansible-inventory --graph
+      does: the hosts and groups Ansible sees
+    - cmd: ansible all -m ping
+      does: can Ansible reach and run Python on every host
+    - cmd: ansible web -a uptime · -b -m apt -a "name=htop"
+      does: ad-hoc commands and modules (-b = sudo)
+    - cmd: ansible-playbook site.yml (--check --diff)
+      does: run a playbook (dry run showing changes)
+    - cmd: ansible-playbook site.yml --limit web1
+      does: only some hosts
+    - cmd: 'notify: restart nginx · handlers:'
+      does: restart only when something changed
+    - cmd: '{{ var }} in templates · group_vars/web.yml'
+      does: per-group configuration
+    - cmd: ansible-galaxy init roles/web
+      does: scaffold a role
+  mistakes:
+    - mistake: Using `shell:` / `command:` for everything.
+      fix: They always report changed and aren't idempotent. Use the module for the job (apt, copy, service...).
+    - mistake: '"Permission denied" installing packages.'
+      fix: 'Tasks that need root need `become: true` (or `-b` ad hoc).'
+    - mistake: Restarting a service on every run.
+      fix: Notify a handler from the config task; it runs only when the config changed.
+    - mistake: Running a big playbook on production without a preview.
+      fix: '`--check --diff` first, and `--limit` to one host before all.'
 missions:
   - id: ansible-ping
     title: Write an inventory

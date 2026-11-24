@@ -8,6 +8,7 @@ import { capstoneCatalog, capstonesOf } from './catalog';
 import { capstones } from './index';
 import { loadCapstone } from './load';
 import { parseCapstone } from './parse';
+import { assistedStageXp } from '../game/walkthrough';
 
 const stderrOf = (r: { output: { stream: string; text: string; note?: boolean }[] }) => r.output.filter((c) => c.stream === 'stderr' && !c.note).map((c) => c.text).join('');
 
@@ -117,6 +118,32 @@ describe('capstone session', () => {
       // A snapshot of another project is ignored: the project starts fresh.
       const other = new CapstoneSession(capstone, { ...s.snapshot(), capstoneId: 'other' });
       expect(other.hintsRevealed).toBe(0);
+    }));
+
+  it('offers the walkthrough after two failed checks, keeps it in the save, and resets it per stage', () =>
+    withOnlyPacks(packsForCapstone(capstone), () => {
+      const s = new CapstoneSession(capstone);
+      const stage = capstone.stages[0];
+      expect(s.walkthroughAvailable).toBe(false);
+      expect(s.showWalkthrough()).toEqual([]);
+      s.check();
+      expect(s.walkthroughAvailable).toBe(false);
+      s.check();
+      expect(s.walkthroughAvailable).toBe(true);
+      expect(s.showWalkthrough()).toEqual(stage.solution);
+      const resumed = new CapstoneSession(capstone, s.snapshot());
+      expect([resumed.failedChecks, resumed.walkthroughShown]).toEqual([2, true]);
+      // Every hint shown also opens it.
+      const h = new CapstoneSession(capstone);
+      stage.hints.forEach(() => h.revealHint());
+      expect(h.walkthroughAvailable).toBe(stage.hints.length > 0);
+      // The walkthrough's steps solve the stage; the next stage starts fresh.
+      for (const line of stage.solution) s.run(line);
+      expect(s.stagePassed).toBe(true);
+      expect(s.walkthroughAvailable).toBe(false);
+      s.advance();
+      expect([s.failedChecks, s.walkthroughShown]).toEqual([0, false]);
+      expect(assistedStageXp(stage.xp)).toBe(Math.ceil(stage.xp / 2));
     }));
 
   it('pays each stage once and awards the badge at the end', () => {

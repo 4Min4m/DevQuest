@@ -361,7 +361,7 @@ export function gitPush(g: GitCtx): number {
     if (p.flags.u) repo.branches[upstreamSet[upstreamSet.length - 1]] = { remote: remoteName, merge: `refs/heads/${dst}` };
   }
   if (!lines.length && !rejected.length) {
-    g.note('Everything up-to-date\n');
+    if (!p.flags.q) g.note('Everything up-to-date\n');
     return 0;
   }
   if (rejected.length) {
@@ -379,8 +379,9 @@ export function gitPush(g: GitCtx): number {
     firePush(hostState(g.ctx.state), url, remote, updates);
     return 1;
   }
-  g.note(`${sent ? progress(sent, 'Writing') : ''}To ${url}\n${lines.join('\n')}\n`);
-  for (const u of upstreamSet) g.out(`branch '${u}' set up to track '${remoteName}/${repo.branches[u].merge.replace(/^refs\/heads\//, '')}'.\n`);
+  // -q: only errors are printed.
+  if (!p.flags.q) g.note(`${sent ? progress(sent, 'Writing') : ''}To ${url}\n${lines.join('\n')}\n`);
+  if (!p.flags.q) for (const u of upstreamSet) g.out(`branch '${u}' set up to track '${remoteName}/${repo.branches[u].merge.replace(/^refs\/heads\//, '')}'.\n`);
   firePush(hostState(g.ctx.state), url, remote, updates);
   return 0;
 }

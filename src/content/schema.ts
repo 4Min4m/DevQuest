@@ -1,5 +1,6 @@
 import type { ExamSim } from '../game/examSim';
 import type { Capstone } from '../game/capstone';
+import type { Guide } from '../game/guide';
 import type { Check, Lesson } from '../game/types';
 import { findRoadmap, RoadmapId } from '../game/roadmaps';
 import { CHECK_TYPES } from '../game/validators';
@@ -361,6 +362,30 @@ function checkMission(m: unknown, where: string, p: Problems): void {
   }
 }
 
+function checkLearn(l: unknown, missions: unknown, where: string, p: Problems): void {
+  if (!isObj(l)) return p.add(where, 'learn must be an object');
+  if (!isStr(l.concept)) p.add(where, "missing 'concept'");
+  const ex = l.example;
+  if (!isObj(ex)) p.add(where, "missing 'example'");
+  else {
+    if (ex.intro !== undefined && !isStr(ex.intro)) p.add(`${where}.example`, "'intro' must be text");
+    if (ex.from !== undefined && !(Array.isArray(missions) && missions.some((m) => isObj(m) && m.id === ex.from && m.type !== 'quiz')))
+      p.add(`${where}.example`, `'from' must name a hands-on mission of this lesson (got '${String(ex.from)}')`);
+    if (ex.from !== undefined && ex.initialState !== undefined) p.add(`${where}.example`, "use 'from' or 'initialState', not both");
+    if (ex.initialState !== undefined && !isObj(ex.initialState)) p.add(`${where}.example`, "'initialState' must be an object");
+    if (ex.setup !== undefined && (!Array.isArray(ex.setup) || !ex.setup.every(isStr))) p.add(`${where}.example`, "'setup' must be a list of command lines");
+    if (!Array.isArray(ex.steps) || !ex.steps.length) p.add(`${where}.example`, 'an example needs steps');
+    else
+      ex.steps.forEach((s, i) => {
+        if (!isObj(s) || !isStr(s.cmd) || typeof s.output !== 'string') p.add(`${where}.example.steps[${i}]`, "a step needs 'cmd' and 'output' ('' when it prints nothing)");
+      });
+  }
+  if (!Array.isArray(l.cheatsheet) || l.cheatsheet.length < 3) p.add(where, "'cheatsheet' needs at least three entries");
+  else l.cheatsheet.forEach((c, i) => (!isObj(c) || !isStr(c.cmd) || !isStr(c.does)) && p.add(`${where}.cheatsheet[${i}]`, "an entry needs 'cmd' and 'does'"));
+  if (!Array.isArray(l.mistakes) || l.mistakes.length < 2) p.add(where, "'mistakes' needs at least two entries");
+  else l.mistakes.forEach((m, i) => (!isObj(m) || !isStr(m.mistake) || !isStr(m.fix)) && p.add(`${where}.mistakes[${i}]`, "an entry needs 'mistake' and 'fix'"));
+}
+
 /** Validate an untrusted parsed lesson of `roadmap`. Throws with every problem listed. */
 export function assertLesson(data: unknown, source: string, roadmap: RoadmapId = 'devops'): Lesson {
   const p = new Problems();
@@ -369,6 +394,7 @@ export function assertLesson(data: unknown, source: string, roadmap: RoadmapId =
   if (!findRoadmap(roadmap).branches.some((b) => b.id === data.branch)) p.add(source, `unknown branch '${String(data.branch)}'`);
   if (!Array.isArray(data.prerequisites)) p.add(source, "missing 'prerequisites' (use [] for none)");
   if (data.sources !== undefined && (!Array.isArray(data.sources) || !data.sources.every(isStr))) p.add(source, "'sources' must be a list of note paths");
+  if (data.learn !== undefined) checkLearn(data.learn, data.missions, `${source} learn`, p);
   if (!Array.isArray(data.missions) || !data.missions.length) p.add(source, 'lesson needs missions');
   else {
     const ids = new Set<string>();
@@ -463,4 +489,41 @@ export function assertExamSim(data: unknown, source: string, roadmap: RoadmapId 
   }
   if (p.list.length) throw new Error('Invalid exam simulator content:\n  ' + p.list.join('\n  '));
   return { ...(data as unknown as ExamSim), roadmap };
+}
+
+/** The "Start here" guide of a roadmap (`<roadmap>/guide/start.yaml`); references are checked by `guideProblems`. */
+export function assertGuide(data: unknown, source: string, roadmap: RoadmapId = 'devops'): Guide {
+  const p = new Problems();
+  if (!isObj(data)) throw new Error(`${source}: guide must be an object`);
+  for (const k of ['title', 'intro', 'howItWorks']) if (!isStr(data[k])) p.add(source, `missing '${k}'`);
+  if (!Array.isArray(data.paths) || !data.paths.length) p.add(source, 'a guide needs at least one path');
+  else
+    data.paths.forEach((path, i) => {
+      const where = `${source} paths[${i}]`;
+      if (!isObj(path)) return p.add(where, 'path must be an object');
+      for (const k of ['id', 'title', 'icon', 'goal', 'summary']) if (!isStr(path[k])) p.add(where, `missing '${k}'`);
+      if (!Array.isArray(path.steps) || path.steps.length < 2) return p.add(where, 'a path needs at least two steps');
+      path.steps.forEach((s, k) => {
+        const at = `${where}.steps[${k}]`;
+        if (!isObj(s)) return p.add(at, 'step must be an object');
+        const kinds = ['lesson', 'capstone', 'exam', 'examSim'].filter((x) => x in s);
+        if (kinds.length !== 1 || !isStr(s[kinds[0]])) p.add(at, 'a step names exactly one of lesson, capstone, exam or examSim');
+        if (s.note !== undefined && !isStr(s.note)) p.add(at, "'note' must be text");
+      });
+    });
+  if (!Array.isArray(data.reading)) p.add(source, "missing 'reading' (one entry per track)");
+  else
+    data.reading.forEach((r, i) => {
+      const where = `${source} reading[${i}]`;
+      if (!isObj(r)) return p.add(where, 'reading must be an object');
+      for (const k of ['track', 'before']) if (!isStr(r[k])) p.add(where, `missing '${k}'`);
+      if (r.notes !== undefined && (!Array.isArray(r.notes) || !r.notes.every(isStr))) p.add(where, "'notes' must be a list of note paths");
+      if (!Array.isArray(r.links) || !r.links.length) return p.add(where, 'reading needs at least one link');
+      r.links.forEach((l, k) => {
+        if (!isObj(l) || !isStr(l.title) || !isStr(l.url)) return p.add(`${where}.links[${k}]`, 'a link needs title and url');
+        if (!/^https:\/\//.test(l.url)) p.add(`${where}.links[${k}]`, 'links must be https URLs');
+      });
+    });
+  if (p.list.length) throw new Error('Invalid guide content:\n  ' + p.list.join('\n  '));
+  return { ...(data as unknown as Guide), roadmap };
 }

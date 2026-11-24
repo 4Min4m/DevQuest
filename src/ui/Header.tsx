@@ -31,6 +31,9 @@ export function Header({ route }: { route: Route }) {
         ))}
       </select>
       <nav className="main-nav">
+        <button className={route.view === 'start' ? 'active' : ''} onClick={() => navigate({ view: 'start' })}>
+          Start here
+        </button>
         <button className={route.view === 'tree' ? 'active' : ''} onClick={() => navigate({ view: 'tree' })}>
           Skill tree
         </button>

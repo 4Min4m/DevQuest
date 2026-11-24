@@ -14,6 +14,89 @@ theory: |
   `|` sends one command's output into the next: `grep ERROR app.log | wc -l`
 
   `>` writes output to a file (replacing it), and `>>` appends to it.
+learn:
+  concept: |
+    Unix tools follow one idea: **small programs that each do one thing, joined by pipes**. A program
+    reads lines on its *standard input* and writes lines on its *standard output*; `|` connects the
+    output of one to the input of the next. Errors go to a separate stream, *standard error*, so they
+    don't pollute the pipe.
+
+    A log question becomes a pipeline you build one stage at a time:
+
+    1. **select** lines: `grep` (`-i` ignore case, `-v` invert, `-c` count, `-E` extended regex)
+    2. **cut out** fields: `awk '{print $1}'` (whitespace-separated) or `cut -d, -f2` (delimiter)
+    3. **sort** them: `sort` (`-n` numeric, `-r` reverse, `-k2` by the second field)
+    4. **count** them: `uniq -c` (only merges *adjacent* duplicates, hence `sort` first)
+    5. **keep the top**: `head -n 5`
+
+    Redirections send streams to files: `>` replaces a file, `>>` appends, `2>` redirects errors, and
+    `2>&1` sends errors where the output goes. Run each stage on its own first and add the next one only
+    when its output looks right.
+  example:
+    intro: Find which client IPs cause the most server errors in an access log.
+    setup:
+      - |
+        cat > access.log <<'LOG'
+        10.0.0.5 GET /api/cart 200
+        10.0.0.7 GET /api/cart 500
+        10.0.0.5 POST /api/order 500
+        10.0.0.9 GET / 200
+        10.0.0.7 GET /api/cart 500
+        10.0.0.7 POST /api/order 502
+        10.0.0.5 GET /api/cart 200
+        LOG
+    steps:
+      - cmd: wc -l access.log
+        output: |-
+          7 access.log
+      - cmd: grep -E ' 5[0-9]{2}$' access.log
+        output: |-
+          10.0.0.7 GET /api/cart 500
+          10.0.0.5 POST /api/order 500
+          10.0.0.7 GET /api/cart 500
+          10.0.0.7 POST /api/order 502
+        note: Select the lines whose status code is 5xx.
+      - cmd: "grep -E ' 5[0-9]{2}$' access.log | awk '{print $1}'"
+        output: |-
+          10.0.0.7
+          10.0.0.5
+          10.0.0.7
+          10.0.0.7
+        note: Keep only the first field, the client IP.
+      - cmd: "grep -E ' 5[0-9]{2}$' access.log | awk '{print $1}' | sort | uniq -c | sort -rn"
+        output: |2-
+                3 10.0.0.7
+                1 10.0.0.5
+        note: Sort, count adjacent duplicates, then sort the counts from high to low.
+      - cmd: grep -c ' 200$' access.log
+        output: |-
+          3
+  cheatsheet:
+    - cmd: grep -i PATTERN FILE
+      does: matching lines, ignoring case (-v inverts, -c counts, -n numbers)
+    - cmd: grep -E 'a|b' FILE
+      does: extended regular expressions
+    - cmd: "awk '{print $1, $3}'"
+      does: print fields 1 and 3 of each line
+    - cmd: cut -d, -f2
+      does: field 2 of comma-separated lines
+    - cmd: sort | uniq -c | sort -rn
+      does: count occurrences, most frequent first
+    - cmd: head -n 5 · tail -n 20 · tail -f
+      does: first lines, last lines, follow a growing file
+    - cmd: wc -l
+      does: count lines
+    - cmd: CMD > out.txt 2>&1
+      does: write output and errors to a file
+  mistakes:
+    - mistake: '`uniq -c` reports the same value several times.'
+      fix: '`uniq` only merges neighbours. Put `sort` in front of it.'
+    - mistake: '`sort` puts 10 before 9.'
+      fix: That is text order. Use `sort -n` for numbers (and `-r` for largest first).
+    - mistake: '`grep ERROR app.log > app.log` leaves an empty file.'
+      fix: The shell truncates the output file before grep reads it. Write to a new file.
+    - mistake: Building a five-stage pipeline in one go and getting nothing.
+      fix: Run it stage by stage and look at the output of each before adding the next.
 missions:
   - id: count-errors
     title: Count the errors

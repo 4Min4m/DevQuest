@@ -39,6 +39,84 @@ theory: |
 
   **Logs** in Loki are queried with LogQL: `{app="checkout"} |= "error" | json | status >= 500` —
   pick streams by label, filter lines, parse, filter fields. `logcli query '...'` runs it.
+learn:
+  concept: |
+    **Observability** is being able to answer "what is the system doing, and why?" from the outside.
+    Three kinds of signal work together:
+
+    - **Metrics** — numbers over time, cheap to keep for months: request rate, error ratio, latency,
+      CPU, queue length. They tell you *that* something is wrong and how big it is.
+    - **Logs** — timestamped events with detail: the error message, the user, the order ID. They tell
+      you *what* happened.
+    - **Traces** — one request followed across services, showing where the time went.
+
+    **Prometheus** scrapes metrics from every target's `/metrics` endpoint at an interval and stores
+    them as **time series**: a name plus labels (`http_requests_total{service="checkout",status="500"}`).
+    The metric types matter: a **counter** only goes up (total requests), so you look at its
+    `rate()`; a **gauge** goes up and down (memory, `up`); a **histogram** counts observations in
+    buckets, so `histogram_quantile(0.99, …)` estimates the 99th-percentile latency.
+
+    **PromQL** queries combine them: `sum by (service) (rate(http_requests_total{status=~"5.."}[5m]))`
+    is the 5xx rate per service. For services, watch the **four golden signals** (latency, traffic,
+    errors, saturation) — or **RED** (rate, errors, duration). **Alerting rules** turn a query into an
+    alert when it stays true `for:` a while, and Alertmanager routes it to a person. Alert on what users
+    feel, not on every cause.
+  example:
+    intro: Ask Prometheus about three services, from the simplest query to a per-service ratio.
+    initialState:
+      observability:
+        series:
+          - { name: up, type: gauge, value: 1, labels: { job: apps, instance: "web:8080" } }
+          - { name: up, type: gauge, value: 1, labels: { job: apps, instance: "api:8080" } }
+          - { name: http_requests_total, type: counter, rate: 90, labels: { service: web, status: "200" } }
+          - { name: http_requests_total, type: counter, rate: 10, labels: { service: web, status: "500" } }
+          - { name: http_requests_total, type: counter, rate: 50, labels: { service: api, status: "200" } }
+    steps:
+      - cmd: promtool query instant http://localhost:9090 up
+        output: |-
+          up{instance="web:8080", job="apps"} => 1 @[1793696401]
+          up{instance="api:8080", job="apps"} => 1 @[1793696401]
+        note: '`up` is 1 for every target Prometheus could scrape.'
+      - cmd: promtool query instant http://localhost:9090 'rate(http_requests_total[5m])'
+        output: |-
+          {service="web", status="200"} => 90 @[1793696402]
+          {service="web", status="500"} => 10 @[1793696402]
+          {service="api", status="200"} => 50 @[1793696402]
+        note: Per-second rate of each counter series over the last 5 minutes.
+      - cmd: promtool query instant http://localhost:9090 'sum by (service) (rate(http_requests_total[5m]))'
+        output: |-
+          {service="web"} => 100 @[1793696403]
+          {service="api"} => 50 @[1793696403]
+      - cmd: promtool query instant http://localhost:9090 'sum by (service) (rate(http_requests_total{status=~"5.."}[5m])) / sum by (service) (rate(http_requests_total[5m]))'
+        output: |-
+          {service="web"} => 0.1 @[1793696404]
+        note: The error ratio — 10% for web. api has no 5xx series, so it is absent rather than 0.
+  cheatsheet:
+    - cmd: up == 0
+      does: targets Prometheus can't scrape
+    - cmd: rate(http_requests_total[5m])
+      does: per-second rate of a counter
+    - cmd: sum by (service) (…)
+      does: aggregate across series, keeping one label
+    - cmd: '{status=~"5.."}'
+      does: a label matcher with a regular expression
+    - cmd: histogram_quantile(0.99, sum by (le) (rate(x_bucket[5m])))
+      does: 99th-percentile latency from a histogram
+    - cmd: promtool query instant http://localhost:9090 'QUERY'
+      does: run a query from the terminal
+    - cmd: promtool check rules rules.yml
+      does: validate alerting rules
+    - cmd: logcli query '{app="checkout"} |= "error"'
+      does: search logs in Loki
+  mistakes:
+    - mistake: Graphing a raw counter and seeing a line that only goes up.
+      fix: Counters reset and accumulate. Use `rate()` (or `increase()`) over a window.
+    - mistake: Averaging latencies to find the "typical" slow request.
+      fix: Averages hide the tail. Use percentiles from a histogram (`histogram_quantile`).
+    - mistake: Labels with user IDs or URLs with IDs in them.
+      fix: Every label value is a new series. Keep label cardinality bounded.
+    - mistake: Alerting on every cause (CPU 80%, one pod restarted).
+      fix: Alert on symptoms users feel (errors, latency, SLO burn); use cause metrics to diagnose.
 missions:
   - id: promql-up
     title: Which target is down?

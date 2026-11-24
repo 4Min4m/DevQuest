@@ -41,6 +41,77 @@ theory: |
 
     `logrotate -d CONF` shows what it would do, `logrotate -f CONF` rotates now. Normally a daily
     cron job runs it.
+learn:
+  concept: |
+    **cron** is the daemon that runs commands on a schedule. Each user has a **crontab** (edited with
+    `crontab -e`, listed with `crontab -l`); system-wide tables live in `/etc/crontab` and
+    `/etc/cron.d/` and have an extra *user* column. A line has five time fields and a command:
+
+    ```
+    ┌ minute (0-59)
+    │  ┌ hour (0-23)
+    │  │ ┌ day of month (1-31)
+    │  │ │ ┌ month (1-12)
+    │  │ │ │ ┌ day of week (0-7, 0 and 7 = Sunday)
+    30 2 * * 1-5  /usr/local/bin/backup.sh >> /var/log/backup.log 2>&1
+    ```
+
+    `*` means every value, `*/15` every 15th, `1-5` a range and `1,15` a list. The job above runs at
+    02:30 on weekdays.
+
+    cron runs jobs with a **minimal environment**: a short `PATH`, `/bin/sh`, no variables from your
+    login shell. Use absolute paths for commands and files, and redirect output to a log, because
+    nobody sees the terminal. `grep CRON /var/log/syslog` shows when each job started.
+
+    Logs grow forever unless something rotates them. **logrotate** (run daily by cron) renames
+    `app.log` to `app.log.1`, starts a new file, compresses old ones and deletes the oldest, following
+    rules in `/etc/logrotate.d/`. `logrotate -d` shows what it would do without doing it.
+  example:
+    intro: Schedule a cleanup every 15 minutes and watch it run in simulated time.
+    setup:
+      - mkdir -p bin
+      - "printf '#!/bin/bash\\necho \"cleaned at $(date +%%H:%%M)\"\\n' > bin/cleanup.sh"
+      - chmod +x bin/cleanup.sh
+    steps:
+      - cmd: echo '*/15 * * * * /home/student/bin/cleanup.sh >> /home/student/cleanup.log 2>&1' | crontab -
+        output: ''
+        note: '`crontab -` replaces your table with what comes on stdin.'
+      - cmd: crontab -l
+        output: |-
+          */15 * * * * /home/student/bin/cleanup.sh >> /home/student/cleanup.log 2>&1
+      - cmd: sleep 31m
+        output: ''
+        note: '`sleep` moves the simulated clock, so cron gets its chance to run.'
+      - cmd: cat cleanup.log
+        output: |-
+          cleaned at 09:15
+          cleaned at 09:30
+  cheatsheet:
+    - cmd: crontab -e · crontab -l
+      does: edit or list your crontab
+    - cmd: echo 'LINE' | crontab -
+      does: replace your crontab (non-interactive)
+    - cmd: sudo crontab -u deploy -l
+      does: another user's crontab
+    - cmd: '*/15 * * * *'
+      does: every 15 minutes
+    - cmd: 0 3 * * 1-5
+      does: 03:00 on weekdays
+    - cmd: '@reboot · @daily · @hourly'
+      does: shortcuts for common schedules
+    - cmd: grep CRON /var/log/syslog
+      does: when cron started each job
+    - cmd: sudo logrotate -d /etc/logrotate.d/app
+      does: dry run of a rotation rule (-f to force a rotation)
+  mistakes:
+    - mistake: The job works in your terminal but not from cron.
+      fix: cron has a minimal PATH and no login environment. Use absolute paths and set needed variables in the script.
+    - mistake: A job fails and nobody notices.
+      fix: Redirect output to a log (`>> file 2>&1`) and check `grep CRON /var/log/syslog` for runs.
+    - mistake: '`5 * * * *` meant "every 5 minutes".'
+      fix: That is minute 5 of every hour. Every five minutes is `*/5 * * * *`.
+    - mistake: Logs rotate but the app keeps writing to the renamed file.
+      fix: The app holds the old file open. Use `copytruncate` or have logrotate signal the app (`postrotate`).
 missions:
   - id: nightly-backup
     title: Back up every night

@@ -32,6 +32,120 @@ theory: |
 
   **CronJobs** create Jobs on a schedule (`"*/5 * * * *"` = every 5 minutes, UTC). `kubectl create job
   NAME --from=cronjob/X` runs one right now — the usual way to test a CronJob.
+learn:
+  concept: |
+    Containers lose their files when they restart, and pods can move between nodes, so durable data
+    needs storage that lives outside the pod. Kubernetes splits the problem in three:
+
+    - A **PersistentVolumeClaim (PVC)** is a request, written by the application team: "1Gi,
+      ReadWriteOnce". It lives in the namespace and is what the pod mounts.
+    - A **PersistentVolume (PV)** is the actual piece of storage (a cloud disk, an NFS share). PVs are
+      cluster-wide; Kubernetes **binds** each claim to one matching volume.
+    - A **StorageClass** describes *how* to create volumes on demand. With a default StorageClass, a
+      new PVC gets a fresh PV automatically (**dynamic provisioning**).
+
+    **Access modes** say how a volume may be mounted: `ReadWriteOnce` (one node at a time — typical
+    block disks), `ReadOnlyMany`, `ReadWriteMany` (shared filesystems). The **reclaim policy** decides
+    what happens to the data when the claim is deleted: `Delete` (default for dynamic volumes) or
+    `Retain`.
+
+    Workloads with identity use a **StatefulSet**: pods get stable names (`redis-0`, `redis-1`), start in
+    order, and each gets its own PVC from `volumeClaimTemplates` that stays with it across restarts and
+    even after scaling down. Batch work uses **Jobs** (run to completion) and **CronJobs** (Jobs on a
+    schedule).
+  example:
+    intro: Claim a volume, write to it from one pod, and read it back from its replacement.
+    initialState:
+      kubeManifests: ''
+    steps:
+      - cmd: kubectl get storageclass
+        output: |-
+          NAME       PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE
+          standard   rancher.io/local-path   Delete          WaitForFirstConsumer   false                  10d
+      - cmd: |
+          kubectl apply -f - <<'EOF'
+          apiVersion: v1
+          kind: PersistentVolumeClaim
+          metadata:
+            name: notes-data
+          spec:
+            accessModes: [ReadWriteOnce]
+            resources:
+              requests:
+                storage: 1Gi
+          ---
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: notes
+          spec:
+            replicas: 1
+            selector:
+              matchLabels: { app: notes }
+            template:
+              metadata:
+                labels: { app: notes }
+              spec:
+                containers:
+                - name: notes
+                  image: busybox
+                  command: ["sleep", "infinity"]
+                  volumeMounts:
+                  - { name: data, mountPath: /data }
+                volumes:
+                - name: data
+                  persistentVolumeClaim: { claimName: notes-data }
+          EOF
+        output: |-
+          persistentvolumeclaim/notes-data created
+          deployment.apps/notes created
+      - cmd: kubectl rollout status deployment/notes
+        output: |-
+          Waiting for deployment "notes" rollout to finish: 0 of 1 updated replicas are available...
+          deployment "notes" successfully rolled out
+      - cmd: kubectl get pvc
+        output: |-
+          NAME         STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+          notes-data   Bound    pvc-c49774a1-7c9a-435c-8813-495e257ef765   1Gi        RWO            standard       <unset>                 4s
+        note: Bound to a volume the StorageClass created on demand.
+      - cmd: kubectl exec deploy/notes -- sh -c 'echo remember the milk > /data/note.txt'
+        output: ''
+      - cmd: kubectl delete pod -l app=notes
+        output: |-
+          pod "notes-t452n7hhdr-dpmkh" deleted
+      - cmd: kubectl rollout status deployment/notes
+        output: |-
+          deployment "notes" successfully rolled out
+      - cmd: kubectl exec deploy/notes -- cat /data/note.txt
+        output: |-
+          remember the milk
+        note: A new pod, the same data.
+  cheatsheet:
+    - cmd: kubectl get sc · pv · pvc
+      does: storage classes, volumes and claims
+    - cmd: 'accessModes: [ReadWriteOnce] + resources.requests.storage: 1Gi'
+      does: the heart of a PVC
+    - cmd: 'volumes: [{name: data, persistentVolumeClaim: {claimName: x}}]'
+      does: mount a claim in a pod (plus volumeMounts)
+    - cmd: kubectl describe pvc NAME
+      does: why a claim is still Pending
+    - cmd: 'volumeClaimTemplates:'
+      does: one PVC per StatefulSet pod
+    - cmd: kubectl create job once --image=busybox -- echo hi
+      does: run a task to completion
+    - cmd: kubectl create cronjob backup --image=busybox --schedule="0 3 * * *" -- …
+      does: run a task on a schedule
+    - cmd: kubectl create job manual --from=cronjob/backup
+      does: run a CronJob now
+  mistakes:
+    - mistake: A PVC stays Pending.
+      fix: '`kubectl describe pvc` — no default StorageClass, no PV that fits the size or access mode, or a typo in storageClassName.'
+    - mistake: Scaling a Deployment with a ReadWriteOnce volume to several replicas on different nodes.
+      fix: Only one node can mount it. Use a StatefulSet (a volume per pod) or ReadWriteMany storage.
+    - mistake: Deleting a PVC and losing the data.
+      fix: Dynamic volumes default to reclaimPolicy Delete. Back up first, or use a class with Retain.
+    - mistake: Writing data to the container filesystem (emptyDir or no volume).
+      fix: It is gone when the pod is. Mount a PVC at the path the application writes to.
 missions:
   - id: pvc-survives
     title: Data that survives the pod

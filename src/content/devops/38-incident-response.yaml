@@ -30,6 +30,71 @@ theory: |
   **Signals to read during an incident:** `amtool alert`, PromQL split by `version`/`instance`,
   `journalctl -u SERVICE`, `kubectl rollout history`, `logcli query '{app="x"} |= "error"'`, and the
   change log — most incidents follow a change.
+learn:
+  concept: |
+    An **incident** is any unplanned disruption users notice. Handling it well is a skill and a
+    process, not heroics:
+
+    1. **Detect.** An alert fires, ideally on a symptom users feel (errors, latency, SLO burn rate).
+    2. **Respond.** Someone acknowledges it and decides the **severity**. For a serious incident roles
+       are split: an **incident commander** coordinates, others investigate, one person communicates
+       with stakeholders on a fixed schedule.
+    3. **Mitigate first, fix later.** Restore service as fast as possible — roll back the last deploy,
+       fail over, scale up, turn off a feature flag — even before the root cause is understood.
+    4. **Resolve and learn.** Afterwards, write a **blameless postmortem**: timeline, impact, causes
+       (usually several), what went well, and action items with owners. Blameless means asking "what
+       made this possible?" rather than "who did it?" — people hide problems from processes that punish.
+
+    **SLOs** connect this to priorities. A service level objective — "99.9% of requests succeed over
+    30 days" — leaves an **error budget** of 0.1%. The **burn rate** says how fast it is being spent:
+    burning at 14× drains a month's budget in two days and deserves a page; 1× is fine.
+
+    During planned work, **silence** the alerts you expect (`amtool silence add`, with an expiry and a
+    reason) so the real ones still stand out.
+  example:
+    intro: An alert is firing during planned database work. Look at what is firing before touching anything.
+    from: alert-triage
+    steps:
+      - cmd: amtool alert
+        output: |-
+          Alertname                 Starts At                Summary                                 State
+          PaymentsDBReplicationLag  2026-11-03 08:53:46 UTC  replica is 142.835s behind              active
+          CheckoutHighErrorRate     2026-11-03 08:53:46 UTC  checkout is failing 11.76% of requests  active
+      - cmd: amtool alert query severity=page
+        output: |-
+          Alertname              Starts At                Summary                                 State
+          CheckoutHighErrorRate  2026-11-03 08:53:47 UTC  checkout is failing 11.76% of requests  active
+        note: This team pages on `severity=page` — the checkout errors are a real incident; the replication lag is the expected warning.
+      - cmd: amtool silence query
+        output: |-
+          ID  Matchers  Ends At  Created By  Comment
+        note: No silences yet. The mission is to add one, with an expiry and a reason.
+  cheatsheet:
+    - cmd: amtool alert (query severity=critical)
+      does: what is firing now
+    - cmd: amtool silence add alertname=X --duration=2h --comment="TICKET reason"
+      does: mute an expected alert, with an expiry
+    - cmd: amtool silence query · expire ID
+      does: list and end silences
+    - cmd: kubectl rollout undo deployment/x
+      does: the fastest mitigation after a bad deploy
+    - cmd: 'error budget = 1 − SLO (99.9% → 0.1%)'
+      does: how much failure the objective allows
+    - cmd: 'burn rate = error ratio / budget'
+      does: how fast the budget is spent (1 = exactly on budget)
+    - cmd: promtool query instant URL 'ALERTS'
+      does: firing alerts as a metric
+    - cmd: 'postmortem: timeline, impact, causes, actions + owners'
+      does: what a blameless review records
+  mistakes:
+    - mistake: Debugging the root cause while users are down.
+      fix: Mitigate first (rollback, failover, flag off), then investigate calmly.
+    - mistake: Silencing an alert without an expiry or a reason.
+      fix: Give every silence a duration and a comment with the ticket; it must end by itself.
+    - mistake: A postmortem that names the person who "caused" it.
+      fix: Focus on the conditions that allowed it; the next person would have made the same mistake.
+    - mistake: Paging on every CPU spike.
+      fix: Page on user impact and fast budget burn; send the rest to a ticket queue.
 missions:
   - id: alert-triage
     title: Silence the noise, not the page

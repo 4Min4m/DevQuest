@@ -1,7 +1,8 @@
 import { ROADMAPS, RoadmapId } from '../game/roadmaps';
 import type { Lesson } from '../game/types';
 import type { Capstone } from '../game/capstone';
-import { parseCapstone, parseExamSim, parseLesson, roadmapOfPath } from './parse';
+import { parseCapstone, parseExamSim, parseGuide, parseLesson, roadmapOfPath } from './parse';
+import type { Guide } from '../game/guide';
 import type { ExamSim } from '../game/examSim';
 import { assertCatalog } from './schema';
 
@@ -35,6 +36,13 @@ const examFiles = import.meta.glob('./*/exams/*.yaml', { query: '?raw', import: 
 export const examSims: ExamSim[] = Object.keys(examFiles)
   .sort()
   .map((path) => parseExamSim(examFiles[path], path, roadmapOfPath(path)));
+
+const guideFiles = import.meta.glob('./*/guide/start.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+
+/** The "Start here" guide of each roadmap that has one. */
+export const guides: Guide[] = Object.keys(guideFiles)
+  .sort()
+  .map((path) => parseGuide(guideFiles[path], path, roadmapOfPath(path)));
 
 /** The lessons of one roadmap, in course order. */
 export function lessonsOf(roadmap: RoadmapId): Lesson[] {

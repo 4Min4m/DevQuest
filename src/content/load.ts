@@ -6,7 +6,9 @@ import type { Lesson, Mission } from '../game/types';
 import type { Capstone } from '../game/capstone';
 import { capstoneCatalog, examSimCatalog, findLessonMeta, lessonOfMission } from './catalog';
 import type { ExamSim } from '../game/examSim';
-import { parseCapstone, parseExamSim, parseLesson, roadmapOfPath } from './parse';
+import { parseCapstone, parseExamSim, parseGuide, parseLesson, roadmapOfPath } from './parse';
+import type { Guide } from '../game/guide';
+import type { RoadmapId } from '../game/roadmaps';
 
 const files = import.meta.glob('./*/*.yaml', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
 
@@ -44,6 +46,14 @@ export async function loadExamSim(id: string): Promise<ExamSim> {
   const path = examSimCatalog.find((e) => e.id === id)?.file;
   if (!path || !examFiles[path]) throw new Error(`Unknown exam simulator '${id}'`);
   return parseExamSim(await examFiles[path](), path, roadmapOfPath(path));
+}
+
+const guideFiles = import.meta.glob('./*/guide/start.yaml', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
+
+/** The "Start here" guide of a roadmap, or null when it has none. */
+export async function loadGuide(roadmap: RoadmapId): Promise<Guide | null> {
+  const path = `./${roadmap}/guide/start.yaml`;
+  return guideFiles[path] ? parseGuide(await guideFiles[path](), path, roadmap) : null;
 }
 
 /** The full missions with these ids (loading the lessons that contain them). */

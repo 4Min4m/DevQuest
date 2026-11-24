@@ -19,6 +19,86 @@ theory: |
   docker network connect backend some-other-container
   ```
   Inside the network, use the **container port** (e.g. `http://api:80`), not the published host port.
+learn:
+  concept: |
+    **Storage.** A container's writable layer disappears with the container. Anything that must
+    survive — database files, uploads — goes into a mount:
+
+    - A **named volume** (`-v pgdata:/var/lib/postgresql/data`) is storage that Docker creates and
+      manages. It outlives containers: remove the database container, start a new one with the same
+      volume, and the data is still there. `docker volume ls` lists them.
+    - A **bind mount** (`-v /home/student/site:/usr/share/nginx/html` or `-v ./site:/…`) maps a
+      directory of the host into the container. Edits on either side are visible on the other — handy
+      for configuration and for development.
+
+    The source decides which one you get: a plain name is a volume, a path starting with `/` or `./`
+    is a bind mount. Add `:ro` to mount read-only.
+
+    **Networks.** Every container gets its own network stack and an IP address on a Docker network.
+    On a **user-defined bridge network** (`docker network create backend`), Docker runs a small DNS
+    server, so containers reach each other **by name**: the `api` container can connect to `db:5432`.
+    The default `bridge` network has no such DNS. Containers only see each other when they share a
+    network; `-p` is only needed for connections from *outside* Docker.
+  example:
+    intro: Keep data in a volume across containers, and let two containers talk by name.
+    setup:
+      - docker pull -q alpine
+      - docker pull -q nginx
+      - docker pull -q curlimages/curl
+    steps:
+      - cmd: docker volume create notes
+        output: |-
+          notes
+      - cmd: docker run --rm -v notes:/data alpine sh -c 'echo "remember the milk" > /data/todo.txt'
+        output: ''
+        note: This container is gone (`--rm`) ...
+      - cmd: docker run --rm -v notes:/data alpine cat /data/todo.txt
+        output: |-
+          remember the milk
+        note: '... but the file lives on in the volume.'
+      - cmd: docker network create shopnet
+        output: |-
+          61119edc26983880b541b24d6d89310de691a2488558d0e07df6a0e1c8d4846d
+      - cmd: docker run -d --name api --network shopnet nginx
+        output: |-
+          00c9ba07197beb2abcce5540ceb097c96548a82f0615218681e106c87a9709bd
+      - cmd: docker run --rm --network shopnet curlimages/curl -s http://api | head -n 4
+        output: |-
+          <!DOCTYPE html>
+          <html>
+          <head>
+          <title>Welcome to nginx!</title>
+        note: The name `api` resolves because both containers are on the same user-defined network.
+      - cmd: docker run --rm curlimages/curl -sS http://api
+        output: |-
+          curl: (6) Could not resolve host: api
+        note: On the default network there is no DNS for container names.
+  cheatsheet:
+    - cmd: -v pgdata:/var/lib/postgresql/data
+      does: a named volume (managed by Docker, survives the container)
+    - cmd: -v ./site:/usr/share/nginx/html:ro
+      does: bind-mount a host directory, read-only
+    - cmd: docker volume ls · inspect · rm
+      does: list, inspect and delete volumes
+    - cmd: docker network create backend
+      does: a user-defined network with DNS by container name
+    - cmd: docker run --network backend --name db …
+      does: start a container on that network
+    - cmd: docker network connect backend web
+      does: attach a running container to another network
+    - cmd: docker inspect -f '{{json .Mounts}}' NAME
+      does: what is mounted where
+    - cmd: docker network inspect backend
+      does: which containers are on a network, with their IPs
+  mistakes:
+    - mistake: '`-v site:/usr/share/nginx/html` shows an empty site instead of your files.'
+      fix: A bare name creates a volume called `site`. Use a path, `-v ./site:…` or `-v /home/student/site:…`.
+    - mistake: The database is empty after recreating its container.
+      fix: Its data was in the container layer. Mount a named volume on the data directory.
+    - mistake: '`could not translate host name "db"` between containers.'
+      fix: Put both containers on the same user-defined network; the default bridge has no name resolution.
+    - mistake: '`docker compose down -v` or `docker volume prune` and the data is gone.'
+      fix: Those delete volumes. Back up first, and only remove volumes you mean to.
 missions:
   - id: persist-db
     title: Persist the database

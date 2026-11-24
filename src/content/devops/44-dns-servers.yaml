@@ -40,6 +40,101 @@ theory: |
     `aa` flag means the answer is authoritative.
   - DNS queries travel over **UDP port 53** (TCP for large answers): a firewall must allow
     `-p udp --dport 53`.
+learn:
+  concept: |
+    DNS is a distributed database of **records** keyed by name. Resolvers (the client side, often
+    your ISP or a cloud resolver) find answers by asking **authoritative** servers — the ones that
+    hold the data for a **zone** such as `shop.internal`. Running BIND (`named`) makes a machine
+    authoritative for your internal zones.
+
+    A zone file lists the records. The common types:
+
+    | Type | Maps | Example |
+    |---|---|---|
+    | A / AAAA | name → IPv4 / IPv6 address | `www IN A 10.0.2.10` |
+    | CNAME | name → another name (an alias) | `cdn IN CNAME www` |
+    | MX | domain → mail server, with priority | `@ IN MX 10 mail` |
+    | NS | zone → its nameservers | `@ IN NS ns1` |
+    | SOA | the zone's metadata: primary server, contact, **serial**, timers | one per zone |
+
+    Names are relative to the zone unless they end with a **dot**: `www` means `www.shop.internal.`,
+    but writing `www.shop.internal` (no dot) gives `www.shop.internal.shop.internal.`. `@` is the zone
+    itself. Every record has a **TTL**: how long resolvers may cache it, which is why DNS changes take
+    time to reach everyone.
+
+    The change routine: edit the zone, **increase the serial** (secondaries only copy a zone whose
+    serial went up), check with `named-checkzone`, then `rndc reload`. Test against your server
+    directly with `dig @ns1 NAME`.
+  example:
+    intro: Query an internal nameserver and check its zone file.
+    initialState:
+      machines:
+        - hostname: ns1
+          ip: 10.0.2.53
+          packages: [bind9]
+          files:
+            /etc/bind/named.conf.local: |
+              zone "shop.internal" {
+                  type master;
+                  file "/etc/bind/db.shop.internal";
+              };
+            /etc/bind/db.shop.internal: |
+              $TTL 3600
+              @     IN SOA ns1.shop.internal. admin.shop.internal. (
+                          2026111701 3600 900 604800 300 )
+                    IN NS    ns1
+              ns1   IN A     10.0.2.53
+              www   IN A     10.0.2.10
+              cdn   IN CNAME www
+      setup:
+        - ssh ubuntu@ns1 sudo systemctl restart named
+    steps:
+      - cmd: dig +short @ns1 www.shop.internal
+        output: |-
+          10.0.2.10
+      - cmd: dig +short @ns1 cdn.shop.internal
+        output: |-
+          www.shop.internal.
+          10.0.2.10
+        note: A CNAME answer includes the name it points to, then that name's address.
+      - cmd: dig +short @ns1 shop.internal NS
+        output: |-
+          ns1.shop.internal.
+        note: The zone's nameservers, as full names with the trailing dot.
+      - cmd: dig @ns1 api.shop.internal | grep status
+        output: |-
+          ;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 4361
+        note: NXDOMAIN — the server is authoritative and the name does not exist.
+      - cmd: ssh ubuntu@ns1 named-checkzone shop.internal /etc/bind/db.shop.internal
+        output: |-
+          zone shop.internal/IN: loaded serial 2026111701
+          OK
+  cheatsheet:
+    - cmd: dig +short NAME [TYPE]
+      does: the answer only (A by default; MX, NS, SOA, CNAME, TXT...)
+    - cmd: dig @SERVER NAME
+      does: ask one server directly (with flags and status)
+    - cmd: dig -x 10.0.2.10
+      does: reverse lookup (PTR)
+    - cmd: named-checkconf
+      does: check named.conf and its includes
+    - cmd: named-checkzone ZONE FILE
+      does: check a zone file before loading it
+    - cmd: sudo rndc reload [ZONE]
+      does: load changed zones without restarting
+    - cmd: www IN A 10.0.2.10 · cdn IN CNAME www
+      does: an address record and an alias
+    - cmd: sudo journalctl -u named
+      does: why a zone was not loaded
+  mistakes:
+    - mistake: A CNAME target or NS name ends up as `www.shop.internal.shop.internal`.
+      fix: A full name in a zone file needs a trailing dot (`www.shop.internal.`); otherwise the zone name is appended.
+    - mistake: The change is live on the primary but secondaries still serve the old data.
+      fix: Increase the SOA serial on every change; secondaries compare it before transferring.
+    - mistake: Reloading a zone with an error and wondering why nothing changed.
+      fix: named keeps serving the old zone. Run `named-checkzone` first and read the journal.
+    - mistake: Testing with `dig NAME` and getting a cached or different answer.
+      fix: Ask your server directly, `dig @ns1 NAME`, and mind the TTL for what others see.
 missions:
   - id: dns-first-zone
     title: Your first zone

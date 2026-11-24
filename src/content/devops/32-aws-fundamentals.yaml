@@ -34,6 +34,83 @@ theory: |
 
   **Cost hygiene:** stopped instances still pay for their disks; unattached EBS volumes and unused
   Elastic IPs bill every hour; tag everything (`Name`, `Owner`, `Env`) so you know what to delete.
+learn:
+  concept: |
+    AWS is a collection of services, each controlled through an **API**. The console, the `aws` CLI,
+    Terraform and SDKs are all just clients of the same API, which is why everything can be automated.
+
+    Four ideas carry most of the work:
+
+    - **Identity (IAM).** Every API call is signed with credentials and checked against **policies**:
+      JSON documents that allow or deny actions (`s3:GetObject`) on resources (ARNs). Users and
+      applications should get **roles** with the least access they need; long-lived access keys are a
+      liability. `aws sts get-caller-identity` answers "who am I?".
+    - **Regions and availability zones.** Most resources live in one region (`us-east-1`); a region has
+      several isolated zones. Spreading across zones survives a data-centre failure.
+    - **Networking (VPC).** Servers live in a virtual network split into **subnets**. A subnet is
+      *public* when its route table sends `0.0.0.0/0` to an internet gateway; **security groups** are
+      the stateful firewall around each instance.
+    - **Core services.** **S3** stores objects in buckets (globally unique names); **EC2** runs virtual
+      machines from **AMIs**; managed services (RDS, EKS, Lambda) hand operations work to AWS.
+
+    The CLI's `--query` (a JMESPath expression) and `--output text|table|json` turn API responses into
+    exactly the answer you need, which matters as soon as you script.
+  example:
+    intro: Check who you are, store a file in S3 and query EC2.
+    initialState:
+      aws: {}
+      files:
+        /home/student/report.txt: "monthly report\n"
+    steps:
+      - cmd: aws sts get-caller-identity
+        output: |-
+          {
+              "UserId": "AIDA6E75BEDC06168D4B8",
+              "Account": "123456789012",
+              "Arn": "arn:aws:iam::123456789012:user/student"
+          }
+      - cmd: aws s3 mb s3://learn-reports-7731
+        output: |-
+          make_bucket: learn-reports-7731
+      - cmd: aws s3 cp report.txt s3://learn-reports-7731/2026/11/report.txt
+        output: |-
+          upload: ./report.txt to s3://learn-reports-7731/2026/11/report.txt
+      - cmd: aws s3 ls s3://learn-reports-7731 --recursive
+        output: |-
+          2026-11-03 09:00:03         15 2026/11/report.txt
+      - cmd: aws ec2 describe-vpcs --query 'Vpcs[].[VpcId,CidrBlock,IsDefault]' --output text
+        output: |-
+          vpc-0d1e2f3a4b5c6d7e8	172.31.0.0/16	true
+        note: '`--query` picks fields; `--output text` makes them easy to use in scripts.'
+      - cmd: aws ec2 describe-instances --query 'Reservations[].Instances[].InstanceId' --output text
+        output: ''
+        note: No servers running yet.
+  cheatsheet:
+    - cmd: aws configure · aws sts get-caller-identity
+      does: set credentials and region · who am I
+    - cmd: aws s3 mb s3://NAME · aws s3 cp FILE s3://NAME/key
+      does: create a bucket · upload a file
+    - cmd: aws s3 ls s3://NAME --recursive · aws s3 sync DIR s3://NAME
+      does: list objects · mirror a directory
+    - cmd: aws ec2 describe-instances --query '…' --output table
+      does: servers, with only the fields you want
+    - cmd: aws ec2 run-instances --image-id AMI --instance-type t3.micro
+      does: start a virtual machine
+    - cmd: aws iam list-users · list-attached-user-policies --user-name X
+      does: identities and their permissions
+    - cmd: aws ec2 describe-security-groups
+      does: firewall rules around instances
+    - cmd: --region eu-west-1 · AWS_PROFILE=prod
+      does: work in another region or account
+  mistakes:
+    - mistake: Using the root account or an admin key for everyday work.
+      fix: Use IAM roles or users with least-privilege policies, and MFA.
+    - mistake: '"BucketAlreadyExists" for a sensible bucket name.'
+      fix: S3 names are global across all accounts. Add a unique suffix.
+    - mistake: Resources "vanish" from the CLI.
+      fix: You are in another region. Check `aws configure get region` or pass `--region`.
+    - mistake: Opening a security group to `0.0.0.0/0` on port 22.
+      fix: Allow ssh only from known addresses, or use SSM Session Manager instead of ssh.
 missions:
   - id: aws-whoami
     title: Who am I in this account?

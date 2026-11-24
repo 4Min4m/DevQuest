@@ -378,7 +378,9 @@ export function analyzeScript(src: string): { port: number | null; requiredEnv: 
   for (const m of src.matchAll(/if\s*\(\s*!\s*process\.env\.(\w+)\s*\)\s*(?:\{\s*)?throw/g)) requiredEnv.push(m[1]);
   const prints = [...src.matchAll(/(?:print|console\.log)\(\s*(?:f?["'`])([^"'`]*)["'`]\s*\)/g)].map((m) => m[1]);
   const bodyMatch = /(?:res\.(?:end|send)|return|wfile\.write\(b?)\(?\s*b?["'`]([^"'`]+)["'`]/.exec(src);
-  return { port: portMatch ? Number(portMatch[1]) : null, requiredEnv, prints, body: bodyMatch ? bodyMatch[1] : 'OK' };
+  // String escapes in the literal (`b"hello\n"`) become the characters they stand for.
+  const unescape = (t: string) => t.replace(/\\([nt"'\\])/g, (_m, c: string) => ({ n: '\n', t: '\t' })[c as 'n' | 't'] ?? c);
+  return { port: portMatch ? Number(portMatch[1]) : null, requiredEnv, prints, body: bodyMatch ? unescape(bodyMatch[1]) : 'OK' };
 }
 
 function scriptApp(lang: 'python' | 'node', scriptPath: string): Program {
@@ -413,7 +415,7 @@ function scriptApp(lang: 'python' | 'node', scriptPath: string): Program {
     http(ctx, path) {
       const src = readFile(ctx.container, resolvePath(ctx.container.workdir, scriptPath)) ?? '';
       ctx.log('stdout', `172.17.0.1 - - [${clf(ctx.now)}] "GET ${path} HTTP/1.1" 200 -\n`);
-      return html(200, analyzeScript(src).body + '\n', lang === 'python' ? 'BaseHTTP/0.6 Python/3.12.7' : 'Node.js', 'text/plain');
+      return html(200, analyzeScript(src).body.replace(/\n?$/, '\n'), lang === 'python' ? 'BaseHTTP/0.6 Python/3.12.7' : 'Node.js', 'text/plain');
     },
   };
 }

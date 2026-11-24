@@ -357,6 +357,14 @@ describe('remotes', () => {
     return t;
   }
 
+  it('push -q prints only errors', () => {
+    const t = hosted();
+    t.setup('echo v2 > app', 'git commit -qam v2');
+    expect(t.run('git push -q')).toEqual({ out: '', err: '', code: 0 });
+    expect(t.run('git push -q')).toEqual({ out: '', err: '', code: 0 });
+    expect(t.run('git push').err).toBe('Everything up-to-date\n');
+  });
+
   it('clone, push -u and tracking info', () => {
     const t = hosted();
     expect(t.run('git status').out).toBe("On branch main\nYour branch is up to date with 'origin/main'.\n\nnothing to commit, working tree clean\n");

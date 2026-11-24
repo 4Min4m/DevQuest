@@ -29,6 +29,99 @@ theory: |
   | Find "lost" commits | `git reflog` — every place HEAD has been |
 
   `.gitignore` lists files Git should never track (secrets, build output, logs).
+learn:
+  concept: |
+    Git is a database of **snapshots** of your project. Each **commit** records the full state of
+    every tracked file, an author, a date, a message and a pointer to its **parent** commit. Commits
+    are named by a **SHA-1 hash** of their content, so a commit can never change without getting a
+    new name — that is what makes history trustworthy.
+
+    Your work moves through three places:
+
+    ```
+    working directory ──git add──▶ staging area (index) ──git commit──▶ repository (.git)
+    ```
+
+    - The **working directory** is the files you edit.
+    - The **staging area** is the next commit being assembled. `git add` copies the current version
+      of a file into it, so you choose exactly what goes into each commit.
+    - The **repository** (the hidden `.git` directory) holds every commit.
+
+    `git status` tells you, for each file, which of these differ: *untracked* (Git has never seen it),
+    *modified* (changed since the last commit, not staged), *staged* (will be in the next commit).
+    `git diff` shows unstaged changes, `git diff --staged` the staged ones.
+
+    Good commits are **small and about one thing**, with a message that says *why*. Files that should
+    never be committed — secrets, build output, logs — go in **`.gitignore`**.
+  example:
+    intro: Start a repository, make two commits and look at the history.
+    setup:
+      - mkdir -p site && cd site && echo '<h1>Sale</h1>' > index.html && echo 'debug' > server.log
+    steps:
+      - cmd: git init
+        output: |-
+          Initialized empty Git repository in /home/student/site/.git/
+      - cmd: git status --short
+        output: |-
+          ?? index.html
+          ?? server.log
+        note: '`??` means untracked.'
+      - cmd: echo '*.log' > .gitignore
+        output: ''
+      - cmd: git add index.html .gitignore
+        output: ''
+      - cmd: git commit -m "Add the sale page"
+        output: |-
+          [main (root-commit) df35195] Add the sale page
+           2 files changed, 2 insertions(+)
+           create mode 100644 .gitignore
+           create mode 100644 index.html
+      - cmd: echo '<p>-20% on everything</p>' >> index.html
+        output: ''
+      - cmd: git diff
+        output: |-
+          diff --git a/index.html b/index.html
+          index ec363e8..36b43d2 100644
+          --- a/index.html
+          +++ b/index.html
+          @@ -1 +1,2 @@
+           <h1>Sale</h1>
+          +<p>-20% on everything</p>
+      - cmd: git commit -am "Announce the discount"
+        output: |-
+          [main eba7eec] Announce the discount
+           1 file changed, 1 insertion(+)
+        note: '`-a` stages every modified tracked file first.'
+      - cmd: git log --oneline
+        output: |-
+          eba7eec (HEAD -> main) Announce the discount
+          df35195 Add the sale page
+  cheatsheet:
+    - cmd: git init · git clone URL
+      does: start a repository · copy an existing one
+    - cmd: git status (-s)
+      does: what is untracked, modified and staged
+    - cmd: git add FILE · git add -p
+      does: stage a file · stage chosen parts of changes
+    - cmd: git commit -m "why"
+      does: record the staged snapshot
+    - cmd: git diff · git diff --staged
+      does: unstaged changes · what the next commit contains
+    - cmd: git log --oneline --graph
+      does: compact history
+    - cmd: git restore FILE · git restore --staged FILE
+      does: discard changes in a file · unstage it
+    - cmd: git commit --amend
+      does: fix the last commit (only before pushing)
+  mistakes:
+    - mistake: '`git commit` says "nothing added to commit" although you edited files.'
+      fix: Changes must be staged first. `git add FILE` (or `git commit -a` for tracked files).
+    - mistake: Committing a `.env` file with passwords.
+      fix: Add it to `.gitignore` before the first `git add .`; if it was committed, rotate the secrets — history keeps them.
+    - mistake: One commit "fix stuff" with five unrelated changes.
+      fix: Stage related changes together (`git add FILE`, `git add -p`) and commit them separately.
+    - mistake: '`.gitignore` doesn''t ignore a file.'
+      fix: It only affects untracked files. `git rm --cached FILE` stops tracking one that is already committed.
 missions:
   - id: first-commit
     title: Your first repository

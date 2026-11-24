@@ -9,7 +9,9 @@ hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
 **Content:** 62 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 199
 hands-on missions, 56 boss fights and 72 knowledge checks, plus three capstone projects, six practice
-exams and three exam simulators (CKA, CKAD, CKS) — built from the knowledge vault. See [CLAUDE.md](CLAUDE.md) for the design.
+exams and three exam simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
+offers learning paths per goal, and every hands-on lesson has a **Learn** section (concept, worked
+example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.md) for the design.
 
 **Continuing the project?** [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
 the last merge; [docs/ROADMAP.md](docs/ROADMAP.md) shows where the project stands and the must-have /
@@ -508,6 +510,56 @@ new working session.
   solution step by step with the explanation; the mission still counts (base XP, no bonuses), is marked
   assisted, and weighs as a struggle in the recommendations. The docs (`docs/`) were updated for a fresh
   start in a new chat.
+
+- **Start here (step 34):** a `#/start` page per roadmap (header tab, and a banner on the skill tree for new
+  players): how a lesson works, **learning paths** per goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud and
+  IaC) that show your progress on each step and open the next one, and what to read before each track (the
+  ideas first, your notes' chapters, free official docs). Written in `src/content/<roadmap>/guide/start.yaml`,
+  loaded on demand; `guide.test.ts` checks every path refers to real lessons, projects and exams in an order
+  that unlocks.
+
+- **Learn sections, Linux track (step 35):** every Linux lesson (17) gets "📖 Learn the topic" next to its
+  theory: the idea from scratch, a worked example whose output is the simulator's (replayed by
+  `learn.test.ts`; `npm run learn:output -- --write <lesson>` fills it in), a cheat-sheet and common mistakes.
+  Fidelity fixes found on the way: `set -x` traces assignments, `[[ ]]` and `(( ))` and quotes words like
+  bash; `mkfs -q` is quiet; `top -b` has no "single snapshot" note.
+
+- **Learn sections, containers and Git (step 36):** the 5 container lessons and 3 Git lessons get theirs
+  (containers vs images, Dockerfile layers and caching, volumes vs bind mounts and DNS on user networks,
+  Compose projects, exit codes; snapshots and the staging area, merge/rebase/conflicts, remotes and
+  rejected pushes). Fidelity fixes: `git push -q` is silent; a Python app's `b"...\n"` reply keeps its
+  escapes; `docker history` says it is not simulated.
+
+- **Learn sections, Kubernetes part 1 (step 37):** workloads, Services and configuration, troubleshooting,
+  storage, scheduling, quotas, Ingress/NetworkPolicies and RBAC/Helm (8 lessons): the declarative model
+  and the Deployment → ReplicaSet → Pod chain, endpoints and ports, reading pod status and events, PVCs and
+  StatefulSets, filters/taints/requests, LimitRange + ResourceQuota at admission, ingress classes and
+  default-deny, Roles vs bindings and Helm revisions. Fidelity fixes: `kubectl run --rm` prints
+  `pod "x" deleted` (v1.31 wording); FailedScheduling lists the preemption reasons in the scheduler's order.
+
+- **Learn sections, Kubernetes part 2 (step 38):** Kustomize, workload security, runtime & supply chain,
+  cluster maintenance, service mesh, cert-manager and Gateway API — the whole Kubernetes track now has
+  them. Fidelity fix: `kubectl exec` runs as the container's effective user (`runAsUser`, else the image's
+  user such as bitnami's 1001), so `id` prints `uid=1001 gid=0(root)` and `whoami` cannot find a name.
+
+- **Learn sections, delivery and cloud (step 39):** GitHub Actions, GitLab pipeline design, deployment
+  strategies, Argo CD, AWS, Terraform basics and patterns, Ansible, FinOps, Packer and Crossplane (11
+  lessons). Fidelity fixes: the Deployment controller keeps copying `kubernetes.io/change-cause` onto the
+  newest ReplicaSet (annotating after `set image` labels the new revision); a Terraform `set(string)`
+  variable is a set for `for_each` even when its default is written as a list.
+
+- **Learn sections, operations (step 40):** observability, security, incident response, Vault, Kafka and
+  chaos engineering. **Every hands-on DevOps lesson (57) now has a Learn section**; `learn.test.ts` requires
+  it and replays all 57 examples.
+
+- **Walkthrough everywhere (step 41):** notebook missions (the reference cells, base XP only, `assisted` like
+  terminal missions) and capstone stages (after two failed checks or every hint; the stage pays half its
+  XP; failed checks and the walkthrough are kept in the saved project) get "Stuck? Show walkthrough". One
+  rule for all three in `src/game/walkthrough.ts`; the panel is `src/ui/lesson/Walkthrough.tsx`.
+
+- **Handover (step 42):** `docs/AFTER_MERGE.md` (to-do list for merging `claude/zen-keller-7xq3yy`),
+  `docs/ROADMAP.md` (state after step 42, open gaps, recommended next job: the ML Engineer roadmap from
+  the owner's notes, else a cloud capstone) and `docs/NEXT_SESSION_PROMPT.md` (steps from 43).
 
 ### Roadmap (from the knowledge vault)
 

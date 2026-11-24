@@ -34,6 +34,105 @@ theory: |
     rollback. Variables (`-var app_version=1.4.2`) and tags record what is inside.
   - The `manifest` post-processor writes the new AMI id to a JSON file, so the next pipeline step
     (Terraform, an Auto Scaling launch template) can pick it up.
+learn:
+  concept: |
+    Configuring every new server at boot is slow and fragile: package mirrors are down, versions drift,
+    and autoscaling waits minutes for each instance. A **golden image** bakes the configuration in
+    advance, so new servers start ready to work and every one of them is identical.
+
+    **Packer** builds such images from a template (HCL, `*.pkr.hcl`):
+
+    - **`packer { required_plugins {…} }`** — the builders it needs (`amazon` for AMIs).
+    - A **`source`** — *where* to build: for `amazon-ebs`, a base AMI (`source_ami_filter` picks the
+      latest Ubuntu), an instance type, the region and the new image's name (it must be unique, so it
+      usually contains a timestamp or version).
+    - A **`build`** — *what* to do: **provisioners** (`shell` commands, `file` uploads, or Ansible) run
+      on a temporary instance; then Packer stops it, snapshots it into an AMI, and cleans up.
+
+    `packer init` installs the plugins, `packer validate` checks the template, `packer build` runs it.
+    Variables (`var.app_version`) make one template build many versions.
+
+    Golden images pair with **immutable infrastructure**: to change a server you build a new image and
+    replace the servers (an autoscaling group's launch template points at the new AMI), instead of
+    patching running machines. Old images are deregistered once nothing uses them.
+  example:
+    intro: Validate and build an image from a small template.
+    initialState:
+      aws: {}
+      files:
+        /home/student/img/base.pkr.hcl: |
+          packer {
+            required_plugins {
+              amazon = {
+                version = ">= 1.3"
+                source  = "github.com/hashicorp/amazon"
+              }
+            }
+          }
+
+          source "amazon-ebs" "base" {
+            ami_name      = "learn-base-1.0"
+            instance_type = "t3.micro"
+            region        = "us-east-1"
+            source_ami_filter {
+              filters = {
+                name                = "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"
+                virtualization-type = "hvm"
+              }
+              owners      = ["099720109477"]
+              most_recent = true
+            }
+            ssh_username = "ubuntu"
+          }
+
+          build {
+            sources = ["source.amazon-ebs.base"]
+            provisioner "shell" {
+              inline = ["sudo apt-get update", "sudo apt-get install -y nginx"]
+            }
+          }
+    setup:
+      - cd img
+    steps:
+      - cmd: packer init . | tail -n 1
+        output: |-
+          Installed plugin github.com/hashicorp/amazon v1.3.3 in "/home/student/.config/packer/plugins/github.com/hashicorp/amazon/packer-plugin-amazon_v1.3.3_x5.0_linux_amd64"
+      - cmd: packer validate .
+        output: |-
+          The configuration is valid.
+      - cmd: packer build . | tail -n 3
+        output: |-
+          --> amazon-ebs.base: AMIs were created:
+          us-east-1: ami-0b52e5b899e262bea
+      - cmd: aws ec2 describe-images --owners self --query 'Images[].[ImageId,Name,State]' --output text
+        output: |-
+          ami-0b52e5b899e262bea	learn-base-1.0	available
+  cheatsheet:
+    - cmd: packer init .
+      does: install the plugins the template needs
+    - cmd: packer fmt . · packer validate .
+      does: format and check the template
+    - cmd: packer build . (-var app_version=1.2)
+      does: build the image
+    - cmd: 'source "amazon-ebs" "x" { source_ami_filter { … most_recent = true } }'
+      does: start from the latest base image
+    - cmd: 'provisioner "shell" { inline = [...] }'
+      does: commands run on the build instance
+    - cmd: 'ami_name = "web-${var.app_version}-${local.timestamp}"'
+      does: unique image names
+    - cmd: aws ec2 describe-images --owners self
+      does: your images
+    - cmd: aws ec2 deregister-image --image-id ami-…
+      does: retire an old image
+  mistakes:
+    - mistake: '"AMI name already exists" on the second build.'
+      fix: Image names are unique per account and region. Put a version or timestamp in `ami_name`.
+    - mistake: A provisioner fails on `apt-get install` with "Unable to locate package".
+      fix: Run `apt-get update` first; the base image's package lists are stale.
+    - mistake: Baking secrets or per-environment config into the image.
+      fix: Inject them at boot (user data, a secrets manager); the same image should run everywhere.
+    - mistake: Hundreds of old AMIs and their snapshots costing money.
+      fix: Deregister unused images and delete their snapshots, on a schedule.
 missions:
   - id: packer-first
     title: Bake your first image

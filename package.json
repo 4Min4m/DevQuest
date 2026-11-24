@@ -13,6 +13,7 @@
     "sim": "vite-node scripts/sim-cli.ts",
     "check:bundle": "node scripts/check-bundle.mjs",
     "fetch:python": "node scripts/fetch-pyodide.mjs",
+    "learn:output": "vite-node scripts/learn-output.ts --",
     "draft:lesson": "vite-node scripts/draft-lesson.ts --"
   },
   "dependencies": {

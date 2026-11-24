@@ -281,6 +281,14 @@ output "subnet_ids" {
     expect(r.err).toContain('Error: Invalid for_each argument');
     expect(r.err).toContain('the "for_each" argument must be a map, or set of strings, and you have provided a value of type tuple.');
   });
+  it('a set(string) variable works with for_each, even with a list default', () => {
+    const t = lab({ 'main.tf': 'variable "names" {\n  type    = set(string)\n  default = ["b", "a", "b"]\n}\n\nresource "random_pet" "p" {\n  for_each = var.names\n  prefix   = each.key\n}\n' });
+    t.setup('terraform init');
+    const r = t.run('terraform plan');
+    expect(r.err).toBe('');
+    expect(r.out).toContain('random_pet.p["a"] will be created');
+    expect(r.out).toContain('Plan: 2 to add, 0 to change, 0 to destroy.');
+  });
   it('state locks block concurrent runs until force-unlock', () => {
     const t = lab({ 'main.tf': 'resource "random_id" "x" {\n  byte_length = 4\n}\n' });
     t.setup('terraform init', 'terraform apply -auto-approve');

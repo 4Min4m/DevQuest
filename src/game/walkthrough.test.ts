@@ -3,6 +3,7 @@ import '../sim/index';
 import './packs/all';
 import { completeMission, initialProgress, scoreMission } from './progress';
 import { MissionSession } from './session';
+import { walkthroughOffered } from './walkthrough';
 import type { Mission } from './types';
 
 const mission = (over: Partial<Mission> = {}): Mission =>
@@ -20,6 +21,23 @@ const mission = (over: Partial<Mission> = {}): Mission =>
     explain: 'touch creates an empty file.',
     ...over,
   }) as Mission;
+
+describe('the walkthrough rule', () => {
+  const base = { active: true, shown: false, hasSolution: true, hintsTotal: 2, hintsRevealed: 0, failedChecks: 0 };
+  it('opens on all hints, two failed checks or twice the par', () => {
+    expect(walkthroughOffered(base)).toBe(false);
+    expect(walkthroughOffered({ ...base, hintsRevealed: 2 })).toBe(true);
+    expect(walkthroughOffered({ ...base, failedChecks: 2 })).toBe(true);
+    expect(walkthroughOffered({ ...base, commands: 6, par: 3 })).toBe(true);
+    expect(walkthroughOffered({ ...base, commands: 6 })).toBe(false);
+  });
+  it('never when finished, already shown or without a solution', () => {
+    const stuck = { ...base, failedChecks: 3 };
+    expect(walkthroughOffered({ ...stuck, active: false })).toBe(false);
+    expect(walkthroughOffered({ ...stuck, shown: true })).toBe(false);
+    expect(walkthroughOffered({ ...stuck, hasSolution: false })).toBe(false);
+  });
+});
 
 describe('walkthrough', () => {
   it('guided: offered once every hint is used', () => {

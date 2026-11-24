@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 /** Tiny hash router: works on any static host (GitHub Pages, Cloudflare Pages) and survives refresh. */
 export type Route =
   | { view: 'tree' }
+  /** The "Start here" guide of the active roadmap. */
+  | { view: 'start' }
   | { view: 'profile' }
   | { view: 'sandbox' }
   | { view: 'interview' }
@@ -17,6 +19,7 @@ export type Route =
 
 export function parseHash(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  if (parts[0] === 'start') return { view: 'start' };
   if (parts[0] === 'profile') return { view: 'profile' };
   if (parts[0] === 'sandbox') return { view: 'sandbox' };
   if (parts[0] === 'interview') return { view: 'interview' };
@@ -32,6 +35,7 @@ export function parseHash(hash: string): Route {
 }
 
 export function routeHash(r: Route): string {
+  if (r.view === 'start') return '#/start';
   if (r.view === 'profile') return '#/profile';
   if (r.view === 'sandbox') return '#/sandbox';
   if (r.view === 'interview') return '#/interview';

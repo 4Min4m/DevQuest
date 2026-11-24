@@ -932,7 +932,12 @@ function typed(val: unknown, v: VariableCfg, diag: (s: string, d: string) => Dia
   if (t === 'bool') return typeof u === 'boolean' ? u : u === 'true' || u === 'false' ? u === 'true' : bad('a bool is required');
   if (/^(list|set|tuple)\(/.test(t) && !Array.isArray(u)) return bad('list of ' + t.slice(t.indexOf('(') + 1, -1) + ' required');
   if (/^(map|object)\(/.test(t) && (typeof u !== 'object' || Array.isArray(u))) return bad(`${t.startsWith('map') ? 'map of ' + t.slice(4, -1) : 'object'} required`);
-  if (t.startsWith('set(') && Array.isArray(u)) return [...new Set(u)].sort();
+  if (t.startsWith('set(') && Array.isArray(u)) {
+    // A set(...) variable is a set for for_each too, even when its default is written as a list.
+    const set = [...new Set(u)].sort();
+    Object.defineProperty(set, '__set', { value: true });
+    return set;
+  }
   return val;
 }
 

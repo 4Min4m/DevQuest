@@ -25,6 +25,90 @@ theory: |
   `28` timed out (host down or firewalled) · `22` HTTP error with `-f`.
 
   `ss -tlnp` = **t**cp, **l**istening, **n**umeric ports, **p**rocesses (needs sudo to see other users' processes).
+learn:
+  concept: |
+    "It can't connect" has many possible causes, and each network tool answers exactly one question.
+    Work **bottom-up**, from the name to the application, and stop at the first layer that fails:
+
+    1. **Name → address.** `dig +short NAME` asks DNS. `getent hosts NAME` asks the system resolver,
+       which reads **`/etc/hosts` first** and then DNS. If they disagree, `/etc/hosts` wins for most
+       programs (curl, your app) but not for `dig`.
+    2. **Address → host.** `ping -c 3 HOST` tests reachability (ICMP; some networks block it).
+       `traceroute HOST` shows the routers on the way and where packets stop.
+    3. **Host → port.** Is anything listening? On the server, `sudo ss -tlnp` lists listening TCP
+       sockets with the owning process. `127.0.0.1:8080` only accepts local connections; `0.0.0.0:8080`
+       or `*:8080` accepts them from anywhere.
+    4. **Port → application.** `curl -v URL` shows the connection, the request and the response.
+
+    The error tells you the layer: **"Could not resolve host"** is DNS (curl exit 6), **"Connection
+    refused"** means the host answered but nothing listens on that port (exit 7), and a **timeout**
+    means the packets got no answer at all (host down or a firewall dropping them, exit 28).
+  example:
+    intro: The app server should reach `api.shop.internal`. Follow the layers.
+    initialState:
+      dns:
+        - { name: api.shop.internal, type: A, value: 10.0.5.31, ttl: 300 }
+      remotes:
+        - name: api.shop.internal
+          ip: 10.0.5.31
+          up: true
+          latency: 0.8
+          hops: ['_gateway (10.0.1.1)']
+          services:
+            80: { kind: http, body: "{\"status\":\"healthy\"}\n" }
+    steps:
+      - cmd: dig +short api.shop.internal
+        output: |-
+          10.0.5.31
+        note: DNS has an A record.
+      - cmd: ping -c 2 api.shop.internal
+        output: |-
+          PING api.shop.internal (10.0.5.31) 56(84) bytes of data.
+          64 bytes from api.shop.internal (10.0.5.31): icmp_seq=1 ttl=56 time=0.95 ms
+          64 bytes from api.shop.internal (10.0.5.31): icmp_seq=2 ttl=56 time=0.8 ms
+
+          --- api.shop.internal ping statistics ---
+          2 packets transmitted, 2 received, 0% packet loss, time 1003ms
+          rtt min/avg/max/mdev = 0.800/0.875/0.950/0.075 ms
+        note: The host answers.
+      - cmd: curl -s api.shop.internal/health
+        output: |-
+          {"status":"healthy"}
+        note: Port 80 answers with the health document.
+      - cmd: curl api.shop.internal:8080
+        output: |-
+          curl: (7) Failed to connect to api.shop.internal port 8080 after 1 ms: Couldn't connect to server
+        note: Nothing listens on 8080 — the host is up, the port is closed.
+      - cmd: curl nope.shop.internal
+        output: |-
+          curl: (6) Could not resolve host: nope.shop.internal
+        note: No DNS record at all.
+  cheatsheet:
+    - cmd: dig +short NAME
+      does: what DNS says (ignores /etc/hosts)
+    - cmd: getent hosts NAME
+      does: what programs see (/etc/hosts, then DNS)
+    - cmd: ping -c 3 HOST
+      does: is the host reachable, and how fast
+    - cmd: traceroute HOST
+      does: the routers on the way
+    - cmd: sudo ss -tlnp
+      does: listening TCP ports and their processes
+    - cmd: curl -v URL
+      does: connection, request headers and response
+    - cmd: "curl -s -o /dev/null -w '%{http_code}' URL"
+      does: only the HTTP status code
+    - cmd: cat /etc/hosts /etc/resolv.conf
+      does: static names and the DNS servers in use
+  mistakes:
+    - mistake: '`dig` shows the right address but the app still connects to the old one.'
+      fix: Look for a stale line in `/etc/hosts`; it is read before DNS by everything except dig/nslookup.
+    - mistake: Treating "connection refused" as a network problem.
+      fix: The host replied. Check the service is running and listening on that port and interface (`ss -tlnp`).
+    - mistake: A service listening on `127.0.0.1` can't be reached from other machines.
+      fix: It only accepts local connections. Configure it to listen on `0.0.0.0` (or the right interface).
+    - mistake: Concluding a host is down because `ping` fails.
+      fix: ICMP is often blocked. Try the real port with `curl` or `nc -zv HOST PORT`.
 missions:
   - id: who-listens
     title: What's on that port?

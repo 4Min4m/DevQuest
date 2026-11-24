@@ -194,6 +194,10 @@ function deploymentController(ks: KubeState, now: number): void {
       newRs.metadata.annotations!['deployment.kubernetes.io/revision'] = String(maxRev + 1);
       if (d.metadata.annotations?.['kubernetes.io/change-cause']) newRs.metadata.annotations!['kubernetes.io/change-cause'] = d.metadata.annotations['kubernetes.io/change-cause'];
     }
+    // Like the real controller, keep copying the Deployment's change-cause onto its newest ReplicaSet,
+    // so `kubectl annotate` right after `set image` labels the new revision.
+    const cause = d.metadata.annotations?.['kubernetes.io/change-cause'];
+    if (cause && newRs.metadata.annotations?.['kubernetes.io/change-cause'] !== cause) newRs.metadata.annotations = { ...(newRs.metadata.annotations ?? {}), 'kubernetes.io/change-cause': cause };
     d.metadata.annotations = { ...(d.metadata.annotations ?? {}), 'deployment.kubernetes.io/revision': String(revisionOf(newRs)) };
     const desired = d.spec.replicas ?? 1;
     const olds = rss.filter((r) => r !== newRs).sort((a, b) => revisionOf(a) - revisionOf(b));
@@ -521,7 +525,8 @@ function scheduler(ks: KubeState, now: number): void {
         .map(([r, n]) => `${n} ${r}`)
         .sort();
       const helpful = nodes.length - notHelpful;
-      const pre = [notHelpful ? `${notHelpful} Preemption is not helpful for scheduling` : '', helpful ? `${helpful} No preemption victims found for incoming pod` : ''].filter(Boolean).join(', ');
+      // The scheduler sorts the reasons alphabetically, like the filter reasons.
+      const pre = [helpful ? `${helpful} No preemption victims found for incoming pod` : '', notHelpful ? `${notHelpful} Preemption is not helpful for scheduling` : ''].filter(Boolean).join(', ');
       const msg = `0/${nodes.length} nodes are available: ${parts.join(', ')}. preemption: 0/${nodes.length} nodes are available: ${pre}.`;
       const last = (pod.status as J)._lastSchedAttempt ?? 0;
       if (now - last >= 60 * SEC || pod.status.conditions?.[0]?.message !== msg) {
