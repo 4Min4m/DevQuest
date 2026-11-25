@@ -1,0 +1,53 @@
+id: ml-pandas
+title: Tables with pandas
+branch: pandas
+prerequisites: []
+sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+theory: |
+  A pandas **DataFrame** is a table: named columns (each a **Series** with one dtype) and a row **index**.
+  It is where most ML work starts — loading, cleaning, joining and summarising data before a model ever
+  sees it.
+
+  - **Load and look:** `pd.read_csv(path)`, then `df.head()`, `df.info()` (dtypes, non-null counts),
+    `df.describe()` (statistics), `df.shape`. Always look before you model.
+  - **Select:** `df["price"]` a column, `df[["a", "b"]]` several, `df.loc[rows, cols]` by label,
+    `df.iloc[0:5]` by position, `df[df.price > 100]` rows by condition.
+  - **Missing values:** `df.isna().sum()` per column; `dropna()` removes, `fillna(value)` fills. Decide per
+    column — and compute fill values on the **training** data only.
+  - **Group and aggregate:** `df.groupby("city")["price"].mean()` — split, apply, combine.
+  - **Combine:** `pd.merge(a, b, on="id", how="left")` joins like SQL; `pd.concat([a, b])` stacks.
+  - **Types:** `astype("category")` for few distinct strings, `pd.to_datetime` for dates
+    (`.dt.dayofweek` makes features).
+  - **Vectorise:** column arithmetic (`df.total = df.qty * df.price`) beats `df.apply` with a Python
+    function, which beats iterating rows.
+missions:
+  - id: ml-pandas-check
+    title: "Knowledge check: pandas"
+    type: quiz
+    prompt: Selecting, cleaning and aggregating tables.
+    xp: 25
+    questions:
+      - kind: single
+        prompt: Which call shows each column's dtype and number of non-null values?
+        options: ["df.info()", "df.describe()", "df.head()", "df.shape"]
+        answer: 0
+        explain: describe() gives statistics for numeric columns; info() gives dtypes and non-null counts.
+      - kind: single
+        prompt: "What does df.groupby('city')['price'].mean() return?"
+        options: ["The average price per city", "The overall average price", "The number of rows per city", "Rows sorted by city"]
+        answer: 0
+        explain: Split by city, take the price column, average each group.
+      - kind: single
+        prompt: You fill missing ages with the mean age of the whole dataset before splitting into train and test. What is wrong?
+        options: ["Information from the test set leaks into training", "Nothing, the mean is the best choice", "The median must always be used", "fillna does not work on numbers"]
+        answer: 0
+        explain: Statistics used for preprocessing must come from the training split only (fit on train, apply to test).
+      - kind: single
+        prompt: "df.loc vs df.iloc:"
+        options: ["loc selects by label, iloc by integer position", "loc is faster, iloc is safer", "iloc selects columns, loc selects rows", "They are aliases"]
+        answer: 0
+      - kind: single
+        prompt: "pd.merge(orders, customers, on='customer_id', how='left') keeps…"
+        options: ["Every order, with customer data where it exists", "Only orders that have a customer", "Every customer, with their orders", "Every row of both tables"]
+        answer: 0
+        explain: A left join keeps all rows of the left table and fills missing matches with NaN.

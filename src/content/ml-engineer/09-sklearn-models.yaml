@@ -1,0 +1,53 @@
+id: ml-sklearn-models
+title: Models with scikit-learn
+branch: sklearn-models
+prerequisites: []
+sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+theory: |
+  scikit-learn gives every model the same interface: `model = Estimator(**hyperparameters)`,
+  `model.fit(X_train, y_train)`, `model.predict(X_test)` (and `predict_proba` for classifiers),
+  `model.score(X, y)`. Learn the families and when each fits:
+
+  | Model | Good for | Watch out |
+  |---|---|---|
+  | **Linear / Logistic regression** | a strong, interpretable baseline | needs scaled features, linear boundaries |
+  | **k-nearest neighbours** | small data, local patterns | slow at prediction time, needs scaling |
+  | **Decision tree** | readable rules, mixed feature types | overfits unless depth is limited |
+  | **Random forest** | many trees on bootstrapped samples, averaged — robust default | larger, less interpretable |
+  | **Gradient boosting** (HistGradientBoosting, XGBoost, LightGBM) | best on tabular data | more hyperparameters, can overfit |
+  | **SVM** | medium data, clear margins | slow on large data |
+  | **k-means** (unsupervised) | grouping into k clusters | you choose k; assumes round clusters |
+
+  A **Pipeline** chains preprocessing and the model — `make_pipeline(StandardScaler(), LogisticRegression())`
+  — so scaling is fitted only on training data, also inside cross-validation, and the whole thing can be
+  saved and served as one object (`joblib.dump`). Tree models don't need scaling; distance- and
+  gradient-based ones do.
+missions:
+  - id: ml-sklearn-check
+    title: "Knowledge check: scikit-learn models"
+    type: quiz
+    prompt: The estimator API and which model to reach for.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: Which method do all scikit-learn estimators use to learn from data?
+        options: ["fit", "train", "learn", "compile"]
+        answer: 0
+      - kind: single
+        prompt: For a tabular dataset with mixed numeric features, which usually gives the best accuracy with little tuning?
+        options: ["Gradient boosting / random forest", "k-nearest neighbours", "A single unpruned decision tree", "k-means"]
+        answer: 0
+      - kind: single
+        prompt: Why put StandardScaler inside a Pipeline instead of scaling the whole dataset first?
+        options: ["So the scaler is fitted on training data only, also within cross-validation", "Pipelines make scaling faster", "StandardScaler only works in a pipeline", "To avoid using numpy"]
+        answer: 0
+        explain: Scaling the full dataset first leaks test-set statistics into training.
+      - kind: multi
+        prompt: Which models are sensitive to feature scaling?
+        options: ["k-nearest neighbours", "Logistic regression with regularisation", "SVM", "Random forest"]
+        answers: [0, 1, 2]
+        explain: Trees split on thresholds per feature, so scale doesn't matter to them.
+      - kind: single
+        prompt: A random forest reduces overfitting compared with one deep tree mainly by…
+        options: ["Averaging many trees trained on different bootstrap samples and feature subsets", "Using fewer features", "Pruning every tree to depth 1", "Scaling the features"]
+        answer: 0

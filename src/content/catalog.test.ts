@@ -16,7 +16,7 @@ describe('light catalog', () => {
         missions: l.missions.map((m) => ({ id: m.id, title: m.title, type: m.type, xp: m.xp })),
       })),
     );
-    expect(JSON.stringify(catalog).length).toBeLessThan(40_000);
+    expect(JSON.stringify(catalog).length).toBeLessThan(48_000);
   });
 
   it('finds lessons by id, roadmap and mission', () => {

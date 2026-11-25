@@ -36,6 +36,34 @@ reading:
         url: https://docs.python.org/3/tutorial/
       - title: pandas — getting started
         url: https://pandas.pydata.org/docs/getting_started/
+  - track: ml-foundations
+    before: |
+      Statistics and the core ideas of machine learning — splits, over/underfitting, leakage — are what
+      separate a model that works offline from one that works in production. Read them before any model.
+    links:
+      - title: Google Machine Learning Crash Course
+        url: https://developers.google.com/machine-learning/crash-course
+  - track: ml-classical
+    before: |
+      On tabular data, scikit-learn pipelines with good features and honest evaluation beat most fancier
+      approaches. Learn the estimator API once; every model then works the same way.
+    links:
+      - title: scikit-learn — choosing the right estimator
+        url: https://scikit-learn.org/stable/machine_learning_map.html
+  - track: ml-deep
+    before: |
+      Neural networks learn their own features from raw images, audio and text. Understand the training
+      loop (loss, gradients, learning rate) before the architectures.
+    links:
+      - title: Dive into Deep Learning (free book)
+        url: https://d2l.ai/
+  - track: ml-llm
+    before: |
+      LLM applications are prompts, retrieval, tools and evaluation around a model you call — treat its
+      output as untrusted and measure quality with a fixed test set.
+    links:
+      - title: Anthropic prompt engineering guide
+        url: https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/overview
   - track: ml-ops
     before: |
       A model is code plus data plus parameters. MLOps makes all three reproducible (tracked runs,

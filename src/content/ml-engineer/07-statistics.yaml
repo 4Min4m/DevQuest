@@ -1,0 +1,53 @@
+id: ml-statistics
+title: Statistics for ML
+branch: statistics
+prerequisites: []
+sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+theory: |
+  Models are statistics at scale; a few ideas carry most of the reasoning.
+
+  - **Centre and spread:** the **mean** is pulled by outliers, the **median** is not. **Variance** is the
+    mean squared distance from the mean; **standard deviation** is its square root, in the data's units.
+  - **Distributions:** the **normal** (bell curve; ~68% within 1 σ, ~95% within 2 σ), **binomial**
+    (counts of successes), skewed ones like incomes (log-transform them). Plot a histogram before assuming.
+  - **Correlation** (−1..1) measures *linear* association. It is not causation, and 0 does not mean
+    "unrelated" (a U-shape has correlation near 0).
+  - **Sampling:** a statistic computed on a sample varies from sample to sample. The **standard error**
+    shrinks with √n; that is why more data gives more stable estimates.
+  - **Hypothesis tests:** the **p-value** is the probability of data at least this extreme *if the null
+    hypothesis were true*. It is not the probability that the hypothesis is true. Test many things and
+    some will be "significant" by chance (multiple comparisons).
+  - **A/B tests** compare two variants on randomly split users; decide the metric and sample size before
+    starting, and don't stop the moment it looks good.
+  - **Bayes' rule:** P(A|B) = P(B|A)·P(A)/P(B). With a rare condition, even an accurate test produces
+    mostly false positives — base rates matter.
+missions:
+  - id: ml-statistics-check
+    title: "Knowledge check: statistics"
+    type: quiz
+    prompt: Centre, spread, correlation, p-values and base rates.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: House prices include a few mansions. Which summary best describes a typical house?
+        options: ["The median", "The mean", "The maximum", "The variance"]
+        answer: 0
+        explain: The median is robust to outliers; the mean is pulled up by the mansions.
+      - kind: single
+        prompt: What does a p-value of 0.03 mean?
+        options: ["If there were no effect, data this extreme would appear 3% of the time", "There is a 3% chance the null hypothesis is true", "There is a 97% chance the effect is real", "The effect size is 3%"]
+        answer: 0
+      - kind: number
+        prompt: For a normal distribution, roughly what percentage of values fall within 2 standard deviations of the mean?
+        answer: 95
+        tolerance: 1
+        unit: "%"
+      - kind: single
+        prompt: A disease affects 1 in 1000 people. A test is 99% accurate (both ways). You test positive. Roughly how likely is it that you have the disease?
+        options: ["About 9%", "99%", "50%", "1%"]
+        answer: 0
+        explain: Of 100,000 people, 99 sick test positive and ~999 healthy ones do too — 99/1098 ≈ 9%. Base rates dominate.
+      - kind: single
+        prompt: Two variables have correlation 0. What can you conclude?
+        options: ["There is no linear relationship (there may be another kind)", "They are independent", "One does not cause the other", "Nothing about linearity"]
+        answer: 0
