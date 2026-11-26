@@ -557,6 +557,11 @@ new working session.
   XP; failed checks and the walkthrough are kept in the saved project) get "Stuck? Show walkthrough". One
   rule for all three in `src/game/walkthrough.ts`; the panel is `src/ui/lesson/Walkthrough.tsx`.
 
+- **ML Engineer theory (step 43):** ten lessons with knowledge checks for the empty ML branches — NumPy,
+  pandas, statistics, ML concepts, scikit-learn models, evaluation & tuning, feature engineering, neural
+  networks, model serving and LLM application basics — written from general knowledge (marked in
+  `sources:` to be replaced by the owner's notes), plus "Start here" reading for the new tracks.
+
 - **Handover (step 42):** `docs/AFTER_MERGE.md` (to-do list for merging `claude/zen-keller-7xq3yy`),
   `docs/ROADMAP.md` (state after step 42, open gaps, recommended next job: the ML Engineer roadmap from
   the owner's notes, else a cloud capstone) and `docs/NEXT_SESSION_PROMPT.md` (steps from 43).

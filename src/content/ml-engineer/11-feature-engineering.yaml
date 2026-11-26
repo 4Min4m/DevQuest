@@ -1,0 +1,55 @@
+id: ml-feature-engineering
+title: Feature engineering
+branch: feature-engineering
+prerequisites: []
+sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+theory: |
+  Better inputs beat fancier models, especially on tabular data.
+
+  - **Numeric:** scale for distance/gradient models (`StandardScaler`: mean 0, std 1; `MinMaxScaler`:
+    0–1); log-transform skewed values (income, counts); clip or cap outliers; bin when the effect is
+    step-like.
+  - **Categorical:** **one-hot encoding** for few categories; **ordinal** encoding only when there is a real
+    order (small < medium < large); **target encoding** for many categories — computed within folds,
+    or it leaks. Plan for unseen categories (`handle_unknown="ignore"`).
+  - **Dates and times:** day of week, hour, month, holidays, "days since last purchase" — models can't read
+    a timestamp's meaning.
+  - **Text:** bag of words / **TF-IDF** for classic models; embeddings for semantic similarity.
+  - **Missing values:** impute (median, most frequent) and add a "was missing" indicator — missingness is
+    often informative.
+  - **Interactions and ratios:** price per square metre, clicks per visit — domain knowledge turned into
+    columns.
+  - **Feature selection:** drop constant and duplicate columns, check importance (permutation importance,
+    SHAP), remove features that won't exist at prediction time.
+
+  Use `ColumnTransformer` to apply the right transformation per column inside a Pipeline, so training and
+  serving transform data exactly the same way (avoiding **training/serving skew**).
+missions:
+  - id: ml-features-check
+    title: "Knowledge check: feature engineering"
+    type: quiz
+    prompt: Encoding, scaling, dates, missing values and skew.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: A "colour" column has the values red, green and blue. How should a linear model receive it?
+        options: ["One-hot encoding (three 0/1 columns)", "Ordinal codes 1, 2, 3", "Drop it", "Its string length"]
+        answer: 0
+        explain: Ordinal codes would invent an order (blue > green > red) that doesn't exist.
+      - kind: single
+        prompt: Incomes range from 10k to 10M and are heavily right-skewed. A common transformation is…
+        options: ["log(income)", "income²", "income rounded to thousands", "one-hot encoding"]
+        answer: 0
+      - kind: single
+        prompt: Why add an "age_was_missing" column after imputing age with the median?
+        options: ["Missingness itself can carry information the model can use", "Imputation requires it", "To keep the column count even", "It replaces scaling"]
+        answer: 0
+      - kind: single
+        prompt: Training used a scaler fitted in a notebook; the service scales with different numbers. This is called…
+        options: ["Training/serving skew", "Overfitting", "Data drift", "Regularisation"]
+        answer: 0
+        explain: Keep preprocessing inside the saved pipeline so both sides share it.
+      - kind: multi
+        prompt: Useful features from a purchase timestamp?
+        options: ["Day of week", "Hour of day", "Is a public holiday", "The raw Unix seconds as one number"]
+        answers: [0, 1, 2]

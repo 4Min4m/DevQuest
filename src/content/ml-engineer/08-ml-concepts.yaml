@@ -1,0 +1,55 @@
+id: ml-concepts
+title: How machine learning works
+branch: ml-concepts
+prerequisites: []
+sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+theory: |
+  Machine learning fits a function to examples instead of writing the rules by hand.
+
+  - **Supervised learning** learns from labelled examples: **regression** predicts a number (price),
+    **classification** a category (spam or not). **Unsupervised** learning finds structure without labels
+    (clustering, dimensionality reduction). **Reinforcement learning** learns from rewards.
+  - **Features** are the inputs (columns), the **label/target** is what you predict. A **model** has
+    **parameters** learned from data (weights) and **hyperparameters** you choose (tree depth, learning rate).
+  - **Training** minimises a **loss** (mean squared error, cross-entropy) on the training data, usually by
+    **gradient descent**: nudge the parameters against the gradient, step size = learning rate.
+  - **Generalisation** is the goal: doing well on data the model has never seen. So data is split:
+    **train** (fit), **validation** (choose hyperparameters), **test** (one final, honest estimate).
+  - **Underfitting** (high bias): too simple, bad on train and test. **Overfitting** (high variance):
+    memorises the training data, great on train, poor on test. Fixes: more data, simpler model,
+    **regularisation** (L1/L2 penalties), early stopping, dropout.
+  - **Data leakage** — information from the future or from the test set sneaking into training — makes
+    offline scores look great and production results bad. It is the most common serious mistake.
+  - Start with a **baseline** (predict the mean / the majority class); a model must beat it to be useful.
+missions:
+  - id: ml-concepts-check
+    title: "Knowledge check: ML concepts"
+    type: quiz
+    prompt: Supervised vs unsupervised, splits, over/underfitting and leakage.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: Predicting tomorrow's sales in euros is…
+        options: ["Supervised regression", "Supervised classification", "Clustering", "Reinforcement learning"]
+        answer: 0
+      - kind: single
+        prompt: Training accuracy 99%, test accuracy 70%. What is most likely happening?
+        options: ["Overfitting", "Underfitting", "Data is too clean", "The test set is too big"]
+        answer: 0
+        explain: A large gap between train and test performance is the signature of high variance.
+      - kind: single
+        prompt: Why keep a separate test set that you never use for choosing hyperparameters?
+        options: ["To get an unbiased estimate of performance on new data", "Because models train faster", "To have more training data", "It is only needed for deep learning"]
+        answer: 0
+        explain: Tuning on the test set fits it indirectly; its score would no longer be honest.
+      - kind: single
+        prompt: A churn model uses the feature "account_closed_date". Offline AUC is 0.99. What is wrong?
+        options: ["Leakage: the feature is only known after the outcome", "Nothing, the model is excellent", "The model underfits", "AUC is the wrong metric"]
+        answer: 0
+      - kind: multi
+        prompt: Which help against overfitting?
+        options: ["More training data", "L2 regularisation", "Early stopping", "Training longer with more parameters"]
+        answers: [0, 1, 2]
+      - kind: order
+        prompt: Order the data splits by when you use them.
+        items: ["Train: fit the parameters", "Validation: choose hyperparameters", "Test: one final estimate"]

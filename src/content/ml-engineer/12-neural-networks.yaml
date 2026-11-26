@@ -1,0 +1,51 @@
+id: ml-neural-networks
+title: Neural networks
+branch: neural-networks
+prerequisites: []
+sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+theory: |
+  A neural network is layers of simple units: each computes a weighted sum of its inputs plus a bias and
+  passes it through a non-linear **activation** (ReLU, sigmoid, tanh). Stacking layers lets the network
+  learn complex functions; without non-linearities, many layers collapse into one linear model.
+
+  - **Training:** a forward pass makes predictions, a **loss** measures the error (MSE for regression,
+    cross-entropy for classification), **backpropagation** computes the gradient of the loss for every
+    weight, and an **optimizer** (SGD, Adam) updates the weights. One pass over the data is an **epoch**;
+    data is fed in **mini-batches**.
+  - **Learning rate** is the most important hyperparameter: too high diverges, too low crawls.
+  - **Output layers:** one linear unit (regression), sigmoid (binary), **softmax** over classes (multi-class).
+  - **Overfitting** controls: dropout, weight decay, data augmentation, early stopping on validation loss.
+  - **Architectures:** **CNNs** use convolutions for images (local patterns, shared weights); **RNNs/LSTMs**
+    for sequences (now mostly replaced); **Transformers** use **attention** — every token looks at every
+    other token — and power modern language and vision models.
+  - **Transfer learning:** start from a model pre-trained on a large dataset and **fine-tune** it on your
+    data — far less data and compute than training from scratch.
+  - Deep learning shines on images, audio and text; on small tabular data, gradient boosting often wins.
+  - **GPUs** make it practical: training is mostly large matrix multiplications.
+missions:
+  - id: ml-nn-check
+    title: "Knowledge check: neural networks"
+    type: quiz
+    prompt: Layers, activations, training and architectures.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: Why do neural networks need non-linear activation functions?
+        options: ["Without them, stacked layers are equivalent to a single linear model", "To make training faster", "To normalise the inputs", "They reduce memory use"]
+        answer: 0
+      - kind: single
+        prompt: Training loss jumps around and grows to NaN after a few steps. The first thing to try is…
+        options: ["Lower the learning rate", "Add more layers", "Remove the validation set", "Train for more epochs"]
+        answer: 0
+      - kind: single
+        prompt: A model classifies images into 10 classes. Its output layer typically uses…
+        options: ["Softmax over 10 units", "One sigmoid unit", "One linear unit", "ReLU over 10 units"]
+        answer: 0
+      - kind: single
+        prompt: Which architecture powers modern large language models?
+        options: ["Transformer (attention)", "CNN", "k-means", "Decision tree"]
+        answer: 0
+      - kind: single
+        prompt: You have 2,000 labelled photos for a new classification task. The most practical approach is…
+        options: ["Fine-tune a pre-trained model (transfer learning)", "Train a large CNN from scratch", "Use linear regression on raw pixels", "Collect a million photos first"]
+        answer: 0

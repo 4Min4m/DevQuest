@@ -1,0 +1,52 @@
+id: ml-numpy
+title: NumPy, arrays not loops
+branch: numpy
+prerequisites: []
+sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+theory: |
+  NumPy's **ndarray** is a block of numbers of one type (`float64`, `int32`...) with a **shape**:
+  `(3,)` is a vector, `(100, 4)` a table of 100 rows and 4 columns. Almost every ML library takes and
+  returns arrays.
+
+  - **Vectorisation:** `a * 2`, `a + b`, `np.sqrt(a)` work on every element at once, in compiled code —
+    10–100× faster than a Python loop. If you write `for` over an array, look for the array operation.
+  - **Broadcasting:** shapes are matched from the right; a dimension of size 1 stretches. `X - X.mean(axis=0)`
+    subtracts each column's mean from a `(100, 4)` matrix because `(4,)` broadcasts over the rows.
+  - **Axes:** `axis=0` goes down the rows (one result per column), `axis=1` across the columns (one per row).
+  - **Indexing:** `X[:, 0]` first column, `X[X[:, 0] > 5]` boolean masks select rows, `X[2:5]` slices
+    are **views** (changing them changes `X`); use `.copy()` when you need independence.
+  - **Linear algebra:** `A @ B` is matrix multiplication; `(n, k) @ (k, m) → (n, m)`. A linear model's
+    predictions are `X @ w + b`.
+  - **Randomness:** `rng = np.random.default_rng(42)` — a seeded generator makes experiments reproducible.
+missions:
+  - id: ml-numpy-check
+    title: "Knowledge check: NumPy"
+    type: quiz
+    prompt: Shapes, axes, broadcasting and vectorisation.
+    xp: 25
+    questions:
+      - kind: single
+        prompt: "X has shape (100, 4). What is the shape of X.mean(axis=0)?"
+        options: ["(4,)", "(100,)", "(100, 4)", "()"]
+        answer: 0
+        explain: axis=0 collapses the rows, leaving one mean per column.
+      - kind: single
+        prompt: "A has shape (32, 10) and B has shape (10, 3). What is the shape of A @ B?"
+        options: ["(32, 3)", "(10, 10)", "(32, 10)", "It raises an error"]
+        answer: 0
+        explain: The inner dimensions (10) must match; the result takes the outer ones.
+      - kind: single
+        prompt: You change an element of s = X[2:5] and X changes too. Why?
+        options: ["Slices are views on the same memory", "NumPy copies lazily and then syncs", "Python passes lists by reference", "It is a bug in NumPy"]
+        answer: 0
+        explain: Basic slicing returns a view. Use X[2:5].copy() for an independent array.
+      - kind: multi
+        prompt: Which of these broadcast without error against an array of shape (100, 4)?
+        options: ["shape (4,)", "shape (1, 4)", "shape (100, 1)", "shape (100,)"]
+        answers: [0, 1, 2]
+        explain: Shapes align from the right; (100,) is compared with 4 and fails. Reshape it to (100, 1).
+      - kind: single
+        prompt: Why seed a generator with np.random.default_rng(42)?
+        options: ["So the same random numbers come out every run, making results reproducible", "To make the numbers more random", "It is required before calling rng.normal", "To run on the GPU"]
+        answer: 0
+        explain: Reproducibility — the same split, the same initial weights, the same result.

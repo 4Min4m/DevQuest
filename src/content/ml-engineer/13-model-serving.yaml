@@ -1,0 +1,53 @@
+id: ml-model-serving
+title: Serving models in production
+branch: model-serving
+prerequisites: []
+sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+theory: |
+  A model creates value only when something calls it. Serving is ordinary software engineering with a
+  few ML-specific traps.
+
+  - **Batch vs online:** **batch** scoring runs on a schedule over many rows (nightly churn scores into a
+    table) — cheap and simple. **Online** serving answers requests in milliseconds behind an API (fraud
+    check at checkout). **Streaming** scores events from a queue (Kafka) as they arrive.
+  - **Packaging:** save the whole pipeline (preprocessing + model) as one artifact, with its exact library
+    versions, and register it (MLflow model registry) with a version and stage. Build a container image
+    that loads it; a small web server (FastAPI, BentoML, MLflow serve, KServe) exposes `/predict` and
+    `/health`.
+  - **Contracts:** validate input schemas; reject or log requests with missing or out-of-range features.
+  - **Rollouts:** deploy a new model like any release — **shadow** (score in parallel, don't act),
+    **canary** (a small share of traffic), A/B test on a business metric, and keep the previous version
+    ready for rollback.
+  - **Performance:** measure p50/p99 latency and throughput; batch requests, use smaller models
+    (distillation, quantization) or a GPU only when the numbers say so.
+  - **Monitoring:** the usual service metrics *plus* prediction distribution, input **drift**, and — when
+    labels arrive later — real accuracy. Models decay as the world changes; plan **retraining**.
+  - **Reproducibility:** every prediction should be traceable to a model version, its training data
+    version and code commit.
+missions:
+  - id: ml-serving-check
+    title: "Knowledge check: model serving"
+    type: quiz
+    prompt: Batch vs online, packaging, rollouts and monitoring.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: A marketing team needs churn scores for all customers once a week. The simplest fitting approach is…
+        options: ["Batch scoring on a schedule", "A low-latency online API", "Streaming from Kafka", "Scoring inside the browser"]
+        answer: 0
+      - kind: single
+        prompt: Running a new model on live traffic without using its predictions, to compare with the current one, is called…
+        options: ["Shadow deployment", "Canary release", "Blue-green", "Batch scoring"]
+        answer: 0
+      - kind: single
+        prompt: Why save preprocessing and model together as one pipeline artifact?
+        options: ["So serving transforms inputs exactly as training did", "It makes the file smaller", "Registries require it", "To hide the model"]
+        answer: 0
+      - kind: multi
+        prompt: What should model monitoring watch beyond latency and errors?
+        options: ["Input feature drift", "Distribution of predictions", "Accuracy once labels arrive", "The size of the Docker image"]
+        answers: [0, 1, 2]
+      - kind: single
+        prompt: A model's accuracy slowly declines over months although the code didn't change. The likely cause is…
+        options: ["Data or concept drift — the world changed", "Memory leaks", "The registry corrupted the model", "Too many replicas"]
+        answer: 0
