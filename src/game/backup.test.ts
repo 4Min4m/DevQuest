@@ -25,9 +25,9 @@ describe('backup reminder', () => {
     expect(backupPrompt({ exportedAt: 20, remindedAt: 20 }, 25)).toBeNull();
   });
 
-  it('counts missions over every roadmap and reads stored metadata defensively', () => {
+  it('counts completed missions and reads stored metadata defensively', () => {
     const p = P.completeMission(P.completeMission(P.initialProgress(), mission('a'), stats, new Date()).progress, mission('b'), stats, new Date()).progress;
-    expect(completedMissions({ devops: p, 'ml-engineer': P.completeMission(P.initialProgress(), mission('c'), stats, new Date()).progress })).toBe(3);
+    expect(completedMissions(p)).toBe(2);
     expect(readBackup(undefined)).toEqual({ exportedAt: 0, remindedAt: 0 });
     expect(readBackup({ exportedAt: 'x', remindedAt: -1, lastExport: '2026-11-22T10:00:00.000Z', importHintDismissed: true })).toEqual({ exportedAt: 0, remindedAt: 0, lastExport: '2026-11-22T10:00:00.000Z', importHintDismissed: true });
   });
@@ -47,6 +47,6 @@ describe('backup reminder', () => {
     const json = store.getState().exportJson();
     const fresh = createProgressStore(memory());
     fresh.getState().importJson(json);
-    expect(backupPrompt(fresh.getState().backup, completedMissions(fresh.getState().profiles))).toBeNull();
+    expect(backupPrompt(fresh.getState().backup, completedMissions(fresh.getState().progress))).toBeNull();
   });
 });

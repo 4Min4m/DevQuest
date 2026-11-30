@@ -12,7 +12,7 @@ import type { Lesson } from '../../game/types';
 import type { CheckResult } from '../../game/validators';
 import type { RunResult } from '../../sim/shell/types';
 import { navigate } from '../router';
-import { actions, progressStore, useProgress } from '../state';
+import { actions, progressStore, useProgress, useRoadmap } from '../state';
 import { TerminalPane } from '../terminal/TerminalPane';
 import { LessonList } from './LessonList';
 import { MissionPane, RewardView } from './MissionPane';
@@ -123,6 +123,7 @@ function reviewRewardView(r: ReviewReward, xpBefore: number): RewardView {
 function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; missionIndex: number; mode: 'lesson' | 'review' }) {
   const mission = lesson.missions[missionIndex];
   const review = mode === 'review';
+  const { lessons: roleLessons } = useRoadmap();
   const storeHearts = useProgress((p) => heartsLeft(p, lesson.id));
   // Recall challenges use their own practice hearts; they never cost lesson hearts.
   const [reviewHearts, setReviewHearts] = useState(MAX_HEARTS);
@@ -269,7 +270,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
     <div className="workspace" data-tab={tab}>
       <WorkspaceTabs tab={tab} onChange={setTab} workLabel={session instanceof QuizSession ? 'Questions' : session instanceof NotebookSession ? 'Notebook' : 'Terminal'} />
       <LessonList
-        lessons={catalog.filter((l) => l.roadmap === lesson.roadmap)}
+        lessons={roleLessons}
         current={{ lessonId: review ? '' : lesson.id, mission: missionIndex }}
         onSelect={(lessonId, m) => navigate({ view: 'lesson', lessonId, mission: m })}
       />

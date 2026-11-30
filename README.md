@@ -583,6 +583,13 @@ new working session.
   lessons (first model, MLOps, LLM apps); `docs/ROADMAP.md`, `docs/AFTER_MERGE.md` (handover for this
   branch) and `docs/CHECKPOINT.md` (Checkpoint 2: launch-ready) are updated.
 
+- **Skills library + shared progress (step 47):** lessons form one library; a roadmap branch can list
+  lessons from any folder by id (`lessons:` in `src/game/roadmaps.ts`), so a new role reuses lessons instead
+  of copying them (`src/game/library.ts`, checked by `roadmapProblems` for every roadmap). Progress is one
+  profile shared by every roadmap — save format v4 (`{ active, shared }`); v3's per-roadmap profiles are
+  merged on load and on import (`src/game/merge.ts`: XP adds up, the better or later record wins). The daily
+  mission follows the active role (one bonus a day); Reset clears everything; Import replaces.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

@@ -6,7 +6,8 @@
 import index, { capstones, examSims } from 'virtual:lesson-index';
 import type { ExamSimMeta } from '../game/examSim';
 import type { CapstoneMeta } from '../game/capstone';
-import type { RoadmapId } from '../game/roadmaps';
+import { lessonsOfRoadmap } from '../game/library';
+import { findRoadmap, RoadmapId } from '../game/roadmaps';
 import type { LessonMeta } from '../game/types';
 
 export const catalog: LessonMeta[] = index;
@@ -21,10 +22,13 @@ export const examSimCatalog: ExamSimMeta[] = examSims;
 
 export const examSimsOf = (roadmap: RoadmapId): ExamSimMeta[] => examSimCatalog.filter((e) => e.roadmap === roadmap);
 
-/** The lessons of one roadmap, in course order. */
+/** The lessons a roadmap (role) shows, from the shared library, in skill-tree order. */
 export function catalogOf(roadmap: RoadmapId): LessonMeta[] {
-  return catalog.filter((l) => l.roadmap === roadmap);
+  let lessons = byRoadmap.get(roadmap);
+  if (!lessons) byRoadmap.set(roadmap, (lessons = lessonsOfRoadmap(findRoadmap(roadmap), catalog)));
+  return lessons;
 }
+const byRoadmap = new Map<RoadmapId, LessonMeta[]>();
 
 export function findLessonMeta(id: string): LessonMeta | undefined {
   return catalog.find((l) => l.id === id);

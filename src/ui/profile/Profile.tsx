@@ -40,7 +40,8 @@ export function Profile() {
     <div className="profile">
       <h1>Profile</h1>
       <p className="muted">
-        <span aria-hidden>{roadmap.icon}</span> {roadmap.title} roadmap — level, XP, streak and badges are kept per roadmap.
+        <span aria-hidden>{roadmap.icon}</span> {roadmap.title} roadmap — your level, XP and streak are shared by every roadmap: a lesson
+        finished in one counts wherever it appears.
       </p>
       <div className="stat-grid">
         <div className="stat">
@@ -139,8 +140,8 @@ export function Profile() {
       <section className="data-section">
         <h2>Your data</h2>
         <p className="muted">
-          Progress is saved in this browser only. Export it to back it up or move it to another device (the file holds every
-          roadmap; resetting only clears the {roadmap.title} roadmap).{' '}
+          Progress is saved in this browser only. Export it to back it up or move it to another device; importing a file replaces
+          the progress here, and resetting clears every roadmap.{' '}
           {lastExport ? `Last exported ${new Date(lastExport).toLocaleDateString()}.` : 'Not exported yet.'}
         </p>
         <div className="actions">
@@ -151,7 +152,7 @@ export function Profile() {
           <button
             className="danger"
             onClick={() => {
-              if (window.confirm(`Reset your ${roadmap.title} progress? This cannot be undone (export first if unsure).`)) {
+              if (window.confirm('Reset all your progress, in every roadmap? This cannot be undone (export first if unsure).')) {
                 actions().reset();
                 setMessage({ kind: 'ok', text: 'Progress reset.' });
               }

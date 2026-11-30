@@ -82,6 +82,21 @@ describe('daily mission', () => {
     expect(ensureDaily(c.progress, L, day('2026-11-04')).daily.pick?.day).toBe('2026-11-04');
   });
 
+  it("follows the active role's lessons, but pays one bonus a day whatever the role", () => {
+    const other = [lesson('o1', [], [mission('x')])];
+    let p = ensureDaily(P.initialProgress(), L, day('2026-11-03'));
+    expect(p.daily.pick?.missionId).toBe('a');
+    p = ensureDaily(p, other, day('2026-11-03'));
+    expect(p.daily.pick?.missionId).toBe('x');
+    // Reviews due in another role are not offered.
+    let q = done(P.initialProgress(), 'a', '2026-11-01');
+    expect(chooseDaily(q, other, day('2026-11-05'))?.missionId).toBe('x');
+    // Once claimed, the pick stays for the day.
+    q = ensureDaily(P.initialProgress(), L, day('2026-11-03'));
+    q = claimDaily(done(q, 'a'), 'a', day('2026-11-03')).progress;
+    expect(ensureDaily(q, other, day('2026-11-03')).daily.pick?.missionId).toBe('a');
+  });
+
   it('falls back to a finished mission when everything is done', () => {
     let p = P.initialProgress();
     for (const id of ['a', 'b', 'c', 'boss1']) p = done(p, id, '2026-11-01');

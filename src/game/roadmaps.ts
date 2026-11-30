@@ -1,7 +1,9 @@
 /**
- * Roadmaps: the top level of the catalog. A roadmap (DevOps Engineer, ML Engineer...) has tracks,
- * tracks have branches, and each branch holds the lessons found in `src/content/<roadmap>/`.
- * Progress, XP, streaks and badges are kept per roadmap.
+ * Roadmaps (roles): the top level of the catalog. A roadmap (DevOps Engineer, ML Engineer...) has
+ * tracks, tracks have branches, and each branch holds lessons. Lessons form one shared library: a
+ * branch holds the lessons of its own folder (`src/content/<roadmap>/`) whose `branch` is its id, or
+ * lists lessons from anywhere in the library by id (`lessons`), so a new role reuses existing
+ * lessons instead of copying them. Progress is shared by every role (`src/game/library.ts`).
  */
 
 export type RoadmapId = 'devops' | 'ml-engineer';
@@ -17,6 +19,11 @@ export interface Branch {
   title: string;
   icon: string;
   track: string;
+  /**
+   * Lessons from the shared library shown in this branch, by id, in order. Without it the branch
+   * holds the lessons of the roadmap's own folder whose `branch` is this id.
+   */
+  lessons?: string[];
 }
 
 export interface Roadmap {

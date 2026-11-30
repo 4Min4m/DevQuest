@@ -152,11 +152,14 @@ Credentials and keys in missions are fake.
 
 ## 7. Your progress and data
 
-Progress lives in your browser's localStorage — no account, no server. On **Profile**:
+Progress lives in your browser's localStorage — no account, no server. It is **one profile for every
+roadmap**: XP, level and streak are shared, and a lesson finished in one roadmap counts in every roadmap
+that includes it. On **Profile**:
 
 - **Export** downloads a JSON file (back it up, or move to another browser/device),
-- **Import** restores such a file,
-- **Reset** starts over.
+- **Import** restores such a file (it replaces the progress in this browser; files from older versions,
+  with one profile per roadmap, are merged into one),
+- **Reset** starts over in every roadmap.
 
 Clearing site data for the page also erases progress, so export now and then.
 

@@ -7,8 +7,9 @@ import { recordExam, RecordableExam, RecordableResult } from './exams';
 import { InterviewResult, recordInterview } from './interview';
 import * as P from './progress';
 import * as R from './review';
-import { DEFAULT_ROADMAP, RoadmapId } from './roadmaps';
-import { emptyProfiles, exportSave, importSave, readSave, SAVE_VERSION, SaveState } from './saves';
+import { lessonsOfRoadmap } from './library';
+import { DEFAULT_ROADMAP, findRoadmap, RoadmapId } from './roadmaps';
+import { exportSave, importSave, readSave, SAVE_VERSION, SaveState } from './saves';
 import type { SessionStats } from './session';
 import type { LessonMeta, Mission } from './types';
 
@@ -24,13 +25,11 @@ export type MissionReward = P.Reward & Extras;
 export type ReviewReward = R.ReviewReward & Extras;
 
 export interface ProgressStore {
-  /** The roadmap being played. */
+  /** The roadmap (role) being played. */
   active: RoadmapId;
-  /** Progress of every roadmap. */
-  profiles: Record<RoadmapId, P.ProgressState>;
-  /** Progress of the active roadmap (always `profiles[active]`). */
+  /** The one progress profile, shared by every role: a lesson done in one role is done in all. */
   progress: P.ProgressState;
-  /** Switch roadmap: XP, streak, hearts and badges are kept per roadmap. */
+  /** Switch role (progress is shared, so only the view changes). */
   setRoadmap(id: RoadmapId): void;
   completeMission(mission: Mission, stats: SessionStats, now?: Date): MissionReward;
   /** A recall challenge was solved. */
@@ -52,9 +51,9 @@ export interface ProgressStore {
   loseHeart(lessonId: string): number;
   refillHearts(lessonId: string): void;
   exportJson(): string;
-  /** Load an exported file (older single-roadmap files become the DevOps profile). Throws a readable error on invalid input. */
+  /** Load an exported file (any version; older per-roadmap profiles are merged). Replaces the current progress. Throws a readable error on invalid input. */
   importJson(json: string): void;
-  /** Start the active roadmap over (other roadmaps keep their progress). */
+  /** Start over: clears all progress (every role). */
   reset(): void;
   /** When progress was last exported, and the reminder's state. */
   backup: BackupMeta;
@@ -99,11 +98,10 @@ export function createProgressStore(storage: StateStorage = browserStorage(), ca
   return createStore<ProgressStore>()(
     persist(
       (set, get) => {
-        /** Store the active roadmap's progress. */
-        const commit = (progress: P.ProgressState) => set((s) => ({ progress, profiles: { ...s.profiles, [s.active]: progress } }));
-        const load = (save: SaveState) => set({ active: save.active, profiles: save.profiles, progress: save.profiles[save.active] });
-        /** The active roadmap's lessons. */
-        const lessonsNow = () => catalog.filter((l) => (l.roadmap ?? DEFAULT_ROADMAP) === get().active);
+        const commit = (progress: P.ProgressState) => set({ progress });
+        const load = (save: SaveState) => set({ active: save.active, progress: save.progress });
+        /** The active role's lessons. */
+        const lessonsNow = () => lessonsOfRoadmap(findRoadmap(get().active), catalog);
         /** Daily bonus + badges, applied after any completion. */
         const extras = (p: P.ProgressState, missionId: string | null, now: Date): { progress: P.ProgressState } & Extras => {
           let progress = p;
@@ -118,10 +116,9 @@ export function createProgressStore(storage: StateStorage = browserStorage(), ca
         };
         return {
           active: DEFAULT_ROADMAP,
-          profiles: emptyProfiles(),
           progress: P.initialProgress(),
           setRoadmap(id) {
-            if (id !== get().active) set((s) => ({ active: id, progress: s.profiles[id] ?? P.initialProgress() }));
+            if (id !== get().active) set({ active: id });
           },
           completeMission(mission, stats, now = new Date()) {
             const r = P.completeMission(get().progress, mission, stats, now);
@@ -180,11 +177,11 @@ export function createProgressStore(storage: StateStorage = browserStorage(), ca
           refillHearts(lessonId) {
             commit(P.refillHearts(get().progress, lessonId));
           },
-          exportJson: () => exportSave({ active: get().active, profiles: get().profiles }),
+          exportJson: () => exportSave({ active: get().active, progress: get().progress }),
           importJson(json) {
-            load(importSave(json, { active: get().active, profiles: get().profiles }));
+            load(importSave(json));
             // What was just imported is backed up already (it came from a file).
-            const n = completedMissions(get().profiles);
+            const n = completedMissions(get().progress);
             set((s) => ({ backup: { ...s.backup, exportedAt: n, remindedAt: n } }));
           },
           reset() {
@@ -193,11 +190,11 @@ export function createProgressStore(storage: StateStorage = browserStorage(), ca
           backup: initialBackup(),
           persistent: !(storage as unknown as Record<symbol, boolean>)[FALLBACK],
           markExported(now = new Date()) {
-            const n = completedMissions(get().profiles);
+            const n = completedMissions(get().progress);
             set((s) => ({ backup: { ...s.backup, exportedAt: n, remindedAt: n, lastExport: now.toISOString() } }));
           },
           snoozeBackup() {
-            const n = completedMissions(get().profiles);
+            const n = completedMissions(get().progress);
             set((s) => ({ backup: { ...s.backup, remindedAt: n } }));
           },
           dismissImportHint() {
@@ -209,7 +206,7 @@ export function createProgressStore(storage: StateStorage = browserStorage(), ca
         name: STORAGE_KEY,
         version: SAVE_VERSION,
         storage: createJSONStorage(() => storage),
-        partialize: (s) => ({ active: s.active, roadmaps: s.profiles, backup: s.backup }),
+        partialize: (s) => ({ active: s.active, shared: s.progress, backup: s.backup }),
         // Older saves are upgraded by readSave (inside merge).
         migrate: (persisted) => persisted as ProgressStore,
         // Corrupt or foreign data must never brick the app: fall back to a fresh start.
@@ -218,7 +215,7 @@ export function createProgressStore(storage: StateStorage = browserStorage(), ca
             if (!persisted) return current;
             const save = readSave(persisted);
             const backup = readBackup((persisted as { backup?: unknown }).backup);
-            return { ...current, active: save.active, profiles: save.profiles, progress: save.profiles[save.active], backup };
+            return { ...current, active: save.active, progress: save.progress, backup };
           } catch {
             return current;
           }

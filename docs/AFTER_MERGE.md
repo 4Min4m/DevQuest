@@ -1,6 +1,6 @@
 # After merging `claude/determined-hopper-k9q2ld` — your to-do list
 
-This branch holds plan steps 44–46 on top of `main` (more steps may follow on the same branch; this
+This branch holds plan steps 44–47 on top of `main` (more steps may follow on the same branch; this
 page is updated with them). It lists everything **you** have to do or decide; you don't need to have
 read the chat. Work top to bottom; the first block takes about 20 minutes.
 
@@ -64,6 +64,15 @@ disclaimers (simulated tools, AI-assisted content, unofficial exams, trademarks,
 - [ ] Older open decisions from the previous branch still apply: half XP for capstone stages solved
       with the walkthrough (`assistedStageXp` in `src/game/walkthrough.ts`) and the order of the DevOps
       learning paths (`src/content/devops/guide/start.yaml`).
+
+## 3b. Your existing progress (step 47 changes the save format)
+
+- [ ] **Export your progress before opening the new version** (Profile → Export) — just in case.
+- Progress is now **one profile for every roadmap** (save format v4). On first load, your DevOps and ML
+  profiles are **merged**: XP adds up, every finished mission is kept, the better streak and earliest
+  badges win. Nothing to do; older export files (v1–v3) still import and are merged the same way.
+- **Import now replaces** the progress in the browser (before, it only replaced the roadmaps in the file),
+  and **Reset clears every roadmap**.
 
 ## 4. Check once (written without your review)
 

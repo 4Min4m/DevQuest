@@ -8,7 +8,7 @@ import { Footer } from './Footer';
 import { Header } from './Header';
 import { Profile } from './profile/Profile';
 import { Route, useRoute } from './router';
-import { actions } from './state';
+import { actions, useRoadmap } from './state';
 import { SkillTree } from './tree/SkillTree';
 
 // Everything that needs the terminal and the simulators loads when it is first opened,
@@ -29,11 +29,12 @@ const FULL_SCREEN = new Set<Route['view']>(['lesson', 'review', 'sandbox', 'exam
 
 export function App() {
   const route = useRoute();
-  // A link to a lesson of another roadmap switches to that roadmap, so its progress is the one shown.
+  // A link to a lesson the current role doesn't show switches to the lesson's home roadmap.
   const linked = route.view === 'lesson' ? findLessonMeta(route.lessonId) : route.view === 'review' ? lessonOfMission(route.missionId) : undefined;
+  const { lessons: roleLessons } = useRoadmap();
   useEffect(() => {
-    if (linked?.roadmap) actions().setRoadmap(linked.roadmap);
-  }, [linked]);
+    if (linked?.roadmap && !roleLessons.some((l) => l.id === linked.id)) actions().setRoadmap(linked.roadmap);
+  }, [linked, roleLessons]);
   let body;
   if (route.view === 'lesson') {
     body = <LessonView lessonId={route.lessonId} missionIndex={route.mission} />;

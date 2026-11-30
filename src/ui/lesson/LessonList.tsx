@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { isMissionDone, isMissionUnlocked, lessonsInTreeOrder } from '../../game/progress';
 import type { LessonMeta } from '../../game/types';
-import { useProgress } from '../state';
+import { useProgress, useRoadmap } from '../state';
 
 interface Props {
   lessons: LessonMeta[];
@@ -14,7 +14,8 @@ const TYPE_ICON = { guided: '◆', free: '◇', boss: '☠', quiz: '?' } as cons
 /** Sidebar listing every lesson and its missions, with completion and locks. */
 export function LessonList({ lessons, current, onSelect }: Props) {
   const progress = useProgress();
-  const ordered = useMemo(() => lessonsInTreeOrder(lessons), [lessons]);
+  const { roadmap } = useRoadmap();
+  const ordered = useMemo(() => lessonsInTreeOrder(lessons, roadmap), [lessons, roadmap]);
   return (
     <nav className="lesson-list" aria-label="Lessons">
       {ordered.map((lesson) => (

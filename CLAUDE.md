@@ -87,8 +87,8 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
    checks, `initialState` fields and commands), `packs/*.ts` (each pack's checks and starting-state seeders),
    `checkTypes.ts` + `packTable.ts` (names only, so the core knows which pack owns what), `initialState.ts` (builds a `SimState` from a compact spec),
    `validators.ts` + `*Checks.ts` (declarative checks), `session.ts` (MissionSession: auto-validates
-   after each command; explicit Check), `roadmaps.ts` (roadmap → tracks → branches), `progress.ts` (XP, levels, hearts, streaks,
-   unlocking, skill tree), `saves.ts` + `store.ts` (one progress profile per roadmap), badges, daily mission, spaced review, `recommend.ts` (weak areas from per-mission struggles), Interview Mode, `capstone.ts` (multi-stage projects on one machine; `capstoneStore.ts` saves it in IndexedDB via `sim/snapshot.ts`), `exams.ts` (practice exam definitions, task drawing, scoring; `examScore.ts` scores a task's machine), store.
+   after each command; explicit Check), `roadmaps.ts` (roadmap → tracks → branches; a branch may list lessons from anywhere by id), `library.ts` (the shared lesson library: a role's lessons, `roadmapProblems`), `progress.ts` (XP, levels, hearts, streaks,
+   unlocking, skill tree), `saves.ts` + `store.ts` (**one progress profile shared by every roadmap**, save format v4; `merge.ts` merges older per-roadmap profiles), badges, daily mission, spaced review, `recommend.ts` (weak areas from per-mission struggles), Interview Mode, `capstone.ts` (multi-stage projects on one machine; `capstoneStore.ts` saves it in IndexedDB via `sim/snapshot.ts`), `exams.ts` (practice exam definitions, task drawing, scoring; `examScore.ts` scores a task's machine), store.
 3. `src/content/<roadmap>/*.yaml` — **all content**; `catalog.ts` = light index built at compile time
    (`virtual:lesson-index`, the only content the app shell imports), `load.ts` = one full lesson on demand,
    `index.ts` = everything eagerly (tests and tools only — never import it from `src/ui`). **All content** (never hardcode lessons in components). `schema.ts`
@@ -128,9 +128,13 @@ check type are documented in `src/game/types.ts`. A new check type or `initialSt
 simulator is listed in `checkTypes.ts` / `packTable.ts` and implemented in that pack; a new command name
 goes into `PACK_COMMANDS` (`packs.test.ts` checks the tables against what the packs register). Roadmaps, tracks and branches are data in
 `src/game/roadmaps.ts`: adding a branch = one entry there (+ the expected list/counts in
-`content.test.ts`); a lesson's roadmap is its folder under `src/content/`. Lesson and mission ids are
-unique across roadmaps. Progress is saved per roadmap (`src/game/saves.ts`, save format version 3;
-v1/v2 saves and export files are migrated into the DevOps profile).
+`content.test.ts`); a lesson's home roadmap is its folder under `src/content/`, but lessons form one
+**shared library**: a branch with `lessons: [ids]` shows lessons from any folder, so a new role reuses
+lessons instead of copying them (`src/game/library.ts`; `library.test.ts` runs `roadmapProblems` on every
+roadmap: known ids, no repeats, every folder lesson shown, prerequisites included). Lesson and mission ids
+are unique across roadmaps. Progress is **one shared profile** (`src/game/saves.ts`, save format version
+4: `{ active, shared }`); v3 per-roadmap profiles are merged (`merge.ts`: XP adds up, better/later
+records win), v1/v2 become the shared profile. The daily mission is picked from the active role's lessons.
 Fake secrets used by missions are assembled in `src/content/index.ts` (`FAKE_SECRETS`, placeholders like
 `__LEAKED_AWS_KEY_ID__`) so GitHub push protection doesn't flag the repo — never write realistic keys
 literally in the repository.
