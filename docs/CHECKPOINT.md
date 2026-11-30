@@ -1,0 +1,113 @@
+# DevOps Quest — checkpoints
+
+The journey of building this app, one checkpoint per body of work: what exists, what is known to be
+missing, what must be done before going public, and where it is heading. Newest checkpoint first.
+Step-by-step history: `README.md` (Status). Current gaps: `docs/ROADMAP.md`. Owner's to-do after a
+merge: `docs/AFTER_MERGE.md`.
+
+**How to update:** when the owner says "update checkpoint" (or a body of work is merged), add a new
+dated section at the top with the same four headings, and mark items of older checkpoints as done
+instead of deleting them.
+
+---
+
+## Checkpoint 1 — 2026-11-30, after step 43 (branches merged into `main`)
+
+### The journey so far
+
+| Phase | Steps | Branch | What it built |
+|---|---|---|---|
+| Foundations | 1–8 | early branches | Scaffold, virtual filesystem, bash-subset shell, Linux commands, mission engine and validators, XP/levels/hearts/streaks, Docker engine + Dockerfile + Compose, badges, daily mission, spaced review, Interview Mode, knowledge checks, systemd, network and performance tools |
+| Breadth | 9–16 | early branches | Git, Kubernetes, CI/CD (GitHub Actions, GitLab), GitOps (Argo CD), AWS mock account, Terraform, Ansible, observability, security, incident response, packs loaded on demand, ML roadmap samples (Pyodide, MLflow, DVC) |
+| Depth | 17–33 | `claude/great-fermi-yeldnt` | Shell gaps (arrays, jobs, GNU sed, jq), capstones, cert-manager, Gateway API, CKA/CKAD/CKS practice exams and exam simulators on kubeadm clusters, routed networks, Kustomize, disks/LVM, runtime & supply-chain security, quotas, lessons 56–62, walkthrough for stuck learners |
+| Learning support | 34–42 | `claude/zen-keller-7xq3yy` | "Start here" page with six learning paths, a Learn section (concept, worked example with real simulator output, cheat-sheet, mistakes) on all 57 hands-on lessons, about 15 simulator fidelity fixes, walkthrough for notebooks and capstones, handover docs |
+| ML theory | 43 | `claude/zen-keller-7xq3yy` | Ten ML Engineer theory lessons with knowledge checks (NumPy → LLM basics), written from general knowledge |
+
+### 1. What exists
+
+A free, fully client-side learning app (no backend, no accounts, no runtime cost): practise in a
+simulated terminal with Duolingo-style progression.
+
+- **Simulators (about 40 tools, TypeScript):** Linux (bash subset, systemd, users/sudo, cron, nginx,
+  iptables, BIND, routing, disks/LVM), Docker + Compose, Git (real SHA-1 objects), GitHub Actions /
+  GitLab CI, Argo CD, Kubernetes (several clusters, kubeadm nodes over ssh, security, Istio,
+  cert-manager, Gateway API), a mock AWS account with billing, Terraform, Ansible, Packer, Crossplane,
+  Prometheus/Alertmanager/Loki, trivy, Vault, PostgreSQL, Kafka, Python notebooks (Pyodide), MLflow, DVC.
+- **Content:** DevOps roadmap — 62 lessons, 199 hands-on missions, 56 boss fights, 72 knowledge
+  checks. ML Engineer roadmap — 14 lessons (4 hands-on samples, 10 theory + quiz). 3 capstones, 6
+  practice exams, 3 exam simulators (CKA, CKAD, CKS style).
+- **Learning support:** "Start here" paths per goal, Learn sections on every hands-on DevOps lesson,
+  hints, walkthroughs everywhere.
+- **Game layer:** XP, levels, hearts, streaks, badges, daily mission, spaced review, recommendations,
+  Interview Mode, exam history.
+- **Engineering:** about 1750 tests (every mission's reference solution and every Learn example are
+  played), CI with a first-load budget (252 of 300 kB), all content in YAML, an authoring script that
+  drafts lessons from notes.
+
+### 2. Known gaps
+
+- **Content:** ML hands-on notebook missions for the 10 new ML lessons; the ML "Start here" guide
+  still lists only the 4 sample lessons; placeholder theory in lessons 50–53; ML content not from the
+  owner's notes; no cloud capstone and no "incident week" capstone; Learn prose is untested and
+  unreviewed.
+- **Simulator gaps** (`docs/ROADMAP.md` §3): script errors without line numbers, PostgreSQL without
+  JOIN/GROUP BY, `dig` SOA, `docker history`, `column`, `wget` in alpine, some kubectl commands.
+- **Owner's open items:** the three decisions in `docs/AFTER_MERGE.md` (half XP for capstone
+  walkthroughs, the learning-path order, the "In your notes" chapter names); stale "4 sample ML
+  lessons" text in `docs/ROADMAP.md` and `docs/AFTER_MERGE.md`; deployed to both GitHub Pages and
+  Netlify (pick one); confirm the last CI run on `main` (with Pyodide) is green; export your own
+  progress now and then.
+
+### 3. Must-haves before going public (never discussed before)
+
+1. **De-personalise the app.** "📓 From your notes", "In your notes: 03-Linux" and `sources:` pointing
+   into a private vault mean nothing to other users. Replace them with "Further reading" (public, free
+   official docs). Biggest blocker for a LinkedIn launch.
+2. **Legal:** there is **no LICENSE file** — choose one (code and content may differ, e.g. MIT for
+   code, CC BY-NC for content). CKA/CKAD/CKS/LFCS are Linux Foundation trademarks: keep "modelled on,
+   unofficial" and add a disclaimer. If any vault notes came from paid courses, content derived from
+   them is a copyright risk once public.
+3. **Feedback channel:** a "Report a problem" button that opens a pre-filled GitHub issue (mission id,
+   last commands) — no backend needed.
+4. **Usage measurement:** today there is no way to know if anyone uses it. A privacy-friendly counter
+   (GoatCounter, Plausible) conflicts with "no runtime network calls" — the owner's decision.
+5. **Progress loss:** progress lives only in the browser. The backup reminder helps; sync (GitHub Gist
+   login or a small backend) is needed before anything is paid.
+6. **Name:** "DevOps Quest" is too narrow for SRE / Platform / AI roadmaps and may be taken — check
+   before building a brand on it.
+7. **Honesty:** much content was written with AI help. Disclose it, and review at least one track
+   personally; content correctness becomes the owner's reputation.
+
+### 4. Direction (owner's vision and the recommendation)
+
+**Vision:** more roadmaps reusing the common lessons — SRE, Cloud Engineer, Platform Engineer, AI
+Engineer, Forward Deployed Engineer — with a learning path that stands on its own (not "check your
+notes"), introduced on LinkedIn, possibly earning money.
+
+**Architecture change first:** today a lesson belongs to exactly one roadmap folder and ids are unique
+across roadmaps, so an SRE roadmap would have to copy lessons. Move to a **skills library + role
+paths**: lessons become modules owned by no roadmap; a role is an ordered path through shared modules
+plus its own modules (like the "Start here" paths); progress is per module, so Linux done for DevOps
+counts for SRE.
+
+| Role | Reuse | New content |
+|---|---|---|
+| SRE | ~70% | SLOs/error budgets, capacity planning, toil automation, postmortems, on-call simulation |
+| Platform Engineer | ~70% | internal developer portal, golden paths, multi-tenancy, policy as code |
+| Cloud Engineer | ~50% | more AWS (VPC design, RDS, Lambda), well-architected reviews; Azure/GCP later |
+| AI Engineer | ML basics + MLOps | LLM apps, RAG, evals, agents — a deterministic mock model, or optional "bring your own API key" |
+| Forward Deployed Engineer | scattered | customer-environment debugging, APIs/integrations, SQL, scripting, demos — least defined, last |
+
+**Money, realistically:** a client-side app can't enforce a paywall, and good free competitors exist.
+Value in order: (1) reputation and opportunities from a strong LinkedIn portfolio piece; (2) sponsorship
+once used; (3) B2B custom roadmaps for onboarding or bootcamps; (4) paid certificates and sync — only
+after usage proves demand (both need a small backend).
+
+**Recommended order:**
+1. **Launch-ready (2–3 steps):** de-personalise (Further reading), Report-a-problem link, disclaimers
+   and an About page, license, ML guide updated with the new lessons, pick one host, decide on analytics.
+2. **Refactor to skills library + role paths (1–2 steps).**
+3. **SRE roadmap** (cheapest, best "one app, many career paths" story), then **Platform**, then **Cloud**.
+4. **AI Engineer** after the ML hands-on notebook missions.
+
+Post on LinkedIn after phase 1 with DevOps (and ideally SRE) live — don't wait for every roadmap.
