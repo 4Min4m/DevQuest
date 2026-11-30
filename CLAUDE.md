@@ -7,8 +7,8 @@ response, all simulated in TypeScript. No backend, no runtime network calls, no 
 no recurring cost. The owner's goal: *a local and free place to practise and learn DevOps/Platform
 work* (and, next, other roles such as ML Engineer).
 
-User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. Ideas and the next roadmap:
-`docs/NEXT_SESSION_PROMPT.md`.
+User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. The journey, known gaps,
+must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION_PROMPT.md`.
 
 ## Stack
 - Vite + React + TypeScript (strict), xterm.js terminal, Zustand store persisted to localStorage
@@ -171,3 +171,7 @@ Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps
 - Park improvement suggestions unless asked; the owner likes a recommended choice, not a survey.
 - Verify UI changes in a real browser (Playwright + `npx vite preview --port 4173`).
 - Prefer small, composable modules; no giant files. Never add runtime network calls or paid services.
+- **"Update checkpoint"**: when the owner says it (and at the end of every body of work, before the
+  handover), add a new dated checkpoint at the top of `docs/CHECKPOINT.md` with its four headings (what
+  exists, known gaps, must-haves, direction) and mark finished items of older checkpoints as done —
+  never delete history; it is the record of how the app was built.

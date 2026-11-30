@@ -7,13 +7,14 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** 62 DevOps lessons (one per skill-tree branch) and 4 sample ML Engineer lessons — 199
+**Content:** 62 DevOps lessons (one per skill-tree branch) and 14 ML Engineer lessons — 199
 hands-on missions, 56 boss fights and 72 knowledge checks, plus three capstone projects, six practice
 exams and three exam simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
 offers learning paths per goal, and every hands-on lesson has a **Learn** section (concept, worked
 example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.md) for the design.
 
-**Continuing the project?** [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
+**Continuing the project?** [docs/CHECKPOINT.md](docs/CHECKPOINT.md) is the journey so far with the known
+gaps, must-haves and direction; [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
 the last merge; [docs/ROADMAP.md](docs/ROADMAP.md) shows where the project stands and the must-have /
 could-have / nice-to-have next steps; [docs/NEXT_SESSION_PROMPT.md](docs/NEXT_SESSION_PROMPT.md) starts a
 new working session.
