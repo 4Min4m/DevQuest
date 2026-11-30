@@ -160,9 +160,9 @@ Stuck learners get a walkthrough (`walkthroughOffered` in `src/game/walkthrough.
 missions: base XP only, the record is `assisted`; capstone stages: half XP).
 
 ## Current content
-62 DevOps lessons (one per branch) + 14 ML Engineer lessons (4 hands-on samples: notebooks, MLflow, DVC, monitoring; 10 theory + knowledge-check lessons from general knowledge, step 43; all placeholders until the owner's notes): 199 guided/free missions, 56 boss fights, 72 knowledge checks, built
+62 DevOps lessons (one per branch) + 14 ML Engineer lessons (4 hands-on: notebooks, MLflow, DVC, monitoring; 10 theory + knowledge-check lessons from general knowledge, step 43; ML "Start here" with three paths, step 46): 199 guided/free missions, 56 boss fights, 72 knowledge checks, built
 from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; lessons 56–62 (workload security, cluster maintenance, Linux networking, Kustomize, disks/LVM, runtime & supply chain, quotas & limits) are written for DevOps Quest; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 3 exam simulators (CKA 18 tasks, CKAD 17, CKS 14). Every hands-on DevOps lesson (57) has a `learn` section (steps 35–40) and the roadmap has a "Start here" guide (step 34).
-Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
+Launch-ready since steps 44–46 (Further reading, Report a problem, About page, licenses, Netlify). Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
 
 ## Working rules (the owner's)
 - Plan first, then implement step by step; **run tests (and typecheck) after each step**.

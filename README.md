@@ -579,6 +579,10 @@ new working session.
   license. MIT license for code, CC BY-NC-SA 4.0 for content. The app name lives in `src/brand.ts`
   (also fills the page title). Netlify is the only host (`netlify.toml`); the GitHub Pages workflow is gone.
 
+- **ML guide and checkpoint (step 46):** the ML "Start here" page has three paths through all 14 ML
+  lessons (first model, MLOps, LLM apps); `docs/ROADMAP.md`, `docs/AFTER_MERGE.md` (handover for this
+  branch) and `docs/CHECKPOINT.md` (Checkpoint 2: launch-ready) are updated.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |
