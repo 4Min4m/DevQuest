@@ -1,3 +1,4 @@
+import { APP_NAME } from '../brand';
 import { activeStreak, levelInfo } from '../game/progress';
 import { navigate, Route } from './router';
 import { isRoadmapId, ROADMAPS } from '../game/roadmaps';
@@ -12,7 +13,7 @@ export function Header({ route }: { route: Route }) {
   return (
     <header className="app-header">
       <button className="logo" onClick={() => navigate({ view: 'tree' })}>
-        ⚙ DevOps Quest
+        ⚙ {APP_NAME}
       </button>
       <select
         className="roadmap-select"

@@ -10,6 +10,7 @@ import { Markdown } from '../Markdown';
 import { FurtherReading } from './FurtherReading';
 import { LearnPanel } from './LearnPanel';
 import { Walkthrough } from './Walkthrough';
+import { ReportLink } from '../ReportLink';
 
 interface Props {
   lesson: Lesson;
@@ -248,6 +249,17 @@ export function MissionPane(props: Props) {
           </div>
         )}
       </section>
+      <p className="report-row">
+        <ReportLink
+          context={() => ({
+            where: `lesson ${lesson.id}, mission ${missionIndex + 1}${review ? ' (recall challenge)' : ''}`,
+            lessonId: lesson.id,
+            missionId: mission.id,
+            commands: 'typedCommands' in session ? session.typedCommands() : undefined,
+            failing: feedback?.filter((r) => !r.passed).map((r) => r.message),
+          })}
+        />
+      </p>
     </div>
   );
 }

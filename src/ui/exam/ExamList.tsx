@@ -1,3 +1,4 @@
+import { EXAM_DISCLAIMER } from '../../brand';
 import { examPool, examsOf } from '../../game/exams';
 import { examSimsOf } from '../../content/catalog';
 import { navigate } from '../router';
@@ -17,6 +18,7 @@ export function ExamList() {
         Timed and scored like the hands-on certifications: no hints, no feedback until you finish, partial credit per task, and a report of
         your weak areas. They are unofficial practice, drawn from this roadmap's missions, and open at any time.
       </p>
+      <p className="muted disclaimer">{EXAM_DISCLAIMER}</p>
       {sims.length > 0 && (
         <>
           <h2 className="section-title">🧪 Exam simulators</h2>

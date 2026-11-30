@@ -19,9 +19,8 @@ nothing costs money, and you can't break anything that a **Reset machine** won't
 
 ## 1. Start it
 
-**Hosted:** after merging to `main`, the GitHub Actions workflow `.github/workflows/deploy.yml`
-publishes the site to GitHub Pages (enable *Settings → Pages → Source: GitHub Actions* once). Open the
-Pages URL and play. Any static host works too (Cloudflare Pages, Netlify, S3…): upload `dist/`.
+**Hosted:** Netlify builds `main` on every push (settings in `netlify.toml`). Open the site and play.
+Any static host works too (Cloudflare Pages, S3…): upload `dist/`.
 
 **Locally** (Node 20+):
 
@@ -50,6 +49,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 | **Interview** | A timed mock interview: 3 random missions you've already solved, 10 minutes, no hints. |
 | **Sandbox** | A throwaway Linux + Docker machine with no task — experiment freely. |
 | **Profile** | Level, totals, badges, and your data (export / import / reset). |
+| **About** (footer) | What the app is, how it was made, disclaimers, privacy and license. |
 
 **Tracks and branches.** *Theory & interviews* (Foundations, Networking, Storage & Databases, System
 Design, SRE) is open from the start — knowledge checks built from the notes. The hands-on tracks unlock
@@ -78,7 +78,9 @@ with the real terminal output, a cheat-sheet and common mistakes.
    still counts, but without the bonus XP, and it comes back as a recall challenge later.
 7. **Reset machine** restores the starting state (your mission progress — hints, hearts — stays).
 8. Under the theory, **📚 Further reading** links to free official documentation for the topic.
-9. After success, the **explanation** tells you why it worked and what professionals do in practice.
+9. **⚑ Report a problem** (under the mission) opens a pre-filled GitHub issue with the mission and your
+   last commands; edit it before sending. Use it when something that should work is rejected.
+10. After success, the **explanation** tells you why it worked and what professionals do in practice.
    **Next mission** moves on; **Replay** starts it again.
 
 **Mission types**

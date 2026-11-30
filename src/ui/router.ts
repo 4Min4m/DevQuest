@@ -6,6 +6,8 @@ export type Route =
   /** The "Start here" guide of the active roadmap. */
   | { view: 'start' }
   | { view: 'profile' }
+  /** What the app is, disclaimers, privacy, license. */
+  | { view: 'about' }
   | { view: 'sandbox' }
   | { view: 'interview' }
   /** The list of practice exams, or one exam. */
@@ -21,6 +23,7 @@ export function parseHash(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   if (parts[0] === 'start') return { view: 'start' };
   if (parts[0] === 'profile') return { view: 'profile' };
+  if (parts[0] === 'about') return { view: 'about' };
   if (parts[0] === 'sandbox') return { view: 'sandbox' };
   if (parts[0] === 'interview') return { view: 'interview' };
   if (parts[0] === 'projects') return parts[1] ? { view: 'projects', projectId: parts[1] } : { view: 'projects' };
@@ -37,6 +40,7 @@ export function parseHash(hash: string): Route {
 export function routeHash(r: Route): string {
   if (r.view === 'start') return '#/start';
   if (r.view === 'profile') return '#/profile';
+  if (r.view === 'about') return '#/about';
   if (r.view === 'sandbox') return '#/sandbox';
   if (r.view === 'interview') return '#/interview';
   if (r.view === 'projects') return r.projectId ? `#/projects/${encodeURIComponent(r.projectId)}` : '#/projects';

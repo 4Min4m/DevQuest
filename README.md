@@ -572,6 +572,13 @@ new working session.
   "📚 Further reading" under the theory; `sources:` stays as authoring metadata and is never shown. Quiz
   prompts, placeholder banners and the "Start here" reading no longer say "your notes".
 
+- **Launch pages (step 45):** "⚑ Report a problem" under every mission (and in a new footer and the About
+  page) opens a pre-filled GitHub issue with the lesson, mission, the learner's last ten commands and the
+  failing checks (`src/game/report.ts`; nothing is sent by the app). An **About** page (`#/about`, text in
+  `src/content/about.md`): simulation, AI-assisted authoring, unofficial exams and trademarks, privacy,
+  license. MIT license for code, CC BY-NC-SA 4.0 for content. The app name lives in `src/brand.ts`
+  (also fills the page title). Netlify is the only host (`netlify.toml`); the GitHub Pages workflow is gone.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |
@@ -680,16 +687,18 @@ aren't simulated yet (e.g. `awk`, `tcpdump`, `strace`) say so explicitly instead
 ## Deploy
 
 It's a static site (`npm run build` → `dist/`) with hash-based routing, so it works on any static host
-and from any sub-path.
+and from any sub-path. **Netlify is the host:** `netlify.toml` builds `main` (`npm run fetch:python &&
+npm run build`, publish `dist`, Node 22) and sets cache and security headers. One-time setup: *Netlify →
+Add new site → Import from GitHub*, pick the repository; the settings come from `netlify.toml`.
 
-- **GitHub Pages:** `.github/workflows/deploy.yml` builds, tests and publishes `main`. One-time setup:
-  *Settings → Pages → Build and deployment → Source: GitHub Actions*. The site appears at
-  `https://<user>.github.io/<repo>/`.
-- **Cloudflare Pages:** connect the repository; build command `npm run build`, output directory
-  `dist`, environment variable `NODE_VERSION=22`.
 - **Locally / offline:** `npm run build && npx vite preview`, or serve `dist/` with any static server.
 
-`.github/workflows/ci.yml` runs typecheck, tests and build on every push and pull request.
+`.github/workflows/ci.yml` runs typecheck, tests (with Pyodide), build and the first-load budget on every
+push and pull request. The app's name, tagline and repository link live in `src/brand.ts`.
+
+## License
+
+Code: MIT (`LICENSE`). Lesson content in `src/content/`: CC BY-NC-SA 4.0 (`LICENSE-CONTENT.md`).
 
 ## Game rules
 
