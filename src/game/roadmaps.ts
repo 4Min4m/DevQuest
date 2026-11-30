@@ -34,7 +34,7 @@ const DEVOPS: Roadmap = {
   icon: '⚙',
   description: 'Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.',
   tracks: [
-    { id: 'theory', title: 'Theory & interviews', description: 'Knowledge checks from your notes. Open any time.' },
+    { id: 'theory', title: 'Theory & interviews', description: 'Knowledge checks on the ideas behind the tools. Open any time.' },
     { id: 'linux', title: 'Linux', description: 'Hands-on in the simulated terminal' },
     { id: 'containers', title: 'Containers', description: 'Docker, images, Compose and boss fights' },
     { id: 'git', title: 'Version control', description: 'Git and branching workflows' },

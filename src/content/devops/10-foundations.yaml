@@ -3,6 +3,13 @@ title: Core concepts & culture
 branch: foundations
 prerequisites: []
 sources: [00-Foundations/01-Core-Concepts, 00-Foundations/02-DevOps-Culture, 00-Foundations/03-System-Design-Basics]
+reading:
+  - title: The Twelve-Factor App
+    url: https://12factor.net/
+  - title: DORA research
+    url: https://dora.dev/
+  - title: Google SRE book (free)
+    url: https://sre.google/sre-book/table-of-contents/
 theory: |
   The vocabulary every DevOps / platform interview assumes:
 
@@ -25,7 +32,7 @@ missions:
   - id: core-concepts
     title: The -ilities
     type: quiz
-    prompt: Scalability, elasticity, availability, reliability, fault tolerance and friends, as defined in your notes.
+    prompt: Scalability, elasticity, availability, reliability, fault tolerance and friends — what each one means.
     xp: 25
     questions:
       - kind: single
@@ -184,7 +191,7 @@ missions:
         answer: 0
         explain: Externalize state to Redis, databases or object storage, then add instances behind a load balancer.
       - kind: single
-        prompt: A small team starts a new product with a simple domain. What architecture do your notes recommend?
+        prompt: A small team starts a new product with a simple domain. Which architecture is the sensible default?
         options: ["A modular monolith", "Microservices from day one", "One service per developer", "A function per endpoint"]
         answer: 0
         explain: Split into services when there's a clear boundary **and** an organizational reason (different teams or scaling needs).

@@ -5,6 +5,11 @@ prerequisites: [k8s-troubleshooting]
 sources:
   - 05-Kubernetes/04-Storage
   - 05-Kubernetes/02-Core-Workloads
+reading:
+  - title: Persistent volumes
+    url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/
+  - title: StatefulSets
+    url: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
 theory: |
   A container's filesystem dies with the container. For data that must outlive a pod, Kubernetes splits
   storage into three objects:

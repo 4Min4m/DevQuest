@@ -2,6 +2,11 @@ id: docker-basics
 title: Your first containers
 branch: docker-basics
 prerequisites: [text-processing]
+reading:
+  - title: Docker — get started
+    url: https://docs.docker.com/get-started/
+  - title: Docker CLI reference
+    url: https://docs.docker.com/reference/cli/docker/
 theory: |
   An **image** is a packaged filesystem plus a default command (e.g. `nginx`). A **container**
   is a running (or stopped) instance of an image, with its own filesystem, processes and network.

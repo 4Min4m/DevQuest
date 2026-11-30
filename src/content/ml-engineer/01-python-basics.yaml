@@ -4,10 +4,12 @@ branch: python-basics
 prerequisites: []
 sources:
   - "ML-Engineer/TODO: your notes go here (sample lesson until then)"
+reading:
+  - title: Python tutorial
+    url: https://docs.python.org/3/tutorial/
+  - title: pandas — getting started
+    url: https://pandas.pydata.org/docs/getting_started/
 theory: |
-  > **Sample lesson.** This lesson shows how the ML roadmap works — real Python running in your
-  > browser, checked automatically. It will be rewritten and expanded from your notes.
-
   The notebook on the right runs **real Python** (CPython in WebAssembly) with NumPy, pandas,
   scikit-learn and matplotlib — nothing is sent to a server. Write code in a cell and press
   **Run** (or Shift+Enter). Variables stay defined from one cell to the next, like in Jupyter.

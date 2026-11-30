@@ -101,7 +101,7 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
    interview, profile. Hash router (works on any static host).
 
 ## Content format (see docs/TUTORIAL.md §10)
-Lesson: `id, title, branch, prerequisites, sources (vault notes), theory (markdown), learn?, missions[]`.
+Lesson: `id, title, branch, prerequisites, sources? (authoring notes, never shown), reading[] {title, url} ("Further reading", https, required), theory (markdown), learn?, missions[]`.
 `learn` = `concept, example {intro?, from? | initialState?, setup?, steps[] {cmd, output, note?}}, cheatsheet[] {cmd, does},
 mistakes[] {mistake, fix}`; outputs are real simulator output (`npm run learn:output -- --write <id>`, checked by `learn.test.ts`).
 Mission: `id (globally unique), title, type (guided | free | boss | quiz), prompt, initialState,

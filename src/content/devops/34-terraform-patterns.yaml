@@ -5,6 +5,11 @@ prerequisites: [terraform-basics]
 sources:
   - 08-Infrastructure-as-Code/03-Terraform-Patterns
   - 08-Infrastructure-as-Code/02-Terraform
+reading:
+  - title: Terraform modules
+    url: https://developer.hashicorp.com/terraform/language/modules
+  - title: Terraform state
+    url: https://developer.hashicorp.com/terraform/language/state
 theory: |
   **Modules** are directories of `.tf` files with inputs (`variable`) and outputs (`output`). Call
   one with `module "logs" { source = "./modules/bucket"  name = "..." }` and use its outputs as

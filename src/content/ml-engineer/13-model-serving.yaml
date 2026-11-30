@@ -3,6 +3,11 @@ title: Serving models in production
 branch: model-serving
 prerequisites: []
 sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+reading:
+  - title: MLflow documentation
+    url: https://mlflow.org/docs/latest/
+  - title: "Google Cloud — MLOps: continuous delivery for ML"
+    url: https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning
 theory: |
   A model creates value only when something calls it. Serving is ordinary software engineering with a
   few ML-specific traps.

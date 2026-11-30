@@ -5,6 +5,13 @@ prerequisites: [k8s-storage]
 sources:
   - 05-Kubernetes/06-Scheduling
   - 05-Kubernetes/07-Autoscaling
+reading:
+  - title: Assigning pods to nodes
+    url: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
+  - title: Taints and tolerations
+    url: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
+  - title: Horizontal Pod Autoscaling
+    url: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/
 theory: |
   The scheduler places each pod on a node in two passes: **filter** (which nodes *can* run it) and
   **score** (which is best). What you control:

@@ -2,6 +2,11 @@ id: volumes-networks
 title: Data and networking
 branch: volumes-networks
 prerequisites: [images-dockerfile]
+reading:
+  - title: Docker volumes
+    url: https://docs.docker.com/engine/storage/volumes/
+  - title: Docker networking
+    url: https://docs.docker.com/engine/network/
 theory: |
   **A container's filesystem dies with the container.** To keep data, mount storage into it:
 

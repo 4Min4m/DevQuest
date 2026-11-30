@@ -5,6 +5,11 @@ prerequisites: [aws-fundamentals]
 sources:
   - 08-Infrastructure-as-Code/01-IaC-Concepts
   - 08-Infrastructure-as-Code/02-Terraform
+reading:
+  - title: Terraform documentation
+    url: https://developer.hashicorp.com/terraform/docs
+  - title: Terraform tutorials
+    url: https://developer.hashicorp.com/terraform/tutorials
 theory: |
   **Infrastructure as code:** describe the infrastructure you want in files, review it like code, and
   let a tool make reality match. Terraform is **declarative** — you write the end state, it works out

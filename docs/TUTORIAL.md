@@ -77,7 +77,8 @@ with the real terminal output, a cheat-sheet and common mistakes.
    solution step by step and why it works. Type the steps yourself and read their output — the mission
    still counts, but without the bonus XP, and it comes back as a recall challenge later.
 7. **Reset machine** restores the starting state (your mission progress — hints, hearts — stays).
-8. After success, the **explanation** tells you why it worked and what professionals do in practice.
+8. Under the theory, **📚 Further reading** links to free official documentation for the topic.
+9. After success, the **explanation** tells you why it worked and what professionals do in practice.
    **Next mission** moves on; **Replay** starts it again.
 
 **Mission types**
@@ -201,6 +202,9 @@ id: my-lesson
 title: My lesson
 branch: linux-basics          # a branch from src/game/progress.ts
 prerequisites: [processes]    # hands-on lessons: one earlier lesson
+reading:                      # "Further reading": free official docs (https), shown under the theory
+  - title: GNU Coreutils manual
+    url: https://www.gnu.org/software/coreutils/manual/coreutils.html
 theory: |
   Short markdown...
 missions:

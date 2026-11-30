@@ -4,6 +4,11 @@ branch: kafka
 prerequisites: [database-ops]
 sources:
   - 07-System-Design/04-Message-Queues-and-Streaming
+reading:
+  - title: Apache Kafka documentation
+    url: https://kafka.apache.org/documentation/
+  - title: Kafka quickstart
+    url: https://kafka.apache.org/quickstart
 theory: |
   Services that talk through **Kafka** don't call each other: producers append **records** to a
   **topic**, and consumers read them at their own pace — even days later, or several times.

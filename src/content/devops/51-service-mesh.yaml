@@ -4,9 +4,12 @@ branch: service-mesh
 prerequisites: [k8s-ingress-netpol]
 sources:
   - 06-Kubernetes/09-Service-Mesh
+reading:
+  - title: Istio documentation
+    url: https://istio.io/latest/docs/
+  - title: Istio — traffic management
+    url: https://istio.io/latest/docs/concepts/traffic-management/
 theory: |
-  Placeholder theory until the owner's notes for this chapter are in.
-
   A **service mesh** moves networking concerns — traffic splitting, retries, timeouts, mutual TLS,
   telemetry — out of application code into a proxy next to every pod. **Istio** injects an **Envoy
   sidecar** (`istio-proxy`) into each pod; **istiod** (the control plane) programs all the sidecars.

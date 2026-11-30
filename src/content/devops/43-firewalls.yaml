@@ -5,6 +5,11 @@ prerequisites: [web-servers]
 sources:
   - 10-Security/04-Network-Security
   - 02-Networking/01-OSI-and-TCP-IP
+reading:
+  - title: iptables(8) manual page
+    url: https://man7.org/linux/man-pages/man8/iptables.8.html
+  - title: Ubuntu — UFW
+    url: https://help.ubuntu.com/community/UFW
 theory: |
   A host firewall decides which connections may reach a server. On Linux it lives in the kernel
   (netfilter); `iptables` (and its newer front ends `nft` and `ufw`) edits the rules.

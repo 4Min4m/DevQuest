@@ -5,6 +5,11 @@ prerequisites: [k8s-ingress-netpol]
 sources:
   - 05-Kubernetes/09-Security
   - 05-Kubernetes/08-Helm
+reading:
+  - title: RBAC authorization
+    url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+  - title: Helm documentation
+    url: https://helm.sh/docs/
 theory: |
   **RBAC** answers "may *this identity* do *this verb* on *this resource*?" — and the answer is **no**
   unless a binding says yes.

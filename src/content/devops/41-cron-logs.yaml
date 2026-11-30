@@ -5,6 +5,13 @@ prerequisites: [users-sudo]
 sources:
   - 03-Linux/01-Process-Management
   - 09-Observability/03-Logging
+reading:
+  - title: crontab(5) manual page
+    url: https://man7.org/linux/man-pages/man5/crontab.5.html
+  - title: logrotate manual
+    url: https://linux.die.net/man/8/logrotate
+  - title: journalctl
+    url: https://www.freedesktop.org/software/systemd/man/latest/journalctl.html
 theory: |
   Servers do a lot of work nobody types: backups at night, cleanups every hour, reports every
   morning. **cron** runs them; **logrotate** keeps their logs from filling the disk.

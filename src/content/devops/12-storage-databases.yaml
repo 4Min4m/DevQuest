@@ -7,6 +7,11 @@ sources:
   - 11-Storage-and-Databases/02-Databases
   - 11-Storage-and-Databases/03-Caching
   - 11-Storage-and-Databases/04-Message-Queues
+reading:
+  - title: PostgreSQL documentation
+    url: https://www.postgresql.org/docs/current/
+  - title: Redis documentation
+    url: https://redis.io/docs/latest/
 theory: |
   - **Block** (EBS): a disk for one node, the lowest latency → databases. **Object** (S3): HTTP API, cheap and
     virtually unlimited → backups, media, Terraform state. **File** (EFS): shared by many nodes → ReadWriteMany.
@@ -73,7 +78,7 @@ missions:
         options: [Graph, Key-value, Wide-column, Relational]
         answer: 0
       - kind: single
-        prompt: What is your default database choice, according to your notes?
+        prompt: What is a sensible default database choice?
         options:
           - "Postgres, moving to NoSQL only for a specific scale or access-pattern reason"
           - "MongoDB for everything"
@@ -120,7 +125,7 @@ missions:
         options: [Write-behind, Write-through, Cache-aside, Read-through]
         answer: 0
       - kind: single
-        prompt: Which eviction policy does Redis use by default, per your notes?
+        prompt: Which eviction policy does Redis use by default?
         options: ["LRU (least recently used)", "LFU", "FIFO", "Random"]
         answer: 0
       - kind: single
@@ -185,6 +190,6 @@ missions:
         options: ["A dead-letter queue (DLQ)", "Back to the front of the queue", "The application log", "Nowhere; delete it"]
         answer: 0
       - kind: single
-        prompt: What is your default for a simple task queue on AWS, per your notes?
+        prompt: What is a sensible default for a simple task queue on AWS?
         options: [SQS, Kafka, RabbitMQ, Kinesis]
         answer: 0

@@ -3,6 +3,9 @@ title: Tables with pandas
 branch: pandas
 prerequisites: []
 sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+reading:
+  - title: 10 minutes to pandas
+    url: https://pandas.pydata.org/docs/user_guide/10min.html
 theory: |
   A pandas **DataFrame** is a table: named columns (each a **Series** with one dtype) and a row **index**.
   It is where most ML work starts — loading, cleaning, joining and summarising data before a model ever

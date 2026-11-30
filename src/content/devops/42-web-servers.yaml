@@ -5,6 +5,11 @@ prerequisites: [cron-logs]
 sources:
   - 02-Networking/03-Load-Balancing
   - 02-Networking/04-HTTP-and-TLS
+reading:
+  - title: nginx documentation
+    url: https://nginx.org/en/docs/
+  - title: "nginx beginner's guide"
+    url: https://nginx.org/en/docs/beginners_guide.html
 theory: |
   **nginx** sits in front of most web applications: it serves files, terminates TLS, and forwards
   requests to the application servers behind it (a **reverse proxy**), spreading them over several

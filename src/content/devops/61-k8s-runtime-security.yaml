@@ -3,8 +3,15 @@ title: Runtime & supply-chain security
 branch: k8s-runtime-security
 prerequisites: [k8s-security]
 sources: []
+reading:
+  - title: Falco documentation
+    url: https://falco.org/docs/
+  - title: ValidatingAdmissionPolicy
+    url: https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/
+  - title: Sigstore (cosign) documentation
+    url: https://docs.sigstore.dev/
 theory: |
-  Written for DevOps Quest (not from the vault notes): the CKS topics after Pod Security — sandboxed
+  This lesson covers the CKS topics after Pod Security — sandboxed
   runtimes, admission policies, runtime detection with Falco, and signed images with SBOMs.
 
   **Sandboxed runtimes (RuntimeClass).** A normal container shares the host kernel. **gVisor**

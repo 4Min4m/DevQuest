@@ -4,6 +4,11 @@ branch: database-ops
 prerequisites: [firewalls]
 sources:
   - 04-Storage-Databases/02-Relational-Databases
+reading:
+  - title: PostgreSQL — backup and restore
+    url: https://www.postgresql.org/docs/current/backup.html
+  - title: PostgreSQL — client authentication
+    url: https://www.postgresql.org/docs/current/client-authentication.html
 theory: |
   Most applications keep their state in a relational database, and keeping that database reachable,
   locked down and backed up is ops work. On Ubuntu, `apt install postgresql` gives you a cluster

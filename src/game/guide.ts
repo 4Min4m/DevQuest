@@ -5,7 +5,7 @@
  * learner is along it. Plain data and pure functions: the UI only draws them.
  */
 import type { RoadmapId } from './roadmaps';
-import type { LessonMeta } from './types';
+import type { LessonMeta, ReadingLink } from './types';
 import { isLessonComplete, isLessonUnlocked, lessonProgress, ProgressState } from './progress';
 
 export type GuideStep =
@@ -27,18 +27,13 @@ export interface GuidePath {
   steps: GuideStep[];
 }
 
-export interface GuideLink {
-  title: string;
-  url: string;
-}
+export type GuideLink = ReadingLink;
 
 /** What to read before (or next to) one track of the roadmap. */
 export interface TrackReading {
   track: string;
   /** Markdown: the ideas to have in mind before the track. */
   before: string;
-  /** Chapters of the owner's notes that go deeper (as in lessons' `sources:`). */
-  notes?: string[];
   /** Free official documentation (opened by the learner, never fetched by the app). */
   links: GuideLink[];
 }

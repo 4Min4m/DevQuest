@@ -3,8 +3,15 @@ title: Cluster maintenance
 branch: cluster-maintenance
 prerequisites: [k8s-troubleshooting]
 sources: []
+reading:
+  - title: Upgrading kubeadm clusters
+    url: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/
+  - title: Operating etcd (backup and restore)
+    url: https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/
+  - title: Safely drain a node
+    url: https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/
 theory: |
-  Written for DevOps Quest (not from the vault notes): looking after a **kubeadm** cluster, as the CKA
+  This lesson covers looking after a **kubeadm** cluster, as the CKA
   expects it. These missions run on a cluster whose nodes are machines you can `ssh` to
   (`lab-controlplane`, `lab-node1`, `lab-node2`), with `sudo`.
 

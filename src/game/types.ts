@@ -27,6 +27,12 @@ export interface LessonMeta {
   file?: string;
 }
 
+/** A link to free, public documentation. */
+export interface ReadingLink {
+  title: string;
+  url: string;
+}
+
 export interface Lesson {
   id: string;
   /** The roadmap the lesson belongs to: its folder under `src/content/` (devops when absent). */
@@ -37,8 +43,13 @@ export interface Lesson {
   prerequisites: string[];
   /** Short markdown shown before the missions. */
   theory: string;
-  /** Notes in the learner's knowledge vault this lesson is based on (e.g. "02-Networking/02-DNS"). */
+  /**
+   * Authoring metadata only, never shown: the notes the lesson was drafted from (e.g.
+   * "02-Networking/02-DNS"), used by `npm run draft:lesson`.
+   */
   sources?: string[];
+  /** "Further reading": free, public documentation for the topic (opened by the learner, never fetched). */
+  reading?: ReadingLink[];
   /** Deeper material for learning the topic without the notes (see `LessonLearn`). */
   learn?: LessonLearn;
   missions: Mission[];

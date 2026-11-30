@@ -1165,16 +1165,6 @@ body {
   color: var(--muted);
 }
 
-.sources {
-  font-size: 13px;
-  color: var(--muted);
-  margin: -6px 0 12px;
-}
-
-.sources code {
-  font-size: 12px;
-}
-
 .quiz-area {
   min-width: 0;
   overflow-y: auto;

@@ -4,6 +4,13 @@ branch: deploy-strategies
 prerequisites: [pipeline-design-gitlab]
 sources:
   - 06-CI-CD/03-Deployment-Strategies
+reading:
+  - title: Kubernetes — rolling updates
+    url: https://kubernetes.io/docs/tutorials/kubernetes-basics/update/update-intro/
+  - title: Martin Fowler — blue-green deployment
+    url: https://martinfowler.com/bliki/BlueGreenDeployment.html
+  - title: Martin Fowler — canary release
+    url: https://martinfowler.com/bliki/CanaryRelease.html
 theory: |
   Deploying is the riskiest moment in a system's life. A strategy trades **blast radius**, **rollback
   speed**, **downtime** and **cost**:

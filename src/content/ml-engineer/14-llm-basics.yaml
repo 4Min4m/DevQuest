@@ -3,6 +3,11 @@ title: LLM application basics
 branch: llm-basics
 prerequisites: []
 sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+reading:
+  - title: Anthropic — prompt engineering
+    url: https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/overview
+  - title: Anthropic — Claude documentation
+    url: https://docs.anthropic.com/en/docs/intro
 theory: |
   Large language models predict the next **token** (a word piece) given the previous ones. Applications
   are built around that one ability.

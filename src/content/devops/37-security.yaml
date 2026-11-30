@@ -7,6 +7,13 @@ sources:
   - 10-Security/02-Secrets-Management
   - 10-Security/03-Supply-Chain-Security
   - 10-Security/04-Network-Security
+reading:
+  - title: OWASP Top 10
+    url: https://owasp.org/www-project-top-ten/
+  - title: Trivy documentation
+    url: https://trivy.dev/
+  - title: CIS Benchmarks
+    url: https://www.cisecurity.org/cis-benchmarks
 theory: |
   **Shift left:** catch problems where they're cheapest — in the Dockerfile, the commit, the pipeline
   — not in production. **Least privilege** and **defense in depth** do the rest.

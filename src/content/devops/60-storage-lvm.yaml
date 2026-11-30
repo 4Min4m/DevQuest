@@ -3,8 +3,15 @@ title: Disks, LVM & Swap
 branch: storage-lvm
 prerequisites: [performance]
 sources: []
+reading:
+  - title: lvm(8) manual page
+    url: https://man7.org/linux/man-pages/man8/lvm.8.html
+  - title: fstab(5) manual page
+    url: https://man7.org/linux/man-pages/man5/fstab.5.html
+  - title: ArchWiki — LVM
+    url: https://wiki.archlinux.org/title/LVM
 theory: |
-  Written for DevOps Quest (not from the vault notes): adding storage to a Linux server, as the LFCS
+  This lesson covers adding storage to a Linux server, as the LFCS
   and everyday operations expect it. These missions have extra empty disks (`sdb`, `sdc`, ...) next to
   the system disk `sda`; you work with `sudo`.
 

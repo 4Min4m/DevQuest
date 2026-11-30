@@ -7,6 +7,13 @@ sources:
   - 07-Cloud/02-AWS-Core
   - 07-Cloud/04-Cloud-Networking
   - 07-Cloud/05-Cost-Optimization
+reading:
+  - title: AWS CLI user guide
+    url: https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-welcome.html
+  - title: IAM user guide
+    url: https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html
+  - title: Amazon S3 user guide
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html
 theory: |
   The cloud is someone else's data centre behind an **API**. Every console click is an API call, and
   the `aws` CLI makes the same calls from your terminal (this account is simulated — nothing here costs

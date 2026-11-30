@@ -5,6 +5,11 @@ prerequisites: [k8s-scheduling]
 sources:
   - 05-Kubernetes/03-Networking
   - 05-Kubernetes/09-Security
+reading:
+  - title: Ingress
+    url: https://kubernetes.io/docs/concepts/services-networking/ingress/
+  - title: Network policies
+    url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
 theory: |
   **Ingress** is HTTP routing into the cluster: one entry point, many apps, chosen by **Host** header and
   **path**. An Ingress object is only a rule — an **ingress controller** (here: ingress-nginx, listening on

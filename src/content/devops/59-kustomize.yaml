@@ -3,8 +3,13 @@ title: Kustomize
 branch: kustomize
 prerequisites: [k8s-rbac-helm]
 sources: []
+reading:
+  - title: Kubernetes — managing objects with Kustomize
+    url: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/
+  - title: Kustomize reference
+    url: https://kubectl.docs.kubernetes.io/references/kustomize/
 theory: |
-  Written for DevOps Quest (not from the vault notes): Kustomize, the template-free way to keep one
+  This lesson covers Kustomize, the template-free way to keep one
   set of manifests for several environments. It is built into kubectl and is on the CKA and CKAD.
 
   **A kustomization** is a directory with a `kustomization.yaml`. It lists the files (and other

@@ -4,10 +4,10 @@ branch: experiment-tracking
 prerequisites: [ml-python-basics]
 sources:
   - "ML-Engineer/TODO: your MLOps notes go here (sample lesson until then)"
+reading:
+  - title: MLflow documentation
+    url: https://mlflow.org/docs/latest/
 theory: |
-  > **Sample lesson.** It shows what the MLOps part of the roadmap can practise in the simulated
-  > terminal; it will be rewritten from your notes.
-
   Training a model is an experiment: the same code with different data or hyperparameters gives a
   different model. **MLflow** records every training run — its **parameters**, **metrics** and the
   **model** it produced — so you can compare runs and know exactly what is running in production.

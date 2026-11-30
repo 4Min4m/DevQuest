@@ -51,6 +51,22 @@ describe('lesson catalog', () => {
     }
   });
 
+  it('gives every lesson public further reading', () => {
+    for (const l of lessons) {
+      expect(l.reading?.length ?? 0, l.id).toBeGreaterThan(0);
+      const urls = l.reading!.map((r) => r.url);
+      expect(new Set(urls).size, l.id).toBe(urls.length);
+      for (const u of urls) expect(u, l.id).toMatch(/^https:\/\/[^\s]+$/);
+    }
+  });
+
+  it('never addresses the owner or their private notes in learner-facing text', () => {
+    for (const l of lessons) {
+      const text = JSON.stringify({ theory: l.theory, learn: l.learn, missions: l.missions.map((m) => ({ ...m, solution: undefined, validator: undefined })) });
+      expect(text, l.id).not.toMatch(/your notes|owner's notes|vault notes|from the vault/i);
+    }
+  });
+
   it('has unique mission ids across lessons', () => {
     const ids = lessons.flatMap((l) => l.missions.map((m) => m.id));
     expect(new Set(ids).size).toBe(ids.length);

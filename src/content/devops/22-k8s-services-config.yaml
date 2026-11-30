@@ -5,6 +5,13 @@ prerequisites: [k8s-workloads]
 sources:
   - 05-Kubernetes/03-Networking
   - 05-Kubernetes/05-Configuration
+reading:
+  - title: Services
+    url: https://kubernetes.io/docs/concepts/services-networking/service/
+  - title: ConfigMaps
+    url: https://kubernetes.io/docs/concepts/configuration/configmap/
+  - title: Secrets
+    url: https://kubernetes.io/docs/concepts/configuration/secret/
 theory: |
   Pods come and go and change IPs. A **Service** gives a stable name and virtual IP and load-balances
   to the **ready** pods whose labels match its `selector` (its **Endpoints**).

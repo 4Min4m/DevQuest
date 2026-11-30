@@ -6,6 +6,11 @@ sources:
   - 03-Linux/01-Process-Management
   - 03-Linux/02-Filesystem-and-Storage
   - 10-Security/01-Security-Fundamentals
+reading:
+  - title: useradd(8) manual page
+    url: https://man7.org/linux/man-pages/man8/useradd.8.html
+  - title: sudoers manual
+    url: https://www.sudo.ws/docs/man/sudoers.man/
 theory: |
   Every process runs as a **user**, and every file has an owner and a group. Permissions decide what
   the user can do with the file; **sudo** decides what the user may do as someone else.

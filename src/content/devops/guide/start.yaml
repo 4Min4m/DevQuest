@@ -220,7 +220,6 @@ reading:
       The theory lessons are knowledge checks on the ideas behind the tools: DevOps culture and DORA
       metrics, networking, storage and databases, system design and SRE. They are open from the start,
       so take one whenever a hands-on track touches its topic.
-    notes: [10-Security, 11-Storage-and-Databases, 12-System-Design, 13-SRE-Practices]
     links:
       - title: Google SRE books (free online)
         url: https://sre.google/books/
@@ -231,7 +230,6 @@ reading:
       Everything else runs on Linux. Know that *everything is a file*, that a process has an owner and
       a parent, and that small tools joined with pipes beat one big tool. Learn to read `man` pages and
       error messages: they usually say exactly what is wrong.
-    notes: [03-Linux, 02-Networking]
     links:
       - title: The Linux Command Line (free book)
         url: https://linuxcommand.org/tlcl.php
@@ -256,7 +254,6 @@ reading:
       Git stores **snapshots**, not diffs: each commit points to a tree of files and to its parents.
       A branch is just a movable name for a commit. With that picture, merge, rebase and reset stop
       being mysterious.
-    notes: [01-Version-Control]
     links:
       - title: Pro Git (free book)
         url: https://git-scm.com/book/en/v2
@@ -268,7 +265,6 @@ reading:
       YAML) with what is running (the status) and act on the difference. You rarely start a container
       yourself: you declare a Deployment and its controllers do the rest. When something is wrong, read
       `kubectl describe` and the events first.
-    notes: [05-Kubernetes]
     links:
       - title: Kubernetes documentation — concepts
         url: https://kubernetes.io/docs/concepts/
@@ -281,7 +277,6 @@ reading:
       CI builds and tests every change; CD ships it. A pipeline is a list of jobs triggered by events,
       each running in a clean environment. GitOps goes one step further: the desired state of the
       cluster lives in Git, and a controller (Argo CD) keeps the cluster in sync with it.
-    notes: [06-CI-CD]
     links:
       - title: GitHub Actions documentation
         url: https://docs.github.com/en/actions
@@ -294,7 +289,6 @@ reading:
       In the cloud every resource is created through an API, so it can be created by code. Terraform
       keeps a **state** file that maps your code to real resources: `plan` shows the difference, `apply`
       closes it. Mind IAM (who may call which API) and costs (every resource is billed by the hour).
-    notes: [07-Cloud, 08-Infrastructure-as-Code]
     links:
       - title: Terraform tutorials and documentation
         url: https://developer.hashicorp.com/terraform/docs
@@ -308,7 +302,6 @@ reading:
       what happened, **alerts** wake someone when users are affected. Security is part of the job, not
       a gate at the end: scan images, keep secrets out of Git and give every identity the least access
       it needs.
-    notes: [09-Observability, 10-Security, 13-SRE-Practices]
     links:
       - title: Prometheus documentation
         url: https://prometheus.io/docs/introduction/overview/

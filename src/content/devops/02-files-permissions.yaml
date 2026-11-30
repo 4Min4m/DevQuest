@@ -2,6 +2,11 @@ id: files-permissions
 title: Permissions & ownership
 branch: files-permissions
 prerequisites: [linux-basics]
+reading:
+  - title: GNU Coreutils — file permissions
+    url: https://www.gnu.org/software/coreutils/manual/html_node/File-permissions.html
+  - title: chmod(1) manual page
+    url: https://man7.org/linux/man-pages/man1/chmod.1.html
 theory: |
   Run `ls -l` and the first column tells you who may do what:
 

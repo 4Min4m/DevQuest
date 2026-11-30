@@ -394,6 +394,10 @@ export function assertLesson(data: unknown, source: string, roadmap: RoadmapId =
   if (!findRoadmap(roadmap).branches.some((b) => b.id === data.branch)) p.add(source, `unknown branch '${String(data.branch)}'`);
   if (!Array.isArray(data.prerequisites)) p.add(source, "missing 'prerequisites' (use [] for none)");
   if (data.sources !== undefined && (!Array.isArray(data.sources) || !data.sources.every(isStr))) p.add(source, "'sources' must be a list of note paths");
+  if (data.reading !== undefined) {
+    if (!Array.isArray(data.reading)) p.add(source, "'reading' must be a list of {title, url}");
+    else data.reading.forEach((r, i) => (!isObj(r) || !isStr(r.title) || !isStr(r.url) || !r.url.startsWith('https://')) && p.add(`${source} reading[${i}]`, "a link needs 'title' and an https 'url'"));
+  }
   if (data.learn !== undefined) checkLearn(data.learn, data.missions, `${source} learn`, p);
   if (!Array.isArray(data.missions) || !data.missions.length) p.add(source, 'lesson needs missions');
   else {

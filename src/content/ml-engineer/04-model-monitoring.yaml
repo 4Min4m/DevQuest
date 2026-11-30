@@ -4,10 +4,12 @@ branch: model-monitoring
 prerequisites: [ml-data-versioning]
 sources:
   - "ML-Engineer/TODO: your MLOps notes go here (sample lesson until then)"
+reading:
+  - title: "Google Cloud — MLOps: continuous delivery for ML"
+    url: https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning
+  - title: SciPy — two-sample KS test
+    url: https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ks_2samp.html
 theory: |
-  > **Sample lesson.** It shows what the MLOps part of the roadmap can practise; it will be
-  > rewritten from your notes.
-
   A model that was right in training goes wrong quietly: prices change, a new customer segment
   arrives, an upstream system starts sending a field in other units. Nothing crashes — the
   predictions just get worse. Monitoring a model means watching **its inputs and outputs**, not only

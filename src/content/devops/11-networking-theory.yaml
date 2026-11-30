@@ -9,6 +9,11 @@ sources:
   - 02-Networking/04-HTTP-and-TLS
   - 02-Networking/05-Service-Mesh
   - 02-Networking/06-CDN-and-Caching
+reading:
+  - title: MDN — an overview of HTTP
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview
+  - title: Cloudflare Learning — what is DNS?
+    url: https://www.cloudflare.com/learning/dns/what-is-dns/
 theory: |
   As a DevOps engineer you mostly care about **L3** (IP, routing), **L4** (TCP/UDP) and **L7** (HTTP).
   "Is it the network?" Check L3/L4 first (ping, TCP connect). If those work but the app fails, it's L7.
@@ -239,7 +244,7 @@ missions:
           - "It runs inside the container runtime"
         answer: 0
       - kind: single
-        prompt: What do your notes recommend about adopting a service mesh?
+        prompt: What is the usual advice about adopting a service mesh?
         options:
           - "Start without one; add it when a concrete need appears (mTLS for compliance, tracing at scale)"
           - "Always install one on day one for future-proofing"

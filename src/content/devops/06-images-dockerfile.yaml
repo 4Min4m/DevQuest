@@ -2,6 +2,11 @@ id: images-dockerfile
 title: Building images
 branch: images-dockerfile
 prerequisites: [docker-basics]
+reading:
+  - title: Dockerfile reference
+    url: https://docs.docker.com/reference/dockerfile/
+  - title: Docker build best practices
+    url: https://docs.docker.com/build/building/best-practices/
 theory: |
   A **Dockerfile** is a recipe for an image. Each instruction adds a layer:
 

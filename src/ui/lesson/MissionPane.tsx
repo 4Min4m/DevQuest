@@ -7,6 +7,7 @@ import type { Lesson } from '../../game/types';
 import type { CheckResult } from '../../game/validators';
 import { Hearts } from './Hearts';
 import { Markdown } from '../Markdown';
+import { FurtherReading } from './FurtherReading';
 import { LearnPanel } from './LearnPanel';
 import { Walkthrough } from './Walkthrough';
 
@@ -104,22 +105,12 @@ export function MissionPane(props: Props) {
         <h1>{lesson.title}</h1>
       </div>
 
-      {lesson.sources?.length ? (
-        <p className="sources">
-          📓 From your notes: {lesson.sources.map((src, i) => (
-            <span key={src}>
-              {i > 0 && ', '}
-              <code>{src}</code>
-            </span>
-          ))}
-        </p>
-      ) : null}
-
       <details className="theory" open={theoryOpen} onToggle={(e) => setTheoryOpen((e.target as HTMLDetailsElement).open)}>
         <summary>Theory</summary>
         <Markdown text={lesson.theory} />
       </details>
       {lesson.learn && !review && <LearnPanel learn={lesson.learn} />}
+      {lesson.reading?.length && !review ? <FurtherReading links={lesson.reading} /> : null}
 
       <section className="mission">
         <div className="mission-meta">

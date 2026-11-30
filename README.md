@@ -567,6 +567,11 @@ new working session.
   `docs/ROADMAP.md` (state after step 42, open gaps, recommended next job: the ML Engineer roadmap from
   the owner's notes, else a cloud capstone) and `docs/NEXT_SESSION_PROMPT.md` (steps from 43).
 
+- **Further reading (step 44):** the app no longer refers to the author's private notes. Every lesson
+  has a `reading:` list (free official documentation, required by `content.test.ts`) shown as
+  "📚 Further reading" under the theory; `sources:` stays as authoring metadata and is never shown. Quiz
+  prompts, placeholder banners and the "Start here" reading no longer say "your notes".
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |
@@ -718,8 +723,8 @@ question is answered correctly. Question kinds:
 - kind: text        # accept: exact strings (case-insensitive) or /regex/
 ```
 
-Lessons can list `sources:` (notes in the knowledge vault, e.g. `02-Networking/02-DNS`), shown in the
-lesson pane. Content QA checks that every correct answer grades as correct and a wrong one doesn't.
+Lessons list `reading:` (free official documentation, `{title, url}`), shown as "Further reading" in the
+lesson pane. `sources:` (the notes a lesson was drafted from) is authoring metadata and never shown. Content QA checks that every correct answer grades as correct and a wrong one doesn't.
 
 ## Writing missions
 

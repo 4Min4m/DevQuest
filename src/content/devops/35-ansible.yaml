@@ -5,6 +5,11 @@ prerequisites: [systemd]
 sources:
   - 08-Infrastructure-as-Code/04-Ansible
   - 08-Infrastructure-as-Code/01-IaC-Concepts
+reading:
+  - title: Ansible — getting started
+    url: https://docs.ansible.com/ansible/latest/getting_started/index.html
+  - title: Ansible playbook guide
+    url: https://docs.ansible.com/ansible/latest/playbook_guide/index.html
 theory: |
   Terraform *creates* servers; **Ansible configures** them — packages, files, services, users.
   It's **agentless**: it connects over SSH and runs small Python modules on each host, so the only

@@ -3,6 +3,11 @@ title: Evaluation & tuning
 branch: model-evaluation
 prerequisites: []
 sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+reading:
+  - title: scikit-learn — model evaluation
+    url: https://scikit-learn.org/stable/modules/model_evaluation.html
+  - title: scikit-learn — cross-validation
+    url: https://scikit-learn.org/stable/modules/cross_validation.html
 theory: |
   A model is only as good as the way you measure it.
 
