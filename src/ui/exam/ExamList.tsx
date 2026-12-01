@@ -1,13 +1,13 @@
 import { EXAM_DISCLAIMER } from '../../brand';
 import { examPool, examsOf } from '../../game/exams';
-import { examSimsOf } from '../../content/catalog';
+import { catalogOf, examSimsOf } from '../../content/catalog';
 import { navigate } from '../router';
 import { ExamHistory } from './ExamHistory';
 import { useProgress, useRoadmap } from '../state';
 
 /** The practice exams of the active roadmap, with the learner's record on each. */
 export function ExamList() {
-  const { roadmap, lessons } = useRoadmap();
+  const { roadmap } = useRoadmap();
   const records = useProgress((p) => p.exams);
   const exams = examsOf(roadmap.id);
   const sims = examSimsOf(roadmap.id);
@@ -16,7 +16,7 @@ export function ExamList() {
       <h1>🎓 Practice exams</h1>
       <p className="muted">
         Timed and scored like the hands-on certifications: no hints, no feedback until you finish, partial credit per task, and a report of
-        your weak areas. They are unofficial practice, drawn from this roadmap's missions, and open at any time.
+        your weak areas. They are unofficial practice, drawn from the missions of each exam's roadmap, and open at any time.
       </p>
       <p className="muted disclaimer">{EXAM_DISCLAIMER}</p>
       {sims.length > 0 && (
@@ -53,7 +53,7 @@ export function ExamList() {
       <ul className="exam-cards">
         {exams.map((e) => {
           const r = records[e.id];
-          const available = examPool(e, lessons).length;
+          const available = examPool(e, catalogOf(e.roadmap)).length;
           return (
             <li key={e.id} className="exam-card">
               <div className="today-label">Modelled on {e.modelledOn}</div>

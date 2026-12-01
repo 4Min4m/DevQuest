@@ -62,3 +62,31 @@ export function roadmapProblems(roadmap: Roadmap, library: LessonMeta[]): string
   }
   return out;
 }
+
+/** What exists outside the lesson library, by id. */
+export interface ExtrasIndex {
+  capstones: { id: string; roadmap?: string }[];
+  exams: { id: string; roadmap: string }[];
+  examSims: { id: string; roadmap?: string }[];
+}
+
+/** Borrowed capstones, practice exams and exam simulators that don't exist, are repeated or are the roadmap's own. */
+export function roadmapExtrasProblems(roadmap: Roadmap, index: ExtrasIndex): string[] {
+  const out: string[] = [];
+  const lists: [string, string[] | undefined, { id: string; roadmap?: string }[]][] = [
+    ['capstone', roadmap.capstones, index.capstones],
+    ['exam', roadmap.exams, index.exams],
+    ['exam simulator', roadmap.examSims, index.examSims],
+  ];
+  for (const [kind, ids, all] of lists) {
+    const seen = new Set<string>();
+    for (const id of ids ?? []) {
+      const item = all.find((x) => x.id === id);
+      if (!item) out.push(`unknown ${kind} '${id}'`);
+      else if ((item.roadmap ?? 'devops') === roadmap.id) out.push(`${kind} '${id}' is the roadmap's own; don't list it`);
+      if (seen.has(id)) out.push(`${kind} '${id}' is listed twice`);
+      seen.add(id);
+    }
+  }
+  return out;
+}

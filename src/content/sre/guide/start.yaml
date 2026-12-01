@@ -45,6 +45,9 @@ paths:
         note: The USE method — utilisation, saturation, errors.
       - lesson: bash-scripting
         note: Automating toil starts with a script.
+      - capstone: build-a-server
+        note: Everything from the Linux lessons on one server.
+      - exam: lfcs
       - lesson: networking
       - lesson: docker-basics
       - lesson: k8s-workloads
@@ -63,8 +66,13 @@ paths:
       - lesson: k8s-scheduling
       - lesson: k8s-quotas
         note: Capacity — requests, limits and quotas.
+      - capstone: kube-platform
+        note: Run a small platform on Kubernetes end to end.
       - lesson: chaos-engineering
         note: Test the failure modes before your users find them.
+      - exam: cka
+        note: The Kubernetes half of the role, timed. Some tasks come from DevOps lessons outside this path.
+      - examSim: cka-sim
 reading:
   - track: sre-theory
     before: |

@@ -131,7 +131,7 @@ goes into `PACK_COMMANDS` (`packs.test.ts` checks the tables against what the pa
 `content.test.ts`); a lesson's home roadmap is its folder under `src/content/`, but lessons form one
 **shared library**: a branch with `lessons: [ids]` shows lessons from any folder, so a new role reuses
 lessons instead of copying them (`src/game/library.ts`; `library.test.ts` runs `roadmapProblems` on every
-roadmap: known ids, no repeats, every folder lesson shown, prerequisites included). Lesson and mission ids
+roadmap: known ids, no repeats, every folder lesson shown, prerequisites included). A roadmap also borrows capstones, practice exams and exam simulators by id (`capstones`, `exams`, `examSims` on the roadmap; `roadmapExtrasProblems`); a borrowed practice exam still draws its tasks from its home roadmap's lessons. Lesson and mission ids
 are unique across roadmaps. Progress is **one shared profile** (`src/game/saves.ts`, save format version
 4: `{ active, shared }`); v3 per-roadmap profiles are merged (`merge.ts`: XP adds up, better/later
 records win), v1/v2 become the shared profile. The daily mission is picked from the active role's lessons.

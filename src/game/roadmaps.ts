@@ -33,6 +33,12 @@ export interface Roadmap {
   description: string;
   tracks: Track[];
   branches: Branch[];
+  /** Capstone projects borrowed from other roadmaps' folders, by id (its own folder's come first). */
+  capstones?: string[];
+  /** Practice exams (`src/game/exams.ts`) borrowed from other roadmaps, by id. */
+  exams?: string[];
+  /** Exam simulators borrowed from other roadmaps' folders, by id. */
+  examSims?: string[];
 }
 
 const DEVOPS: Roadmap = {
@@ -157,6 +163,9 @@ const SRE: Roadmap = {
   title: 'Site Reliability Engineer',
   icon: '📈',
   description: 'Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.',
+  capstones: ['build-a-server', 'kube-platform'],
+  exams: ['lfcs', 'cka'],
+  examSims: ['cka-sim'],
   tracks: [
     { id: 'sre-theory', title: 'Theory & interviews', description: 'Knowledge checks on the ideas behind reliability. Open any time.' },
     { id: 'sre-linux', title: 'Linux operations', description: 'The shell, services, networks and performance on a server' },

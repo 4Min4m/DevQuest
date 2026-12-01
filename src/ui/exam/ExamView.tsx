@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadMissions } from '../../content/load';
 import type { BadgeDef } from '../../game/badges';
-import { ExamResult, ExamTask, findExam, pickExam, scoreExam } from '../../game/exams';
+import { catalogOf } from '../../content/catalog';
+import { ExamResult, ExamTask, examsOf, findExam, pickExam, scoreExam } from '../../game/exams';
+import { findRoadmap } from '../../game/roadmaps';
 import { scoreTask } from '../../game/examScore';
 import { formatClock } from '../../game/interview';
 import { loadPacks, packsForMissions } from '../../game/packs';
@@ -22,11 +24,14 @@ type Phase =
 
 export function ExamView({ examId }: { examId: string }) {
   const def = findExam(examId);
-  const { roadmap, lessons } = useRoadmap();
+  const { roadmap } = useRoadmap();
+  // A borrowed exam draws its tasks from (and names its domains after) its home roadmap.
+  const home = def ? findRoadmap(def.roadmap) : roadmap;
+  const lessons = catalogOf(home.id);
   const record = useProgress((p) => (def ? p.exams[def.id] : undefined));
   const [phase, setPhase] = useState<Phase>({ kind: 'intro' });
 
-  if (!def || def.roadmap !== roadmap.id) {
+  if (!def || !examsOf(roadmap.id).some((e) => e.id === def.id)) {
     return (
       <div className="locked-screen">
         <h2>Exam not found</h2>
@@ -74,7 +79,7 @@ export function ExamView({ examId }: { examId: string }) {
   }
 
   if (phase.kind === 'done') {
-    return <ExamReport def={def} result={phase.result} xp={phase.xp} badges={phase.badges} roadmap={roadmap} lessons={lessons} onRetry={() => setPhase({ kind: 'intro' })} />;
+    return <ExamReport def={def} result={phase.result} xp={phase.xp} badges={phase.badges} roadmap={home} lessons={lessons} onRetry={() => setPhase({ kind: 'intro' })} />;
   }
 
   return (

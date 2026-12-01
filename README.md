@@ -605,6 +605,12 @@ new working session.
   failed hotfix means `rollout undo --to-revision=1`. Checkpoint 3 and the handover docs close this body of
   work (steps 44–49).
 
+- **Capstones and exams in the library (step 50):** a roadmap lists capstones, practice exams and exam
+  simulators from other folders by id (`capstones`, `exams`, `examSims` in `src/game/roadmaps.ts`), checked by
+  `roadmapExtrasProblems`. A borrowed exam draws its tasks and names its domains from its home roadmap. The SRE
+  roadmap now has the Linux-server and Kubernetes-platform capstones, the LFCS and CKA practice exams and the
+  CKA simulator, on its "Start here" path too.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

@@ -15,12 +15,18 @@ export const catalog: LessonMeta[] = index;
 /** The capstone projects, without their content. */
 export const capstoneCatalog: CapstoneMeta[] = capstones;
 
-export const capstonesOf = (roadmap: RoadmapId): CapstoneMeta[] => capstoneCatalog.filter((c) => c.roadmap === roadmap);
+/** A roadmap's capstones: its own folder's, then the ones it borrows (`Roadmap.capstones`). */
+export const capstonesOf = (roadmap: RoadmapId): CapstoneMeta[] => withBorrowed(capstoneCatalog, roadmap, findRoadmap(roadmap).capstones);
 
 /** The exam simulators, without their tasks. */
 export const examSimCatalog: ExamSimMeta[] = examSims;
 
-export const examSimsOf = (roadmap: RoadmapId): ExamSimMeta[] => examSimCatalog.filter((e) => e.roadmap === roadmap);
+/** A roadmap's exam simulators: its own folder's, then the ones it borrows (`Roadmap.examSims`). */
+export const examSimsOf = (roadmap: RoadmapId): ExamSimMeta[] => withBorrowed(examSimCatalog, roadmap, findRoadmap(roadmap).examSims);
+
+function withBorrowed<T extends { id: string; roadmap?: RoadmapId }>(all: T[], roadmap: RoadmapId, borrowed: string[] = []): T[] {
+  return [...all.filter((x) => x.roadmap === roadmap), ...borrowed.map((id) => all.find((x) => x.id === id)).filter((x): x is T => !!x)];
+}
 
 /** The lessons a roadmap (role) shows, from the shared library, in skill-tree order. */
 export function catalogOf(roadmap: RoadmapId): LessonMeta[] {

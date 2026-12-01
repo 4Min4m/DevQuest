@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { lessons } from '../content';
-import { branchLessons, lessonsOfRoadmap, roadmapIncludes, roadmapProblems } from './library';
+import { capstones, examSims, lessons } from '../content';
+import { capstonesOf, examSimsOf } from '../content/catalog';
+import { EXAMS, examsOf } from './exams';
+import { branchLessons, lessonsOfRoadmap, roadmapExtrasProblems, roadmapIncludes, roadmapProblems } from './library';
 import * as P from './progress';
 import { Roadmap, ROADMAPS } from './roadmaps';
 import type { SessionStats } from './session';
@@ -50,6 +52,20 @@ describe('lesson library', () => {
     ]);
     expect(tree[2].status).toBe('coming-soon');
     expect(P.lessonsInTreeOrder(lessonsOfRoadmap(ROLE, lessons), ROLE).map((l) => l.id)).toEqual(['linux-basics', 'files-permissions', 'sre']);
+  });
+
+  it('roadmaps borrow capstones, exams and exam simulators that exist', () => {
+    for (const r of ROADMAPS) expect(roadmapExtrasProblems(r, { capstones, exams: EXAMS, examSims }), r.id).toEqual([]);
+    expect(capstonesOf('sre').map((c) => c.id)).toEqual(['build-a-server', 'kube-platform']);
+    expect(examsOf('sre').map((e) => e.id)).toEqual(['lfcs', 'cka']);
+    expect(examSimsOf('sre').map((e) => e.id)).toEqual(['cka-sim']);
+    expect(examsOf('devops').map((e) => e.id)).toEqual(['lfcs', 'cka', 'ckad', 'cks', 'terraform', 'aws']);
+    const bad: Roadmap = { ...ROLE, id: 'sre', capstones: ['nope', 'build-a-server', 'build-a-server'], exams: ['lfcs'], examSims: ['nope'] };
+    expect(roadmapExtrasProblems(bad, { capstones, exams: EXAMS, examSims })).toEqual([
+      "unknown capstone 'nope'",
+      "capstone 'build-a-server' is listed twice",
+      "unknown exam simulator 'nope'",
+    ]);
   });
 
   it('reports broken references', () => {
