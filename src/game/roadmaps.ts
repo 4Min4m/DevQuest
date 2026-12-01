@@ -175,6 +175,7 @@ const SRE: Roadmap = {
     { id: 'sre-observability', title: 'Observability', icon: '🔭', track: 'sre-reliability', lessons: ['observability'] },
     { id: 'slo-error-budgets', title: 'SLOs & Error Budgets', icon: '🎯', track: 'sre-reliability', lessons: ['sre-slos'] },
     { id: 'sre-incidents', title: 'Incident Response', icon: '🚨', track: 'sre-reliability', lessons: ['security', 'incident-response'] },
+    { id: 'sre-oncall', title: 'On Call & Postmortems', icon: '📟', track: 'sre-reliability', lessons: ['sre-oncall'] },
     { id: 'sre-chaos', title: 'Chaos Engineering', icon: '🐒', track: 'sre-reliability', lessons: ['chaos-engineering'] },
   ],
 };

@@ -1,7 +1,6 @@
 # After merging `claude/determined-hopper-k9q2ld` — your to-do list
 
-This branch holds plan steps 44–48 on top of `main` (more steps may follow on the same branch; this
-page is updated with them). It lists everything **you** have to do or decide; you don't need to have
+This branch holds plan steps 44–49 on top of `main` (7 commits). It lists everything **you** have to do or decide; you don't need to have
 read the chat. Work top to bottom; the first block takes about 20 minutes.
 
 **What the branch adds, in one paragraph.** The app is **launch-ready**: it no longer refers to your
@@ -10,7 +9,10 @@ there is a **⚑ Report a problem** link under every mission that opens a pre-fi
 (mission, last commands, failing checks — nothing is sent by the app); an **About** page with the
 disclaimers (simulated tools, AI-assisted content, unofficial exams, trademarks, privacy); a
 **license** (MIT for code, CC BY-NC-SA 4.0 for content); **Netlify** as the only host; and the ML
-"Start here" page now has three paths through all 14 ML lessons.
+"Start here" page now has three paths through all 14 ML lessons. Lessons now form **one shared
+library** with **one progress profile** for every roadmap, and a third roadmap is live: **Site
+Reliability Engineer** (24 lessons shared with DevOps, plus *SLOs and error budgets* and *On call —
+from page to postmortem*).
 
 ---
 
@@ -36,8 +38,8 @@ disclaimers (simulated tools, AI-assisted content, unofficial exams, trademarks,
       build command set in the Netlify UI.
 - [ ] **GitHub Pages:** the deploy workflow is deleted. Turn Pages off: *Settings → Pages → Source:
       None* (or leave the last deployment up until Netlify is your public URL).
-- [ ] **Watch CI on `main`** (Actions tab): typecheck, about 1740 tests (with Pyodide), build and the
-      first-load budget (255 kB of 300 kB).
+- [ ] **Watch CI on `main`** (Actions tab): typecheck, about 1770 tests (with Pyodide), build and the
+      first-load budget (261 kB of 300 kB).
 - [ ] **Optional:** create the label `learner-report` in the repository (*Issues → Labels → New
       label*), so reported problems are easy to filter. Without it the link still works.
 
@@ -49,14 +51,15 @@ disclaimers (simulated tools, AI-assisted content, unofficial exams, trademarks,
 - [ ] Footer → **About & disclaimers**: read it once — it speaks in your name (`src/content/about.md`).
 - [ ] Switch to **ML Engineer** → **Start here**: three paths (first model, MLOps, LLM apps).
 - [ ] Switch to **Site Reliability Engineer**: lessons you finished in DevOps are already ticked; its
-      own lesson *SLOs and error budgets in Prometheus* opens after *Metrics, logs and alerts*.
+      own lessons *SLOs and error budgets in Prometheus* (after *Metrics, logs and alerts*) and *On call —
+      from page to postmortem* (after the SLO lesson). Try the 3 a.m. boss fight.
 
 ## 3. Decide (each is a one-line change if you disagree)
 
 - [ ] **Analytics: none.** Kept the "no runtime network calls" rule. GitHub's *Insights → Traffic*
       (repo visits) and reported issues are the first signal. If you want numbers later, Netlify's
       server-side analytics needs no code change (paid); a client counter would be a new decision.
-- [ ] **Name: still "DevOps Quest".** Too narrow once SRE/ML roles are in and possibly taken. To rename,
+- [ ] **Name: still "DevOps Quest".** Too narrow now that SRE and ML roles are live, and possibly taken. To rename,
       edit `APP_NAME` in `src/brand.ts` (title, header, About page follow). Check the name on GitHub,
       the domain and LinkedIn first.
 - [ ] **Licenses:** MIT (code) and CC BY-NC-SA 4.0 (content, so nobody can sell your lessons). The
@@ -83,7 +86,8 @@ disclaimers (simulated tools, AI-assisted content, unofficial exams, trademarks,
 | Further reading links (76 lessons) | the `reading:` block of each lesson | Written from memory, never fetched. Top-level doc pages are stable; a few deep links (GitLab, MLflow, Kubernetes task pages) may have moved. Click one lesson per track. |
 | Reworded quiz prompts | lessons 10–14, 18, 20 | "What do your notes say…" became neutral questions; the answers didn't change. |
 | About page | `src/content/about.md` | The honesty and trademark statements. |
-| SRE roadmap | `src/game/roadmaps.ts` (`SRE`), `src/content/sre/` | Which DevOps lessons it borrows and in what order; the SLO lesson's theory and boss fight. |
+| SRE roadmap | `src/game/roadmaps.ts` (`SRE`), `src/content/sre/` | Which DevOps lessons it borrows and in what order; the theory and boss fights of the SLO and on-call lessons; the SRE "Start here" path. |
+| Metric history | `src/sim/obs/metrics.ts` | Models now keep 31 days (for 30-day SLO windows); long ranges are sampled coarsely. All existing missions still pass. |
 
 ## 5. Before posting on LinkedIn (checkpoint §3, still open)
 

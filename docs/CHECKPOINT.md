@@ -11,6 +11,61 @@ instead of deleting them.
 
 ---
 
+## Checkpoint 3 — 2026-12-01, after step 49 (branch `claude/determined-hopper-k9q2ld`, SRE live)
+
+### The journey so far
+
+| Phase | Steps | Branch | What it built |
+|---|---|---|---|
+| Foundations → ML theory | 1–43 | earlier branches | See Checkpoint 1 |
+| Launch-ready | 44–46 | `claude/determined-hopper-k9q2ld` | See Checkpoint 2 |
+| Skills library | 47 | `claude/determined-hopper-k9q2ld` | Lessons form one shared library (a branch can list lessons from any folder); one progress profile for every roadmap (save format v4; v3 profiles merged); daily mission per role |
+| SRE roadmap | 48–49 | `claude/determined-hopper-k9q2ld` | *Site Reliability Engineer*: 24 borrowed lessons + SLOs and error budgets (Prometheus recording rules, burn-rate alerts, 30-day budget) + on call (triage, rollback, blameless postmortem); SRE "Start here"; 31 days of metric history |
+
+### 1. What exists
+
+- **Three roadmaps on one library:** DevOps Engineer (62 lessons), Site Reliability Engineer (26
+  lessons: 24 shared with DevOps, 2 of its own), ML Engineer (14 lessons). A lesson finished in one
+  roadmap counts in every roadmap that shows it; XP, level and streak are shared.
+- **Content totals:** 207 guided/free missions, 58 boss fights, 74 knowledge checks; 3 capstones, 6
+  practice exams, 3 exam simulators; a "Start here" guide per roadmap; Learn sections on every hands-on
+  DevOps and SRE lesson.
+- **Launch pieces** from Checkpoint 2: Further reading, Report a problem, About page and disclaimers,
+  licenses, Netlify, brand in `src/brand.ts`.
+- **Engineering:** about 1770 tests (every mission solution, every Learn example, every roadmap's
+  references via `roadmapProblems`, save migrations v1–v4); first load 261 of 300 kB.
+
+### 2. Known gaps
+
+- **Not decided:** the app's name (now clearly too narrow: three roles); analytics (none).
+- **Unverified:** reading links (never fetched); the About page and the SRE lessons are unreviewed by the
+  owner; Learn prose in general is untested.
+- **SRE depth:** no SRE capstone (an "incident week"), no capacity-planning or toil-automation hands-on
+  lesson, no practice exam for the role; the SRE roadmap has no capstones or exams of its own (those
+  still belong to one folder).
+- **Content (unchanged):** ML notebook missions for the 10 theory lessons; placeholder theory in DevOps
+  lessons 50–53.
+- **Progress safety:** still browser-only (export/import); Import now replaces the progress.
+
+### 3. Must-haves before going public
+
+1. **Merge, deploy on Netlify, turn GitHub Pages off**, export your progress before opening the new
+   version (the save format changed), then a playtest of the DevOps and SRE "Start here" paths on a phone.
+2. **Owner's review** of the About page and one track (it says explanations aren't all reviewed).
+3. **Copyright check** of content derived from paid courses, if any.
+4. **Name decision** before the LinkedIn post: three roles now live under "DevOps Quest".
+
+### 4. Direction
+
+1. ✅ Launch-ready (44–46). 2. ✅ Skills library + shared progress (47). 3. ✅ SRE roadmap (48–49).
+4. **Next: Platform Engineer** — the same recipe (≈70% borrowed: Kubernetes, GitOps, Terraform,
+   Crossplane, Vault, security) plus golden paths, multi-tenancy and policy as code. Then **Cloud
+   Engineer**, then **AI Engineer** after the ML notebook missions. Capstones and exams should become
+   library items too (a roadmap lists them like lessons), so SRE can reuse the Kubernetes capstone.
+5. **Post on LinkedIn** now that DevOps and SRE are live: "one app, many career paths".
+
+---
+
 ## Checkpoint 2 — 2026-11-30, after step 46 (branch `claude/determined-hopper-k9q2ld`, launch-ready)
 
 ### The journey so far
@@ -46,7 +101,7 @@ Everything in Checkpoint 1, plus what a public launch needs:
   speaks for the owner and needs the owner's read.
 - **Content:** ML notebook missions for the 10 theory lessons; placeholder theory in lessons 50–53; no
   cloud or "incident week" capstone; Learn prose unreviewed.
-- **Architecture:** a lesson still belongs to one roadmap folder; a second role would copy lessons.
+- ~~**Architecture:** a lesson still belongs to one roadmap folder; a second role would copy lessons.~~ ✅ shared library, step 47
 - Simulator gaps as in `docs/ROADMAP.md` §3.
 
 ### 3. Must-haves before going public
@@ -59,8 +114,8 @@ Everything in Checkpoint 1, plus what a public launch needs:
 
 ### 4. Direction
 
-Unchanged from Checkpoint 1, with phase 1 done: **2. skills library + role paths refactor** (next,
-steps 47–48), **3. SRE roadmap** as the first new role (then Platform, then Cloud), **4. AI Engineer**
+Unchanged from Checkpoint 1, with phase 1 done: ✅ **2. skills library + role paths refactor** (step 47),
+✅ **3. SRE roadmap** as the first new role (steps 48–49) (then Platform, then Cloud), **4. AI Engineer**
 after the ML notebook missions. Post on LinkedIn once DevOps (and ideally SRE) is live.
 
 ---

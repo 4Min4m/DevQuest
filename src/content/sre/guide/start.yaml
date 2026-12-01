@@ -56,6 +56,8 @@ paths:
         note: The heart of the role — SLIs, recording rules, burn-rate alerts and error budgets.
       - lesson: security
       - lesson: incident-response
+      - lesson: sre-oncall
+        note: A page from start to finish — triage, rollback, verify, postmortem.
       - lesson: system-design
       - lesson: k8s-storage
       - lesson: k8s-scheduling

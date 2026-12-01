@@ -598,6 +598,13 @@ new working session.
   with a Learn section and an SRE "Start here" path. Metric models now keep 31 days of history (long
   ranges are sampled coarsely); the catalog check works per roadmap in course order, borrowed lessons included.
 
+- **On call (step 49):** the SRE roadmap's second lesson, *On call — from page to postmortem*
+  (`src/content/sre/02-oncall.yaml`): split a paging error ratio by path, find the deploy that lines up
+  with it (`rollout history`, logs), roll back and watch the alert clear, fill in a blameless postmortem
+  (checked for impact numbers, root cause and action items), a knowledge check, and a 3 a.m. boss where a
+  failed hotfix means `rollout undo --to-revision=1`. Checkpoint 3 and the handover docs close this body of
+  work (steps 44–49).
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

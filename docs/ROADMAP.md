@@ -4,7 +4,7 @@ A one-page view to continue from, in a new chat or on your own. For the to-do li
 merge see `docs/AFTER_MERGE.md`; for how the code is organised see `CLAUDE.md`; for the history of each
 step see `README.md`.
 
-## 1. Where the project stands (November 2026, after step 46)
+## 1. Where the project stands (December 2026, after step 49)
 
 **What it is.** A free, fully client-side learning platform: you practise DevOps and platform
 engineering in a simulated terminal with Duolingo-style progression. No backend, no account, no
@@ -16,6 +16,9 @@ with disclaimers, MIT (code) + CC BY-NC-SA 4.0 (content).
 - **DevOps Engineer roadmap:** 62 lessons in 8 tracks (theory, linux, containers, git, kubernetes,
   delivery, cloud, operations): 199 guided/free missions, 56 boss fights, 72 knowledge checks. Lessons
   50–53 have placeholder theory; 54–62 were written for DevOps Quest.
+- **Site Reliability Engineer roadmap (steps 48–49):** 26 lessons — 24 borrowed from the DevOps
+  library (progress shared) plus *SLOs and error budgets in Prometheus* and *On call — from page to
+  postmortem*; its own "Start here" path.
 - **ML Engineer roadmap:** 14 lessons — 4 hands-on (Python notebooks, MLflow, DVC, model monitoring)
   and 10 theory lessons with knowledge checks (NumPy → LLM basics), written from general knowledge; a
   "Start here" page with three paths (first model, MLOps, LLM apps).
@@ -47,10 +50,10 @@ with disclaimers, MIT (code) + CC BY-NC-SA 4.0 (content).
 - **Platform services:** Vault, PostgreSQL, Kafka. **ML:** Pyodide notebooks, training scripts,
   MLflow, DVC, model serving with drift metrics.
 
-**Architecture.** First load about 250 kB (budget 300 kB). Simulators live in 8 lazily loaded packs
-(git, docker, kube, cloud, ops, ml, platform, storage). All content is YAML. Progress is saved per
-roadmap (save format v3). An authoring-time script drafts lessons from your notes with Claude and
-verifies them.
+**Architecture.** First load about 260 kB (budget 300 kB). Simulators live in 8 lazily loaded packs.
+All content is YAML. Lessons form **one shared library**: a roadmap's branch can list lessons from any
+content folder, and progress is **one profile for every roadmap** (save format v4, older saves merged).
+An authoring-time script drafts lessons from your notes with Claude and verifies them.
 
 ## 2. Is the content enough? (assessment after step 42)
 
@@ -99,13 +102,14 @@ What is thinner, in order of impact:
 
 ## 5. Recommended next job
 
-Launch-ready is done (steps 44–46). **Next: the skills library + role paths refactor, then the SRE
-roadmap** (`docs/CHECKPOINT.md`, direction): lessons become shared modules, a role is an ordered path
-through them, progress is per module — so a second role reuses the DevOps lessons instead of copying
-them. Post on LinkedIn once DevOps (and ideally SRE) is live.
+Steps 44–49 are done: launch-ready, the skills library with shared progress, and the SRE roadmap.
+**Recommended next: the Platform Engineer roadmap** — the same recipe as SRE (about 70% borrowed:
+Kubernetes, GitOps, Terraform, Crossplane, Vault, security) plus two or three lessons of its own: golden
+paths and templates, multi-tenancy on a shared cluster (namespaces, quotas, RBAC, network policies per
+team), and policy as code. One step for the roadmap and guide, one per new lesson.
 
-Before that, a short **playtest** of the "first DevOps job" path by you is worth more than any new
-feature: use **Report a problem** for whatever felt wrong.
+Before it, if you haven't yet: **merge, deploy on Netlify, playtest the SRE path on a phone**, and post
+on LinkedIn with DevOps and SRE live. Use **Report a problem** for anything that felt wrong.
 
 ## 6. Risks and constraints to keep in mind
 
