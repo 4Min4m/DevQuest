@@ -2,7 +2,7 @@ id: ml-sklearn-models
 title: Models with scikit-learn
 branch: sklearn-models
 prerequisites: []
-sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+sources: ["General ML knowledge, written for DevQuest — replace with your notes"]
 reading:
   - title: scikit-learn — getting started
     url: https://scikit-learn.org/stable/getting_started.html

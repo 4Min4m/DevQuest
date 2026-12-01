@@ -390,7 +390,7 @@ export function importProgress(json: string): ProgressState {
   } catch {
     throw new Error('This file is not valid JSON.');
   }
-  if (!isObj(data) || data.app !== 'devops-quest') throw new Error('This is not a DevOps Quest progress file.');
+  if (!isObj(data) || data.app !== 'devops-quest') throw new Error('This is not a DevQuest progress file.');
   if (data.version !== 1 && data.version !== PROGRESS_VERSION) throw new Error(`Unsupported progress version: ${String(data.version)}.`);
   if (!isNum(data.xp)) throw new Error('Progress file has an invalid "xp" value.');
   if (!isObj(data.missions) || !isObj(data.hearts) || !isObj(data.streak)) {

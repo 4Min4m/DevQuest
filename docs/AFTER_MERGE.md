@@ -1,6 +1,6 @@
 # After merging `claude/determined-hopper-k9q2ld` — your to-do list
 
-This branch holds plan steps 44–55 on top of `main`. It lists everything **you** have to do or decide; you don't need to have
+This branch holds plan steps 44–57 on top of `main`. It lists everything **you** have to do or decide; you don't need to have
 read the chat. Work top to bottom; the first block takes about 20 minutes.
 
 **What the branch adds, in one paragraph.** The app is **launch-ready**: it no longer refers to your
@@ -44,6 +44,11 @@ live: **Platform Engineer** (31 shared lessons plus *Multi-tenancy* and *Golden 
 - [ ] **Optional:** create the label `learner-report` in the repository (*Issues → Labels → New
       label*), so reported problems are easy to filter. Without it the link still works.
 
+- [ ] **GoatCounter:** after the first deploy, open https://devquest.goatcounter.com — your own visit
+      should appear within a minute (page `/tree` or `/start`). Finish a mission and look for the
+      `first-mission` event. In GoatCounter's settings you can add your own browser to *Ignore IPs*, or
+      untick "Count my visits" on the About page.
+
 ## 2. Try it on the deployed site
 
 - [ ] Any lesson: open **📚 Further reading** under the theory; click a link or two.
@@ -63,7 +68,7 @@ live: **Platform Engineer** (31 shared lessons plus *Multi-tenancy* and *Golden 
 - [ ] **Analytics: none.** Kept the "no runtime network calls" rule. GitHub's *Insights → Traffic*
       (repo visits) and reported issues are the first signal. If you want numbers later, Netlify's
       server-side analytics needs no code change (paid); a client counter would be a new decision.
-- [ ] **Name: still "DevOps Quest".** Too narrow now that SRE, Platform and ML roles are live, and possibly taken. To rename,
+- [ ] **Name: still "DevQuest".** Too narrow now that SRE, Platform and ML roles are live, and possibly taken. To rename,
       edit `APP_NAME` in `src/brand.ts` (title, header, About page follow). Check the name on GitHub,
       the domain and LinkedIn first.
 - [ ] **Licenses:** MIT (code) and CC BY-NC-SA 4.0 (content, so nobody can sell your lessons). The

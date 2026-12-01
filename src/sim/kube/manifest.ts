@@ -49,7 +49,7 @@ export const KINDS: Record<string, string> = {
   PeerAuthentication: 'security.istio.io/v1',
 };
 
-/** Real kinds DevOps Quest doesn't simulate. */
+/** Real kinds DevQuest doesn't simulate. */
 const LATER: Record<string, string> = {
   VerticalPodAutoscaler: 'autoscaling.k8s.io/v1',
   CustomResourceDefinition: 'apiextensions.k8s.io/v1',

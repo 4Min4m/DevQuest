@@ -282,7 +282,7 @@ export function createDefaultFs(clock = DEFAULT_CLOCK): DirNode {
       proc: { sys: sysctlTree() },
       home: {
         student: {
-          'notes.txt': 'Welcome to DevOps Quest!\nType `help` to list available commands.\n',
+          'notes.txt': 'Welcome to DevQuest!\nType `help` to list available commands.\n',
           '.gitconfig': '[user]\n\tname = Student\n\temail = student@devquest.local\n[init]\n\tdefaultBranch = main\n',
           projects: {},
         },

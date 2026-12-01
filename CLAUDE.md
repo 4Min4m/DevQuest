@@ -1,10 +1,10 @@
-# DevOps Quest
+# DevQuest
 
 A free, fully client-side, gamified web app for learning DevOps and platform engineering by doing:
 Duolingo-style progression + KodeKloud-style labs, in a **simulated** browser terminal. Linux, Docker,
 Git, Kubernetes, CI/CD, GitOps, AWS, Terraform, Ansible, observability, security and incident
-response, all simulated in TypeScript. No backend, no runtime network calls, no AI calls at runtime,
-no recurring cost. The owner's goal: *a local and free place to practise and learn DevOps/Platform
+response, all simulated in TypeScript. No backend, no runtime network calls (one exception: the anonymous GoatCounter visitor counter,
+`src/counter.ts`: production only, honours Do Not Track and an opt-out), no AI calls at runtime, no recurring cost. The owner's goal: *a local and free place to practise and learn DevOps/Platform
 work* (and, next, other roles such as ML Engineer).
 
 User-facing guide: `docs/TUTORIAL.md`. Status and history: `README.md`. The journey, known gaps,
@@ -14,7 +14,7 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
 - Vite + React + TypeScript (strict), xterm.js terminal, Zustand store persisted to localStorage
   (export/import progress as JSON), `yaml` for content and manifests.
 - Vitest: ~1730 tests. The simulators **and every lesson's reference solution** are tested.
-- Static hosting: Netlify builds `main` (`netlify.toml`); `ci.yml` runs tests. Name, tagline and repo URL: `src/brand.ts`.
+- Static hosting: Netlify builds `main` (`netlify.toml`); `ci.yml` runs tests. Name (DevQuest), tagline, repo URL and the counter URL: `src/brand.ts`.
   Licenses: MIT (code, `LICENSE`), CC BY-NC-SA 4.0 (`src/content/`, `LICENSE-CONTENT.md`). About page text: `src/content/about.md`.
 - Scripts: `npm run dev | test | typecheck | build | preview | check:bundle` (first-load budget, also in CI), `npm run sim -- 'cmd' 'cmd'` (drive the
   simulator from a real terminal), `npm run learn:output -- [--write] <lesson>` (fill Learn example outputs), `npm run check:links` (every Further reading/guide link answers; authoring time, needs internet), `npm run draft:lesson -- note.md --branch x --id y` (authoring-time
@@ -165,7 +165,7 @@ missions: base XP only, the record is `assisted`; capstone stages: half XP).
 
 ## Current content
 62 DevOps lessons (one per branch) + an SRE roadmap (`sre`, steps 48–49: 26 lessons, 24 borrowed from the DevOps folder + `sre-slos` (SLI query, recording rules, burn-rate alert, budget left, quiz, boss) + `sre-oncall` (triage, what changed, rollback, postmortem, quiz, boss); its own "Start here") + a Platform Engineer roadmap (`platform`, steps 51–53: 31 borrowed lessons + `pe-tenancy` (namespace, quota + LimitRange, group RBAC, default-deny network policy, quiz, noisy-neighbour boss) + `pe-golden-paths` (Kustomize golden-path overlay, ValidatingAdmissionPolicy guardrails, Warn-first rollout, quiz, buggy-guardrail boss), the kube-platform and ship-the-shop capstones, CKA and Terraform practice exams, the CKA simulator, its own "Start here") + 14 ML Engineer lessons (4 hands-on: notebooks, MLflow, DVC, monitoring; 10 theory + knowledge-check lessons from general knowledge, step 43; ML "Start here" with three paths, step 46): 215 guided/free missions, 60 boss fights, 76 knowledge checks, built
-from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; lessons 56–62 (workload security, cluster maintenance, Linux networking, Kustomize, disks/LVM, runtime & supply chain, quotas & limits) are written for DevOps Quest; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 3 exam simulators (CKA 18 tasks, CKAD 17, CKS 14). Every hands-on DevOps lesson (57) has a `learn` section (steps 35–40) and the roadmap has a "Start here" guide (step 34).
+from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; lessons 56–62 (workload security, cluster maintenance, Linux networking, Kustomize, disks/LVM, runtime & supply chain, quotas & limits) are written for DevQuest; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 3 exam simulators (CKA 18 tasks, CKAD 17, CKS 14). Every hands-on DevOps lesson (57) has a `learn` section (steps 35–40) and the roadmap has a "Start here" guide (step 34).
 Launch-ready since steps 44–46 (Further reading, Report a problem, About page, licenses, Netlify); shared lesson library + one progress profile since step 47. Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
 
 ## Working rules (the owner's)
@@ -175,7 +175,7 @@ Launch-ready since steps 44–46 (Further reading, Report a problem, About page,
 - After finishing a step, summarize and **stop; wait for "start step N"** before the next one.
 - Park improvement suggestions unless asked; the owner likes a recommended choice, not a survey.
 - Verify UI changes in a real browser (Playwright + `npx vite preview --port 4173`).
-- Prefer small, composable modules; no giant files. Never add runtime network calls or paid services.
+- Prefer small, composable modules; no giant files. Never add runtime network calls (beyond the counter) or paid services.
 - **"Update checkpoint"**: when the owner says it (and at the end of every body of work, before the
   handover), add a new dated checkpoint at the top of `docs/CHECKPOINT.md` with its four headings (what
   exists, known gaps, must-haves, direction) and mark finished items of older checkpoints as done —

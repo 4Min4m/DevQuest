@@ -1,4 +1,4 @@
-# DevOps Quest — checkpoints
+# DevQuest (formerly DevOps Quest) — checkpoints
 
 The journey of building this app, one checkpoint per body of work: what exists, what is known to be
 missing, what must be done before going public, and where it is heading. Newest checkpoint first.
@@ -8,6 +8,44 @@ merge: `docs/AFTER_MERGE.md`.
 **How to update:** when the owner says "update checkpoint" (or a body of work is merged), add a new
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
+
+---
+
+## Checkpoint 5 — 2026-12-01, after step 57 (branch `claude/determined-hopper-k9q2ld`, launch polish)
+
+### The journey so far
+
+| Phase | Steps | What it built |
+|---|---|---|
+| Foundations → Platform | 1–54 | See Checkpoints 1–4 |
+| Launch polish | 55–57 | Scripted playtest of every page and lesson (desktop + phone) with fixes (paths open in the terminal, sidebar follows the current mission), `npm run check:links`; renamed to **DevQuest**; anonymous GoatCounter visitor counter |
+
+### 1. What exists
+
+Everything in Checkpoint 4, under the name **DevQuest**, plus a way to know it's used: GoatCounter counts
+anonymous page views by route and two events (`first-mission`, `mission-completed`) — no cookies, no personal
+data, honours Do Not Track, opt-out on the About page (which the owner reviewed and approved). About 1800 tests;
+first load 266 of 300 kB.
+
+### 2. Known gaps
+
+- Further reading links still unverified (`npm run check:links` needs the owner's machine).
+- No accounts: progress lives in the browser (export/import). The owner has built account sign-up with
+  GDPR handling before (project "WatchClock") and may add optional accounts later.
+- Role depth (capstones and exams of their own for SRE/Platform), Cloud and AI roadmaps — as in Checkpoint 4.
+
+### 3. Must-haves before going public
+
+1. Merge, check Netlify and CI, turn GitHub Pages off, export progress first (save format v4).
+2. Check the GoatCounter dashboard shows your own first visit.
+3. Run `npm run check:links` once and fix what it reports.
+
+### 4. Direction
+
+1. **Post on LinkedIn** — DevQuest, four career paths, free and private.
+2. Watch the counter for a few weeks: which roadmaps and lessons people open, how many finish a first mission.
+3. Then decide between **optional accounts with cloud sync** (keeps progress across devices; never required to
+   play) and the **Cloud Engineer** roadmap — let the numbers choose.
 
 ---
 
@@ -61,7 +99,7 @@ instead of deleting them.
 ### 4. Direction
 
 1. ✅ Launch-ready (44–46). 2. ✅ Library + shared progress (47, 50). 3. ✅ SRE (48–49). 4. ✅ Platform (51–53).
-5. **Next (recommended): launch polish** — the name (one constant), fixes from your playtest and from
+5. ✅ *Done in steps 55–57.* **Next (recommended): launch polish** — the name (one constant), fixes from your playtest and from
    "Report a problem", then the LinkedIn post: "one app, four career paths".
 6. **Then: Cloud Engineer** — needs new simulator depth (VPC design, RDS, Lambda, IAM policies in more
    detail) on the existing mock AWS account; about half borrowed. **AI Engineer** after the ML notebook

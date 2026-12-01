@@ -68,7 +68,7 @@ describe('ls', () => {
     expect(t.run('ls -l').out).toBe(
       'total 12\n' +
         '-rw------- 1 student student    6 Nov  3 09:00 hi.txt\n' +
-        '-rw-r--r-- 1 student student   65 Nov  3 09:00 notes.txt\n' +
+        '-rw-r--r-- 1 student student   61 Nov  3 09:00 notes.txt\n' +
         'drwxr-xr-x 2 student student 4096 Nov  3 09:00 projects\n',
     );
   });
@@ -84,7 +84,7 @@ describe('ls', () => {
   it('shows the year for old files', () => {
     const t = makeShell();
     t.vfs().stat('/home/student/notes.txt').mtime = Date.UTC(2020, 0, 1);
-    expect(t.run('ls -l notes.txt').out).toBe('-rw-r--r-- 1 student student 65 Jan  1  2020 notes.txt\n');
+    expect(t.run('ls -l notes.txt').out).toBe('-rw-r--r-- 1 student student 61 Jan  1  2020 notes.txt\n');
   });
 
   it('lists files, directories and multiple operands', () => {

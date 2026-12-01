@@ -88,7 +88,7 @@ export const exit: CommandDef = {
 };
 
 /**
- * `nano FILE` (and vi/vim): opens DevOps Quest's simple editor. Permissions are
+ * `nano FILE` (and vi/vim): opens DevQuest's simple editor. Permissions are
  * checked like a real editor would (read on open, write on save).
  */
 function editor(name: string): CommandDef {

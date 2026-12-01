@@ -5,13 +5,13 @@ end first.
 
 ---
 
-Read `CLAUDE.md` fully, then `docs/CHECKPOINT.md` (Checkpoint 4 is the latest: what exists, known
+Read `CLAUDE.md` fully, then `docs/CHECKPOINT.md` (Checkpoint 5 is the latest: what exists, known
 gaps, must-haves before going public, direction), `docs/ROADMAP.md` (open gaps and options) and
 `docs/AFTER_MERGE.md` (my open to-do items). Skim `README.md` for the history of each step and
 `docs/TUTORIAL.md` for the user's view.
 
-This is **DevOps Quest**, a free, fully client-side, gamified learning platform with simulated tools
-(no backend, no runtime network calls, no runtime AI). Plan steps 1–54 are done and merged into
+This is **DevQuest**, a free, fully client-side, gamified learning platform with simulated tools
+(no backend, no runtime network calls, no runtime AI). Plan steps 1–57 are done and merged into
 `main`. Keep following the working rules in CLAUDE.md: plan first, work in numbered steps, run tests
 and typecheck after each step, commit and push after each step to the session's branch, **no pull
 requests**, verify UI changes in a real browser, give me a recommended choice rather than a survey,
@@ -27,12 +27,12 @@ simulators.
 
 What I want now (edit this list before pasting):
 
-1. My decisions: the app's name: <fill in>; analytics: <none / fill in>.
+1. What the GoatCounter dashboard shows after launch: <visitors, top pages, first-mission events>.
 2. My playtest findings, if any: <paste commands that should have worked, with mission ids, or issues
    from "Report a problem">.
-3. Next body of work (recommended in Checkpoint 4): launch polish (the name, my playtest fixes), then
-   the **Cloud Engineer** roadmap (VPC design, RDS, Lambda and IAM depth in the mock AWS account, on top of
-   the shared AWS/Terraform/Packer/FinOps/Crossplane lessons).
+3. Next body of work (choose): **optional accounts with cloud sync** (I've done sign-up + GDPR in my project
+   WatchClock — reuse that approach), or the **Cloud Engineer** roadmap (VPC design, RDS, Lambda and IAM
+   depth in the mock AWS account).
 
 Start with a short plan for this session (steps, what each builds, risks), then begin step 1 (number
-the new steps from 55).
+the new steps from 58).
