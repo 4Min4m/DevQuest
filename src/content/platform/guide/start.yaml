@@ -51,6 +51,8 @@ paths:
       - lesson: kustomize
         note: One base, many environments — the shape of a golden path.
       - lesson: k8s-security
+      - lesson: pe-tenancy
+        note: Put it together — onboard a team onto the shared cluster, and handle a noisy neighbour.
       - capstone: kube-platform
       - exam: cka
       - lesson: ci-github-actions
@@ -120,3 +122,13 @@ reading:
         url: https://developer.hashicorp.com/terraform/docs
       - title: Crossplane documentation
         url: https://docs.crossplane.io/
+  - track: pe-paved
+    before: |
+      Platform engineering turns everything above into a product: every team onboarded the same way
+      (namespace, access by group, quota, network fence), paved roads that make the secure, observable
+      way the easy one, and guardrails that catch the rest automatically.
+    links:
+      - title: Kubernetes — multi-tenancy
+        url: https://kubernetes.io/docs/concepts/security/multi-tenancy/
+      - title: CNCF platforms white paper
+        url: https://tag-app-delivery.cncf.io/whitepapers/platforms/

@@ -618,6 +618,12 @@ new working session.
   with a "Start here" path through all of it. Two branches (*Multi-Tenancy*, *Golden Paths & Guardrails*) wait
   for its own lessons. The skill tree's "New here?" box no longer names the DevOps paths in every roadmap.
 
+- **Multi-tenancy (step 52):** the Platform roadmap's first lesson of its own, *Multi-tenancy — onboard a
+  team onto a shared cluster* (`src/content/platform/01-tenancy.yaml`): a labelled namespace with Pod Security,
+  a ResourceQuota with LimitRange defaults, the team's **group** bound to `edit` (checked with `kubeCanI`, which
+  now takes `groups`), a default-deny plus allow NetworkPolicy across namespaces, a knowledge check, and a
+  noisy-neighbour boss (quota + scale the other team down until payments schedules).
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |
