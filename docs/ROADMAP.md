@@ -35,7 +35,7 @@ with disclaimers, MIT (code) + CC BY-NC-SA 4.0 (content).
   LFCS, CKA, CKAD, CKS, cloud) that track your progress, and a **"📖 Learn the topic"** section on all 57
   hands-on lessons (concept, worked example with real simulator output, cheat-sheet, common mistakes).
 
-**Simulators** (TypeScript, about 1730 tests including every lesson's reference solution and every Learn example)
+**Simulators** (TypeScript, about 1800 tests including every lesson's reference solution and every Learn example)
 - **Linux:** a bash subset (scripts, control flow, functions, arrays, here-docs, background jobs,
   `awk`, GNU `sed`, `jq`, `xargs`...), systemd, users/sudo, cron, logrotate, apt, ssh/scp, nginx
   (proxy, load balancing, TLS), iptables/ufw, BIND DNS, routed networks (`ip`, `sysctl`, `netplan`),
