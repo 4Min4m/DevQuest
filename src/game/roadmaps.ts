@@ -6,7 +6,7 @@
  * lessons instead of copying them. Progress is shared by every role (`src/game/library.ts`).
  */
 
-export type RoadmapId = 'devops' | 'sre' | 'ml-engineer';
+export type RoadmapId = 'devops' | 'sre' | 'platform' | 'ml-engineer';
 
 export interface Track {
   id: string;
@@ -189,7 +189,45 @@ const SRE: Roadmap = {
   ],
 };
 
-export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, ML_ENGINEER];
+/**
+ * Platform Engineer: the Kubernetes, delivery and infrastructure lessons of the DevOps library, plus
+ * platform-engineering lessons of its own in `src/content/platform/`.
+ */
+const PLATFORM: Roadmap = {
+  id: 'platform',
+  title: 'Platform Engineer',
+  icon: '🛤️',
+  description: 'Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.',
+  tracks: [
+    { id: 'pe-theory', title: 'Theory & interviews', description: 'Knowledge checks on the ideas behind platforms. Open any time.' },
+    { id: 'pe-foundations', title: 'Linux & containers', description: 'What every workload on the platform is made of' },
+    { id: 'pe-k8s', title: 'Kubernetes platform', description: 'Run, secure and share clusters' },
+    { id: 'pe-delivery', title: 'Delivery & GitOps', description: 'From a commit to a running service' },
+    { id: 'pe-infra', title: 'Infrastructure & self-service', description: 'Cloud, Terraform, secrets and Crossplane' },
+    { id: 'pe-paved', title: 'Platform engineering', description: 'Tenants, golden paths and guardrails' },
+  ],
+  branches: [
+    { id: 'pe-concepts', title: 'Core Concepts & Design', icon: '🧭', track: 'pe-theory', lessons: ['foundations', 'system-design'] },
+    { id: 'pe-shell', title: 'The Shell', icon: '🐧', track: 'pe-foundations', lessons: ['linux-basics', 'files-permissions', 'processes', 'text-processing'] },
+    { id: 'pe-containers', title: 'Containers', icon: '🐳', track: 'pe-foundations', lessons: ['docker-basics', 'images-dockerfile'] },
+    { id: 'pe-services', title: 'Services & Networks', icon: '🛠️', track: 'pe-foundations', lessons: ['systemd', 'network-tools'] },
+    { id: 'pe-workloads', title: 'Workloads', icon: '☸️', track: 'pe-k8s', lessons: ['k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting'] },
+    { id: 'pe-cluster', title: 'Storage & Scheduling', icon: '⚖️', track: 'pe-k8s', lessons: ['k8s-storage', 'k8s-scheduling', 'k8s-quotas'] },
+    { id: 'pe-access', title: 'Traffic, Access & Packaging', icon: '🔐', track: 'pe-k8s', lessons: ['k8s-ingress-netpol', 'k8s-rbac-helm', 'kustomize', 'k8s-security'] },
+    { id: 'pe-ci', title: 'CI/CD', icon: '🔁', track: 'pe-delivery', lessons: ['ci-github-actions', 'pipeline-design-gitlab', 'deployment-strategies'] },
+    { id: 'pe-gitops', title: 'GitOps', icon: '🐙', track: 'pe-delivery', lessons: ['gitops-argocd'] },
+    { id: 'pe-iac', title: 'Cloud & Terraform', icon: '🏗️', track: 'pe-infra', lessons: ['aws-fundamentals', 'terraform-basics', 'terraform-patterns'] },
+    { id: 'pe-secrets', title: 'Observability, Security & Secrets', icon: '🔑', track: 'pe-infra', lessons: ['observability', 'security', 'secrets-vault'] },
+    { id: 'pe-selfservice', title: 'Self-Service (Crossplane)', icon: '🧩', track: 'pe-infra', lessons: ['platform-crossplane'] },
+    { id: 'pe-tenancy', title: 'Multi-Tenancy', icon: '🏘️', track: 'pe-paved', lessons: [] },
+    { id: 'pe-golden-paths', title: 'Golden Paths & Guardrails', icon: '🛤️', track: 'pe-paved', lessons: [] },
+  ],
+  capstones: ['kube-platform', 'ship-the-shop'],
+  exams: ['cka', 'terraform'],
+  examSims: ['cka-sim'],
+};
+
+export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, PLATFORM, ML_ENGINEER];
 export const DEFAULT_ROADMAP: RoadmapId = 'devops';
 
 export function findRoadmap(id: string | undefined): Roadmap {
