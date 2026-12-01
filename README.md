@@ -611,7 +611,7 @@ new working session.
   roadmap now has the Linux-server and Kubernetes-platform capstones, the LFCS and CKA practice exams and the
   CKA simulator, on its "Start here" path too.
 
-- **Platform Engineer roadmap (step 51):** a fourth roadmap built entirely from the library so far — 34
+- **Platform Engineer roadmap (step 51):** a fourth roadmap built entirely from the library so far — 31
   borrowed lessons (Linux and containers, the Kubernetes track up to RBAC, Kustomize, quotas and workload
   security, CI/CD and Argo CD, AWS and Terraform, observability, security, Vault, Crossplane), the
   Kubernetes-platform and ship-the-shop capstones, the CKA and Terraform practice exams and the CKA simulator,
