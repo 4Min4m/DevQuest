@@ -1,4 +1,4 @@
-# DevOps Quest
+# DevQuest
 
 A free, fully client-side, gamified app for learning DevOps and platform engineering in a simulated
 browser terminal — Linux, Docker, Git, Kubernetes, CI/CD and GitOps, AWS, Terraform, Ansible,
@@ -639,6 +639,11 @@ new working session.
   next mission). Fixes from it: the DevOps, SRE and Platform paths now open in the terminal (their opening
   theory quizzes come after the four Linux lessons), and the lesson sidebar scrolls to the current mission.
   `npm run check:links` checks every Further reading and guide link (authoring time, needs internet).
+
+- **Renamed to DevQuest (step 56):** the app is now *DevQuest* (like the repository): `APP_NAME` in
+  `src/brand.ts` (title, header, About page), the docs, licenses and simulated texts. Internal ids stay
+  (`devops-quest` storage key, file marker and IndexedDB name), so existing progress and export files load
+  unchanged; new export files are named `devquest-progress-<date>.json`.
 
 ### Roadmap (from the knowledge vault)
 

@@ -27,7 +27,7 @@ function systemPrompt(example: string): string {
   const tutorial = readFileSync('docs/TUTORIAL.md', 'utf8');
   const section = tutorial.slice(tutorial.indexOf('## 10.'), tutorial.indexOf('## 11.'));
   const types = readFileSync('src/game/types.ts', 'utf8');
-  return `You write lessons for DevOps Quest, a free browser game that teaches DevOps and ML engineering in a simulated terminal. Every mission is played in a TypeScript simulator of Linux, Docker, Git, Kubernetes, CI, AWS, Terraform, Ansible, observability, security, MLflow and DVC, and is checked by declarative checks against the simulated machine.
+  return `You write lessons for DevQuest, a free browser game that teaches DevOps and ML engineering in a simulated terminal. Every mission is played in a TypeScript simulator of Linux, Docker, Git, Kubernetes, CI, AWS, Terraform, Ansible, observability, security, MLflow and DVC, and is checked by declarative checks against the simulated machine.
 
 Write one lesson as YAML. The lesson format, from the project's tutorial:
 

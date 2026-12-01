@@ -20,7 +20,7 @@ export function initialSave(): SaveState {
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const NOT_OURS = 'This is not a DevOps Quest progress file.';
+const NOT_OURS = 'This is not a DevQuest progress file.';
 
 /** Validate one profile (any progress version) through the progress importer. */
 const single = (p: unknown): ProgressState => importProgress(JSON.stringify({ ...(isObj(p) ? p : {}), app: 'devops-quest' }));

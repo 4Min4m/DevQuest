@@ -43,7 +43,7 @@ interface Issue {
   message: string;
 }
 
-/** The analyzers DevOps Quest implements (a subset of `istioctl analyze`). */
+/** The analyzers DevQuest implements (a subset of `istioctl analyze`). */
 export function analyze(ks: KubeState, namespaces: string[]): Issue[] {
   const issues: Issue[] = [];
   for (const ns of namespaces) {

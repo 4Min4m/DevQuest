@@ -152,7 +152,7 @@ describe('save migration', () => {
     store.getState().completeMission(mlLesson.missions[0], stats, now);
     store.getState().importJson(P.exportProgress(progress));
     expect(store.getState().progress).toEqual(progress);
-    expect(() => store.getState().importJson('{"app":"other"}')).toThrow('This is not a DevOps Quest progress file.');
+    expect(() => store.getState().importJson('{"app":"other"}')).toThrow('This is not a DevQuest progress file.');
     expect(() => store.getState().importJson('nope')).toThrow('This file is not valid JSON.');
     expect(() => store.getState().importJson('{"app":"devops-quest","version":9,"roadmaps":{}}')).toThrow('Unsupported progress version: 9.');
     expect(() => store.getState().importJson('{"app":"devops-quest","version":3,"shared":{}}')).toThrow('Unsupported progress version: 3.');

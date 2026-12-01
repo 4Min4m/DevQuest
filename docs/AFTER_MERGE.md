@@ -63,7 +63,7 @@ live: **Platform Engineer** (31 shared lessons plus *Multi-tenancy* and *Golden 
 - [ ] **Analytics: none.** Kept the "no runtime network calls" rule. GitHub's *Insights → Traffic*
       (repo visits) and reported issues are the first signal. If you want numbers later, Netlify's
       server-side analytics needs no code change (paid); a client counter would be a new decision.
-- [ ] **Name: still "DevOps Quest".** Too narrow now that SRE, Platform and ML roles are live, and possibly taken. To rename,
+- [ ] **Name: still "DevQuest".** Too narrow now that SRE, Platform and ML roles are live, and possibly taken. To rename,
       edit `APP_NAME` in `src/brand.ts` (title, header, About page follow). Check the name on GitHub,
       the domain and LinkedIn first.
 - [ ] **Licenses:** MIT (code) and CC BY-NC-SA 4.0 (content, so nobody can sell your lessons). The

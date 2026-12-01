@@ -1,4 +1,4 @@
-/** Parsing of systemd unit files (the subset of keys DevOps Quest simulates). */
+/** Parsing of systemd unit files (the subset of keys DevQuest simulates). */
 
 export interface UnitConfig {
   description: string;

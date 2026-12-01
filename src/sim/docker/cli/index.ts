@@ -79,7 +79,7 @@ const COMING_LATER: Record<string, string> = {
 const USAGE = `
 Usage:  docker [OPTIONS] COMMAND
 
-A self-sufficient runtime for containers (simulated by DevOps Quest)
+A self-sufficient runtime for containers (simulated by DevQuest)
 
 Common Commands:
   run         Create and run a new container from an image

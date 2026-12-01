@@ -2,7 +2,7 @@ id: ml-numpy
 title: NumPy, arrays not loops
 branch: numpy
 prerequisites: []
-sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+sources: ["General ML knowledge, written for DevQuest — replace with your notes"]
 reading:
   - title: NumPy for absolute beginners
     url: https://numpy.org/doc/stable/user/absolute_beginners.html

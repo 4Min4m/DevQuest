@@ -1,4 +1,4 @@
-# DevOps Quest — state of the project and what's next
+# DevQuest — state of the project and what's next
 
 A one-page view to continue from, in a new chat or on your own. For the to-do list right after the
 merge see `docs/AFTER_MERGE.md`; for how the code is organised see `CLAUDE.md`; for the history of each
@@ -15,7 +15,7 @@ with disclaimers, MIT (code) + CC BY-NC-SA 4.0 (content).
 **Content**
 - **DevOps Engineer roadmap:** 62 lessons in 8 tracks (theory, linux, containers, git, kubernetes,
   delivery, cloud, operations): 199 guided/free missions, 56 boss fights, 72 knowledge checks. Lessons
-  50–53 have placeholder theory; 54–62 were written for DevOps Quest.
+  50–53 have placeholder theory; 54–62 were written for DevQuest.
 - **Site Reliability Engineer roadmap (steps 48–49):** 26 lessons — 24 borrowed from the DevOps
   library (progress shared) plus *SLOs and error budgets in Prometheus* and *On call — from page to
   postmortem*; its own "Start here" path.

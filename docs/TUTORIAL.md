@@ -1,6 +1,6 @@
-# DevOps Quest — how to use it
+# DevQuest — how to use it
 
-DevOps Quest is a free practice ground for DevOps and platform engineering. Everything runs in your
+DevQuest is a free practice ground for DevOps and platform engineering. Everything runs in your
 browser: the terminal, the Linux machines, Docker, a Kubernetes cluster, Git hosting with CI, a mock
 AWS account, Terraform, Ansible, Prometheus — all simulated. Nothing you type touches a real system,
 nothing costs money, and you can't break anything that a **Reset machine** won't fix.

@@ -10,7 +10,7 @@ gaps, must-haves before going public, direction), `docs/ROADMAP.md` (open gaps a
 `docs/AFTER_MERGE.md` (my open to-do items). Skim `README.md` for the history of each step and
 `docs/TUTORIAL.md` for the user's view.
 
-This is **DevOps Quest**, a free, fully client-side, gamified learning platform with simulated tools
+This is **DevQuest**, a free, fully client-side, gamified learning platform with simulated tools
 (no backend, no runtime network calls, no runtime AI). Plan steps 1–54 are done and merged into
 `main`. Keep following the working rules in CLAUDE.md: plan first, work in numbered steps, run tests
 and typecheck after each step, commit and push after each step to the session's branch, **no pull

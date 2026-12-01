@@ -58,7 +58,7 @@ learn:
           drwxr-xr-x 3 student student 4096 Nov  3 09:00 .
           drwxr-xr-x 3 root    root    4096 Nov  3 09:00 ..
           -rw-r--r-- 1 student student   84 Nov  3 09:00 .gitconfig
-          -rw-r--r-- 1 student student   65 Nov  3 09:00 notes.txt
+          -rw-r--r-- 1 student student   61 Nov  3 09:00 notes.txt
           drwxr-xr-x 2 student student 4096 Nov  3 09:00 projects
         note: '`-l` shows details, `-a` includes hidden files. `.` and `..` are this directory and its parent.'
       - cmd: mkdir -p projects/shop/src projects/shop/docs

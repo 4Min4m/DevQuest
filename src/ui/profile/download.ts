@@ -7,7 +7,7 @@ export function downloadProgress(): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `devops-quest-progress-${dayKey(new Date())}.json`;
+  a.download = `devquest-progress-${dayKey(new Date())}.json`;
   a.click();
   URL.revokeObjectURL(url);
   actions().markExported();

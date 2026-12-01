@@ -1,4 +1,4 @@
-# DevOps Quest — checkpoints
+# DevQuest (formerly DevOps Quest) — checkpoints
 
 The journey of building this app, one checkpoint per body of work: what exists, what is known to be
 missing, what must be done before going public, and where it is heading. Newest checkpoint first.
