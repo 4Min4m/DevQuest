@@ -3,6 +3,9 @@ title: NumPy, arrays not loops
 branch: numpy
 prerequisites: []
 sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+reading:
+  - title: NumPy for absolute beginners
+    url: https://numpy.org/doc/stable/user/absolute_beginners.html
 theory: |
   NumPy's **ndarray** is a block of numbers of one type (`float64`, `int32`...) with a **shape**:
   `(3,)` is a vector, `(100, 4)` a table of 100 rows and 4 columns. Almost every ML library takes and

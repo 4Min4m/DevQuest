@@ -6,6 +6,11 @@ sources:
   - 03-Linux/04-Performance-Debugging
   - 03-Linux/02-Filesystem-and-Storage
   - 09-Observability/06-Incident-Response
+reading:
+  - title: Brendan Gregg — Linux performance
+    url: https://www.brendangregg.com/linuxperf.html
+  - title: The USE method
+    url: https://www.brendangregg.com/usemethod.html
 theory: |
   When a box is "slow", check the four resources — **CPU, memory, disk, network** — and for each
   ask about **U**tilization, **S**aturation and **E**rrors (the **USE method**).

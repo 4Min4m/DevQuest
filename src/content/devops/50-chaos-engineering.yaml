@@ -4,9 +4,14 @@ branch: chaos
 prerequisites: [k8s-scheduling]
 sources:
   - 14-SRE/05-Chaos-Engineering
+reading:
+  - title: Principles of Chaos Engineering
+    url: https://principlesofchaos.org/
+  - title: Chaos Mesh documentation
+    url: https://chaos-mesh.org/docs/
+  - title: Kubernetes — disruptions and PDBs
+    url: https://kubernetes.io/docs/concepts/workloads/pods/disruptions/
 theory: |
-  Placeholder theory until the owner's notes for this chapter are in.
-
   **Chaos engineering** is running controlled experiments that break things on purpose, so you find
   weaknesses before an outage does. Every experiment follows the same loop:
 

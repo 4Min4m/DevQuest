@@ -4,10 +4,12 @@ branch: data-versioning
 prerequisites: [ml-experiment-tracking]
 sources:
   - "ML-Engineer/TODO: your MLOps notes go here (sample lesson until then)"
+reading:
+  - title: DVC — get started
+    url: https://dvc.org/doc/start
+  - title: DVC documentation
+    url: https://dvc.org/doc
 theory: |
-  > **Sample lesson.** It shows what the MLOps part of the roadmap can practise; it will be
-  > rewritten from your notes.
-
   Git is made for code, not for gigabytes of data. **DVC** (Data Version Control) keeps large files
   out of Git and versions them anyway: Git stores a tiny **pointer file**, DVC stores the data in a
   cache and in **remote storage** (S3, a shared disk...).

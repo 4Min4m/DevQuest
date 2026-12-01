@@ -88,7 +88,6 @@ function GuidePage({ guide }: { guide: Guide }) {
           <li key={r.track} className="exam-card wide">
             <h3>{roadmap.tracks.find((t) => t.id === r.track)?.title ?? r.track}</h3>
             <Markdown text={r.before} />
-            {r.notes?.length ? <p className="muted">In your notes: {r.notes.join(', ')}</p> : null}
             <ul className="reading-links">
               {r.links.map((l) => (
                 <li key={l.url}>

@@ -2,6 +2,11 @@ id: troubleshooting
 title: Boss fights
 branch: troubleshooting
 prerequisites: [compose]
+reading:
+  - title: docker container logs
+    url: https://docs.docker.com/reference/cli/docker/container/logs/
+  - title: docker inspect
+    url: https://docs.docker.com/reference/cli/docker/inspect/
 theory: |
   Real incidents don't come with instructions. A reliable loop:
 

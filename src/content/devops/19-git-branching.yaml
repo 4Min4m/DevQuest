@@ -5,6 +5,11 @@ prerequisites: [git-basics]
 sources:
   - 01-Version-Control/02-Branching-Strategies
   - 01-Version-Control/03-Merge-vs-Rebase
+reading:
+  - title: Pro Git — branching
+    url: https://git-scm.com/book/en/v2/Git-Branching-Branches-in-a-Nutshell
+  - title: git rebase
+    url: https://git-scm.com/docs/git-rebase
 theory: |
   A branch is a movable pointer, so creating one is instant: `git switch -c feature/x`.
   Bringing work back together:

@@ -11,6 +11,175 @@ instead of deleting them.
 
 ---
 
+## Checkpoint 4 — 2026-12-01, after step 54 (branch `claude/determined-hopper-k9q2ld`, Platform live)
+
+### The journey so far
+
+| Phase | Steps | Branch | What it built |
+|---|---|---|---|
+| Foundations → ML theory | 1–43 | earlier branches | See Checkpoint 1 |
+| Launch-ready | 44–46 | `claude/determined-hopper-k9q2ld` | See Checkpoint 2 |
+| Skills library + SRE | 47–49 | `claude/determined-hopper-k9q2ld` | See Checkpoint 3 |
+| Library extras | 50 | `claude/determined-hopper-k9q2ld` | Capstones, practice exams and exam simulators borrowed by id (`Roadmap.capstones/exams/examSims`); a borrowed exam draws tasks from its home roadmap |
+| Platform roadmap | 51–53 | `claude/determined-hopper-k9q2ld` | *Platform Engineer*: 31 borrowed lessons + multi-tenancy (namespace, quota, group RBAC, network fence, noisy neighbour) + golden paths and guardrails (Kustomize overlay, ValidatingAdmissionPolicy, Warn-first rollout, buggy-guardrail boss); 2 borrowed capstones, CKA/Terraform exams, CKA simulator |
+
+### 1. What exists
+
+- **Four roadmaps on one library:** DevOps Engineer (62 lessons), Site Reliability Engineer (26: 24
+  shared + 2 own), Platform Engineer (33: 31 shared + 2 own), ML Engineer (14). Capstones and exams are
+  shared the same way. One progress profile: a lesson finished anywhere counts everywhere.
+- **Content totals:** 215 guided/free missions, 60 boss fights, 76 knowledge checks; 3 capstones, 6
+  practice exams, 3 exam simulators; a "Start here" guide per roadmap whose path covers everything the
+  role shows (tested for SRE and Platform); Learn sections on every hands-on DevOps, SRE and Platform lesson.
+- **Launch pieces:** Further reading, Report a problem, About page and disclaimers, licenses, Netlify,
+  brand in `src/brand.ts`.
+- **Engineering:** about 1800 tests; first load 265 of 300 kB. Small simulator additions this phase:
+  `kubeCanI` takes `groups`; 31 days of metric history (step 48).
+
+### 2. Known gaps
+
+- **Not decided:** the app's name (four roles under "DevOps Quest"); analytics (none).
+- **Unreviewed by the owner:** the About page, the 4 new SRE/Platform lessons, reading links (never
+  fetched), Learn prose in general.
+- **Role depth:** no capstone of their own for SRE ("incident week") or Platform ("onboard three teams");
+  no practice exam drawn from the SRE or Platform lessons; Backstage-style developer portals, Kyverno and
+  Gatekeeper aren't simulated (guardrails use ValidatingAdmissionPolicy).
+- **Simulator note:** `kubeAdmission` checks run admission hooks (quota, VAP) but not Pod Security, which
+  is enforced on the apply path; missions check Pod Security by applying.
+- **Content (unchanged):** ML notebook missions for the 10 theory lessons; placeholder theory in DevOps
+  lessons 50–53.
+- **Progress safety:** browser-only (export/import).
+
+### 3. Must-haves before going public
+
+1. **Merge, deploy on Netlify, turn GitHub Pages off**, export progress before opening the new version
+   (save format v4), playtest one roadmap's "Start here" path on a phone.
+2. **Owner's review** of the About page and one track per role.
+3. **Copyright check** of content derived from paid courses, if any.
+4. **Name decision** before the LinkedIn post — four roles now live under "DevOps Quest".
+
+### 4. Direction
+
+1. ✅ Launch-ready (44–46). 2. ✅ Library + shared progress (47, 50). 3. ✅ SRE (48–49). 4. ✅ Platform (51–53).
+5. **Next (recommended): launch polish** — the name (one constant), fixes from your playtest and from
+   "Report a problem", then the LinkedIn post: "one app, four career paths".
+6. **Then: Cloud Engineer** — needs new simulator depth (VPC design, RDS, Lambda, IAM policies in more
+   detail) on the existing mock AWS account; about half borrowed. **AI Engineer** after the ML notebook
+   missions.
+7. Later: a capstone per role (SRE incident week, Platform onboard-three-teams) and role practice exams
+   drawn from their own lessons.
+
+---
+
+## Checkpoint 3 — 2026-12-01, after step 49 (branch `claude/determined-hopper-k9q2ld`, SRE live)
+
+### The journey so far
+
+| Phase | Steps | Branch | What it built |
+|---|---|---|---|
+| Foundations → ML theory | 1–43 | earlier branches | See Checkpoint 1 |
+| Launch-ready | 44–46 | `claude/determined-hopper-k9q2ld` | See Checkpoint 2 |
+| Skills library | 47 | `claude/determined-hopper-k9q2ld` | Lessons form one shared library (a branch can list lessons from any folder); one progress profile for every roadmap (save format v4; v3 profiles merged); daily mission per role |
+| SRE roadmap | 48–49 | `claude/determined-hopper-k9q2ld` | *Site Reliability Engineer*: 24 borrowed lessons + SLOs and error budgets (Prometheus recording rules, burn-rate alerts, 30-day budget) + on call (triage, rollback, blameless postmortem); SRE "Start here"; 31 days of metric history |
+
+### 1. What exists
+
+- **Three roadmaps on one library:** DevOps Engineer (62 lessons), Site Reliability Engineer (26
+  lessons: 24 shared with DevOps, 2 of its own), ML Engineer (14 lessons). A lesson finished in one
+  roadmap counts in every roadmap that shows it; XP, level and streak are shared.
+- **Content totals:** 207 guided/free missions, 58 boss fights, 74 knowledge checks; 3 capstones, 6
+  practice exams, 3 exam simulators; a "Start here" guide per roadmap; Learn sections on every hands-on
+  DevOps and SRE lesson.
+- **Launch pieces** from Checkpoint 2: Further reading, Report a problem, About page and disclaimers,
+  licenses, Netlify, brand in `src/brand.ts`.
+- **Engineering:** about 1770 tests (every mission solution, every Learn example, every roadmap's
+  references via `roadmapProblems`, save migrations v1–v4); first load 261 of 300 kB.
+
+### 2. Known gaps
+
+- **Not decided:** the app's name (now clearly too narrow: three roles); analytics (none).
+- **Unverified:** reading links (never fetched); the About page and the SRE lessons are unreviewed by the
+  owner; Learn prose in general is untested.
+- **SRE depth:** no SRE capstone (an "incident week"), no capacity-planning or toil-automation hands-on
+  lesson, no practice exam for the role; ~~the SRE roadmap has no capstones or exams of its own (those
+  still belong to one folder)~~ ✅ borrowed since step 50.
+- **Content (unchanged):** ML notebook missions for the 10 theory lessons; placeholder theory in DevOps
+  lessons 50–53.
+- **Progress safety:** still browser-only (export/import); Import now replaces the progress.
+
+### 3. Must-haves before going public
+
+1. **Merge, deploy on Netlify, turn GitHub Pages off**, export your progress before opening the new
+   version (the save format changed), then a playtest of the DevOps and SRE "Start here" paths on a phone.
+2. **Owner's review** of the About page and one track (it says explanations aren't all reviewed).
+3. **Copyright check** of content derived from paid courses, if any.
+4. **Name decision** before the LinkedIn post: three roles now live under "DevOps Quest".
+
+### 4. Direction
+
+1. ✅ Launch-ready (44–46). 2. ✅ Skills library + shared progress (47). 3. ✅ SRE roadmap (48–49).
+4. ✅ *Done in steps 50–53.* **Next: Platform Engineer** — the same recipe (≈70% borrowed: Kubernetes, GitOps, Terraform,
+   Crossplane, Vault, security) plus golden paths, multi-tenancy and policy as code. Then **Cloud
+   Engineer**, then **AI Engineer** after the ML notebook missions. Capstones and exams should become
+   library items too (a roadmap lists them like lessons), so SRE can reuse the Kubernetes capstone.
+5. **Post on LinkedIn** now that DevOps and SRE are live: "one app, many career paths".
+
+---
+
+## Checkpoint 2 — 2026-11-30, after step 46 (branch `claude/determined-hopper-k9q2ld`, launch-ready)
+
+### The journey so far
+
+| Phase | Steps | Branch | What it built |
+|---|---|---|---|
+| Foundations → ML theory | 1–43 | earlier branches | See Checkpoint 1 below |
+| Launch-ready | 44–46 | `claude/determined-hopper-k9q2ld` | Public "Further reading" instead of the author's notes, "Report a problem" (pre-filled GitHub issue), About page with disclaimers, MIT + CC BY-NC-SA licenses, app name in one constant, Netlify as the only host, ML "Start here" with three paths through all 14 lessons |
+
+### 1. What exists
+
+Everything in Checkpoint 1, plus what a public launch needs:
+
+- **No private references:** every lesson (76) has 1–3 free official documentation links shown as
+  "📚 Further reading"; `sources:` is authoring metadata only. A content test rejects "your notes" in
+  learner-facing text and requires reading links on every lesson.
+- **Feedback without a backend:** "⚑ Report a problem" under every mission, in the footer and on the
+  About page opens a GitHub issue pre-filled with the lesson, mission, last ten commands and failing
+  checks.
+- **About & disclaimers** (`#/about`, `src/content/about.md`): simulated tools, AI-assisted authoring,
+  unofficial exams and trademarks, privacy (no tracking, progress in the browser), license. Exam pages
+  carry a one-line disclaimer.
+- **Licenses:** MIT for code (`LICENSE`), CC BY-NC-SA 4.0 for `src/content/` (`LICENSE-CONTENT.md`).
+- **Hosting:** Netlify only (`netlify.toml`: build with Pyodide, cache and security headers).
+- **Brand in one place:** `src/brand.ts` (name, tagline, repo URL; fills the page title).
+- **ML guide:** three paths — first model, MLOps, LLM apps.
+- About 1740 tests; first load 255 of 300 kB.
+
+### 2. Known gaps
+
+- **Not decided:** the app's name (still "DevOps Quest"); whether analytics are ever wanted.
+- **Unverified:** the 76 lessons' reading links were written from memory (never fetched); the About text
+  speaks for the owner and needs the owner's read.
+- **Content:** ML notebook missions for the 10 theory lessons; placeholder theory in lessons 50–53; no
+  cloud or "incident week" capstone; Learn prose unreviewed.
+- ~~**Architecture:** a lesson still belongs to one roadmap folder; a second role would copy lessons.~~ ✅ shared library, step 47
+- Simulator gaps as in `docs/ROADMAP.md` §3.
+
+### 3. Must-haves before going public
+
+1. **Owner's review:** read the About page; skim one track's theory and Learn prose (the About page
+   says explanations aren't all reviewed — keep that true or update it).
+2. **Copyright check:** content derived from paid courses, if any, rewritten before posting.
+3. **Name check** before building a brand on it (GitHub, domain, LinkedIn).
+4. **Merge, deploy on Netlify, turn GitHub Pages off**, then a 15-minute playtest on a phone.
+
+### 4. Direction
+
+Unchanged from Checkpoint 1, with phase 1 done: ✅ **2. skills library + role paths refactor** (step 47),
+✅ **3. SRE roadmap** as the first new role (steps 48–49) (then Platform, then Cloud), **4. AI Engineer**
+after the ML notebook missions. Post on LinkedIn once DevOps (and ideally SRE) is live.
+
+---
+
 ## Checkpoint 1 — 2026-11-30, after step 43 (branches merged into `main`)
 
 ### The journey so far
@@ -46,36 +215,36 @@ simulated terminal with Duolingo-style progression.
 
 ### 2. Known gaps
 
-- **Content:** ML hands-on notebook missions for the 10 new ML lessons; the ML "Start here" guide
-  still lists only the 4 sample lessons; placeholder theory in lessons 50–53; ML content not from the
+- **Content:** ML hands-on notebook missions for the 10 new ML lessons; ~~the ML "Start here" guide
+  still lists only the 4 sample lessons~~ ✅ step 46; placeholder theory in lessons 50–53; ML content not from the
   owner's notes; no cloud capstone and no "incident week" capstone; Learn prose is untested and
   unreviewed.
 - **Simulator gaps** (`docs/ROADMAP.md` §3): script errors without line numbers, PostgreSQL without
   JOIN/GROUP BY, `dig` SOA, `docker history`, `column`, `wget` in alpine, some kubectl commands.
 - **Owner's open items:** the three decisions in `docs/AFTER_MERGE.md` (half XP for capstone
-  walkthroughs, the learning-path order, the "In your notes" chapter names); stale "4 sample ML
-  lessons" text in `docs/ROADMAP.md` and `docs/AFTER_MERGE.md`; deployed to both GitHub Pages and
-  Netlify (pick one); confirm the last CI run on `main` (with Pyodide) is green; export your own
+  walkthroughs, the learning-path order, ~~the "In your notes" chapter names~~ ✅ removed in step 44);
+  ~~stale "4 sample ML lessons" text in `docs/ROADMAP.md` and `docs/AFTER_MERGE.md`~~ ✅ step 46;
+  ~~deployed to both GitHub Pages and Netlify (pick one)~~ ✅ Netlify, step 45; confirm the last CI run on `main` (with Pyodide) is green; export your own
   progress now and then.
 
 ### 3. Must-haves before going public (never discussed before)
 
-1. **De-personalise the app.** "📓 From your notes", "In your notes: 03-Linux" and `sources:` pointing
+1. ✅ *Done in step 44.* **De-personalise the app.** "📓 From your notes", "In your notes: 03-Linux" and `sources:` pointing
    into a private vault mean nothing to other users. Replace them with "Further reading" (public, free
    official docs). Biggest blocker for a LinkedIn launch.
-2. **Legal:** there is **no LICENSE file** — choose one (code and content may differ, e.g. MIT for
+2. ✅ *License and disclaimers done in step 45 (the paid-course question is still open).* **Legal:** there is **no LICENSE file** — choose one (code and content may differ, e.g. MIT for
    code, CC BY-NC for content). CKA/CKAD/CKS/LFCS are Linux Foundation trademarks: keep "modelled on,
    unofficial" and add a disclaimer. If any vault notes came from paid courses, content derived from
    them is a copyright risk once public.
-3. **Feedback channel:** a "Report a problem" button that opens a pre-filled GitHub issue (mission id,
+3. ✅ *Done in step 45.* **Feedback channel:** a "Report a problem" button that opens a pre-filled GitHub issue (mission id,
    last commands) — no backend needed.
-4. **Usage measurement:** today there is no way to know if anyone uses it. A privacy-friendly counter
+4. ✅ *Decided in step 45: none for now.* **Usage measurement:** today there is no way to know if anyone uses it. A privacy-friendly counter
    (GoatCounter, Plausible) conflicts with "no runtime network calls" — the owner's decision.
 5. **Progress loss:** progress lives only in the browser. The backup reminder helps; sync (GitHub Gist
    login or a small backend) is needed before anything is paid.
 6. **Name:** "DevOps Quest" is too narrow for SRE / Platform / AI roadmaps and may be taken — check
    before building a brand on it.
-7. **Honesty:** much content was written with AI help. Disclose it, and review at least one track
+7. ✅ *Disclosed on the About page (step 45); the personal review is still open.* **Honesty:** much content was written with AI help. Disclose it, and review at least one track
    personally; content correctness becomes the owner's reputation.
 
 ### 4. Direction (owner's vision and the recommendation)
@@ -104,7 +273,7 @@ once used; (3) B2B custom roadmaps for onboarding or bootcamps; (4) paid certifi
 after usage proves demand (both need a small backend).
 
 **Recommended order:**
-1. **Launch-ready (2–3 steps):** de-personalise (Further reading), Report-a-problem link, disclaimers
+1. ✅ *Done in steps 44–46.* **Launch-ready (2–3 steps):** de-personalise (Further reading), Report-a-problem link, disclaimers
    and an About page, license, ML guide updated with the new lessons, pick one host, decide on analytics.
 2. **Refactor to skills library + role paths (1–2 steps).**
 3. **SRE roadmap** (cheapest, best "one app, many career paths" story), then **Platform**, then **Cloud**.

@@ -2,10 +2,16 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { lessonIndex } from './scripts/lesson-index';
+import { APP_NAME, APP_TAGLINE } from './src/brand';
 
 export default defineConfig({
-  plugins: [react(), lessonIndex()],
-  // Relative base so the build works on GitHub Pages sub-paths and Cloudflare Pages alike.
+  plugins: [
+    react(),
+    lessonIndex(),
+    // The page title and description come from src/brand.ts (one place to rename the app).
+    { name: 'brand', transformIndexHtml: (html: string) => html.replace(/%APP_NAME%/g, APP_NAME).replace(/%APP_TAGLINE%/g, APP_TAGLINE) },
+  ],
+  // Relative base so the build works at the site root (Netlify) and from any sub-path.
   base: './',
   test: {
     environment: 'node',

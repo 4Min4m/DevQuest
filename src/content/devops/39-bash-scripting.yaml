@@ -5,6 +5,11 @@ prerequisites: [performance]
 sources:
   - 03-Linux/01-Process-Management
   - 03-Linux/04-Performance-Debugging
+reading:
+  - title: Bash reference manual
+    url: https://www.gnu.org/software/bash/manual/bash.html
+  - title: ShellCheck
+    url: https://www.shellcheck.net/
 theory: |
   A script is the commands you would type, saved in a file so they run the same way every time.
 

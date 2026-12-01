@@ -2,21 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { guideProblems } from '../game/guide';
 import { ROADMAPS } from '../game/roadmaps';
 import { guideCatalog } from './guideCatalog';
-import { guides, lessonsOf } from './index';
+import { guides, lessons } from './index';
+import { branchLessons, lessonsOfRoadmap } from '../game/library';
 import { loadGuide } from './load';
 import { parseGuide } from './parse';
 
 describe('"Start here" guides', () => {
   it('every roadmap with lessons has one', () => {
-    for (const r of ROADMAPS) if (lessonsOf(r.id).length) expect(guides.map((g) => g.roadmap), r.id).toContain(r.id);
+    for (const r of ROADMAPS) if (lessonsOfRoadmap(r, lessons).length) expect(guides.map((g) => g.roadmap), r.id).toContain(r.id);
   });
 
   it('point only at things that exist, in an order that unlocks', () => {
     for (const g of guides) {
       const roadmap = ROADMAPS.find((r) => r.id === g.roadmap)!;
-      const lessons = lessonsOf(g.roadmap);
-      // Every track that has lessons gets a reading list.
-      const tracks = roadmap.tracks.map((t) => t.id).filter((t) => lessons.some((l) => roadmap.branches.find((b) => b.id === l.branch)?.track === t));
+      // Every track that has lessons (its own or borrowed) gets a reading list.
+      const tracks = roadmap.tracks.map((t) => t.id).filter((t) => roadmap.branches.some((b) => b.track === t && branchLessons(roadmap, b, lessons).length));
       expect(guideProblems(g, guideCatalog(g.roadmap), tracks), g.roadmap).toEqual([]);
     }
   });
@@ -26,6 +26,15 @@ describe('"Start here" guides', () => {
     expect(g.paths.map((p) => p.id)).toEqual(['first-job', 'lfcs', 'cka', 'ckad', 'cks', 'cloud']);
     const named = new Set(g.paths.flatMap((p) => p.steps.map((s) => ('exam' in s ? s.exam : 'examSim' in s ? s.examSim : ''))));
     for (const e of [...guideCatalog('devops').exams, ...guideCatalog('devops').examSims]) expect(named, e.id).toContain(e.id);
+  });
+
+  it('the SRE and Platform guides walk the whole role in an order that unlocks', () => {
+    for (const id of ['sre', 'platform'] as const) {
+      const g = guides.find((x) => x.roadmap === id)!;
+      const inPath = new Set(g.paths[0].steps.map((s) => ('lesson' in s ? s.lesson : 'capstone' in s ? s.capstone : 'exam' in s ? s.exam : s.examSim)));
+      const cat = guideCatalog(id);
+      for (const x of [...cat.lessons, ...cat.capstones, ...cat.exams, ...cat.examSims]) expect(inPath, `${id}: ${x.id}`).toContain(x.id);
+    }
   });
 
   it('loads on demand', async () => {

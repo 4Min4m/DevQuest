@@ -3,8 +3,13 @@ title: Quotas & limits
 branch: k8s-quotas
 prerequisites: [k8s-scheduling]
 sources: []
+reading:
+  - title: Resource quotas
+    url: https://kubernetes.io/docs/concepts/policy/resource-quotas/
+  - title: Limit ranges
+    url: https://kubernetes.io/docs/concepts/policy/limit-range/
 theory: |
-  Written for DevOps Quest (not from the vault notes): sharing a cluster fairly between teams, as the
+  This lesson covers sharing a cluster fairly between teams, as the
   CKA and CKAD expect it. Two namespaced objects do the job, both checked by the API server when objects
   are **created** (running pods are never touched).
 

@@ -2,6 +2,13 @@ id: text-processing
 title: Slicing logs with pipes
 branch: text-processing
 prerequisites: [processes]
+reading:
+  - title: GNU grep manual
+    url: https://www.gnu.org/software/grep/manual/grep.html
+  - title: GNU sed manual
+    url: https://www.gnu.org/software/sed/manual/sed.html
+  - title: GNU awk manual
+    url: https://www.gnu.org/software/gawk/manual/gawk.html
 theory: |
   Small tools combined with **pipes** answer most "what's going on?" questions on a server.
 

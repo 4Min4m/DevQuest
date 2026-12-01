@@ -567,6 +567,79 @@ new working session.
   `docs/ROADMAP.md` (state after step 42, open gaps, recommended next job: the ML Engineer roadmap from
   the owner's notes, else a cloud capstone) and `docs/NEXT_SESSION_PROMPT.md` (steps from 43).
 
+- **Further reading (step 44):** the app no longer refers to the author's private notes. Every lesson
+  has a `reading:` list (free official documentation, required by `content.test.ts`) shown as
+  "📚 Further reading" under the theory; `sources:` stays as authoring metadata and is never shown. Quiz
+  prompts, placeholder banners and the "Start here" reading no longer say "your notes".
+
+- **Launch pages (step 45):** "⚑ Report a problem" under every mission (and in a new footer and the About
+  page) opens a pre-filled GitHub issue with the lesson, mission, the learner's last ten commands and the
+  failing checks (`src/game/report.ts`; nothing is sent by the app). An **About** page (`#/about`, text in
+  `src/content/about.md`): simulation, AI-assisted authoring, unofficial exams and trademarks, privacy,
+  license. MIT license for code, CC BY-NC-SA 4.0 for content. The app name lives in `src/brand.ts`
+  (also fills the page title). Netlify is the only host (`netlify.toml`); the GitHub Pages workflow is gone.
+
+- **ML guide and checkpoint (step 46):** the ML "Start here" page has three paths through all 14 ML
+  lessons (first model, MLOps, LLM apps); `docs/ROADMAP.md`, `docs/AFTER_MERGE.md` (handover for this
+  branch) and `docs/CHECKPOINT.md` (Checkpoint 2: launch-ready) are updated.
+
+- **Skills library + shared progress (step 47):** lessons form one library; a roadmap branch can list
+  lessons from any folder by id (`lessons:` in `src/game/roadmaps.ts`), so a new role reuses lessons instead
+  of copying them (`src/game/library.ts`, checked by `roadmapProblems` for every roadmap). Progress is one
+  profile shared by every roadmap — save format v4 (`{ active, shared }`); v3's per-roadmap profiles are
+  merged on load and on import (`src/game/merge.ts`: XP adds up, the better or later record wins). The daily
+  mission follows the active role (one bonus a day); Reset clears everything; Import replaces.
+
+- **SRE roadmap (step 48):** a third roadmap, *Site Reliability Engineer*, mostly borrowed from the
+  DevOps library (24 lessons: Linux operations, Kubernetes up to scheduling and quotas, observability,
+  security, incident response, chaos — progress shared) plus its own lesson in `src/content/sre/`:
+  **SLOs and error budgets in Prometheus** (SLI query, fixing recording rules, a multi-window fast-burn
+  alert, the 30-day error budget left, a knowledge check and a boss fight about which alerts should page),
+  with a Learn section and an SRE "Start here" path. Metric models now keep 31 days of history (long
+  ranges are sampled coarsely); the catalog check works per roadmap in course order, borrowed lessons included.
+
+- **On call (step 49):** the SRE roadmap's second lesson, *On call — from page to postmortem*
+  (`src/content/sre/02-oncall.yaml`): split a paging error ratio by path, find the deploy that lines up
+  with it (`rollout history`, logs), roll back and watch the alert clear, fill in a blameless postmortem
+  (checked for impact numbers, root cause and action items), a knowledge check, and a 3 a.m. boss where a
+  failed hotfix means `rollout undo --to-revision=1`. Checkpoint 3 and the handover docs close this body of
+  work (steps 44–49).
+
+- **Capstones and exams in the library (step 50):** a roadmap lists capstones, practice exams and exam
+  simulators from other folders by id (`capstones`, `exams`, `examSims` in `src/game/roadmaps.ts`), checked by
+  `roadmapExtrasProblems`. A borrowed exam draws its tasks and names its domains from its home roadmap. The SRE
+  roadmap now has the Linux-server and Kubernetes-platform capstones, the LFCS and CKA practice exams and the
+  CKA simulator, on its "Start here" path too.
+
+- **Platform Engineer roadmap (step 51):** a fourth roadmap built entirely from the library so far — 31
+  borrowed lessons (Linux and containers, the Kubernetes track up to RBAC, Kustomize, quotas and workload
+  security, CI/CD and Argo CD, AWS and Terraform, observability, security, Vault, Crossplane), the
+  Kubernetes-platform and ship-the-shop capstones, the CKA and Terraform practice exams and the CKA simulator,
+  with a "Start here" path through all of it. Two branches (*Multi-Tenancy*, *Golden Paths & Guardrails*) wait
+  for its own lessons. The skill tree's "New here?" box no longer names the DevOps paths in every roadmap.
+
+- **Multi-tenancy (step 52):** the Platform roadmap's first lesson of its own, *Multi-tenancy — onboard a
+  team onto a shared cluster* (`src/content/platform/01-tenancy.yaml`): a labelled namespace with Pod Security,
+  a ResourceQuota with LimitRange defaults, the team's **group** bound to `edit` (checked with `kubeCanI`, which
+  now takes `groups`), a default-deny plus allow NetworkPolicy across namespaces, a knowledge check, and a
+  noisy-neighbour boss (quota + scale the other team down until payments schedules).
+
+- **Golden paths and guardrails (step 53):** the Platform roadmap's second lesson
+  (`src/content/platform/02-golden-paths.yaml`): ship a team's service as a small Kustomize overlay on the
+  platform's golden-path base, ValidatingAdmissionPolicies that require a `team` label and the company registry
+  in every namespace with a `team` label, a new guardrail rolled out with `Warn` first, a knowledge check, and a
+  boss where an `initContainers` check without `has()` blocks every deploy.
+
+- **Checkpoint 4 (step 54):** handover for steps 50–54 — `docs/CHECKPOINT.md` (Platform live),
+  `docs/ROADMAP.md`, `docs/AFTER_MERGE.md` and `docs/NEXT_SESSION_PROMPT.md` (steps from 55).
+
+- **Launch polish, part 1 (step 55):** a scripted playtest in a real browser: every page of all four
+  roadmaps (desktop and phone) and every lesson with its Learn and Further reading panels open — no errors and
+  nothing overflowing — plus a first-timer's flow (Start here → first mission → failed check → hint → solve →
+  next mission). Fixes from it: the DevOps, SRE and Platform paths now open in the terminal (their opening
+  theory quizzes come after the four Linux lessons), and the lesson sidebar scrolls to the current mission.
+  `npm run check:links` checks every Further reading and guide link (authoring time, needs internet).
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |
@@ -675,16 +748,18 @@ aren't simulated yet (e.g. `awk`, `tcpdump`, `strace`) say so explicitly instead
 ## Deploy
 
 It's a static site (`npm run build` → `dist/`) with hash-based routing, so it works on any static host
-and from any sub-path.
+and from any sub-path. **Netlify is the host:** `netlify.toml` builds `main` (`npm run fetch:python &&
+npm run build`, publish `dist`, Node 22) and sets cache and security headers. One-time setup: *Netlify →
+Add new site → Import from GitHub*, pick the repository; the settings come from `netlify.toml`.
 
-- **GitHub Pages:** `.github/workflows/deploy.yml` builds, tests and publishes `main`. One-time setup:
-  *Settings → Pages → Build and deployment → Source: GitHub Actions*. The site appears at
-  `https://<user>.github.io/<repo>/`.
-- **Cloudflare Pages:** connect the repository; build command `npm run build`, output directory
-  `dist`, environment variable `NODE_VERSION=22`.
 - **Locally / offline:** `npm run build && npx vite preview`, or serve `dist/` with any static server.
 
-`.github/workflows/ci.yml` runs typecheck, tests and build on every push and pull request.
+`.github/workflows/ci.yml` runs typecheck, tests (with Pyodide), build and the first-load budget on every
+push and pull request. The app's name, tagline and repository link live in `src/brand.ts`.
+
+## License
+
+Code: MIT (`LICENSE`). Lesson content in `src/content/`: CC BY-NC-SA 4.0 (`LICENSE-CONTENT.md`).
 
 ## Game rules
 
@@ -718,8 +793,8 @@ question is answered correctly. Question kinds:
 - kind: text        # accept: exact strings (case-insensitive) or /regex/
 ```
 
-Lessons can list `sources:` (notes in the knowledge vault, e.g. `02-Networking/02-DNS`), shown in the
-lesson pane. Content QA checks that every correct answer grades as correct and a wrong one doesn't.
+Lessons list `reading:` (free official documentation, `{title, url}`), shown as "Further reading" in the
+lesson pane. `sources:` (the notes a lesson was drafted from) is authoring metadata and never shown. Content QA checks that every correct answer grades as correct and a wrong one doesn't.
 
 ## Writing missions
 

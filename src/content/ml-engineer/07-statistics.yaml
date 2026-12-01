@@ -3,6 +3,11 @@ title: Statistics for ML
 branch: statistics
 prerequisites: []
 sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+reading:
+  - title: OpenIntro Statistics (free book)
+    url: https://www.openintro.org/book/os/
+  - title: Think Stats (free book)
+    url: https://greenteapress.com/wp/think-stats-2e/
 theory: |
   Models are statistics at scale; a few ideas carry most of the reasoning.
 

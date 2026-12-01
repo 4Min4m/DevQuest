@@ -6,6 +6,11 @@ sources:
   - 09-Observability/06-Incident-Response
   - 13-SRE-Practices/01-SLI-SLO-SLA
   - 09-Observability/05-Dashboards-and-Alerting
+reading:
+  - title: SRE book — managing incidents
+    url: https://sre.google/sre-book/managing-incidents/
+  - title: SRE book — postmortem culture
+    url: https://sre.google/sre-book/postmortem-culture/
 theory: |
   An incident is a race against user pain. The order matters:
 

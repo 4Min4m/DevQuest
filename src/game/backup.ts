@@ -20,9 +20,9 @@ export interface BackupMeta {
 
 export const initialBackup = (): BackupMeta => ({ exportedAt: 0, remindedAt: 0 });
 
-/** Missions completed across every roadmap. */
-export function completedMissions(profiles: Record<string, ProgressState>): number {
-  return Object.values(profiles).reduce((n, p) => n + Object.keys(p.missions).length, 0);
+/** Missions completed (in every role: progress is shared). */
+export function completedMissions(p: ProgressState): number {
+  return Object.keys(p.missions).length;
 }
 
 export type BackupPrompt = { kind: 'export'; sinceExport: number } | { kind: 'import' } | null;

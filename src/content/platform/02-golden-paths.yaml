@@ -1,0 +1,712 @@
+id: pe-golden-paths
+title: Golden paths and guardrails
+branch: pe-golden-paths
+prerequisites: [pe-tenancy]
+reading:
+  - title: CNCF platforms white paper
+    url: https://tag-app-delivery.cncf.io/whitepapers/platforms/
+  - title: Kubernetes — ValidatingAdmissionPolicy
+    url: https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/
+  - title: Kubernetes — managing objects with Kustomize
+    url: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/
+theory: |
+  A **golden path** (or paved road) is the platform team's supported way to ship a service: a template
+  with the good defaults already in — probes, resource requests and limits, labels, a Service — so a team
+  writes only what's specific to it. **Guardrails** catch what the path doesn't: policies the cluster
+  enforces on every object, whoever wrote it.
+
+  **The path as a Kustomize base.** The platform owns `platform/golden-path/` (Deployment + Service with
+  the defaults); each team owns a few lines of overlay:
+
+  ```yaml
+  resources: [../../platform/golden-path]
+  namespace: checkout
+  namePrefix: checkout-
+  labels:
+  - pairs: { team: checkout }
+  images:
+  - name: app
+    newName: ghcr.io/acme/checkout
+    newTag: "3.2.0"
+  ```
+
+  **Guardrails as ValidatingAdmissionPolicies.** A policy holds CEL expressions; a binding says where
+  they apply and what happens on failure:
+
+  - `matchConstraints.resourceRules`: which objects — Deployments, on CREATE and UPDATE.
+  - `validations[].expression`: the rule, in CEL, for example
+    `'team' in object.metadata.labels`; plus a `message` that tells the team what to do.
+  - The **binding**'s `matchResources.namespaceSelector`: where — namespaces that have a `team` label
+    (`operator: Exists`).
+  - The **binding**'s `validationActions`: `[Warn]` while rolling out, then `[Deny]`.
+
+  - Roll a new guardrail out with **Warn** first: nothing breaks, `kubectl` prints a warning, teams fix
+    their manifests; switch to **Deny** when the warnings stop.
+  - A CEL expression that reads a field which isn't there (`no such key`) is an **error**, and with the
+    default `failurePolicy: Fail` the request is denied. Guard optional fields with `has()`.
+  - Fix a broken policy; never delete it to unblock one deploy — that removes the guardrail for everyone.
+learn:
+  concept: |
+    Platform teams can't review every team's YAML, and shouldn't have to. Two tools scale instead.
+
+    **Golden paths make the right thing the easy thing.** If the fastest way to ship is to copy the
+    platform's template, every service gets probes, limits, labels and the standard Service for free.
+    A Kustomize base is the simplest form: the platform changes the base once (say, a better probe), and
+    every team gets it on their next deploy. Teams keep control of what's theirs: name, image, replicas.
+
+    **Guardrails make the wrong thing impossible (or at least loud).** A ValidatingAdmissionPolicy runs
+    inside the API server on every create and update, so it catches `kubectl apply` from a laptop, a CI
+    job and Argo CD alike. Keep policies few, clear and explained (`message`), and scope them with a
+    binding — tenant namespaces, not `kube-system`.
+
+    **Rolling a guardrail out is a change like any other.** Start in `Warn`, watch what it would have
+    blocked, help teams fix it, then `Deny`. A policy with a bug can block every deploy in the cluster,
+    so test it against a good and a bad example before switching it on.
+  example:
+    intro: |
+      A guardrail that requires a `team` label on Deployments in team namespaces — first as a warning.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: checkout, labels: { team: checkout } }
+    setup:
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingAdmissionPolicy
+        metadata:
+          name: require-team-label
+        spec:
+          matchConstraints:
+            resourceRules:
+            - apiGroups: [apps]
+              apiVersions: [v1]
+              operations: [CREATE, UPDATE]
+              resources: [deployments]
+          validations:
+          - expression: "has(object.metadata.labels) && 'team' in object.metadata.labels"
+            message: every Deployment needs a team label
+        ---
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingAdmissionPolicyBinding
+        metadata:
+          name: require-team-label
+        spec:
+          policyName: require-team-label
+          validationActions: [Warn]
+          matchResources:
+            namespaceSelector:
+              matchExpressions:
+              - { key: team, operator: Exists }
+        EOF
+    steps:
+      - cmd: kubectl -n checkout create deployment web --image=nginx:1.27
+        output: |-
+          Warning: Validation failed for ValidatingAdmissionPolicy 'require-team-label' with binding 'require-team-label': every Deployment needs a team label
+          deployment.apps/web created
+        note: '`Warn` lets the Deployment in and prints why it would be refused.'
+      - cmd: 'kubectl patch validatingadmissionpolicybinding require-team-label --type=merge -p ''{"spec":{"validationActions":["Deny"]}}'''
+        output: |-
+          validatingadmissionpolicybinding.admissionregistration.k8s.io/require-team-label patched
+      - cmd: kubectl -n checkout create deployment api --image=nginx:1.27 || true
+        output: |-
+          The deployments "api" is invalid: : ValidatingAdmissionPolicy 'require-team-label' with binding 'require-team-label' denied request: every Deployment needs a team label
+        note: Now the same request is denied, with the policy's message.
+  cheatsheet:
+    - cmd: "resources: [../../platform/golden-path]"
+      does: a team overlay starts from the platform's base
+    - cmd: kubectl apply -k teams/NAME
+      does: build the overlay and apply it
+    - cmd: "has(object.metadata.labels) && 'team' in object.metadata.labels"
+      does: CEL — the object has a team label
+    - cmd: "object.spec.template.spec.containers.all(c, c.image.startsWith('ghcr.io/acme/'))"
+      does: CEL — every container image comes from the company registry
+    - cmd: "validationActions: [Warn] → [Deny]"
+      does: roll a guardrail out without breaking anyone
+  mistakes:
+    - mistake: Every team copying and editing the full Deployment YAML.
+      fix: Keep one base owned by the platform; teams write small overlays.
+    - mistake: Switching a new policy straight to Deny.
+      fix: Start with Warn, fix what it reports, then Deny.
+    - mistake: Reading an optional field in CEL without `has()`.
+      fix: A missing field is an error, and errors deny by default; guard with `!has(x) || ...`.
+    - mistake: Deleting a policy to unblock one deploy.
+      fix: Fix the policy (or the deploy); the guardrail protects every team.
+missions:
+  - id: gp-paved-road
+    title: Ship on the paved road
+    type: guided
+    prompt: |
+      The platform's golden path lives in `~/platform/golden-path` (a Deployment `service` and a Service,
+      with probes, resources and labels). The checkout team wants to ship image
+      `ghcr.io/acme/checkout:3.2.0`.
+
+      **Write the team's overlay `~/teams/checkout/kustomization.yaml` on top of the golden path —
+      namespace `checkout`, names prefixed `checkout-`, a `team: checkout` label, and the team's image —
+      and apply it.** Don't edit the golden path.
+    initialState:
+      kubeImages: &images
+        ghcr.io/acme/checkout:3.2.0:
+          listen: [8080]
+          http: { "/": { body: "checkout 3.2.0\n" }, "/healthz": { body: "ok\n" } }
+        ghcr.io/acme/search:1.4.0:
+          listen: [8080]
+          http: { "/": { body: "search 1.4.0\n" }, "/healthz": { body: "ok\n" } }
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: checkout, labels: { team: checkout } }
+      files: &goldenpath
+        /home/student/platform/golden-path/kustomization.yaml: |
+          resources:
+          - deployment.yaml
+          - service.yaml
+        /home/student/platform/golden-path/deployment.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: service
+            labels: { app.kubernetes.io/managed-by: golden-path }
+          spec:
+            replicas: 2
+            selector:
+              matchLabels: { app: service }
+            template:
+              metadata:
+                labels: { app: service }
+              spec:
+                containers:
+                - name: app
+                  image: app
+                  ports: [{ containerPort: 8080 }]
+                  readinessProbe: { httpGet: { path: /healthz, port: 8080 } }
+                  resources:
+                    requests: { cpu: 100m, memory: 128Mi }
+                    limits: { cpu: 500m, memory: 256Mi }
+        /home/student/platform/golden-path/service.yaml: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: service
+          spec:
+            selector: { app: service }
+            ports: [{ port: 80, targetPort: 8080 }]
+    hints:
+      - text: "`mkdir -p ~/teams/checkout`; the overlay starts with `resources: [../../platform/golden-path]`."
+        cost: 5
+      - text: "Add `namespace: checkout`, `namePrefix: checkout-`, `labels: [{pairs: {team: checkout}}]` and `images: [{name: app, newName: ghcr.io/acme/checkout, newTag: \"3.2.0\"}]`."
+        cost: 10
+      - text: "Preview with `kubectl kustomize ~/teams/checkout`, then `kubectl apply -k ~/teams/checkout`."
+        cost: 5
+    validator:
+      checks:
+        - { type: kubeRollout, name: checkout-service, namespace: checkout, image: "ghcr.io/acme/checkout:3.2.0", replicas: 2 }
+        - { type: kubeResource, kind: Deployment, name: checkout-service, namespace: checkout, path: metadata.labels.team, equals: checkout }
+        - { type: kubeResource, kind: Service, name: checkout-service, namespace: checkout }
+      guards:
+        - { type: fileContains, path: /home/student/platform/golden-path/deployment.yaml, regex: 'image: app\n', message: "Leave the golden path alone: the team's overlay sets the image." }
+    xp: 60
+    par: 5
+    solution:
+      - mkdir -p ~/teams/checkout
+      - |
+        cat > ~/teams/checkout/kustomization.yaml <<'EOF'
+        resources:
+        - ../../platform/golden-path
+        namespace: checkout
+        namePrefix: checkout-
+        labels:
+        - pairs:
+            team: checkout
+        images:
+        - name: app
+          newName: ghcr.io/acme/checkout
+          newTag: "3.2.0"
+        EOF
+      - kubectl kustomize ~/teams/checkout
+      - kubectl apply -k ~/teams/checkout
+      - kubectl -n checkout rollout status deployment checkout-service
+    explain: |
+      Eleven lines of overlay produced a Deployment with probes, requests, limits and labels the team
+      never had to think about. When the platform improves the base — a startup probe, a PodDisruption
+      Budget — every team gets it on their next `apply -k`. Point Argo CD at `teams/checkout` and the
+      overlay becomes the team's whole deployment config.
+
+  - id: gp-require-team
+    title: Guardrail — every Deployment has an owner
+    type: guided
+    prompt: |
+      Cost reports and alert routing need to know who owns each workload.
+
+      **Write a ValidatingAdmissionPolicy `require-team-label` and a binding of the same name that deny
+      Deployments (create and update) without a `team` label — in namespaces that have a `team` label
+      only.** `kube-system` and other namespaces without that label must not be affected.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: checkout, labels: { team: checkout } }
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: tools }
+    hints:
+      - text: "Validation: `has(object.metadata.labels) && 'team' in object.metadata.labels` (quote it in YAML)."
+        cost: 5
+      - text: "Binding: `validationActions: [Deny]` and `matchResources.namespaceSelector.matchExpressions: [{key: team, operator: Exists}]`."
+        cost: 10
+    validator:
+      checks:
+        - { type: kubeResource, kind: ValidatingAdmissionPolicy, name: require-team-label }
+        - type: kubeAdmission
+          namespace: checkout
+          allowed: false
+          manifest: &nolabel |
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: { name: anon }
+            spec:
+              replicas: 1
+              selector: { matchLabels: { app: anon } }
+              template:
+                metadata: { labels: { app: anon } }
+                spec: { containers: [{ name: app, image: "ghcr.io/acme/checkout:3.2.0" }] }
+        - type: kubeAdmission
+          namespace: checkout
+          allowed: true
+          manifest: |
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: { name: owned, labels: { team: checkout } }
+            spec:
+              replicas: 1
+              selector: { matchLabels: { app: owned } }
+              template:
+                metadata: { labels: { app: owned } }
+                spec: { containers: [{ name: app, image: "ghcr.io/acme/checkout:3.2.0" }] }
+        - type: kubeAdmission
+          namespace: tools
+          allowed: true
+          manifest: *nolabel
+    xp: 70
+    par: 3
+    solution:
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingAdmissionPolicy
+        metadata:
+          name: require-team-label
+        spec:
+          matchConstraints:
+            resourceRules:
+            - apiGroups: [apps]
+              apiVersions: [v1]
+              operations: [CREATE, UPDATE]
+              resources: [deployments]
+          validations:
+          - expression: "has(object.metadata.labels) && 'team' in object.metadata.labels"
+            message: every Deployment in a team namespace needs a team label
+        ---
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingAdmissionPolicyBinding
+        metadata:
+          name: require-team-label
+        spec:
+          policyName: require-team-label
+          validationActions: [Deny]
+          matchResources:
+            namespaceSelector:
+              matchExpressions:
+              - key: team
+                operator: Exists
+        EOF
+      - kubectl -n checkout create deployment anon --image=ghcr.io/acme/checkout:3.2.0 || true
+    explain: |
+      `has(object.metadata.labels)` matters: a Deployment without any labels has no `labels` field, and
+      reading a missing field is an error. The binding's `Exists` selector covers every current and
+      future team namespace without listing them — the `team` label from onboarding does double duty.
+
+  - id: gp-registry
+    title: Guardrail — images from our registry only
+    type: guided
+    prompt: |
+      Security wants every image in team namespaces to come from the company registry, where images are
+      scanned and signed.
+
+      **Add a policy `approved-registry` (and a binding of the same name, Deny, namespaces with a `team`
+      label) that refuses Deployments with any container image outside `ghcr.io/acme/`.** Write a
+      `message` that tells the team what to do.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: checkout, labels: { team: checkout } }
+    hints:
+      - text: "`object.spec.template.spec.containers.all(c, c.image.startsWith('ghcr.io/acme/'))`"
+        cost: 10
+      - text: "Same `matchConstraints` and binding shape as the team-label policy; only the expression and message change."
+        cost: 5
+    validator:
+      checks:
+        - type: kubeAdmission
+          namespace: checkout
+          allowed: false
+          manifest: |
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: { name: hub, labels: { team: checkout } }
+            spec:
+              replicas: 1
+              selector: { matchLabels: { app: hub } }
+              template:
+                metadata: { labels: { app: hub } }
+                spec: { containers: [{ name: app, image: "docker.io/library/nginx:1.27" }] }
+        - type: kubeAdmission
+          namespace: checkout
+          allowed: true
+          manifest: |
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: { name: ours, labels: { team: checkout } }
+            spec:
+              replicas: 1
+              selector: { matchLabels: { app: ours } }
+              template:
+                metadata: { labels: { app: ours } }
+                spec: { containers: [{ name: app, image: "ghcr.io/acme/checkout:3.2.0" }] }
+        - { type: kubeResource, kind: ValidatingAdmissionPolicy, name: approved-registry, path: spec.validations.0.message, regex: ".+" }
+    xp: 60
+    par: 3
+    solution:
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingAdmissionPolicy
+        metadata:
+          name: approved-registry
+        spec:
+          matchConstraints:
+            resourceRules:
+            - apiGroups: [apps]
+              apiVersions: [v1]
+              operations: [CREATE, UPDATE]
+              resources: [deployments]
+          validations:
+          - expression: "object.spec.template.spec.containers.all(c, c.image.startsWith('ghcr.io/acme/'))"
+            message: images must come from ghcr.io/acme/ — push yours through the platform's build pipeline
+        ---
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingAdmissionPolicyBinding
+        metadata:
+          name: approved-registry
+        spec:
+          policyName: approved-registry
+          validationActions: [Deny]
+          matchResources:
+            namespaceSelector:
+              matchExpressions:
+              - key: team
+                operator: Exists
+        EOF
+      - kubectl -n checkout create deployment hub --image=docker.io/library/nginx:1.27 || true
+    explain: |
+      The trailing slash in `ghcr.io/acme/` matters: without it, `ghcr.io/acme-evil/miner` would pass. A
+      good `message` turns a refusal into instructions; a team blocked at 5 p.m. should know what to do
+      without opening a ticket.
+
+  - id: gp-warn-first
+    title: Roll a guardrail out with Warn
+    type: guided
+    prompt: |
+      The platform wants every container to set resource **limits**. Many teams' manifests don't yet, so
+      switching it on with Deny would break their next deploy.
+
+      The policy `require-limits` exists. **Bind it (binding `require-limits`) to namespaces with a `team`
+      label in Warn mode, then apply `~/search-deploy.yaml` to see the warning a team would get.** The
+      search team's Deployment must still go in.
+    initialState:
+      kubeImages: *images
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: search, labels: { team: search } }
+        ---
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingAdmissionPolicy
+        metadata:
+          name: require-limits
+        spec:
+          matchConstraints:
+            resourceRules:
+            - apiGroups: [apps]
+              apiVersions: [v1]
+              operations: [CREATE, UPDATE]
+              resources: [deployments]
+          validations:
+          - expression: "object.spec.template.spec.containers.all(c, has(c.resources) && has(c.resources.limits))"
+            message: every container needs resource limits (see the golden path)
+      files:
+        /home/student/search-deploy.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: search
+            namespace: search
+            labels: { team: search }
+          spec:
+            replicas: 1
+            selector: { matchLabels: { app: search } }
+            template:
+              metadata: { labels: { app: search } }
+              spec:
+                containers:
+                - name: search
+                  image: ghcr.io/acme/search:1.4.0
+    hints:
+      - text: "A binding with `policyName: require-limits`, `validationActions: [Warn]` and the `team` Exists namespace selector."
+        cost: 10
+      - text: "`kubectl apply -f ~/search-deploy.yaml` — the Deployment is created and kubectl prints `Warning: Validation failed ...`."
+        cost: 5
+    validator:
+      checks:
+        - { type: kubeResource, kind: ValidatingAdmissionPolicyBinding, name: require-limits, path: spec.validationActions.0, equals: Warn }
+        - { type: kubeRollout, name: search, namespace: search, replicas: 1 }
+    xp: 60
+    par: 4
+    solution:
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingAdmissionPolicyBinding
+        metadata:
+          name: require-limits
+        spec:
+          policyName: require-limits
+          validationActions: [Warn]
+          matchResources:
+            namespaceSelector:
+              matchExpressions:
+              - key: team
+                operator: Exists
+        EOF
+      - kubectl apply -f ~/search-deploy.yaml
+      - kubectl -n search rollout status deployment search
+    explain: |
+      The Deployment went in and the warning told the search team exactly what to change. In practice,
+      add `Audit` too (the audit log then lists every violation), give teams a date, and switch the
+      binding to `[Deny]` when the warnings stop. Note the `has()` calls: a container without
+      `resources` would otherwise be an evaluation error, not a clean "no".
+
+  - id: gp-quiz
+    title: Golden paths check
+    type: quiz
+    prompt: Paved roads, guardrails and safe rollouts.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: What makes a golden path work better than a wiki page of rules?
+        options:
+          - It's the easiest way to ship, with the good defaults already built in
+          - It's mandatory for every team
+          - It replaces code review
+          - It lets the platform team deploy for every team
+        answer: 0
+        explain: People take the easy path; make it the right one. Guardrails then catch what's left.
+      - kind: single
+        prompt: A new guardrail would block 30% of current manifests. How do you roll it out?
+        options:
+          - Bind it with Warn (and Audit), help teams fix their manifests, then switch to Deny
+          - Switch it straight to Deny to force the change
+          - Only apply it to new namespaces, forever
+          - Ask every team to review it first, then do nothing
+        answer: 0
+        explain: Warn shows teams what to change without breaking their deploys.
+      - kind: single
+        prompt: "A policy reads `object.spec.template.spec.initContainers`. What happens to a Deployment without init containers?"
+        options:
+          - The expression fails with "no such key", and with failurePolicy Fail the request is denied
+          - The expression is true
+          - The policy is skipped
+          - The field is treated as an empty list
+        answer: 0
+        explain: Guard optional fields with `has()` — `!has(x.initContainers) || x.initContainers.all(...)`.
+      - kind: single
+        prompt: Why is `startsWith('ghcr.io/acme/')` safer than `startsWith('ghcr.io/acme')`?
+        options:
+          - Without the slash, a repository like ghcr.io/acme-evil would also match
+          - The slash makes the expression faster
+          - CEL requires a trailing slash
+          - It isn't; both are the same
+        answer: 0
+        explain: Prefix checks on names need the separator, or look-alike names slip through.
+      - kind: single
+        prompt: A guardrail has a bug and blocks a team's urgent deploy. What do you do?
+        options:
+          - Fix the policy (or set that binding to Warn briefly) and keep the guardrail for everyone
+          - Delete the policy
+          - Give the team cluster-admin
+          - Deploy with a different user that the policy doesn't see
+        answer: 0
+        explain: Removing the guardrail for one deploy removes it for every team.
+
+  - id: boss-gp-guardrail-bug
+    title: "Boss: the guardrail that blocks everyone"
+    type: boss
+    prompt: |
+      🚨 Since the platform team extended `approved-registry` to cover init containers this morning,
+      **no team can deploy** — the checkout team's `kubectl apply -k ~/teams/checkout` is refused even
+      though it uses the approved registry.
+
+      **Fix the policy so that checkout deploys from its overlay, while images from outside
+      `ghcr.io/acme/` stay refused — in containers and in init containers.** Don't delete or weaken the
+      policy or its binding.
+    initialState:
+      kubeImages: *images
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: checkout, labels: { team: checkout } }
+        ---
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingAdmissionPolicy
+        metadata:
+          name: approved-registry
+        spec:
+          matchConstraints:
+            resourceRules:
+            - apiGroups: [apps]
+              apiVersions: [v1]
+              operations: [CREATE, UPDATE]
+              resources: [deployments]
+          validations:
+          - expression: "object.spec.template.spec.containers.all(c, c.image.startsWith('ghcr.io/acme/')) && object.spec.template.spec.initContainers.all(c, c.image.startsWith('ghcr.io/acme/'))"
+            message: images must come from ghcr.io/acme/
+        ---
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingAdmissionPolicyBinding
+        metadata:
+          name: approved-registry
+        spec:
+          policyName: approved-registry
+          validationActions: [Deny]
+          matchResources:
+            namespaceSelector:
+              matchExpressions:
+              - key: team
+                operator: Exists
+      files:
+        /home/student/platform/golden-path/kustomization.yaml: |
+          resources:
+          - deployment.yaml
+          - service.yaml
+        /home/student/platform/golden-path/deployment.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: service
+            labels: { app.kubernetes.io/managed-by: golden-path }
+          spec:
+            replicas: 2
+            selector:
+              matchLabels: { app: service }
+            template:
+              metadata:
+                labels: { app: service }
+              spec:
+                containers:
+                - name: app
+                  image: app
+                  ports: [{ containerPort: 8080 }]
+                  readinessProbe: { httpGet: { path: /healthz, port: 8080 } }
+                  resources:
+                    requests: { cpu: 100m, memory: 128Mi }
+                    limits: { cpu: 500m, memory: 256Mi }
+        /home/student/platform/golden-path/service.yaml: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: service
+          spec:
+            selector: { app: service }
+            ports: [{ port: 80, targetPort: 8080 }]
+        /home/student/teams/checkout/kustomization.yaml: |
+          resources:
+          - ../../platform/golden-path
+          namespace: checkout
+          namePrefix: checkout-
+          labels:
+          - pairs:
+              team: checkout
+          images:
+          - name: app
+            newName: ghcr.io/acme/checkout
+            newTag: "3.2.0"
+    hints: []
+    validator:
+      checks:
+        - { type: kubeRollout, name: checkout-service, namespace: checkout, image: "ghcr.io/acme/checkout:3.2.0", replicas: 2 }
+        - type: kubeAdmission
+          namespace: checkout
+          allowed: false
+          manifest: |
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: { name: sneaky, labels: { team: checkout } }
+            spec:
+              replicas: 1
+              selector: { matchLabels: { app: sneaky } }
+              template:
+                metadata: { labels: { app: sneaky } }
+                spec:
+                  initContainers: [{ name: setup, image: "docker.io/library/busybox:1.36" }]
+                  containers: [{ name: app, image: "ghcr.io/acme/checkout:3.2.0" }]
+        - type: kubeAdmission
+          namespace: checkout
+          allowed: false
+          manifest: |
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: { name: hub, labels: { team: checkout } }
+            spec:
+              replicas: 1
+              selector: { matchLabels: { app: hub } }
+              template:
+                metadata: { labels: { app: hub } }
+                spec: { containers: [{ name: app, image: "docker.io/library/nginx:1.27" }] }
+      guards:
+        - { type: kubeResource, kind: ValidatingAdmissionPolicy, name: approved-registry, message: "Don't delete the policy — fix it." }
+        - { type: kubeResource, kind: ValidatingAdmissionPolicyBinding, name: approved-registry, path: spec.validationActions.0, equals: Deny, message: "Keep the binding in Deny mode." }
+    xp: 150
+    par: 6
+    solution:
+      - kubectl apply -k ~/teams/checkout || true
+      - kubectl get validatingadmissionpolicy approved-registry -o yaml
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingAdmissionPolicy
+        metadata:
+          name: approved-registry
+        spec:
+          matchConstraints:
+            resourceRules:
+            - apiGroups: [apps]
+              apiVersions: [v1]
+              operations: [CREATE, UPDATE]
+              resources: [deployments]
+          validations:
+          - expression: "object.spec.template.spec.containers.all(c, c.image.startsWith('ghcr.io/acme/'))"
+            message: images must come from ghcr.io/acme/
+          - expression: "!has(object.spec.template.spec.initContainers) || object.spec.template.spec.initContainers.all(c, c.image.startsWith('ghcr.io/acme/'))"
+            message: init container images must come from ghcr.io/acme/
+        EOF
+      - kubectl apply -k ~/teams/checkout
+      - kubectl -n checkout rollout status deployment checkout-service
+    explain: |
+      The refusal said `expression ... resulted in error: no such key: initContainers`: most Deployments
+      have no init containers, so the new half of the expression errored, and with the default
+      `failurePolicy: Fail` every Deployment was denied. `!has(...) || ...` makes the field optional, and
+      splitting the check into two validations gives each its own message. The lesson for the platform
+      team: test a policy change against a normal manifest (or roll it out with Warn) before Deny.

@@ -11,7 +11,9 @@ export const DAILY_BONUS = 25;
 /** Choose today's mission: the most overdue review, else the next new mission, else any finished one. */
 export function chooseDaily(p: ProgressState, lessons: LessonMeta[], now: Date): DailyPick | null {
   const day = dayKey(now);
-  const due = reviewsDue(p, now);
+  // Progress is shared by every role: only this role's missions are candidates.
+  const inRole = new Set(lessons.flatMap((l) => l.missions.map((m) => m.id)));
+  const due = reviewsDue(p, now).filter((r) => inRole.has(r.missionId));
   if (due.length) return { day, missionId: due[0].missionId, kind: 'review' };
   for (const lesson of lessons) {
     for (let i = 0; i < lesson.missions.length; i++) {
@@ -32,10 +34,18 @@ function hashDay(day: string): number {
   return h;
 }
 
-/** Make sure today has a pick (keeps an existing pick for the same day). */
+/**
+ * Make sure today has a pick from `lessons` (the active role's). An existing pick for the same day is
+ * kept while it belongs to the role or once today's bonus was claimed (one bonus a day, whatever the role).
+ */
 export function ensureDaily(p: ProgressState, lessons: LessonMeta[], now: Date): ProgressState {
-  if (p.daily.pick?.day === dayKey(now)) return p;
-  return { ...p, daily: { ...p.daily, pick: chooseDaily(p, lessons, now) } };
+  const pick = p.daily.pick;
+  if (pick?.day === dayKey(now)) {
+    const inRole = lessons.some((l) => l.missions.some((m) => m.id === pick.missionId));
+    if (inRole || dailyClaimedToday(p, now)) return p;
+  }
+  const next = chooseDaily(p, lessons, now);
+  return next?.missionId === pick?.missionId && next?.day === pick?.day ? p : { ...p, daily: { ...p.daily, pick: next } };
 }
 
 export function dailyClaimedToday(p: ProgressState, now: Date): boolean {

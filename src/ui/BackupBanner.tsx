@@ -7,7 +7,7 @@ import { actions, progressStore } from './state';
 /** A gentle nudge under the header: export every 10 missions; import on a fresh browser; warn when nothing is saved. */
 export function BackupBanner() {
   const backup = useStore(progressStore, (s) => s.backup);
-  const completed = useStore(progressStore, (s) => completedMissions(s.profiles));
+  const completed = useStore(progressStore, (s) => completedMissions(s.progress));
   const persistent = useStore(progressStore, (s) => s.persistent);
   const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);

@@ -28,8 +28,10 @@ describe('roadmaps', () => {
 
   it('group the lessons by content folder', () => {
     expect(lessonsOf('devops')).toHaveLength(62);
-    expect(lessons.every((l) => l.roadmap === 'devops' || l.roadmap === 'ml-engineer')).toBe(true);
-    expect(P.skillTree(P.initialProgress(), lessonsOf('ml-engineer'), ROADMAPS[1]).every((b) => b.status === 'coming-soon')).toBe(lessonsOf('ml-engineer').length === 0);
+    expect(lessons.every((l) => ROADMAPS.some((r) => r.id === l.roadmap))).toBe(true);
+    expect(lessonsOf('sre').map((l) => l.id)).toEqual(['sre-slos', 'sre-oncall']);
+    const ml = ROADMAPS.find((r) => r.id === 'ml-engineer')!;
+    expect(P.skillTree(P.initialProgress(), lessonsOf('ml-engineer'), ml).every((b) => b.status !== 'coming-soon')).toBe(true);
   });
 
   it('validates a lesson branch against its own roadmap', () => {
@@ -40,47 +42,44 @@ describe('roadmaps', () => {
   });
 });
 
-describe('progress per roadmap', () => {
-  it('keeps XP, streak and missions separate and switches between them', () => {
+describe('shared progress (save v4)', () => {
+  it('keeps one profile: switching role keeps XP and every finished mission', () => {
     const store = createProgressStore(memory(), [...lessons, mlLesson]);
     store.getState().completeMission(lessons[0].missions[0], stats, now);
     const devopsXp = store.getState().progress.xp;
     expect(devopsXp).toBeGreaterThan(0);
 
     store.getState().setRoadmap('ml-engineer');
-    expect(store.getState().progress).toEqual(P.initialProgress());
+    expect(store.getState().progress.xp).toBe(devopsXp);
     store.getState().completeMission(mlLesson.missions[0], stats, now);
-    expect(Object.keys(store.getState().progress.missions)).toEqual(['py-1']);
-    // Badges tied to DevOps lessons are not offered here; general ones are.
+    expect(Object.keys(store.getState().progress.missions).sort()).toEqual([lessons[0].missions[0].id, 'py-1'].sort());
     expect(Object.keys(store.getState().progress.badges)).toContain('first-mission');
 
     store.getState().setRoadmap('devops');
-    expect(store.getState().progress.xp).toBe(devopsXp);
-    expect(Object.keys(store.getState().progress.missions)).toEqual([lessons[0].missions[0].id]);
+    expect(store.getState().progress.xp).toBeGreaterThan(devopsXp);
   });
 
-  it('resets only the active roadmap', () => {
+  it('resets everything', () => {
     const store = createProgressStore(memory(), [...lessons, mlLesson]);
     store.getState().completeMission(lessons[0].missions[0], stats, now);
     store.getState().setRoadmap('ml-engineer');
-    store.getState().completeMission(mlLesson.missions[0], stats, now);
     store.getState().reset();
-    expect(store.getState().progress.xp).toBe(0);
-    expect(store.getState().profiles.devops.xp).toBeGreaterThan(0);
+    expect(store.getState().progress).toEqual(P.initialProgress());
   });
 
-  it('persists every roadmap and the active one', () => {
+  it('persists the shared profile and the active role', () => {
     const storage = memory();
     const a = createProgressStore(storage, [...lessons, mlLesson]);
     a.getState().completeMission(lessons[0].missions[0], stats, now);
     a.getState().setRoadmap('ml-engineer');
     a.getState().completeMission(mlLesson.missions[0], stats, now);
-    expect(JSON.parse(storage.data.get(STORAGE_KEY) ?? '{}').version).toBe(3);
+    const saved = JSON.parse(storage.data.get(STORAGE_KEY) ?? '{}');
+    expect(saved.version).toBe(4);
+    expect(saved.state.shared.xp).toBe(a.getState().progress.xp);
 
     const b = createProgressStore(storage, [...lessons, mlLesson]);
     expect(b.getState().active).toBe('ml-engineer');
-    expect(Object.keys(b.getState().progress.missions)).toEqual(['py-1']);
-    expect(b.getState().profiles.devops.xp).toBe(a.getState().profiles.devops.xp);
+    expect(b.getState().progress).toEqual(a.getState().progress);
   });
 });
 
@@ -95,42 +94,67 @@ describe('save migration', () => {
     return { storage, progress };
   }
 
-  it('turns a version 2 save into the DevOps profile without losing anything', () => {
+  /** Two profiles as version 3 kept them: DevOps and ML Engineer. */
+  function v3Profiles() {
+    const devops = createProgressStore(memory(), lessons);
+    devops.getState().completeMission(lessons[0].missions[0], stats, now);
+    devops.getState().loseHeart(lessons[1].id);
+    const ml = createProgressStore(memory(), [mlLesson]);
+    ml.getState().setRoadmap('ml-engineer');
+    ml.getState().completeMission(mlLesson.missions[0], stats, new Date('2026-11-18T10:00:00'));
+    return { devops: devops.getState().progress, ml: ml.getState().progress };
+  }
+
+  it('turns a version 2 save into the shared profile without losing anything', () => {
     const { storage, progress } = v2Storage();
     const store = createProgressStore(storage, lessons);
     expect(store.getState().active).toBe('devops');
     expect(store.getState().progress).toEqual(progress);
-    expect(store.getState().profiles['ml-engineer']).toEqual(P.initialProgress());
-    // The next write stores the new format.
     store.getState().loseHeart(lessons[0].id);
     const saved = JSON.parse(storage.data.get(STORAGE_KEY) ?? '{}');
-    expect(saved.version).toBe(3);
-    expect(saved.state.roadmaps.devops.xp).toBe(progress.xp);
+    expect(saved.version).toBe(4);
+    expect(saved.state.shared.xp).toBe(progress.xp);
   });
 
-  it('imports version 2 export files and round-trips version 3 files', () => {
-    const { progress } = v2Storage();
-    const v2File = P.exportProgress(progress);
-    const fromV2 = importSave(v2File);
-    expect(fromV2.profiles.devops).toEqual(progress);
+  it('merges the per-roadmap profiles of a version 3 save', () => {
+    const { devops, ml } = v3Profiles();
+    const storage = memory();
+    storage.setItem(STORAGE_KEY, JSON.stringify({ state: { active: 'ml-engineer', roadmaps: { devops, 'ml-engineer': ml } }, version: 3 }));
+    const p = createProgressStore(storage, [...lessons, mlLesson]).getState();
+    expect(p.active).toBe('ml-engineer');
+    expect(p.progress.xp).toBe(devops.xp + ml.xp);
+    expect(Object.keys(p.progress.missions).sort()).toEqual([lessons[0].missions[0].id, 'py-1'].sort());
+    expect(p.progress.hearts).toEqual(devops.hearts);
+    // The later streak day wins; the best streak is kept.
+    expect(p.progress.streak.lastDay).toBe('2026-11-18');
+    expect(p.progress.streak.best).toBe(Math.max(devops.streak.best, ml.streak.best));
+    expect(Object.keys(p.progress.badges)).toContain('first-mission');
+  });
 
-    const save = { ...initialSave(), active: 'ml-engineer' as const };
-    save.profiles.devops = progress;
+  it('imports version 2 and 3 export files and round-trips version 4 files', () => {
+    const { progress } = v2Storage();
+    expect(importSave(P.exportProgress(progress)).progress).toEqual(progress);
+
+    const { devops, ml } = v3Profiles();
+    const v3 = JSON.stringify({ app: 'devops-quest', version: 3, active: 'devops', roadmaps: { devops, 'ml-engineer': ml } });
+    expect(importSave(v3).progress.xp).toBe(devops.xp + ml.xp);
+
+    const save = { ...initialSave(), active: 'ml-engineer' as const, progress };
     const file = exportSave(save);
-    expect(JSON.parse(file)).toMatchObject({ app: 'devops-quest', version: 3, active: 'ml-engineer' });
+    expect(JSON.parse(file)).toMatchObject({ app: 'devops-quest', version: 4, active: 'ml-engineer' });
     expect(importSave(file)).toEqual(save);
   });
 
-  it('keeps the other roadmaps when an old file is imported, and rejects foreign files', () => {
+  it('replaces the progress on import, and rejects foreign files', () => {
     const { progress } = v2Storage();
     const store = createProgressStore(memory(), [...lessons, mlLesson]);
     store.getState().setRoadmap('ml-engineer');
     store.getState().completeMission(mlLesson.missions[0], stats, now);
     store.getState().importJson(P.exportProgress(progress));
-    expect(store.getState().profiles.devops).toEqual(progress);
-    expect(Object.keys(store.getState().progress.missions)).toEqual(['py-1']);
+    expect(store.getState().progress).toEqual(progress);
     expect(() => store.getState().importJson('{"app":"other"}')).toThrow('This is not a DevOps Quest progress file.');
     expect(() => store.getState().importJson('nope')).toThrow('This file is not valid JSON.');
     expect(() => store.getState().importJson('{"app":"devops-quest","version":9,"roadmaps":{}}')).toThrow('Unsupported progress version: 9.');
+    expect(() => store.getState().importJson('{"app":"devops-quest","version":3,"shared":{}}')).toThrow('Unsupported progress version: 3.');
   });
 });

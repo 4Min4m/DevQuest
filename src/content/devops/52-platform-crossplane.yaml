@@ -4,9 +4,12 @@ branch: platform-crossplane
 prerequisites: [gitops-argocd]
 sources:
   - 13-Platform-Engineering/02-Internal-Developer-Platforms
+reading:
+  - title: Crossplane documentation
+    url: https://docs.crossplane.io/
+  - title: CNCF platforms white paper
+    url: https://tag-app-delivery.cncf.io/whitepapers/platforms/
 theory: |
-  Placeholder theory until the owner's notes for this chapter are in.
-
   An **internal developer platform (IDP)** lets application teams get what they need — a database, a
   bucket, a queue, a namespace — **self-service**, on a **golden path** the platform team designed:
   secure defaults, tags, backups, all included. Developers ask for *what* they need; the platform

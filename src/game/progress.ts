@@ -5,6 +5,7 @@
  */
 import type { ExamRecord } from './exams';
 import type { SessionStats } from './session';
+import { branchLessons } from './library';
 import { findRoadmap, Roadmap } from './roadmaps';
 import type { LessonMeta, Mission } from './types';
 
@@ -321,9 +322,13 @@ export function nextMissionIndex(p: ProgressState, lesson: LessonMeta): number {
 
 // ------------------------------------------------------------------ skill tree
 
-/** Lessons grouped the way the skill tree shows them (by branch order, then file order). */
-export function lessonsInTreeOrder<L extends LessonMeta>(all: L[]): L[] {
-  const rank = (l: L) => findRoadmap(l.roadmap).branches.findIndex((b) => b.id === l.branch);
+/** Lessons grouped the way the skill tree of `roadmap` shows them (by branch order, then course order). */
+export function lessonsInTreeOrder<L extends LessonMeta>(all: L[], roadmap?: Roadmap): L[] {
+  const rank = (l: L) => {
+    const r = roadmap ?? findRoadmap(l.roadmap);
+    const i = r.branches.findIndex((b) => (b.lessons ? b.lessons.includes(l.id) : (l.roadmap ?? 'devops') === r.id && b.id === l.branch));
+    return i < 0 ? r.branches.length : i;
+  };
   return all.map((l, i) => ({ l, i })).sort((a, b) => rank(a.l) - rank(b.l) || a.i - b.i).map((x) => x.l);
 }
 
@@ -345,11 +350,10 @@ export interface BranchNode {
   lessons: LessonNode[];
 }
 
-/** The branches of a roadmap with their lessons and status. `all` is that roadmap's lessons. */
+/** The branches of a roadmap with their lessons and status. `all` is that roadmap's lessons (or the whole library). */
 export function skillTree(p: ProgressState, all: LessonMeta[], roadmap: Roadmap = findRoadmap(all[0]?.roadmap)): BranchNode[] {
   return roadmap.branches.map((b) => {
-    const lessons: LessonNode[] = all
-      .filter((l) => l.branch === b.id)
+    const lessons: LessonNode[] = branchLessons(roadmap, b, all)
       .map((lesson) => {
         const { done, total } = lessonProgress(p, lesson);
         let status: NodeStatus;

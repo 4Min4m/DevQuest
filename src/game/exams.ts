@@ -5,7 +5,7 @@
  * imports) so the app shell can list exams; scoring a task against its machine is in `examScore.ts`.
  */
 import type { ProgressState } from './progress';
-import type { RoadmapId } from './roadmaps';
+import { findRoadmap, RoadmapId } from './roadmaps';
 import type { LessonMeta } from './types';
 
 export interface ExamDef {
@@ -99,7 +99,11 @@ export const EXAMS: ExamDef[] = [
   },
 ];
 
-export const examsOf = (roadmap: RoadmapId): ExamDef[] => EXAMS.filter((e) => e.roadmap === roadmap);
+/** The practice exams a roadmap shows: its own, then the ones it borrows (`Roadmap.exams`). */
+export const examsOf = (roadmap: RoadmapId): ExamDef[] => {
+  const borrowed = findRoadmap(roadmap).exams ?? [];
+  return [...EXAMS.filter((e) => e.roadmap === roadmap), ...borrowed.map((id) => EXAMS.find((e) => e.id === id)).filter((e): e is ExamDef => !!e)];
+};
 export const findExam = (id: string): ExamDef | undefined => EXAMS.find((e) => e.id === id);
 
 export interface ExamTask {
@@ -110,10 +114,10 @@ export interface ExamTask {
   weight: number;
 }
 
-/** Every hands-on mission of the exam's branches. */
+/** Every hands-on mission of the exam's branches (lessons of the exam's own roadmap folder). */
 export function examPool(def: ExamDef, lessons: LessonMeta[]): ExamTask[] {
   return lessons
-    .filter((l) => def.branches.includes(l.branch))
+    .filter((l) => (l.roadmap ?? 'devops') === def.roadmap && def.branches.includes(l.branch))
     .flatMap((l) => l.missions.filter((m) => m.type !== 'quiz').map((m) => ({ missionId: m.id, title: m.title, branch: l.branch, weight: m.xp })));
 }
 

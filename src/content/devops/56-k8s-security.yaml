@@ -3,8 +3,15 @@ title: Workload security
 branch: k8s-security
 prerequisites: [k8s-rbac-helm]
 sources: []
+reading:
+  - title: Pod Security Standards
+    url: https://kubernetes.io/docs/concepts/security/pod-security-standards/
+  - title: Security context
+    url: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+  - title: Securing a cluster
+    url: https://kubernetes.io/docs/tasks/administer-cluster/securing-a-cluster/
 theory: |
-  Written for DevOps Quest (not from the vault notes): the workload half of Kubernetes security, as the
+  This lesson covers the workload half of Kubernetes security, as the
   CKA, CKAD and CKS exams expect it.
 
   **Pod Security Admission (PSA)** replaced PodSecurityPolicies. A namespace chooses a level per mode

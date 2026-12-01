@@ -28,8 +28,8 @@ export function SkillTree() {
       {xp === 0 ? (
         <div className="start-banner">
           <div>
-            <strong>New here?</strong> Pick a learning path for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) and see how a
-            lesson works.
+            <strong>New here?</strong> Pick a learning path for your goal on the {roadmap.title} "Start here" page and see how a lesson
+            works.
           </div>
           <button className="primary" onClick={() => navigate({ view: 'start' })}>
             🧭 Start here

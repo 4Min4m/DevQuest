@@ -5,6 +5,11 @@ prerequisites: [deployment-strategies]
 sources:
   - 06-CI-CD/06-ArgoCD
   - 01-Version-Control/04-GitOps
+reading:
+  - title: Argo CD documentation
+    url: https://argo-cd.readthedocs.io/en/stable/
+  - title: OpenGitOps principles
+    url: https://opengitops.dev/
 theory: |
   **GitOps:** the desired state of the cluster lives in **Git**; an agent *in* the cluster pulls it and
   makes reality match. Nobody runs `kubectl apply` against production — they open a pull request.

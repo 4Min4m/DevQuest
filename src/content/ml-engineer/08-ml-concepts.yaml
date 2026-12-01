@@ -3,6 +3,11 @@ title: How machine learning works
 branch: ml-concepts
 prerequisites: []
 sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+reading:
+  - title: Google Machine Learning Crash Course
+    url: https://developers.google.com/machine-learning/crash-course
+  - title: scikit-learn — common pitfalls
+    url: https://scikit-learn.org/stable/common_pitfalls.html
 theory: |
   Machine learning fits a function to examples instead of writing the rules by hand.
 

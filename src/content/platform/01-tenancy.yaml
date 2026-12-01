@@ -1,0 +1,488 @@
+id: pe-tenancy
+title: Multi-tenancy — onboard a team onto a shared cluster
+branch: pe-tenancy
+prerequisites: [k8s-security]
+reading:
+  - title: Kubernetes — multi-tenancy
+    url: https://kubernetes.io/docs/concepts/security/multi-tenancy/
+  - title: Kubernetes — resource quotas
+    url: https://kubernetes.io/docs/concepts/policy/resource-quotas/
+  - title: Kubernetes — network policies
+    url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+theory: |
+  Most platforms run many teams on a few shared clusters. **Soft multi-tenancy** gives each team its own
+  **namespace** and fences it in with four standard tools, applied the same way for every team:
+
+  | Fence | Object | Protects against |
+  |---|---|---|
+  | Identity & access | RoleBinding of the team's **group** to a ClusterRole (`edit`) in its namespace | teams changing each other's workloads |
+  | Fair share | **ResourceQuota** + **LimitRange** | one team starving the cluster (the noisy neighbour) |
+  | Network | **NetworkPolicy**: default-deny, then allow what's needed | lateral movement between teams |
+  | Workload security | **Pod Security Admission** label on the namespace | privileged pods escaping to the node |
+
+  - Bind **groups**, not people: `kubectl create rolebinding payments-edit --clusterrole=edit
+    --group=team-payments -n payments`. Joiners and leavers are then handled in the identity provider.
+  - The built-in `edit` role can manage workloads but **not** Roles and RoleBindings, so a team can't
+    grant itself more. `admin` can; keep it for the platform team.
+  - A compute quota makes every pod state its requests; a **LimitRange** with defaults keeps the first
+    `kubectl run` of every developer from failing.
+  - NetworkPolicies are additive: once any policy selects a pod, only what some policy allows gets in.
+    Start with `podSelector: {}` and no rules (deny all ingress), then allow the namespace itself and
+    the specific callers (`namespaceSelector` by label).
+  - `kubectl auth can-i VERB RESOURCE -n NS --as=USER --as-group=GROUP` checks what someone can do.
+learn:
+  concept: |
+    A shared cluster is cheaper and easier to run than a cluster per team, but only if teams can't hurt
+    each other. Onboarding a tenant is therefore a **checklist the platform runs for every team**, ideally
+    from a template, so no team is fenced in differently by accident.
+
+    **Namespaces are the unit.** Everything else hangs off them: the RoleBinding grants access inside one
+    namespace, the quota caps it, the network policy isolates it, the Pod Security label hardens it. A
+    namespace label like `team=payments` lets other policies refer to the team without listing namespaces.
+
+    **Access by group.** People change teams; groups in the identity provider follow them. Bind the
+    team's group to the built-in `edit` ClusterRole with a namespaced RoleBinding: full control of their
+    workloads, no access elsewhere, and no way to grant themselves more.
+
+    **Fair share.** Requests are what the scheduler reserves. Without a quota, one team's runaway
+    deployment can reserve every free CPU and leave other teams' pods `Pending`. A ResourceQuota caps
+    the namespace's total; a LimitRange gives pods sensible defaults so the quota can count them.
+  example:
+    intro: |
+      Onboard a small team: a namespace with a label, a quota, and access for the team's group.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: default }
+    steps:
+      - cmd: kubectl create namespace search
+        output: |-
+          namespace/search created
+      - cmd: kubectl label namespace search team=search
+        output: |-
+          namespace/search labeled
+      - cmd: kubectl -n search create quota search-quota --hard=pods=20,requests.cpu=2,requests.memory=4Gi
+        output: |-
+          resourcequota/search-quota created
+      - cmd: kubectl -n search create rolebinding search-edit --clusterrole=edit --group=team-search
+        output: |-
+          rolebinding.rbac.authorization.k8s.io/search-edit created
+      - cmd: kubectl auth can-i create deployments -n search --as=bob --as-group=team-search
+        output: |-
+          yes
+        note: Bob is in the team's group, so he can deploy in `search` ...
+      - cmd: kubectl auth can-i create deployments -n default --as=bob --as-group=team-search
+        output: |-
+          no
+        note: '... and nowhere else.'
+  cheatsheet:
+    - cmd: kubectl create namespace NS && kubectl label namespace NS team=T
+      does: the tenant's namespace, labelled for policies
+    - cmd: kubectl -n NS create rolebinding T-edit --clusterrole=edit --group=team-T
+      does: the team's group can manage workloads in NS only
+    - cmd: kubectl -n NS create quota Q --hard=requests.cpu=4,limits.cpu=8,pods=20
+      does: cap what the namespace may reserve
+    - cmd: kubectl auth can-i create deployments -n NS --as=U --as-group=G
+      does: check a person's rights through their group
+    - cmd: "kubectl label namespace NS pod-security.kubernetes.io/enforce=baseline"
+      does: refuse privileged pods in the namespace
+  mistakes:
+    - mistake: Binding each person by name.
+      fix: Bind the team's group; membership changes then happen in the identity provider.
+    - mistake: Giving teams the `admin` role.
+      fix: "`admin` can create RoleBindings: a team could grant itself anything. Use `edit`."
+    - mistake: A quota without a LimitRange.
+      fix: Every pod without requests is refused; add defaults with a LimitRange.
+    - mistake: A default-deny policy without the allow rules.
+      fix: Add allows for the namespace itself and each legitimate caller in the same change.
+missions:
+  - id: tenancy-namespace
+    title: A home for the team
+    type: guided
+    prompt: |
+      The payments team moves onto the shared cluster.
+
+      **Create the namespace `payments`, label it `team=payments`, and make Kubernetes refuse privileged
+      pods there with the Pod Security label `pod-security.kubernetes.io/enforce=baseline`.**
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: search, labels: { team: search } }
+    hints:
+      - text: "`kubectl create namespace payments`, then `kubectl label namespace payments team=payments`."
+        cost: 5
+      - text: "Several labels at once: `kubectl label namespace payments team=payments pod-security.kubernetes.io/enforce=baseline`."
+        cost: 5
+    validator:
+      checks:
+        - { type: kubeResource, kind: Namespace, name: payments, path: metadata.labels.team, equals: payments }
+        - { type: kubeResource, kind: Namespace, name: payments, path: metadata.labels.pod-security\.kubernetes\.io/enforce, equals: baseline }
+    xp: 40
+    par: 3
+    solution:
+      - kubectl create namespace payments
+      - kubectl label namespace payments team=payments pod-security.kubernetes.io/enforce=baseline
+      - kubectl get namespace payments --show-labels
+    explain: |
+      The `team` label is for the platform's own tooling — policies, cost reports, alerts routing — so
+      nothing has to list namespace names. The Pod Security label turns on a built-in admission check:
+      `baseline` refuses privileged containers, host namespaces and host paths; `restricted` goes further.
+
+  - id: tenancy-quota
+    title: A fair share
+    type: guided
+    prompt: |
+      **Give `payments` a ResourceQuota `payments-quota` (at most 20 pods, `4` CPUs and `8Gi` of requests,
+      `8` CPUs and `16Gi` of limits) and a LimitRange `payments-defaults` that gives containers `100m` CPU
+      and `128Mi` memory of requests and `500m` / `512Mi` of limits by default.** A pod that states
+      nothing must still be accepted.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: payments, labels: { team: payments } }
+    hints:
+      - text: "`kubectl -n payments create quota payments-quota --hard=pods=20,requests.cpu=4,requests.memory=8Gi,limits.cpu=8,limits.memory=16Gi`"
+        cost: 5
+      - text: "The LimitRange has no `kubectl create` shortcut: apply YAML with `spec.limits: [{type: Container, defaultRequest: {...}, default: {...}}]`."
+        cost: 10
+    validator:
+      checks:
+        - { type: kubeResource, kind: ResourceQuota, name: payments-quota, namespace: payments, path: spec.hard.requests\.cpu, equals: '4' }
+        - { type: kubeResource, kind: ResourceQuota, name: payments-quota, namespace: payments, path: spec.hard.limits\.memory, equals: 16Gi }
+        - { type: kubeResource, kind: LimitRange, name: payments-defaults, namespace: payments, path: spec.limits.0.defaultRequest.cpu, equals: 100m }
+        - type: kubeAdmission
+          namespace: payments
+          allowed: true
+          manifest: |
+            apiVersion: v1
+            kind: Pod
+            metadata: { name: bare }
+            spec: { containers: [{ name: app, image: "nginx:1.27" }] }
+    xp: 60
+    par: 3
+    solution:
+      - kubectl -n payments create quota payments-quota --hard=pods=20,requests.cpu=4,requests.memory=8Gi,limits.cpu=8,limits.memory=16Gi
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: v1
+        kind: LimitRange
+        metadata:
+          name: payments-defaults
+          namespace: payments
+        spec:
+          limits:
+          - type: Container
+            defaultRequest:
+              cpu: 100m
+              memory: 128Mi
+            default:
+              cpu: 500m
+              memory: 512Mi
+        EOF
+      - kubectl -n payments describe quota payments-quota
+    explain: |
+      The quota caps what the whole namespace may **reserve**; the LimitRange fills in requests and limits
+      for pods that don't state them, so the quota can count them instead of refusing them. Size quotas
+      from what the team actually uses plus headroom, and review them like any other budget.
+
+  - id: tenancy-rbac
+    title: Access for the team, not for everyone
+    type: guided
+    prompt: |
+      Members of the identity-provider group **`team-payments`** must be able to manage workloads in
+      `payments` — and nowhere else. They must not be able to grant themselves more rights.
+
+      **Bind the group to the right built-in ClusterRole in `payments` only**, then check it with
+      `kubectl auth can-i` as a team member (any user name, with `--as-group`).
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: payments, labels: { team: payments } }
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: search, labels: { team: search } }
+    hints:
+      - text: "`edit` manages workloads but not RBAC; `admin` can also create RoleBindings. A RoleBinding (not a ClusterRoleBinding) keeps it inside one namespace."
+        cost: 5
+      - text: "`kubectl -n payments create rolebinding payments-edit --clusterrole=edit --group=team-payments`, then `kubectl auth can-i create deployments -n payments --as=alice --as-group=team-payments`."
+        cost: 10
+    validator:
+      checks:
+        - { type: kubeCanI, as: alice, groups: [team-payments], verb: create, resource: deployments, namespace: payments, allowed: true }
+        - { type: kubeCanI, as: alice, groups: [team-payments], verb: delete, resource: pods, namespace: payments, allowed: true }
+        - type: kubeCanI
+          as: alice
+          groups: [team-payments]
+          verb: create
+          resource: deployments
+          namespace: search
+          allowed: false
+          message: The team must not be able to change other teams' namespaces.
+        - type: kubeCanI
+          as: alice
+          groups: [team-payments]
+          verb: create
+          resource: rolebindings
+          namespace: payments
+          allowed: false
+          message: The team must not be able to grant itself more rights (that's what `admin` allows).
+    xp: 50
+    par: 3
+    solution:
+      - kubectl -n payments create rolebinding payments-edit --clusterrole=edit --group=team-payments
+      - kubectl auth can-i create deployments -n payments --as=alice --as-group=team-payments
+      - kubectl auth can-i create rolebindings -n payments --as=alice --as-group=team-payments || true
+    explain: |
+      A RoleBinding can point at a ClusterRole: the role is defined once for the cluster, the grant
+      applies in one namespace. `edit` is the usual tenant role; `admin` adds RBAC management, which would
+      let a team bind itself to anything — keep that for the platform team. Because the subject is a
+      group, onboarding a new engineer is an identity-provider change, not a cluster change.
+
+  - id: tenancy-netpol
+    title: Fence the network
+    type: guided
+    prompt: |
+      The `payments` namespace runs the `api` (Service `api`) and a `worker`. **Only pods in `payments`
+      itself and in namespaces labelled `team=checkout` may reach the `api`; everything else — like the
+      `campaigns` pod in `marketing` — must be blocked.** Do it the usual way: a default-deny policy for the
+      namespace plus an allow policy.
+    initialState:
+      kubeImages:
+        ghcr.io/acme/payments-api:2.1:
+          listen: [8080]
+          http: { "/": { body: "payments ok\n" } }
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: payments, labels: { team: payments } }
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: checkout, labels: { team: checkout } }
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: marketing, labels: { team: marketing } }
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: api, namespace: payments, labels: { app: api } }
+        spec:
+          replicas: 2
+          selector: { matchLabels: { app: api } }
+          template:
+            metadata: { labels: { app: api } }
+            spec:
+              containers:
+              - name: api
+                image: ghcr.io/acme/payments-api:2.1
+                ports: [{ containerPort: 8080 }]
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata: { name: api, namespace: payments }
+        spec:
+          selector: { app: api }
+          ports: [{ port: 80, targetPort: 8080 }]
+        ---
+        apiVersion: v1
+        kind: Pod
+        metadata: { name: worker, namespace: payments, labels: { app: worker } }
+        spec: { containers: [{ name: worker, image: curlimages/curl, command: ["sh", "-c", "sleep 3600"] }] }
+        ---
+        apiVersion: v1
+        kind: Pod
+        metadata: { name: storefront, namespace: checkout, labels: { app: storefront } }
+        spec: { containers: [{ name: storefront, image: curlimages/curl, command: ["sh", "-c", "sleep 3600"] }] }
+        ---
+        apiVersion: v1
+        kind: Pod
+        metadata: { name: campaigns, namespace: marketing, labels: { app: campaigns } }
+        spec: { containers: [{ name: campaigns, image: curlimages/curl, command: ["sh", "-c", "sleep 3600"] }] }
+    hints:
+      - text: "Default deny: a NetworkPolicy in `payments` with `podSelector: {}`, `policyTypes: [Ingress]` and no `ingress` rules."
+        cost: 5
+      - text: "The allow policy's `ingress.from` has two peers: `podSelector: {}` (same namespace) and `namespaceSelector: {matchLabels: {team: checkout}}`."
+        cost: 10
+      - text: "Test: `kubectl -n checkout exec storefront -- curl -s -m 3 http://api.payments` should answer; from `marketing/campaigns` it should time out."
+        cost: 5
+    validator:
+      checks:
+        - { type: kubeHttp, service: api, namespace: payments, fromSelector: app=worker, fromNamespace: payments, contains: payments ok }
+        - { type: kubeHttp, service: api, namespace: payments, fromSelector: app=storefront, fromNamespace: checkout, contains: payments ok }
+        - type: kubeHttp
+          service: api
+          namespace: payments
+          fromSelector: app=campaigns
+          fromNamespace: marketing
+          blocked: true
+          message: The marketing namespace must not reach the payments API.
+    xp: 70
+    par: 4
+    solution:
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: networking.k8s.io/v1
+        kind: NetworkPolicy
+        metadata:
+          name: default-deny
+          namespace: payments
+        spec:
+          podSelector: {}
+          policyTypes: [Ingress]
+        ---
+        apiVersion: networking.k8s.io/v1
+        kind: NetworkPolicy
+        metadata:
+          name: allow-team-and-checkout
+          namespace: payments
+        spec:
+          podSelector: {}
+          policyTypes: [Ingress]
+          ingress:
+          - from:
+            - podSelector: {}
+            - namespaceSelector:
+                matchLabels:
+                  team: checkout
+        EOF
+      - kubectl -n checkout exec storefront -- curl -s -m 3 http://api.payments
+      - kubectl -n marketing exec campaigns -- curl -s -m 3 http://api.payments || true
+    explain: |
+      In a `from` list, each entry is an alternative: same-namespace pods **or** pods in namespaces
+      labelled `team=checkout`. (Putting `podSelector` and `namespaceSelector` in the *same* entry would
+      mean "and".) Selecting namespaces by the `team` label means a new checkout namespace is allowed
+      automatically, and nobody can join by renaming a namespace.
+
+  - id: tenancy-quiz
+    title: Tenancy check
+    type: quiz
+    prompt: Namespaces, roles, quotas and policies for shared clusters.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: Which built-in ClusterRole should a tenant team get in its namespace?
+        options:
+          - edit — workloads yes, RBAC no
+          - admin — everything in the namespace, including RoleBindings
+          - cluster-admin — so they're never blocked
+          - view — read-only
+        answer: 0
+        explain: "`admin` lets a team bind itself to any ClusterRole in its namespace; `edit` can't grant rights."
+      - kind: single
+        prompt: Why bind a **group** instead of each user?
+        options:
+          - Joiners and leavers are handled in the identity provider, not in every cluster
+          - Kubernetes doesn't support binding users
+          - Groups get more permissions
+          - Users can't run kubectl auth can-i
+        answer: 0
+        explain: Group membership is managed once, centrally; RoleBindings stay unchanged when people move.
+      - kind: single
+        prompt: A namespace has a compute ResourceQuota but no LimitRange. What happens to `kubectl run x --image=nginx`?
+        options:
+          - It's refused, because the pod doesn't specify requests and limits
+          - It runs with unlimited resources
+          - It runs with the quota's full budget
+          - It waits until the quota is raised
+        answer: 0
+        explain: The quota can't count a pod that states nothing; a LimitRange with defaults fills them in.
+      - kind: single
+        prompt: Pods in `payments` are selected by one NetworkPolicy that allows traffic from `checkout`. What about traffic from `payments` itself?
+        options:
+          - Blocked, unless a policy also allows it
+          - Always allowed within a namespace
+          - Allowed only for the same app label
+          - Allowed if the Service is in the same namespace
+        answer: 0
+        explain: Once a pod is selected by any policy, only what some policy allows gets in — same-namespace traffic too.
+      - kind: single
+        prompt: Which problem does a ResourceQuota solve?
+        options:
+          - One team reserving so much CPU that other teams' pods can't be scheduled
+          - Pods being reachable from other namespaces
+          - Developers deploying to the wrong namespace
+          - Images with known vulnerabilities
+        answer: 0
+        explain: That's the noisy-neighbour problem; network isolation and admission control solve the others.
+
+  - id: boss-noisy-neighbour
+    title: "Boss: the noisy neighbour"
+    type: boss
+    prompt: |
+      🚨 Payments can't deploy: three replicas of `api` in `payments` are `Pending`. The search team
+      scaled its `indexer` up for a re-index "just for tonight" and has no quota.
+
+      **Get every `payments/api` replica running, and give `search` a ResourceQuota named `search-quota`
+      that caps its CPU requests at `1` CPU so this can't happen again.** Don't delete anyone's
+      deployment, and don't touch the payments deployment.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: payments, labels: { team: payments } }
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: search, labels: { team: search } }
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: indexer, namespace: search, labels: { app: indexer } }
+        spec:
+          replicas: 6
+          selector: { matchLabels: { app: indexer } }
+          template:
+            metadata: { labels: { app: indexer } }
+            spec:
+              containers:
+              - name: indexer
+                image: nginx:1.27
+                resources: { requests: { cpu: 600m, memory: 256Mi } }
+      setup:
+        - sleep 30
+        - |
+          kubectl apply -f - <<'EOF'
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata: { name: api, namespace: payments, labels: { app: api } }
+          spec:
+            replicas: 3
+            selector: { matchLabels: { app: api } }
+            template:
+              metadata: { labels: { app: api } }
+              spec:
+                containers:
+                - name: api
+                  image: nginx:1.27
+                  resources: { requests: { cpu: 300m, memory: 128Mi } }
+          EOF
+        - sleep 30
+    hints: []
+    validator:
+      checks:
+        - { type: kubePods, selector: app=api, namespace: payments, ready: 3 }
+        - { type: kubeResource, kind: ResourceQuota, name: search-quota, namespace: search, path: spec.hard.requests\.cpu, equals: '1' }
+      guards:
+        - { type: kubeResource, kind: Deployment, name: indexer, namespace: search, message: "Don't delete the search team's deployment — scale it to fit its quota." }
+        - { type: kubeResource, kind: Deployment, name: api, namespace: payments, path: spec.replicas, equals: '3', message: "Leave the payments deployment as it is." }
+    xp: 150
+    par: 7
+    solution:
+      - kubectl -n payments get pods
+      - kubectl -n payments describe pod -l app=api | grep -A3 Events || true
+      - kubectl -n search create quota search-quota --hard=requests.cpu=1
+      - kubectl -n search scale deployment indexer --replicas=1
+      - sleep 30
+      - kubectl -n payments get pods
+    explain: |
+      `describe` showed `Insufficient cpu`: the indexer's six replicas reserved 3.6 CPUs of a small
+      cluster. A quota only stops **new** pods, so it had to be paired with scaling the indexer down to
+      what the quota allows (1 replica of 600m). With the reservations freed, the scheduler placed the
+      payments pods. In real life: agree the quota with the search team, and give batch jobs like
+      re-indexing a lower PriorityClass so they're preempted before user-facing services.

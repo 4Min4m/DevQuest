@@ -5,6 +5,11 @@ prerequisites: [k8s-rbac-helm]
 sources:
   - 06-CI-CD/01-CI-CD-Concepts
   - 06-CI-CD/05-GitHub-Actions
+reading:
+  - title: GitHub Actions documentation
+    url: https://docs.github.com/en/actions
+  - title: Workflow syntax
+    url: https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions
 theory: |
   **Continuous Integration** = every push is built and tested automatically, so `main` is always in a
   known state. **Continuous Delivery** = every green build *could* go to production at the push of a

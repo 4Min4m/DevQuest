@@ -1,0 +1,136 @@
+title: Start here
+intro: |
+  Platform engineers build the **internal platform** other teams ship on: shared Kubernetes clusters,
+  delivery pipelines and GitOps, infrastructure as code and self-service — paved roads that make the
+  right way the easy way. This roadmap is the Kubernetes, delivery and infrastructure half of the DevOps
+  roadmap in a platform order, with platform-engineering lessons of its own (multi-tenancy, golden paths
+  and guardrails) arriving in the last track.
+
+  **Progress is shared** between roadmaps: every lesson you finished elsewhere is already done here.
+  Everything runs on simulated clusters, pipelines and a mock cloud account; nothing costs money.
+howItWorks: |
+  1. **Theory** opens each lesson; **📖 Learn the topic** explains it from scratch with a worked example,
+     and **📚 Further reading** links to free official documentation.
+  2. **Guided missions** state the goal and offer **hints** (each costs a little XP).
+  3. **Free missions and boss fights** only state the goal: a broken rollout, a drifting app, a tenant
+     that can't deploy. Investigate before you fix.
+  4. **Check** tells you which goal is still unmet; the simulator also checks after every command.
+  5. **Hearts:** three per lesson. **Stuck?** The walkthrough appears after the last hint or two failed
+     checks.
+  6. **Projects** tie a track together on one machine; **Exams** time you without hints.
+
+  Your progress lives in this browser only: **Profile → Export** now and then.
+paths:
+  - id: first-platform
+    title: Your first platform role
+    icon: 🛤️
+    goal: You know your way around a terminal and want the skills a platform-engineering role asks for.
+    summary: |
+      Containers first, then Kubernetes until you can share a cluster safely, then delivery with CI and
+      GitOps, then infrastructure as code, secrets and self-service. Two projects and two practice exams
+      check you along the way.
+    steps:
+      - lesson: linux-basics
+      - lesson: files-permissions
+      - lesson: processes
+      - lesson: text-processing
+      - lesson: foundations
+        note: The ideas behind DevOps and platforms, in a few questions. Open any time.
+      - lesson: docker-basics
+      - lesson: images-dockerfile
+        note: Every service on the platform starts as an image.
+      - lesson: k8s-workloads
+      - lesson: k8s-services-config
+      - lesson: k8s-troubleshooting
+      - lesson: k8s-storage
+      - lesson: k8s-scheduling
+      - lesson: k8s-quotas
+        note: Sharing a cluster fairly — the start of multi-tenancy.
+      - lesson: k8s-ingress-netpol
+      - lesson: k8s-rbac-helm
+      - lesson: kustomize
+        note: One base, many environments — the shape of a golden path.
+      - lesson: k8s-security
+      - lesson: pe-tenancy
+        note: Put it together — onboard a team onto the shared cluster, and handle a noisy neighbour.
+      - lesson: pe-golden-paths
+        note: A paved road for every team, and guardrails the cluster enforces.
+      - capstone: kube-platform
+      - exam: cka
+      - lesson: ci-github-actions
+      - lesson: pipeline-design-gitlab
+      - lesson: deployment-strategies
+      - lesson: gitops-argocd
+      - lesson: systemd
+      - lesson: network-tools
+      - lesson: aws-fundamentals
+      - lesson: terraform-basics
+      - lesson: terraform-patterns
+      - exam: terraform
+      - lesson: observability
+      - lesson: security
+      - lesson: secrets-vault
+      - lesson: platform-crossplane
+        note: Self-service infrastructure behind one claim — what a platform offers its users.
+      - lesson: system-design
+      - capstone: ship-the-shop
+        note: From a commit to production through the whole platform.
+      - examSim: cka-sim
+reading:
+  - track: pe-theory
+    before: |
+      A platform is a product whose users are your developers: it should remove toil, not add a ticket
+      queue. Start from the problems teams have, offer self-service with good defaults, and measure
+      adoption.
+    links:
+      - title: CNCF platforms white paper
+        url: https://tag-app-delivery.cncf.io/whitepapers/platforms/
+      - title: The Twelve-Factor App
+        url: https://12factor.net/
+  - track: pe-foundations
+    before: |
+      Workloads on a platform are processes in containers built from images. Know the Linux basics and
+      how an image is layered before you run thousands of them.
+    links:
+      - title: Docker — get started
+        url: https://docs.docker.com/get-started/
+      - title: The Linux Command Line (free book)
+        url: https://linuxcommand.org/tlcl.php
+  - track: pe-k8s
+    before: |
+      Kubernetes is the substrate of most internal platforms: declarative objects, controllers that
+      reconcile them, and the levers to share a cluster — namespaces, quotas, RBAC, network policies and
+      admission control.
+    links:
+      - title: Kubernetes concepts
+        url: https://kubernetes.io/docs/concepts/
+      - title: Kubernetes — multi-tenancy
+        url: https://kubernetes.io/docs/concepts/security/multi-tenancy/
+  - track: pe-delivery
+    before: |
+      A good platform makes shipping boring: every commit builds, tests and produces an image; Git holds
+      the desired state of every environment and a controller applies it.
+    links:
+      - title: GitHub Actions documentation
+        url: https://docs.github.com/en/actions
+      - title: OpenGitOps principles
+        url: https://opengitops.dev/
+  - track: pe-infra
+    before: |
+      Infrastructure is code, reviewed and versioned; secrets never live in Git; and the platform hides
+      the cloud's details behind simple self-service APIs.
+    links:
+      - title: Terraform documentation
+        url: https://developer.hashicorp.com/terraform/docs
+      - title: Crossplane documentation
+        url: https://docs.crossplane.io/
+  - track: pe-paved
+    before: |
+      Platform engineering turns everything above into a product: every team onboarded the same way
+      (namespace, access by group, quota, network fence), paved roads that make the secure, observable
+      way the easy one, and guardrails that catch the rest automatically.
+    links:
+      - title: Kubernetes — multi-tenancy
+        url: https://kubernetes.io/docs/concepts/security/multi-tenancy/
+      - title: CNCF platforms white paper
+        url: https://tag-app-delivery.cncf.io/whitepapers/platforms/

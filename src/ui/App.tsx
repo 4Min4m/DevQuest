@@ -4,10 +4,11 @@ import { loadAllPacks } from '../game/packs';
 import { CapstoneList } from './capstone/CapstoneList';
 import { ExamList } from './exam/ExamList';
 import { BackupBanner } from './BackupBanner';
+import { Footer } from './Footer';
 import { Header } from './Header';
 import { Profile } from './profile/Profile';
-import { useRoute } from './router';
-import { actions } from './state';
+import { Route, useRoute } from './router';
+import { actions, useRoadmap } from './state';
 import { SkillTree } from './tree/SkillTree';
 
 // Everything that needs the terminal and the simulators loads when it is first opened,
@@ -20,20 +21,27 @@ const CapstoneView = lazy(() => import('./capstone/CapstoneView').then((m) => ({
 const ExamView = lazy(() => import('./exam/ExamView').then((m) => ({ default: m.ExamView })));
 const ExamSimView = lazy(() => import('./exam/ExamSimView').then((m) => ({ default: m.ExamSimView })));
 const StartHere = lazy(() => import('./guide/StartHere').then((m) => ({ default: m.StartHere })));
+const About = lazy(() => import('./about/About').then((m) => ({ default: m.About })));
 const InterviewView = lazy(() => import('./interview/InterviewView').then((m) => ({ default: m.InterviewView })));
+
+/** Views that use the whole window (terminal layouts): no footer. */
+const FULL_SCREEN = new Set<Route['view']>(['lesson', 'review', 'sandbox', 'exam-sim', 'interview']);
 
 export function App() {
   const route = useRoute();
-  // A link to a lesson of another roadmap switches to that roadmap, so its progress is the one shown.
+  // A link to a lesson the current role doesn't show switches to the lesson's home roadmap.
   const linked = route.view === 'lesson' ? findLessonMeta(route.lessonId) : route.view === 'review' ? lessonOfMission(route.missionId) : undefined;
+  const { lessons: roleLessons } = useRoadmap();
   useEffect(() => {
-    if (linked?.roadmap) actions().setRoadmap(linked.roadmap);
-  }, [linked]);
+    if (linked?.roadmap && !roleLessons.some((l) => l.id === linked.id)) actions().setRoadmap(linked.roadmap);
+  }, [linked, roleLessons]);
   let body;
   if (route.view === 'lesson') {
     body = <LessonView lessonId={route.lessonId} missionIndex={route.mission} />;
   } else if (route.view === 'start') {
     body = <StartHere />;
+  } else if (route.view === 'about') {
+    body = <About />;
   } else if (route.view === 'profile') {
     body = <Profile />;
   } else if (route.view === 'sandbox') {
@@ -55,7 +63,8 @@ export function App() {
     <div className="app">
       <Header route={route} />
       {route.view !== 'lesson' && route.view !== 'review' && <BackupBanner />}
-      <Suspense fallback={<div className="loading-screen">{route.view === 'start' ? 'Loading the guide…' : 'Loading the terminal…'}</div>}>{body}</Suspense>
+      <Suspense fallback={<div className="loading-screen">{route.view === 'start' ? 'Loading the guide…' : route.view === 'about' ? 'Loading…' : 'Loading the terminal…'}</div>}>{body}</Suspense>
+      {!FULL_SCREEN.has(route.view) && <Footer route={route} />}
     </div>
   );
 }

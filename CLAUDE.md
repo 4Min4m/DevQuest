@@ -14,9 +14,10 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
 - Vite + React + TypeScript (strict), xterm.js terminal, Zustand store persisted to localStorage
   (export/import progress as JSON), `yaml` for content and manifests.
 - Vitest: ~1730 tests. The simulators **and every lesson's reference solution** are tested.
-- Static hosting: `.github/workflows/deploy.yml` publishes `main` to GitHub Pages; `ci.yml` runs tests.
+- Static hosting: Netlify builds `main` (`netlify.toml`); `ci.yml` runs tests. Name, tagline and repo URL: `src/brand.ts`.
+  Licenses: MIT (code, `LICENSE`), CC BY-NC-SA 4.0 (`src/content/`, `LICENSE-CONTENT.md`). About page text: `src/content/about.md`.
 - Scripts: `npm run dev | test | typecheck | build | preview | check:bundle` (first-load budget, also in CI), `npm run sim -- 'cmd' 'cmd'` (drive the
-  simulator from a real terminal), `npm run learn:output -- [--write] <lesson>` (fill Learn example outputs), `npm run draft:lesson -- note.md --branch x --id y` (authoring-time
+  simulator from a real terminal), `npm run learn:output -- [--write] <lesson>` (fill Learn example outputs), `npm run check:links` (every Further reading/guide link answers; authoring time, needs internet), `npm run draft:lesson -- note.md --branch x --id y` (authoring-time
   Claude API draft from vault notes, verified by `src/content/verify.ts`, written to `drafts/`; the
   SDK is a devDependency and must never be imported by `src/`).
 
@@ -54,7 +55,7 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
      S3 resources reconciled against the mock AWS account, XRDs with schema validation, Compositions with
      patch-and-transform, claims, `crossplane beta trace`); loaded by the `ops` pack (needs kube + cloud).
    - `obs/` metric **models** (computed on demand; phases can depend on live state via predicates so
-     fixes show in metrics), PromQL engine, Prometheus rules/alerts/HTTP API, promtool, amtool, Loki +
+     fixes show in metrics), PromQL engine, Prometheus rules/alerts/HTTP API (31 days of model history; ranges over 8 h are sampled at most ~2000 points), promtool, amtool, Loki +
      LogQL + logcli · `security/` X.509 + openssl + curl TLS verification, trivy (+ offline vulndb),
      gitleaks, ufw, sshd; `sbom.ts` (syft, trivy SBOMs), `cosign.ts` (keys, signatures and attestations on the registry by digest).
    - `ml/` training scripts (`trainer.ts` reads a scikit-learn script and fits a real small model to the
@@ -86,8 +87,8 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
    checks, `initialState` fields and commands), `packs/*.ts` (each pack's checks and starting-state seeders),
    `checkTypes.ts` + `packTable.ts` (names only, so the core knows which pack owns what), `initialState.ts` (builds a `SimState` from a compact spec),
    `validators.ts` + `*Checks.ts` (declarative checks), `session.ts` (MissionSession: auto-validates
-   after each command; explicit Check), `roadmaps.ts` (roadmap → tracks → branches), `progress.ts` (XP, levels, hearts, streaks,
-   unlocking, skill tree), `saves.ts` + `store.ts` (one progress profile per roadmap), badges, daily mission, spaced review, `recommend.ts` (weak areas from per-mission struggles), Interview Mode, `capstone.ts` (multi-stage projects on one machine; `capstoneStore.ts` saves it in IndexedDB via `sim/snapshot.ts`), `exams.ts` (practice exam definitions, task drawing, scoring; `examScore.ts` scores a task's machine), store.
+   after each command; explicit Check), `roadmaps.ts` (roadmap → tracks → branches; a branch may list lessons from anywhere by id), `library.ts` (the shared lesson library: a role's lessons, `roadmapProblems`), `progress.ts` (XP, levels, hearts, streaks,
+   unlocking, skill tree), `saves.ts` + `store.ts` (**one progress profile shared by every roadmap**, save format v4; `merge.ts` merges older per-roadmap profiles), badges, daily mission, spaced review, `recommend.ts` (weak areas from per-mission struggles), Interview Mode, `capstone.ts` (multi-stage projects on one machine; `capstoneStore.ts` saves it in IndexedDB via `sim/snapshot.ts`), `exams.ts` (practice exam definitions, task drawing, scoring; `examScore.ts` scores a task's machine), store.
 3. `src/content/<roadmap>/*.yaml` — **all content**; `catalog.ts` = light index built at compile time
    (`virtual:lesson-index`, the only content the app shell imports), `load.ts` = one full lesson on demand,
    `index.ts` = everything eagerly (tests and tools only — never import it from `src/ui`). **All content** (never hardcode lessons in components). `schema.ts`
@@ -101,7 +102,7 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
    interview, profile. Hash router (works on any static host).
 
 ## Content format (see docs/TUTORIAL.md §10)
-Lesson: `id, title, branch, prerequisites, sources (vault notes), theory (markdown), learn?, missions[]`.
+Lesson: `id, title, branch, prerequisites, sources? (authoring notes, never shown), reading[] {title, url} ("Further reading", https, required), theory (markdown), learn?, missions[]`.
 `learn` = `concept, example {intro?, from? | initialState?, setup?, steps[] {cmd, output, note?}}, cheatsheet[] {cmd, does},
 mistakes[] {mistake, fix}`; outputs are real simulator output (`npm run learn:output -- --write <id>`, checked by `learn.test.ts`).
 Mission: `id (globally unique), title, type (guided | free | boss | quiz), prompt, initialState,
@@ -127,9 +128,13 @@ check type are documented in `src/game/types.ts`. A new check type or `initialSt
 simulator is listed in `checkTypes.ts` / `packTable.ts` and implemented in that pack; a new command name
 goes into `PACK_COMMANDS` (`packs.test.ts` checks the tables against what the packs register). Roadmaps, tracks and branches are data in
 `src/game/roadmaps.ts`: adding a branch = one entry there (+ the expected list/counts in
-`content.test.ts`); a lesson's roadmap is its folder under `src/content/`. Lesson and mission ids are
-unique across roadmaps. Progress is saved per roadmap (`src/game/saves.ts`, save format version 3;
-v1/v2 saves and export files are migrated into the DevOps profile).
+`content.test.ts`); a lesson's home roadmap is its folder under `src/content/`, but lessons form one
+**shared library**: a branch with `lessons: [ids]` shows lessons from any folder, so a new role reuses
+lessons instead of copying them (`src/game/library.ts`; `library.test.ts` runs `roadmapProblems` on every
+roadmap: known ids, no repeats, every folder lesson shown, prerequisites included). A roadmap also borrows capstones, practice exams and exam simulators by id (`capstones`, `exams`, `examSims` on the roadmap; `roadmapExtrasProblems`); a borrowed practice exam still draws its tasks from its home roadmap's lessons. Lesson and mission ids
+are unique across roadmaps. Progress is **one shared profile** (`src/game/saves.ts`, save format version
+4: `{ active, shared }`); v3 per-roadmap profiles are merged (`merge.ts`: XP adds up, better/later
+records win), v1/v2 become the shared profile. The daily mission is picked from the active role's lessons.
 Fake secrets used by missions are assembled in `src/content/index.ts` (`FAKE_SECRETS`, placeholders like
 `__LEAKED_AWS_KEY_ID__`) so GitHub push protection doesn't flag the repo — never write realistic keys
 literally in the repository.
@@ -159,9 +164,9 @@ Stuck learners get a walkthrough (`walkthroughOffered` in `src/game/walkthrough.
 missions: base XP only, the record is `assisted`; capstone stages: half XP).
 
 ## Current content
-62 DevOps lessons (one per branch) + 14 ML Engineer lessons (4 hands-on samples: notebooks, MLflow, DVC, monitoring; 10 theory + knowledge-check lessons from general knowledge, step 43; all placeholders until the owner's notes): 199 guided/free missions, 56 boss fights, 72 knowledge checks, built
+62 DevOps lessons (one per branch) + an SRE roadmap (`sre`, steps 48–49: 26 lessons, 24 borrowed from the DevOps folder + `sre-slos` (SLI query, recording rules, burn-rate alert, budget left, quiz, boss) + `sre-oncall` (triage, what changed, rollback, postmortem, quiz, boss); its own "Start here") + a Platform Engineer roadmap (`platform`, steps 51–53: 31 borrowed lessons + `pe-tenancy` (namespace, quota + LimitRange, group RBAC, default-deny network policy, quiz, noisy-neighbour boss) + `pe-golden-paths` (Kustomize golden-path overlay, ValidatingAdmissionPolicy guardrails, Warn-first rollout, quiz, buggy-guardrail boss), the kube-platform and ship-the-shop capstones, CKA and Terraform practice exams, the CKA simulator, its own "Start here") + 14 ML Engineer lessons (4 hands-on: notebooks, MLflow, DVC, monitoring; 10 theory + knowledge-check lessons from general knowledge, step 43; ML "Start here" with three paths, step 46): 215 guided/free missions, 60 boss fights, 76 knowledge checks, built
 from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; lessons 56–62 (workload security, cluster maintenance, Linux networking, Kustomize, disks/LVM, runtime & supply chain, quotas & limits) are written for DevOps Quest; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 3 exam simulators (CKA 18 tasks, CKAD 17, CKS 14). Every hands-on DevOps lesson (57) has a `learn` section (steps 35–40) and the roadmap has a "Start here" guide (step 34).
-Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
+Launch-ready since steps 44–46 (Further reading, Report a problem, About page, licenses, Netlify); shared lesson library + one progress profile since step 47. Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
 
 ## Working rules (the owner's)
 - Plan first, then implement step by step; **run tests (and typecheck) after each step**.

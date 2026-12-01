@@ -285,9 +285,12 @@ function rangeOf(c: Ctx, n: Node & { k: 'sel' }, t: number): { labels: Labels; p
   const end = t - (n.offset ?? 0);
   const start = end - (n.range ?? 0);
   const series = new Map<string, { labels: Labels; points: [number, number][] }>();
-  const first = Math.ceil(start / SCRAPE) * SCRAPE;
+  // One point per scrape, but at most ~2000 points for long ranges (a 30-day SLO window): model
+  // counters never reset, so rate() and increase() are unchanged by the coarser step.
+  const step = Math.max(SCRAPE, Math.ceil((n.range ?? 0) / 2000 / SCRAPE) * SCRAPE);
+  const first = Math.ceil(start / step) * step;
   const times: number[] = [];
-  for (let x = first; x <= end; x += SCRAPE) times.push(x);
+  for (let x = first; x <= end; x += step) times.push(x);
   if (times[times.length - 1] !== end) times.push(end);
   if (times[0] !== start) times.unshift(start);
   for (const x of times) {

@@ -4,6 +4,11 @@ branch: finops
 prerequisites: [aws-fundamentals]
 sources:
   - 07-Cloud/05-Cost-Management
+reading:
+  - title: FinOps Foundation — what is FinOps?
+    url: https://www.finops.org/introduction/what-is-finops/
+  - title: AWS Cost Explorer
+    url: https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html
 theory: |
   In the cloud every resource has a price per hour, and the bill is the sum of everything that exists —
   used or not. FinOps is the habit of making that cost **visible**, **owned** and **optimised**.

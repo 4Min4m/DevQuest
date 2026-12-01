@@ -5,6 +5,13 @@ prerequisites: [docker-basics]
 sources:
   - 05-Kubernetes/01-Architecture
   - 05-Kubernetes/02-Core-Workloads
+reading:
+  - title: Kubernetes — workloads
+    url: https://kubernetes.io/docs/concepts/workloads/
+  - title: Deployments
+    url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+  - title: kubectl quick reference
+    url: https://kubernetes.io/docs/reference/kubectl/quick-reference/
 theory: |
   Kubernetes runs your containers on a cluster and keeps them in the **desired state** you declare.
 

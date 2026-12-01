@@ -5,6 +5,13 @@ prerequisites: [text-processing]
 sources:
   - 03-Linux/01-Process-Management
   - 03-Linux/04-Performance-Debugging
+reading:
+  - title: systemd.unit — unit files
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html
+  - title: systemctl
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemctl.html
+  - title: journalctl
+    url: https://www.freedesktop.org/software/systemd/man/latest/journalctl.html
 theory: |
   On a server, long-running programs (web apps, databases, agents) are **services** managed by
   **systemd**. Each service is described by a **unit file** such as `/etc/systemd/system/web.service`:

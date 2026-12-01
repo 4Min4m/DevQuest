@@ -217,7 +217,7 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       const info = resourceFor(type);
       if (!info) return false;
       const req = { verb: check.verb, resource: sub ? `${info.plural}/${sub}` : info.plural, group: groupOf(info), namespace: info.namespaced ? ns(check) : undefined };
-      return allowed(ks, impersonate(check.as, []), req) === check.allowed;
+      return allowed(ks, impersonate(check.as, check.groups ?? []), req) === check.allowed;
     }
     case 'helmRelease': {
       const hist = history(ks, ns(check), check.name);
@@ -270,7 +270,7 @@ export function describeKube(check: KubeCheck): string {
     case 'kubeAdmission':
       return `the cluster should ${check.allowed ? 'admit' : 'reject'} this ${/kind:\s*(\w+)/.exec(check.manifest)?.[1] ?? 'object'}${check.namespace ? ` in \`${check.namespace}\`` : ''}: ${/image:\s*(\S+)/.exec(check.manifest)?.[1] ?? ''}`;
     case 'kubeCanI':
-      return `\`${check.as}\` should ${check.allowed ? '' : 'NOT '}be allowed to ${check.verb} ${check.resource}${check.namespace ? ` in \`${check.namespace}\`` : ''}`;
+      return `\`${check.as}\`${check.groups?.length ? ` (group ${check.groups.join(', ')})` : ''} should ${check.allowed ? '' : 'NOT '}be allowed to ${check.verb} ${check.resource}${check.namespace ? ` in \`${check.namespace}\`` : ''}`;
     case 'helmRelease':
       if (check.exists === false) return `Helm release \`${check.name}\` should be uninstalled`;
       return `Helm release \`${check.name}\` should be ${check.status ?? 'deployed'}${check.chartVersion ? ` with chart ${check.chartVersion}` : ''}${check.path ? ` (${check.path} = ${check.equals})` : ''}`;

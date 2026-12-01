@@ -7,6 +7,11 @@ sources:
   - 13-SRE-Practices/02-Toil-Reduction
   - 13-SRE-Practices/03-Capacity-Planning
   - 13-SRE-Practices/04-Chaos-Engineering
+reading:
+  - title: Google SRE book (free)
+    url: https://sre.google/sre-book/table-of-contents/
+  - title: The Site Reliability Workbook (free)
+    url: https://sre.google/workbook/table-of-contents/
 theory: |
   - **SLI** = good events / total events (what users experience). **SLO** = your internal target for it.
     **SLA** = the external contract, usually looser than the SLO.
@@ -105,7 +110,7 @@ missions:
         options: ["Liveness probes, so Kubernetes restarts them", "A runbook", "A dedicated on-call rotation", "Bigger nodes"]
         answer: 0
       - kind: single
-        prompt: Your team's toil is above 50%. What do your notes say to do?
+        prompt: Your team's toil is above 50%. What should you do?
         options:
           - "Pause new features, find the top 3 toil generators and automate them"
           - "Hire more people for the toil"
@@ -168,7 +173,7 @@ missions:
         prompt: Put the chaos engineering process in order.
         items: ["Define steady state", "Form a hypothesis", "Inject the failure", "Observe", "Fix the weaknesses"]
       - kind: single
-        prompt: Which Kubernetes-native tool do your notes suggest starting with?
+        prompt: Which Kubernetes-native tool is a good place to start?
         options: ["Chaos Mesh", "Chaos Monkey", "Gremlin", "AWS FIS"]
         answer: 0
       - kind: single

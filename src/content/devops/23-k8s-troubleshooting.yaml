@@ -6,6 +6,11 @@ sources:
   - 05-Kubernetes/10-Observability
   - 05-Kubernetes/02-Core-Workloads
   - 05-Kubernetes/06-Scheduling
+reading:
+  - title: Debug running pods
+    url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
+  - title: Debug applications
+    url: https://kubernetes.io/docs/tasks/debug/debug-application/
 theory: |
   **Probes** tell the kubelet about your app's health:
 

@@ -4,6 +4,11 @@ branch: packer
 prerequisites: [finops]
 sources:
   - 08-IaC/04-Image-Building
+reading:
+  - title: Packer documentation
+    url: https://developer.hashicorp.com/packer/docs
+  - title: Packer tutorials
+    url: https://developer.hashicorp.com/packer/tutorials
 theory: |
   Installing software when a server boots (user data, Ansible) is slow and can fail at the worst
   moment — in the middle of a scale-out. A **golden image** has everything installed already: new

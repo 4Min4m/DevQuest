@@ -7,6 +7,11 @@ sources:
   - 12-System-Design/02-Scalability-Patterns
   - 12-System-Design/03-Reliability-Patterns
   - 12-System-Design/04-Platform-Engineering
+reading:
+  - title: AWS Well-Architected Framework
+    url: https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html
+  - title: The System Design Primer
+    url: https://github.com/donnemartin/system-design-primer
 theory: |
   Use the same five steps every time: **clarify → estimate → high-level design → deep dive → bottlenecks & trade-offs**.
 
@@ -54,7 +59,7 @@ missions:
         answers: [0, 1, 2, 3]
         explain: Core user actions are *functional* requirements (what the system does).
       - kind: single
-        prompt: Which architecture do your notes give for a **centralized logging system**?
+        prompt: Which architecture fits a **centralized logging system**?
         options:
           - "Agents (Fluentd/Vector) → Kafka buffer → Elasticsearch/S3 → Kibana/Grafana"
           - "Apps write directly to a shared NFS folder"
@@ -103,7 +108,7 @@ missions:
         answer: 0
         explain: Writing to millions of feeds on every tweet doesn't scale, so followers pull those tweets at read time.
       - kind: order
-        prompt: Order the "scale this 10×" checklist from your notes.
+        prompt: Order the "scale this 10×" checklist.
         items:
           - "Can the app tier scale horizontally (stateless)?"
           - "Read load → add caching / read replicas"

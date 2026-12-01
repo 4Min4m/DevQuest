@@ -1,0 +1,434 @@
+id: sre-slos
+title: SLOs and error budgets in Prometheus
+branch: slo-error-budgets
+prerequisites: [observability]
+reading:
+  - title: SRE workbook — implementing SLOs
+    url: https://sre.google/workbook/implementing-slos/
+  - title: SRE workbook — alerting on SLOs
+    url: https://sre.google/workbook/alerting-on-slos/
+  - title: Prometheus — recording rules
+    url: https://prometheus.io/docs/prometheus/latest/configuration/recording_rules/
+theory: |
+  An **SLI** (service level indicator) measures what users feel, as a ratio: *good events ÷ all
+  events* — requests that didn't fail, requests served under 300 ms. An **SLO** is the target for it
+  over a window (99.9% of checkout requests succeed, over 30 days). The **error budget** is what the
+  SLO allows to go wrong: `1 − SLO`, here 0.1% of requests.
+
+  | SLO (30 days) | Error budget | As downtime |
+  |---|---|---|
+  | 99% | 1% | 7.2 hours |
+  | 99.5% | 0.5% | 3.6 hours |
+  | 99.9% | 0.1% | 43.2 minutes |
+  | 99.99% | 0.01% | 4.3 minutes |
+
+  The **burn rate** is how fast you spend the budget: the error ratio ÷ the budget. A burn rate of 1
+  uses the budget exactly over the window; 14.4 uses 2% of a 30-day budget in one hour.
+
+  In Prometheus:
+
+  - The SLI as a query (good ÷ all):
+
+    ```
+    sum(rate(http_requests_total{service="checkout",status!~"5.."}[5m]))
+      / sum(rate(http_requests_total{service="checkout"}[5m]))
+    ```
+  - **Recording rules** (`record:` instead of `alert:`) precompute the error ratio per window under a
+    name like `sli:checkout_errors:ratio_rate5m` (`level:metric:operations`). Alerts and dashboards
+    then use the short name.
+  - **Multi-window burn-rate alerts** page only when the budget burns fast over a long window *and*
+    still burns over a short one: `rate1h > 14.4 * 0.001 and rate5m > 14.4 * 0.001`.
+    The long window keeps blips from paging; the short window makes the alert stop soon after a fix.
+
+  | Severity | Burn rate | Long window | Short window |
+  |---|---|---|---|
+  | page | 14.4 | 1h | 5m |
+  | page | 6 | 6h | 30m |
+  | ticket | 1 | 3d | 6h |
+
+  When the budget is spent, an **error budget policy** applies: risky releases wait and the team works
+  on reliability until the budget recovers.
+learn:
+  concept: |
+    Reliability isn't "as high as possible": every extra nine costs engineering time and slows
+    releases. An SLO states **how reliable is reliable enough**, from the user's side, and the error
+    budget turns it into a number both product and operations can spend: ship fast while there's
+    budget, slow down when it's gone.
+
+    **Choosing SLIs.** Measure at the edge users touch (the load balancer, the API gateway), as a
+    ratio of good events to all events. Availability (non-5xx) and latency (requests under a
+    threshold) cover most services; a pipeline uses freshness or correctness instead. CPU or memory
+    are causes, not SLIs: users don't feel them until requests fail or slow down.
+
+    **From SLO to alerts.** Alerting on the raw error ratio (errors > 1%) pages at night for a blip
+    and misses a slow leak. Burn-rate alerts ask the question that matters — *at this pace, when do we
+    run out of budget?* — with two windows each, so a page means real, ongoing user impact.
+
+    **Recording rules** keep this cheap and readable: Prometheus evaluates the ratio every interval
+    and stores it as a new series, so alerts, dashboards and ad-hoc queries all use one definition.
+  example:
+    intro: |
+      Checkout serves about 50 requests a second; for the last 50 minutes about 2% of them fail. How
+      bad is it against a 99.9% SLO?
+    initialState:
+      observability:
+        series:
+          - { name: http_requests_total, labels: { service: checkout, status: "200" }, type: counter, rate: 50 }
+          - { name: http_requests_total, labels: { service: checkout, status: "500" }, type: counter, rate: 0.02, phases: [{ from: -3000, rate: 1.2 }] }
+    steps:
+      - cmd: promtool query instant http://localhost:9090 'sum(rate(http_requests_total{service="checkout",status!~"5.."}[5m])) / sum(rate(http_requests_total{service="checkout"}[5m]))'
+        output: |-
+          {} => 0.976563 @[1793696401]
+        note: The availability SLI over the last 5 minutes — below the 0.999 target.
+      - cmd: promtool query instant http://localhost:9090 'sum(rate(http_requests_total{service="checkout",status=~"5.."}[1h])) / sum(rate(http_requests_total{service="checkout"}[1h])) / 0.001'
+        output: |-
+          {} => 19.682595 @[1793696402]
+        note: The burn rate over the last hour. Above 14.4, the fast-burn alert would page.
+      - cmd: promtool query instant http://localhost:9090 'sum(rate(http_requests_total{service="checkout",status=~"5.."}[5m])) / sum(rate(http_requests_total{service="checkout"}[5m])) / 0.001'
+        output: |-
+          {} => 23.4375 @[1793696403]
+        note: Over 5 minutes it is still above 14.4, so the incident is ongoing — both windows agree.
+  cheatsheet:
+    - cmd: "sum(rate(x_total{status!~\"5..\"}[5m])) / sum(rate(x_total[5m]))"
+      does: availability SLI (good ÷ all) over 5 minutes
+    - cmd: "... / 0.001"
+      does: error ratio ÷ budget = burn rate for a 99.9% SLO
+    - cmd: "record: sli:checkout_errors:ratio_rate1h"
+      does: a recording rule stores the ratio as a series of its own
+    - cmd: "a > 14.4 * 0.001 and b > 14.4 * 0.001"
+      does: multi-window fast-burn condition (1h and 5m)
+    - cmd: promtool check rules FILE
+      does: validate rule files before reloading Prometheus
+  mistakes:
+    - mistake: Picking CPU or memory as an SLI.
+      fix: An SLI is something users feel — failed or slow requests — measured as good ÷ all.
+    - mistake: Alerting when the error ratio crosses a fixed threshold.
+      fix: Alert on burn rate over a long and a short window; it pages for real impact and clears quickly.
+    - mistake: Averaging per-instance ratios.
+      fix: Sum good and total events first, then divide (`sum(rate(errors)) / sum(rate(all))`).
+    - mistake: An SLO of 100%.
+      fix: No budget means no releases; pick the lowest target users are happy with.
+missions:
+  - id: slo-sli-query
+    title: Measure the SLI
+    type: guided
+    prompt: |
+      Checkout's SLO: **99.9% of requests succeed** over 30 days (a 5xx is a failure).
+
+      **Write checkout's availability SLI over the last 5 minutes — the share of its requests that did
+      not fail — into `~/queries/sli.promql`.** Then run it to see where checkout stands.
+    initialState:
+      observability:
+        series: &traffic
+          - { name: http_requests_total, labels: { service: checkout, status: "200" }, type: counter, rate: 50 }
+          - { name: http_requests_total, labels: { service: checkout, status: "404" }, type: counter, rate: 2 }
+          - { name: http_requests_total, labels: { service: checkout, status: "500" }, type: counter, rate: 0.02, phases: [{ from: -3000, rate: 1.2 }] }
+          - { name: http_requests_total, labels: { service: catalog, status: "200" }, type: counter, rate: 90 }
+          - { name: http_requests_total, labels: { service: catalog, status: "500" }, type: counter, rate: 0.03 }
+      files:
+        /home/student/queries/README: "One PromQL expression per file; lines starting with # are comments.\n"
+    hints:
+      - text: "Good ÷ all: `sum(rate(http_requests_total{service=\"checkout\",status!~\"5..\"}[5m]))` divided by the same without the status filter."
+        cost: 5
+      - text: "A 404 is the client's mistake, not a failure of the service: only 5xx count against the SLO."
+        cost: 5
+    validator:
+      checks:
+        - type: promqlMatches
+          file: /home/student/queries/sli.promql
+          reference: sum(rate(http_requests_total{service="checkout",status!~"5.."}[5m])) / sum(rate(http_requests_total{service="checkout"}[5m]))
+          tolerance: 0.0005
+    xp: 50
+    par: 3
+    solution:
+      - echo 'sum(rate(http_requests_total{service="checkout",status!~"5.."}[5m])) / sum(rate(http_requests_total{service="checkout"}[5m]))' > queries/sli.promql
+      - promtool query instant http://localhost:9090 "$(cat queries/sli.promql)"
+    explain: |
+      About 0.977: 2.3% of checkout's requests fail right now, far over its 0.1% budget. Sum the good
+      and the total requests *before* dividing, so busy instances weigh more than idle ones. `1 -
+      errors/total` gives the same number; recording the error ratio is the usual convention, because
+      burn rates divide it by the budget.
+
+  - id: slo-recording-rules
+    title: Record the error ratios
+    type: guided
+    prompt: |
+      Dashboards and alerts should share one definition of checkout's error ratio. `~/slo-rules.yml`
+      drafts two recording rules — the ratio over 5 minutes and over 1 hour — but a teammate left two
+      bugs in it.
+
+      **Fix the draft, validate it with promtool, install it as `/etc/prometheus/rules/slo.yml` and
+      reload Prometheus.** The queries in `~/queries/` use the recorded names and should then work.
+    initialState:
+      observability:
+        series: *traffic
+      files:
+        /home/student/slo-rules.yml: |
+          groups:
+            - name: slo-checkout
+              rules:
+                - record: sli:checkout-errors:ratio_rate5m
+                  expr: sum(rate(http_requests_total{service="checkout",status=~"5.."}[5m])) / sum(rate(http_requests_total{service="checkout"}[5m]))
+                - record: sli:checkout_errors:ratio_rate1h
+                  expr: sum(rate(http_requests_total{service="checkout",status=~"5.."}[5m])) / sum(rate(http_requests_total{service="checkout"}[5m]))
+        /home/student/queries/burn_5m.promql: "# burn rate over 5 minutes (99.9% SLO)\nsli:checkout_errors:ratio_rate5m / 0.001\n"
+        /home/student/queries/burn_1h.promql: "# burn rate over 1 hour (99.9% SLO)\nsli:checkout_errors:ratio_rate1h / 0.001\n"
+    hints:
+      - text: "`promtool check rules slo-rules.yml` points at the first bug: metric names allow letters, digits, `_` and `:` — no `-`."
+        cost: 5
+      - text: "The second bug passes promtool: read the 1-hour rule's expression carefully. Its windows should be `[1h]`."
+        cost: 5
+      - text: "`sudo cp slo-rules.yml /etc/prometheus/rules/slo.yml`, `sudo systemctl reload prometheus`, then `promtool query instant http://localhost:9090 \"$(grep -v '^#' queries/burn_1h.promql)\"`."
+        cost: 10
+    validator:
+      checks:
+        - type: ruleLoaded
+          name: sli:checkout_errors:ratio_rate5m
+        - type: ruleLoaded
+          name: sli:checkout_errors:ratio_rate1h
+        - type: promqlMatches
+          file: /home/student/queries/burn_5m.promql
+          reference: sum(rate(http_requests_total{service="checkout",status=~"5.."}[5m])) / sum(rate(http_requests_total{service="checkout"}[5m])) / 0.001
+        - type: promqlMatches
+          file: /home/student/queries/burn_1h.promql
+          reference: sum(rate(http_requests_total{service="checkout",status=~"5.."}[1h])) / sum(rate(http_requests_total{service="checkout"}[1h])) / 0.001
+    xp: 70
+    par: 7
+    solution:
+      - promtool check rules slo-rules.yml || true
+      - sed -i 's/checkout-errors/checkout_errors/' slo-rules.yml
+      - sed -i '7s/\[5m\]/[1h]/g' slo-rules.yml
+      - promtool check rules slo-rules.yml
+      - sudo cp slo-rules.yml /etc/prometheus/rules/slo.yml
+      - sudo systemctl reload prometheus
+      - promtool query instant http://localhost:9090 "$(grep -v '^#' queries/burn_1h.promql)"
+    explain: |
+      promtool only catches what is *invalid*; a copy-pasted window is valid and wrong, so check a
+      recorded series against the raw expression once. The two windows now disagree on purpose: the
+      5-minute burn rate (~23) reacts at once, the 1-hour one (~20) moves slowly. Recording rule names
+      follow `level:metric:operations` so anyone can tell what a series holds without opening the
+      rule.
+
+  - id: slo-burn-alert
+    title: Page on a fast burn
+    type: guided
+    prompt: |
+      The recording rules from the last mission are loaded. `~/slo-alerts.yml` is the start of
+      checkout's fast-burn alert.
+
+      **Finish it: page when the error budget burns more than 14.4 times too fast over both 1 hour
+      and 5 minutes, only after the condition holds for 2 minutes (`for: 2m`). Install it as
+      `/etc/prometheus/rules/slo-alerts.yml` and reload Prometheus.**
+    initialState:
+      observability:
+        series: *traffic
+        rules:
+          /etc/prometheus/rules/slo.yml: &recording |
+            groups:
+              - name: slo-checkout
+                rules:
+                  - record: sli:checkout_errors:ratio_rate5m
+                    expr: sum(rate(http_requests_total{service="checkout",status=~"5.."}[5m])) / sum(rate(http_requests_total{service="checkout"}[5m]))
+                  - record: sli:checkout_errors:ratio_rate1h
+                    expr: sum(rate(http_requests_total{service="checkout",status=~"5.."}[1h])) / sum(rate(http_requests_total{service="checkout"}[1h]))
+      files:
+        /home/student/slo-alerts.yml: |
+          groups:
+            - name: slo-checkout-alerts
+              rules:
+                - alert: CheckoutErrorBudgetFastBurn
+                  expr: TODO
+                  labels:
+                    severity: page
+                  annotations:
+                    summary: "checkout is burning its error budget fast (1h and 5m)"
+    hints:
+      - text: "Burn rate 14.4 on a 0.1% budget means an error ratio above `14.4 * 0.001`."
+        cost: 5
+      - text: "`expr: sli:checkout_errors:ratio_rate1h > (14.4 * 0.001) and sli:checkout_errors:ratio_rate5m > (14.4 * 0.001)`; `for: 2m` sits next to `expr:`."
+        cost: 10
+      - text: "`promtool check rules slo-alerts.yml`, `sudo cp ...`, `sudo systemctl reload prometheus`, then `amtool alert` or `curl -s localhost:9090/api/v1/alerts`."
+        cost: 5
+    validator:
+      checks:
+        - type: ruleLoaded
+          name: CheckoutErrorBudgetFastBurn
+          for: 2m
+          labels: { severity: page }
+        - type: alertState
+          name: CheckoutErrorBudgetFastBurn
+          state: active
+    xp: 70
+    par: 6
+    solution:
+      - 'sed -i ''s/expr: TODO/expr: sli:checkout_errors:ratio_rate1h > (14.4 * 0.001) and sli:checkout_errors:ratio_rate5m > (14.4 * 0.001)/'' slo-alerts.yml'
+      - "sed -i 's/^        labels:/        for: 2m\\n        labels:/' slo-alerts.yml"
+      - promtool check rules slo-alerts.yml
+      - sudo cp slo-alerts.yml /etc/prometheus/rules/slo-alerts.yml
+      - sudo systemctl reload prometheus
+      - curl -s localhost:9090/api/v1/alerts
+    explain: |
+      The alert is **pending** for its first 2 minutes, then fires. Both windows are above 14.4 (about
+      20 and 23), so it pages. Once checkout is fixed the 5-minute ratio drops within minutes and the
+      `and` stops matching — even though the 1-hour ratio stays high for a while. Add a second page at
+      burn rate 6 over 6h/30m and a ticket at 1 over 3d/6h, and you have the workbook's full set.
+
+  - id: slo-budget-left
+    title: How much budget is left?
+    type: free
+    prompt: |
+      Payments has a **99.5% availability SLO over 30 days**. It had a bad deploy three days ago, and
+      the product manager asks whether the team can ship the next big feature this week.
+
+      **Write a query for the fraction of payments' 30-day error budget that is still left (1 = all of
+      it, 0 = spent, negative = overspent) into `~/queries/budget_left.promql`.**
+    initialState:
+      observability:
+        series:
+          - { name: http_requests_total, labels: { service: payments, status: "200" }, type: counter, rate: 20 }
+          - name: http_requests_total
+            labels: { service: payments, status: "503" }
+            type: counter
+            rate: 0.02
+            phases: [{ from: -266400, rate: 8 }, { from: -252000, rate: 0.02 }]
+          - { name: http_requests_total, labels: { service: checkout, status: "200" }, type: counter, rate: 50 }
+          - { name: http_requests_total, labels: { service: checkout, status: "500" }, type: counter, rate: 0.03 }
+      files:
+        /home/student/queries/README: "SLO 99.5% → error budget = 1 - 0.995 = 0.005 of requests over 30 days.\n"
+    hints: []
+    validator:
+      checks:
+        - type: promqlMatches
+          file: /home/student/queries/budget_left.promql
+          reference: 1 - (sum(rate(http_requests_total{service="payments",status=~"5.."}[30d])) / sum(rate(http_requests_total{service="payments"}[30d]))) / 0.005
+    xp: 80
+    par: 3
+    solution:
+      - echo '1 - (sum(rate(http_requests_total{service="payments",status=~"5.."}[30d])) / sum(rate(http_requests_total{service="payments"}[30d]))) / 0.005' > queries/budget_left.promql
+      - promtool query instant http://localhost:9090 "$(cat queries/budget_left.promql)"
+    explain: |
+      The error ratio over the whole SLO window divided by the budget is the share of budget *used*;
+      one minus that is what's left — here about a third. Four hours of ~29% errors used most of the
+      month's budget. Under a typical error budget policy the big feature waits (or ships behind a flag
+      to a small canary) and the team spends the week on what caused the incident.
+
+  - id: slo-quiz
+    title: SLO check
+    type: quiz
+    prompt: Targets, budgets and burn rates.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: Which is the best **SLI** for a checkout API?
+        options:
+          - Share of checkout requests that succeed in under 500 ms
+          - CPU utilisation of the checkout pods
+          - Number of checkout pods running
+          - Average response time of all services
+        answer: 0
+        explain: An SLI is a ratio of good events users feel. CPU and pod counts are causes; an average across services hides checkout.
+      - kind: number
+        prompt: A 99.5% SLO over 30 days allows how many **hours** of full downtime?
+        answer: 3.6
+        tolerance: 0.1
+        unit: hours
+        explain: 30 × 24 = 720 hours, and 0.5% of that is 3.6 hours.
+      - kind: single
+        prompt: What does a **burn rate of 1** mean?
+        options:
+          - The whole budget is used exactly by the end of the SLO window
+          - One request in a hundred fails
+          - The budget is already spent
+          - The service is down for one hour
+        answer: 0
+        explain: Burn rate = error ratio ÷ budget. At 1 you land exactly on the SLO; at 14.4 a 30-day budget lasts about 2 days.
+      - kind: single
+        prompt: Why do fast-burn alerts check a **long and a short** window?
+        options:
+          - The long window filters out blips; the short one makes the alert clear soon after a fix
+          - Prometheus can't evaluate a single window
+          - To page twice as often
+          - The short window measures latency and the long one errors
+        answer: 0
+        explain: Requiring both means a page is real (sustained) and current (still happening).
+      - kind: single
+        prompt: The error budget for the month is spent. What does a typical **error budget policy** say?
+        options:
+          - Pause risky releases and work on reliability until the budget recovers
+          - Raise the SLO so the budget grows
+          - Silence the burn-rate alerts until next month
+          - Nothing; budgets are only for reporting
+        answer: 0
+        explain: The budget is the agreement between product speed and reliability; spending it shifts work to reliability.
+
+  - id: boss-slo-pages
+    title: "Boss: pages that mean something"
+    type: boss
+    prompt: |
+      The on-call engineer was paged six times last night and ignored the one that mattered. Look at
+      what's firing (`amtool alert`) and at `/etc/prometheus/rules/slo-alerts.yml`.
+
+      **Make the pages mean something:**
+      - `HighCPU` must not page (CPU is a cause, not user impact; a ticket is enough);
+      - checkout's slow burn must open a **ticket**, not page;
+      - payments (**99.5% SLO**) is burning its budget fast and nothing pages for it: add an alert
+        named `PaymentsErrorBudgetFastBurn` (severity `page`) on burn rate 14.4 over 1h and 5m.
+
+      Keep every rule file valid and Prometheus running.
+    initialState:
+      observability:
+        series:
+          - { name: node_cpu_utilisation, labels: { instance: "web-1:9100" }, type: gauge, value: 0.91 }
+          - { name: http_requests_total, labels: { service: checkout, status: "200" }, type: counter, rate: 50 }
+          - { name: http_requests_total, labels: { service: checkout, status: "500" }, type: counter, rate: 0.1 }
+          - { name: http_requests_total, labels: { service: payments, status: "200" }, type: counter, rate: 20 }
+          - { name: http_requests_total, labels: { service: payments, status: "503" }, type: counter, rate: 0.05, phases: [{ from: -3600, rate: 2.5 }] }
+        rules:
+          /etc/prometheus/rules/slo-alerts.yml: |
+            groups:
+              - name: slo-alerts
+                rules:
+                  - alert: HighCPU
+                    expr: node_cpu_utilisation > 0.8
+                    labels:
+                      severity: page
+                  - alert: CheckoutErrorBudgetSlowBurn
+                    expr: sum(rate(http_requests_total{service="checkout",status=~"5.."}[6h])) / sum(rate(http_requests_total{service="checkout"}[6h])) > (1 * 0.001)
+                    labels:
+                      severity: page
+    hints: []
+    validator:
+      checks:
+        - type: alertState
+          name: PaymentsErrorBudgetFastBurn
+          state: active
+          labels: { severity: page }
+        - type: ruleLoaded
+          name: CheckoutErrorBudgetSlowBurn
+          labels: { severity: ticket }
+        - type: not
+          check: { type: alertState, name: HighCPU, state: active, labels: { severity: page } }
+          message: HighCPU must not page.
+        - type: alertState
+          name: CheckoutErrorBudgetSlowBurn
+          state: active
+      guards:
+        - type: serviceActive
+          unit: prometheus
+          message: Prometheus must keep running.
+    xp: 150
+    par: 8
+    solution:
+      - amtool alert
+      - sudo sed -i '/HighCPU/,/severity/s/page$/ticket/' /etc/prometheus/rules/slo-alerts.yml
+      - sudo sed -i '/SlowBurn/,/severity/s/page$/ticket/' /etc/prometheus/rules/slo-alerts.yml
+      - "printf '      - alert: PaymentsErrorBudgetFastBurn\\n        expr: sum(rate(http_requests_total{service=\"payments\",status=~\"5..\"}[1h])) / sum(rate(http_requests_total{service=\"payments\"}[1h])) > (14.4 * 0.005) and sum(rate(http_requests_total{service=\"payments\",status=~\"5..\"}[5m])) / sum(rate(http_requests_total{service=\"payments\"}[5m])) > (14.4 * 0.005)\\n        for: 2m\\n        labels:\\n          severity: page\\n' | sudo tee -a /etc/prometheus/rules/slo-alerts.yml"
+      - promtool check rules /etc/prometheus/rules/slo-alerts.yml
+      - sudo systemctl reload prometheus
+      - amtool alert
+    explain: |
+      Page only on **user impact that needs a human now**: a fast budget burn. A slow burn is real but
+      can wait for working hours, so it's a ticket; CPU at 91% with requests succeeding is not an
+      emergency at all — it's a capacity signal for a dashboard or a ticket. Payments' budget is 0.5%,
+      so its threshold is `14.4 * 0.005`: with about 11% of requests failing it burns ~22 times too
+      fast. Fewer, better pages are what keep on-call engineers answering them.

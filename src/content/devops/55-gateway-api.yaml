@@ -4,9 +4,12 @@ branch: gateway-api
 prerequisites: [k8s-ingress-netpol]
 sources:
   - 05-Networking/04-Load-balancing
+reading:
+  - title: Gateway API
+    url: https://gateway-api.sigs.k8s.io/
+  - title: Envoy Gateway documentation
+    url: https://gateway.envoyproxy.io/docs/
 theory: |
-  Placeholder theory until the owner's notes for this chapter are in.
-
   The **Gateway API** is the successor of Ingress. Ingress put everything in one object and pushed
   the rest into controller-specific annotations; the Gateway API splits the job by **role**:
 

@@ -3,6 +3,11 @@ title: Models with scikit-learn
 branch: sklearn-models
 prerequisites: []
 sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+reading:
+  - title: scikit-learn — getting started
+    url: https://scikit-learn.org/stable/getting_started.html
+  - title: scikit-learn user guide
+    url: https://scikit-learn.org/stable/user_guide.html
 theory: |
   scikit-learn gives every model the same interface: `model = Estimator(**hyperparameters)`,
   `model.fit(X_train, y_train)`, `model.predict(X_test)` (and `predict_proba` for classifiers),

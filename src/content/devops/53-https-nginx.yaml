@@ -4,9 +4,14 @@ branch: https-nginx
 prerequisites: [web-servers]
 sources:
   - 05-Networking/06-TLS-and-HTTPS
+reading:
+  - title: nginx — configuring HTTPS servers
+    url: https://nginx.org/en/docs/http/configuring_https_servers.html
+  - title: Mozilla SSL configuration generator
+    url: https://ssl-config.mozilla.org/
+  - title: "Let's Encrypt — how it works"
+    url: https://letsencrypt.org/how-it-works/
 theory: |
-  Placeholder theory until the owner's notes for this chapter are in.
-
   **HTTPS** is HTTP inside **TLS**: the server proves its identity with a **certificate** (signed by a
   CA the client trusts, valid now, naming the host in its **SAN**) and both sides agree on keys to
   encrypt the connection.

@@ -40,8 +40,17 @@ export class MissionSession {
   private readonly outputs: string[] = [];
   private readonly brokenGuardIdx = new Set<string>();
 
+  /** Where the learner's own commands start in the shell history (after any setup). */
+  private readonly historyStart: number;
+
   constructor(readonly mission: Mission) {
     this.shell = createShell(buildInitialState(mission.initialState));
+    this.historyStart = this.shell.state.history.length;
+  }
+
+  /** The command lines the learner typed in this attempt (for "Report a problem"). */
+  typedCommands(): string[] {
+    return this.shell.state.history.slice(this.historyStart);
   }
 
   /** What validators look at: the machine and what the learner saw. */

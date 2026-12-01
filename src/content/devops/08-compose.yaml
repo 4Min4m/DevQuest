@@ -2,6 +2,11 @@ id: compose
 title: Docker Compose
 branch: compose
 prerequisites: [volumes-networks]
+reading:
+  - title: Docker Compose documentation
+    url: https://docs.docker.com/compose/
+  - title: Compose file reference
+    url: https://docs.docker.com/reference/compose-file/
 theory: |
   Typing long `docker run` commands for every service gets old fast. **Compose** describes a
   whole application in one file, `compose.yaml`:

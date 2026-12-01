@@ -19,9 +19,8 @@ nothing costs money, and you can't break anything that a **Reset machine** won't
 
 ## 1. Start it
 
-**Hosted:** after merging to `main`, the GitHub Actions workflow `.github/workflows/deploy.yml`
-publishes the site to GitHub Pages (enable *Settings → Pages → Source: GitHub Actions* once). Open the
-Pages URL and play. Any static host works too (Cloudflare Pages, Netlify, S3…): upload `dist/`.
+**Hosted:** Netlify builds `main` on every push (settings in `netlify.toml`). Open the site and play.
+Any static host works too (Cloudflare Pages, S3…): upload `dist/`.
 
 **Locally** (Node 20+):
 
@@ -50,6 +49,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 | **Interview** | A timed mock interview: 3 random missions you've already solved, 10 minutes, no hints. |
 | **Sandbox** | A throwaway Linux + Docker machine with no task — experiment freely. |
 | **Profile** | Level, totals, badges, and your data (export / import / reset). |
+| **About** (footer) | What the app is, how it was made, disclaimers, privacy and license. |
 
 **Tracks and branches.** *Theory & interviews* (Foundations, Networking, Storage & Databases, System
 Design, SRE) is open from the start — knowledge checks built from the notes. The hands-on tracks unlock
@@ -77,7 +77,10 @@ with the real terminal output, a cheat-sheet and common mistakes.
    solution step by step and why it works. Type the steps yourself and read their output — the mission
    still counts, but without the bonus XP, and it comes back as a recall challenge later.
 7. **Reset machine** restores the starting state (your mission progress — hints, hearts — stays).
-8. After success, the **explanation** tells you why it worked and what professionals do in practice.
+8. Under the theory, **📚 Further reading** links to free official documentation for the topic.
+9. **⚑ Report a problem** (under the mission) opens a pre-filled GitHub issue with the mission and your
+   last commands; edit it before sending. Use it when something that should work is rejected.
+10. After success, the **explanation** tells you why it worked and what professionals do in practice.
    **Next mission** moves on; **Replay** starts it again.
 
 **Mission types**
@@ -139,21 +142,26 @@ Kubernetes pods: `kubectl exec -it POD -- sh`. Containers: `docker exec -it NAME
 | Kubernetes | a 3-node cluster: Deployments, Services, ConfigMaps/Secrets, probes, storage, StatefulSets, Jobs, HPA, Ingress, NetworkPolicies, RBAC, Helm, PodDisruptionBudgets and `kubectl drain`, Chaos Mesh experiments, an Istio service mesh (`istioctl`, VirtualServices, DestinationRules, mTLS), TLS at the Ingress and cert-manager with a simulated Let's Encrypt (`cmctl`, `kubectl wait`), the Gateway API (Envoy Gateway: Gateways, HTTPRoutes, ReferenceGrants), Kustomize (`kubectl apply -k`), ResourceQuota/LimitRange; kubeadm clusters with nodes you `ssh` to (kubelet, static pods, etcd backup/restore, `kubeadm upgrade`, `crictl`); security: Pod Security Admission, audit logs, encryption at rest, AppArmor, ValidatingAdmissionPolicy, RuntimeClass/gVisor, Falco |
 | Delivery | GitHub Actions and GitLab CI pipelines (`gh`, `glab`), a container registry, deployment strategies, Argo CD |
 | Cloud & IaC | a mock AWS account (`aws` CLI: IAM, S3, EC2/VPC, Cost Explorer, Budgets, tagging) that bills every resource, Terraform (init/plan/apply, modules, remote state), Ansible (inventories, playbooks, roles), Packer golden images, Crossplane (providers, XRDs, Compositions, claims — an internal developer platform) |
-| Observability | Prometheus/PromQL (`promtool`), alert rules, Alertmanager (`amtool`), Loki logs (`logcli`) |
+| Observability | Prometheus/PromQL (`promtool`), alert and recording rules, Alertmanager (`amtool`), Loki logs (`logcli`); 31 days of metric history for 30-day SLO windows |
 | Security | `trivy` (images, IaC, secrets, SBOMs), `gitleaks`, `syft` SBOMs, `cosign` signatures and attestations, `openssl` and TLS, `ufw`, `sshd`, key rotation, HashiCorp Vault (KV, policies, AppRole, seal/unseal) |
 | Data & streaming | PostgreSQL operations, Kafka (topics, partitions, consumer groups, brokers) |
-| ML Engineer (sample roadmap) | Python notebooks (Pyodide), training scripts, MLflow tracking and registry, DVC, model serving and drift monitoring |
+| Site Reliability Engineer (roadmap) | the operations lessons of the DevOps roadmap (shared, with shared progress) plus SLOs and error budgets (SLI queries, recording rules, multi-window burn-rate alerts, budget left) and on call (triage, rollback, postmortem) |
+| Platform Engineer (roadmap) | the Kubernetes, delivery and infrastructure lessons of the DevOps roadmap (shared, with shared progress), its capstones and exams; multi-tenancy (namespaces, quotas, group RBAC, network fences), golden paths (Kustomize) and guardrails (ValidatingAdmissionPolicy) |
+| ML Engineer (roadmap) | Python notebooks (Pyodide), training scripts, MLflow tracking and registry, DVC, model serving and drift monitoring |
 
 The output is modelled on the real tools (messages, tables, exit codes), so what you learn transfers.
 Credentials and keys in missions are fake.
 
 ## 7. Your progress and data
 
-Progress lives in your browser's localStorage — no account, no server. On **Profile**:
+Progress lives in your browser's localStorage — no account, no server. It is **one profile for every
+roadmap**: XP, level and streak are shared, and a lesson finished in one roadmap counts in every roadmap
+that includes it. On **Profile**:
 
 - **Export** downloads a JSON file (back it up, or move to another browser/device),
-- **Import** restores such a file,
-- **Reset** starts over.
+- **Import** restores such a file (it replaces the progress in this browser; files from older versions,
+  with one profile per roadmap, are merged into one),
+- **Reset** starts over in every roadmap.
 
 Clearing site data for the page also erases progress, so export now and then.
 
@@ -194,13 +202,16 @@ Mode session once a week. Aim for "no hints, within par" on the second pass.
 
 ## 10. Writing your own lessons
 
-Lessons are YAML files in `src/content/<roadmap>/` (`devops`, `ml-engineer`) (no code changes needed for most content):
+Lessons are YAML files in `src/content/<roadmap>/` (`devops`, `sre`, `ml-engineer`) (no code changes needed for most content):
 
 ```yaml
 id: my-lesson
 title: My lesson
 branch: linux-basics          # a branch from src/game/progress.ts
 prerequisites: [processes]    # hands-on lessons: one earlier lesson
+reading:                      # "Further reading": free official docs (https), shown under the theory
+  - title: GNU Coreutils manual
+    url: https://www.gnu.org/software/coreutils/manual/coreutils.html
 theory: |
   Short markdown...
 missions:
@@ -252,7 +263,7 @@ npm run learn:output -- --write linux-basics
 ml-python-basics` asks Claude to turn the note into a lesson, then plays the draft in the simulator
 and sends any problems back for a fix (up to `--rounds 3`). It needs an Anthropic API key
 (`ANTHROPIC_API_KEY`, or `ant auth login`) and costs a few cents per lesson; nothing in the app ever
-calls an API. Read and edit `drafts/<id>.yaml`, move it into `src/content/<roadmap>/`, add the branch
+calls an API. Read and edit `drafts/<id>.yaml`, move it into `src/content/<roadmap>/`, add the branch (a roadmap that borrows lessons lists them by id in its branches' `lessons:`)
 to the expected list in `content.test.ts` and run `npm test`.
 
 ### Capstone projects

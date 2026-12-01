@@ -1,3 +1,4 @@
+import { ROADMAPS } from '../../game/roadmaps';
 import { useRef, useState } from 'react';
 import { BADGES } from '../../game/badges';
 import { formatClock } from '../../game/interview';
@@ -12,7 +13,8 @@ export function Profile() {
   const progress = useProgress();
   const { roadmap, lessons } = useRoadmap();
   const weak = weakAreas(progress, lessons).slice(0, 5);
-  const branchTitle = (id: string) => roadmap.branches.find((b) => b.id === id)?.title ?? id;
+  // Borrowed lessons keep their home branch: fall back to the branch titles of every roadmap.
+  const branchTitle = (id: string) => (roadmap.branches.find((b) => b.id === id) ?? ROADMAPS.flatMap((r) => r.branches).find((b) => b.id === id))?.title ?? id;
   const badges = BADGES.filter((b) => !b.roadmap || b.roadmap === roadmap.id);
   const fileInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -40,7 +42,8 @@ export function Profile() {
     <div className="profile">
       <h1>Profile</h1>
       <p className="muted">
-        <span aria-hidden>{roadmap.icon}</span> {roadmap.title} roadmap — level, XP, streak and badges are kept per roadmap.
+        <span aria-hidden>{roadmap.icon}</span> {roadmap.title} roadmap — your level, XP and streak are shared by every roadmap: a lesson
+        finished in one counts wherever it appears.
       </p>
       <div className="stat-grid">
         <div className="stat">
@@ -139,8 +142,8 @@ export function Profile() {
       <section className="data-section">
         <h2>Your data</h2>
         <p className="muted">
-          Progress is saved in this browser only. Export it to back it up or move it to another device (the file holds every
-          roadmap; resetting only clears the {roadmap.title} roadmap).{' '}
+          Progress is saved in this browser only. Export it to back it up or move it to another device; importing a file replaces
+          the progress here, and resetting clears every roadmap.{' '}
           {lastExport ? `Last exported ${new Date(lastExport).toLocaleDateString()}.` : 'Not exported yet.'}
         </p>
         <div className="actions">
@@ -151,7 +154,7 @@ export function Profile() {
           <button
             className="danger"
             onClick={() => {
-              if (window.confirm(`Reset your ${roadmap.title} progress? This cannot be undone (export first if unsure).`)) {
+              if (window.confirm('Reset all your progress, in every roadmap? This cannot be undone (export first if unsure).')) {
                 actions().reset();
                 setMessage({ kind: 'ok', text: 'Progress reset.' });
               }

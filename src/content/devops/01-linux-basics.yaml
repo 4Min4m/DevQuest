@@ -2,6 +2,11 @@ id: linux-basics
 title: Finding your way around
 branch: linux-basics
 prerequisites: []
+reading:
+  - title: The Linux Command Line (free book)
+    url: https://linuxcommand.org/tlcl.php
+  - title: GNU Coreutils manual
+    url: https://www.gnu.org/software/coreutils/manual/coreutils.html
 theory: |
   Everything in Linux lives in **one tree** that starts at `/` (the *root*).
   Your shell always has a **current working directory**: commands without a full path act there.

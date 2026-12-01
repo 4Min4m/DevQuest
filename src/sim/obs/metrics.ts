@@ -13,8 +13,8 @@ export interface Sample {
 
 export const SCRAPE = 15;
 export const BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
-/** How far back series exist (seconds before the mission start). */
-const HISTORY = 6 * 3600;
+/** How far back series exist (seconds before the mission start): long enough for 30-day SLO windows. */
+const HISTORY = 31 * 86400;
 
 function evalPred(state: SimState, p: Pred): boolean {
   if ('not' in p) return !evalPred(state, p.not);

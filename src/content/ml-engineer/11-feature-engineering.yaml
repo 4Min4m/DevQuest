@@ -3,6 +3,11 @@ title: Feature engineering
 branch: feature-engineering
 prerequisites: []
 sources: ["General ML knowledge, written for DevOps Quest — replace with your notes"]
+reading:
+  - title: scikit-learn — preprocessing
+    url: https://scikit-learn.org/stable/modules/preprocessing.html
+  - title: scikit-learn — pipelines
+    url: https://scikit-learn.org/stable/modules/compose.html
 theory: |
   Better inputs beat fancier models, especially on tabular data.
 

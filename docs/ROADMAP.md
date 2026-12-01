@@ -4,18 +4,28 @@ A one-page view to continue from, in a new chat or on your own. For the to-do li
 merge see `docs/AFTER_MERGE.md`; for how the code is organised see `CLAUDE.md`; for the history of each
 step see `README.md`.
 
-## 1. Where the project stands (November 2026, after step 42)
+## 1. Where the project stands (December 2026, after step 54)
 
 **What it is.** A free, fully client-side learning platform: you practise DevOps and platform
 engineering in a simulated terminal with Duolingo-style progression. No backend, no account, no
-runtime API cost; static hosting (GitHub Pages / Netlify), works offline once loaded.
+runtime API cost; static hosting on Netlify, works offline once loaded. Launch-ready since step 45:
+public "Further reading" on every lesson, "Report a problem" (pre-filled GitHub issue), an About page
+with disclaimers, MIT (code) + CC BY-NC-SA 4.0 (content).
 
 **Content**
 - **DevOps Engineer roadmap:** 62 lessons in 8 tracks (theory, linux, containers, git, kubernetes,
   delivery, cloud, operations): 199 guided/free missions, 56 boss fights, 72 knowledge checks. Lessons
   50–53 have placeholder theory; 54–62 were written for DevOps Quest.
-- **ML Engineer roadmap (sample):** 4 lessons (Python notebooks, MLflow, DVC, model monitoring),
-  placeholders until your notes arrive.
+- **Site Reliability Engineer roadmap (steps 48–49):** 26 lessons — 24 borrowed from the DevOps
+  library (progress shared) plus *SLOs and error budgets in Prometheus* and *On call — from page to
+  postmortem*; its own "Start here" path.
+- **Platform Engineer roadmap (steps 51–53):** 33 lessons — 31 borrowed from the DevOps library plus
+  *Multi-tenancy — onboard a team onto a shared cluster* and *Golden paths and guardrails*; the
+  Kubernetes-platform and ship-the-shop capstones, CKA and Terraform practice exams, the CKA simulator;
+  its own "Start here" path. (SRE also borrows capstones and exams since step 50.)
+- **ML Engineer roadmap:** 14 lessons — 4 hands-on (Python notebooks, MLflow, DVC, model monitoring)
+  and 10 theory lessons with knowledge checks (NumPy → LLM basics), written from general knowledge; a
+  "Start here" page with three paths (first model, MLOps, LLM apps).
 - **Extras:** 3 capstone projects, 6 practice exams (LFCS, CKA, CKAD, CKS, Terraform, AWS style) with
   score history, **3 exam simulators** (CKA 18 tasks, CKAD 17, CKS 14 — killer.sh-style, on kubeadm
   clusters whose nodes you `ssh` to), Interview Mode, a daily mission, spaced-repetition recall
@@ -44,10 +54,10 @@ runtime API cost; static hosting (GitHub Pages / Netlify), works offline once lo
 - **Platform services:** Vault, PostgreSQL, Kafka. **ML:** Pyodide notebooks, training scripts,
   MLflow, DVC, model serving with drift metrics.
 
-**Architecture.** First load about 250 kB (budget 300 kB). Simulators live in 8 lazily loaded packs
-(git, docker, kube, cloud, ops, ml, platform, storage). All content is YAML. Progress is saved per
-roadmap (save format v3). An authoring-time script drafts lessons from your notes with Claude and
-verifies them.
+**Architecture.** First load about 260 kB (budget 300 kB). Simulators live in 8 lazily loaded packs.
+All content is YAML. Lessons form **one shared library**: a roadmap's branch can list lessons from any
+content folder, and progress is **one profile for every roadmap** (save format v4, older saves merged).
+An authoring-time script drafts lessons from your notes with Claude and verifies them.
 
 ## 2. Is the content enough? (assessment after step 42)
 
@@ -58,7 +68,7 @@ the notes; the "Start here" paths give a newcomer an order to follow.
 
 What is thinner, in order of impact:
 
-1. **The ML Engineer roadmap** is 4 sample lessons; the owner's next goal. It needs your notes.
+1. **The ML Engineer roadmap** has 4 hands-on lessons; the 10 theory lessons need notebook missions.
 2. **Placeholder theory** in lessons 50–53 (the Learn sections now cover the gap for learners, but the
    theory should come from your notes).
 3. **No cloud capstone** (a landing zone with Terraform + IAM + networking + budgets) and no
@@ -96,20 +106,14 @@ What is thinner, in order of impact:
 
 ## 5. Recommended next job
 
-The learning-support job is done: walkthrough (step 33), "Start here" (34), Learn sections on every
-hands-on lesson (35–40), walkthrough for notebooks and capstones (41).
+Steps 44–54 are done: launch-ready, the shared library (lessons, capstones, exams) with one progress
+profile, and the SRE and Platform roadmaps. **Recommended next: launch polish** — decide the name (one
+constant in `src/brand.ts`), play one "Start here" path per role and fix what felt wrong (use **Report
+a problem**), then post on LinkedIn: "one app, four career paths".
 
-**Recommended next: the ML Engineer roadmap, from your notes** — it is the goal the project was built
-towards, and everything it needs exists (Pyodide notebooks, MLflow, DVC, model serving, the
-`draft:lesson` script, Learn sections, a "Start here" guide per roadmap). One step per branch of the
-curriculum in `src/game/roadmaps.ts`, starting with *Python & data*.
-
-**If your notes aren't ready yet:** a **cloud capstone** (a landing zone: VPC and subnets, IAM roles,
-an S3 state backend, budgets, all in Terraform, then a broken change to debug) — about two steps,
-all simulators exist.
-
-Before either, a short **playtest** of the "first DevOps job" path by you is worth more than any new
-feature: paste what felt wrong into the next session.
+**After that: Cloud Engineer** — about half borrowed (AWS fundamentals, Terraform, Packer, FinOps,
+Crossplane), the rest needs new depth in the mock AWS account (VPC design with public/private subnets
+and NAT, RDS, Lambda, IAM policy evaluation). Plan one step per simulator piece and one per lesson.
 
 ## 6. Risks and constraints to keep in mind
 

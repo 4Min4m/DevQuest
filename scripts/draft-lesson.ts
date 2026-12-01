@@ -88,6 +88,7 @@ Write the lesson for these notes.
 - roadmap folder: ${roadmap}
 - prerequisites: [${args.flags.prereq ?? ''}]
 - sources: ${args.notes.map((p) => basename(p, '.md')).join(', ')}
+- reading: one to three links (title + https url) to free, official documentation for the topic
 - ids already taken (do not reuse): ${[...taken].sort().join(', ')}`,
     },
   ];

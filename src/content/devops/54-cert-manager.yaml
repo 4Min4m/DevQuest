@@ -4,9 +4,12 @@ branch: cert-manager
 prerequisites: [k8s-ingress-netpol]
 sources:
   - 05-Networking/06-TLS-and-HTTPS
+reading:
+  - title: cert-manager documentation
+    url: https://cert-manager.io/docs/
+  - title: cert-manager — ACME issuers
+    url: https://cert-manager.io/docs/configuration/acme/
 theory: |
-  Placeholder theory until the owner's notes for this chapter are in.
-
   **TLS at the ingress.** In a cluster, HTTPS usually ends at the **ingress controller**. An Ingress
   lists the names it terminates in `spec.tls`, each with a **Secret of type `kubernetes.io/tls`**
   (`tls.crt` and `tls.key`). The controller picks the certificate by **SNI** — the name the client

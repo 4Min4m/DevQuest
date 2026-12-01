@@ -1165,16 +1165,6 @@ body {
   color: var(--muted);
 }
 
-.sources {
-  font-size: 13px;
-  color: var(--muted);
-  margin: -6px 0 12px;
-}
-
-.sources code {
-  font-size: 12px;
-}
-
 .quiz-area {
   min-width: 0;
   overflow-y: auto;
@@ -2392,4 +2382,75 @@ body {
 
 .learn-fix > span {
   color: var(--ok);
+}
+
+/* ---------- step 45: report link, footer, About ---------- */
+
+.report-row {
+  margin: 16px 0 4px;
+  font-size: 13px;
+}
+
+.report-link {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.report-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.app-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.about-page {
+  flex: 1;
+  overflow-y: auto;
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px 16px 40px;
+  line-height: 1.6;
+}
+
+.about-page h2 {
+  font-size: 18px;
+  margin: 24px 0 8px;
+}
+
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 24px;
+}
+
+.about-links a {
+  color: var(--accent);
+}
+
+.disclaimer {
+  font-size: 12px;
 }

@@ -1,10 +1,12 @@
 /**
- * Roadmaps: the top level of the catalog. A roadmap (DevOps Engineer, ML Engineer...) has tracks,
- * tracks have branches, and each branch holds the lessons found in `src/content/<roadmap>/`.
- * Progress, XP, streaks and badges are kept per roadmap.
+ * Roadmaps (roles): the top level of the catalog. A roadmap (DevOps Engineer, ML Engineer...) has
+ * tracks, tracks have branches, and each branch holds lessons. Lessons form one shared library: a
+ * branch holds the lessons of its own folder (`src/content/<roadmap>/`) whose `branch` is its id, or
+ * lists lessons from anywhere in the library by id (`lessons`), so a new role reuses existing
+ * lessons instead of copying them. Progress is shared by every role (`src/game/library.ts`).
  */
 
-export type RoadmapId = 'devops' | 'ml-engineer';
+export type RoadmapId = 'devops' | 'sre' | 'platform' | 'ml-engineer';
 
 export interface Track {
   id: string;
@@ -17,6 +19,11 @@ export interface Branch {
   title: string;
   icon: string;
   track: string;
+  /**
+   * Lessons from the shared library shown in this branch, by id, in order. Without it the branch
+   * holds the lessons of the roadmap's own folder whose `branch` is this id.
+   */
+  lessons?: string[];
 }
 
 export interface Roadmap {
@@ -26,6 +33,12 @@ export interface Roadmap {
   description: string;
   tracks: Track[];
   branches: Branch[];
+  /** Capstone projects borrowed from other roadmaps' folders, by id (its own folder's come first). */
+  capstones?: string[];
+  /** Practice exams (`src/game/exams.ts`) borrowed from other roadmaps, by id. */
+  exams?: string[];
+  /** Exam simulators borrowed from other roadmaps' folders, by id. */
+  examSims?: string[];
 }
 
 const DEVOPS: Roadmap = {
@@ -34,7 +47,7 @@ const DEVOPS: Roadmap = {
   icon: '⚙',
   description: 'Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.',
   tracks: [
-    { id: 'theory', title: 'Theory & interviews', description: 'Knowledge checks from your notes. Open any time.' },
+    { id: 'theory', title: 'Theory & interviews', description: 'Knowledge checks on the ideas behind the tools. Open any time.' },
     { id: 'linux', title: 'Linux', description: 'Hands-on in the simulated terminal' },
     { id: 'containers', title: 'Containers', description: 'Docker, images, Compose and boss fights' },
     { id: 'git', title: 'Version control', description: 'Git and branching workflows' },
@@ -141,7 +154,80 @@ const ML_ENGINEER: Roadmap = {
   ],
 };
 
-export const ROADMAPS: Roadmap[] = [DEVOPS, ML_ENGINEER];
+/**
+ * Site Reliability Engineer: mostly lessons borrowed from the DevOps library (every branch lists its
+ * lessons), plus SRE lessons of its own in `src/content/sre/`.
+ */
+const SRE: Roadmap = {
+  id: 'sre',
+  title: 'Site Reliability Engineer',
+  icon: '📈',
+  description: 'Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.',
+  capstones: ['build-a-server', 'kube-platform'],
+  exams: ['lfcs', 'cka'],
+  examSims: ['cka-sim'],
+  tracks: [
+    { id: 'sre-theory', title: 'Theory & interviews', description: 'Knowledge checks on the ideas behind reliability. Open any time.' },
+    { id: 'sre-linux', title: 'Linux operations', description: 'The shell, services, networks and performance on a server' },
+    { id: 'sre-k8s', title: 'Containers & Kubernetes', description: 'Run, debug and schedule workloads' },
+    { id: 'sre-reliability', title: 'Reliability', description: 'Measure it, alert on it, respond to it, test it' },
+  ],
+  branches: [
+    { id: 'sre-foundations', title: 'Core Concepts', icon: '🧭', track: 'sre-theory', lessons: ['foundations', 'networking'] },
+    { id: 'sre-design', title: 'System Design & SRE', icon: '🏗️', track: 'sre-theory', lessons: ['system-design', 'sre'] },
+    { id: 'sre-shell', title: 'The Shell', icon: '🐧', track: 'sre-linux', lessons: ['linux-basics', 'files-permissions', 'processes', 'text-processing'] },
+    { id: 'sre-services', title: 'Services & Networks', icon: '🛠️', track: 'sre-linux', lessons: ['systemd', 'network-tools'] },
+    { id: 'sre-performance', title: 'Performance & Scripting', icon: '📊', track: 'sre-linux', lessons: ['performance', 'bash-scripting'] },
+    { id: 'sre-containers', title: 'Containers', icon: '🐳', track: 'sre-k8s', lessons: ['docker-basics'] },
+    { id: 'sre-kubernetes', title: 'Kubernetes', icon: '☸️', track: 'sre-k8s', lessons: ['k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting'] },
+    { id: 'sre-capacity', title: 'Scheduling & Capacity', icon: '⚖️', track: 'sre-k8s', lessons: ['k8s-storage', 'k8s-scheduling', 'k8s-quotas'] },
+    { id: 'sre-observability', title: 'Observability', icon: '🔭', track: 'sre-reliability', lessons: ['observability'] },
+    { id: 'slo-error-budgets', title: 'SLOs & Error Budgets', icon: '🎯', track: 'sre-reliability', lessons: ['sre-slos'] },
+    { id: 'sre-incidents', title: 'Incident Response', icon: '🚨', track: 'sre-reliability', lessons: ['security', 'incident-response'] },
+    { id: 'sre-oncall', title: 'On Call & Postmortems', icon: '📟', track: 'sre-reliability', lessons: ['sre-oncall'] },
+    { id: 'sre-chaos', title: 'Chaos Engineering', icon: '🐒', track: 'sre-reliability', lessons: ['chaos-engineering'] },
+  ],
+};
+
+/**
+ * Platform Engineer: the Kubernetes, delivery and infrastructure lessons of the DevOps library, plus
+ * platform-engineering lessons of its own in `src/content/platform/`.
+ */
+const PLATFORM: Roadmap = {
+  id: 'platform',
+  title: 'Platform Engineer',
+  icon: '🛤️',
+  description: 'Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.',
+  tracks: [
+    { id: 'pe-theory', title: 'Theory & interviews', description: 'Knowledge checks on the ideas behind platforms. Open any time.' },
+    { id: 'pe-foundations', title: 'Linux & containers', description: 'What every workload on the platform is made of' },
+    { id: 'pe-k8s', title: 'Kubernetes platform', description: 'Run, secure and share clusters' },
+    { id: 'pe-delivery', title: 'Delivery & GitOps', description: 'From a commit to a running service' },
+    { id: 'pe-infra', title: 'Infrastructure & self-service', description: 'Cloud, Terraform, secrets and Crossplane' },
+    { id: 'pe-paved', title: 'Platform engineering', description: 'Tenants, golden paths and guardrails' },
+  ],
+  branches: [
+    { id: 'pe-concepts', title: 'Core Concepts & Design', icon: '🧭', track: 'pe-theory', lessons: ['foundations', 'system-design'] },
+    { id: 'pe-shell', title: 'The Shell', icon: '🐧', track: 'pe-foundations', lessons: ['linux-basics', 'files-permissions', 'processes', 'text-processing'] },
+    { id: 'pe-containers', title: 'Containers', icon: '🐳', track: 'pe-foundations', lessons: ['docker-basics', 'images-dockerfile'] },
+    { id: 'pe-services', title: 'Services & Networks', icon: '🛠️', track: 'pe-foundations', lessons: ['systemd', 'network-tools'] },
+    { id: 'pe-workloads', title: 'Workloads', icon: '☸️', track: 'pe-k8s', lessons: ['k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting'] },
+    { id: 'pe-cluster', title: 'Storage & Scheduling', icon: '⚖️', track: 'pe-k8s', lessons: ['k8s-storage', 'k8s-scheduling', 'k8s-quotas'] },
+    { id: 'pe-access', title: 'Traffic, Access & Packaging', icon: '🔐', track: 'pe-k8s', lessons: ['k8s-ingress-netpol', 'k8s-rbac-helm', 'kustomize', 'k8s-security'] },
+    { id: 'pe-ci', title: 'CI/CD', icon: '🔁', track: 'pe-delivery', lessons: ['ci-github-actions', 'pipeline-design-gitlab', 'deployment-strategies'] },
+    { id: 'pe-gitops', title: 'GitOps', icon: '🐙', track: 'pe-delivery', lessons: ['gitops-argocd'] },
+    { id: 'pe-iac', title: 'Cloud & Terraform', icon: '🏗️', track: 'pe-infra', lessons: ['aws-fundamentals', 'terraform-basics', 'terraform-patterns'] },
+    { id: 'pe-secrets', title: 'Observability, Security & Secrets', icon: '🔑', track: 'pe-infra', lessons: ['observability', 'security', 'secrets-vault'] },
+    { id: 'pe-selfservice', title: 'Self-Service (Crossplane)', icon: '🧩', track: 'pe-infra', lessons: ['platform-crossplane'] },
+    { id: 'pe-tenancy', title: 'Multi-Tenancy', icon: '🏘️', track: 'pe-paved', lessons: ['pe-tenancy'] },
+    { id: 'pe-golden-paths', title: 'Golden Paths & Guardrails', icon: '🛤️', track: 'pe-paved', lessons: ['pe-golden-paths'] },
+  ],
+  capstones: ['kube-platform', 'ship-the-shop'],
+  exams: ['cka', 'terraform'],
+  examSims: ['cka-sim'],
+};
+
+export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, PLATFORM, ML_ENGINEER];
 export const DEFAULT_ROADMAP: RoadmapId = 'devops';
 
 export function findRoadmap(id: string | undefined): Roadmap {

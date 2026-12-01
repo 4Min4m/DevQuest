@@ -4,6 +4,11 @@ branch: version-control
 prerequisites: [linux-basics]
 sources:
   - 01-Version-Control/01-Git-Fundamentals
+reading:
+  - title: Pro Git (free book)
+    url: https://git-scm.com/book/en/v2
+  - title: Git reference
+    url: https://git-scm.com/docs
 theory: |
   Git stores **snapshots**, not diffs. Every file version (blob), directory (tree) and commit is an
   object named by the **SHA-1 of its content** — which is why the same content is stored once and
@@ -411,7 +416,7 @@ missions:
   - id: git-basics-check
     title: "Knowledge check: how Git works"
     type: quiz
-    prompt: The internals and the undo toolbox, as in your notes.
+    prompt: The internals and the undo toolbox.
     xp: 30
     questions:
       - kind: single

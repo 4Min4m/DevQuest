@@ -1,0 +1,504 @@
+id: sre-oncall
+title: On call — from page to postmortem
+branch: sre-oncall
+prerequisites: [sre-slos]
+reading:
+  - title: SRE book — managing incidents
+    url: https://sre.google/sre-book/managing-incidents/
+  - title: SRE book — postmortem culture
+    url: https://sre.google/sre-book/postmortem-culture/
+  - title: SRE workbook — incident response
+    url: https://sre.google/workbook/incident-response/
+theory: |
+  A page means users are hurting **now**. The on-call engineer's job is not to find the root cause
+  first — it is to **stop the bleeding**, then understand, then make sure it doesn't happen again.
+
+  1. **Acknowledge and assess.** What is firing, since when, how bad? Read the alert's summary, then
+     the symptom metric (error ratio, latency) split by the labels that narrow it down: `by (path)`,
+     `by (version)`, `by (instance)`.
+  2. **What changed?** Most incidents follow a change: a deploy, a config edit, a flag, a dependency.
+     `kubectl rollout history`, the deploy log, recent merges. Correlate the start of the symptom
+     with the change.
+  3. **Mitigate.** Roll back, scale out, fail over, turn the flag off — whatever restores service
+     fastest and is safe. A rollback you understand beats a fix you write at 3 a.m.
+  4. **Verify.** The symptom metric recovers and the alert clears (its windows need time to drain).
+  5. **Communicate** throughout: who is the **incident commander**, what users see, what you're doing,
+     when the next update comes.
+  6. **Postmortem.** Blameless: describe what happened and which conditions allowed it, not who to
+     blame. Summary, impact (with numbers), timeline, root cause, and **action items** with owners.
+
+  Rollbacks in Kubernetes:
+
+  | Command | Does |
+  |---|---|
+  | `kubectl rollout history deployment/x` | revisions and their change-cause |
+  | `kubectl rollout history deployment/x --revision=2` | the pod template of one revision |
+  | `kubectl rollout undo deployment/x` | back to the **previous** revision |
+  | `kubectl rollout undo deployment/x --to-revision=1` | back to a specific revision |
+  | `kubectl rollout status deployment/x` | wait until the rollout is done |
+learn:
+  concept: |
+    Incidents are stressful, so good teams make them **boring**: a fixed sequence (assess, find the
+    change, mitigate, verify, communicate) that anyone on the rota can follow half-awake.
+
+    **Mitigation before diagnosis.** Every minute of investigation is a minute of user impact. If a
+    deploy lines up with the start of the errors, roll it back first — you can study the broken
+    version later in staging. Rolling back is cheap only if deploys are versioned and history is
+    kept, which is why `kubectl rollout history` (and a `change-cause` on every deploy) matters.
+
+    **Narrowing the blast radius.** The first query is the symptom across the service; the next ones
+    split it by labels until one value stands out: one endpoint, one version, one zone. Logs then
+    tell you *why* for that slice.
+
+    **Blameless postmortems.** People act on the information they had; a postmortem that blames a
+    person teaches everyone to hide mistakes. Ask instead *what allowed this to reach production* —
+    missing tests, a deploy without a canary, an alert that fired late — and turn each answer into an
+    action item with an owner.
+  example:
+    intro: |
+      The catalog service started failing after a deploy. Split the errors by path, then look at what
+      changed.
+    initialState:
+      kubeImages: &images
+        ghcr.io/acme/catalog:1.7.2:
+          listen: [8080]
+          logs: ["catalog 1.7.2 listening on :8080"]
+          http: { "/": { body: "catalog 1.7.2\n" } }
+        ghcr.io/acme/catalog:1.8.0:
+          listen: [8080]
+          logs: ["catalog 1.8.0 listening on :8080", "ERROR GET /api/search 503: search backend timeout: connection pool exhausted (max=10)"]
+          http: { "/": { body: "catalog 1.8.0\n" } }
+        ghcr.io/acme/catalog:1.8.1:
+          listen: [8080]
+          logs: ["catalog 1.8.1 listening on :8080", "ERROR GET /api/search 503: search backend timeout: connection pool exhausted (max=10)"]
+          http: { "/": { body: "catalog 1.8.1\n" } }
+      kubeManifests: &catalog |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: catalog
+          labels: { app: catalog }
+          annotations: { kubernetes.io/change-cause: "deploy 1.7.2" }
+        spec:
+          replicas: 3
+          selector:
+            matchLabels: { app: catalog }
+          template:
+            metadata:
+              labels: { app: catalog }
+            spec:
+              containers:
+              - name: catalog
+                image: ghcr.io/acme/catalog:1.7.2
+      setup: &deploy
+        - kubectl set image deployment/catalog catalog=ghcr.io/acme/catalog:1.8.0
+        - kubectl annotate deployment/catalog kubernetes.io/change-cause="deploy 1.8.0 (new search connection pool)" --overwrite
+      observability:
+        series: &series
+          - { name: http_requests_total, labels: { service: catalog, path: /api/products, status: "200" }, type: counter, rate: 60 }
+          - name: http_requests_total
+            labels: { service: catalog, path: /api/search, status: "200" }
+            type: counter
+            rate: 30
+            phases:
+              - { from: -2400, rate: 8, when: { deploymentImage: { name: catalog, image: "ghcr.io/acme/catalog:1.8.0" } } }
+              - { from: -2400, rate: 8, when: { deploymentImage: { name: catalog, image: "ghcr.io/acme/catalog:1.8.1" } } }
+          - name: http_requests_total
+            labels: { service: catalog, path: /api/search, status: "503" }
+            type: counter
+            rate: 0
+            phases:
+              - { from: -2400, rate: 22, when: { deploymentImage: { name: catalog, image: "ghcr.io/acme/catalog:1.8.0" } } }
+              - { from: -2400, rate: 22, when: { deploymentImage: { name: catalog, image: "ghcr.io/acme/catalog:1.8.1" } } }
+    steps:
+      - cmd: promtool query instant http://localhost:9090 'sum by (path) (rate(http_requests_total{service="catalog",status=~"5.."}[5m])) / sum by (path) (rate(http_requests_total{service="catalog"}[5m]))'
+        output: |-
+          {path="/api/search"} => 0.733333 @[1793696703]
+        note: Only `/api/search` fails, and badly; `/api/products` has no errors at all, so it drops out of the result.
+      - cmd: kubectl rollout history deployment/catalog
+        output: |-
+          deployment.apps/catalog
+          REVISION  CHANGE-CAUSE
+          1         deploy 1.7.2
+          2         deploy 1.8.0 (new search connection pool)
+        note: Revision 2 is the deploy that lines up with the errors.
+      - cmd: kubectl rollout undo deployment/catalog
+        output: |-
+          deployment.apps/catalog rolled back
+        note: Back to revision 1 — mitigation first, diagnosis later.
+  cheatsheet:
+    - cmd: amtool alert
+      does: what is firing right now, with labels and summaries
+    - cmd: "sum by (path) (rate(errors[5m])) / sum by (path) (rate(all[5m]))"
+      does: split the symptom until one label value stands out
+    - cmd: kubectl rollout history deployment/x
+      does: revisions with their change-cause
+    - cmd: kubectl rollout undo deployment/x --to-revision=N
+      does: roll back to a known-good revision
+    - cmd: "logcli query '{app=\"x\"} |= \"ERROR\"'"
+      does: the error lines of one service
+  mistakes:
+    - mistake: Debugging the new version while users still see errors.
+      fix: Roll back first when a change lines up with the symptom; investigate afterwards.
+    - mistake: Rolling back one revision without checking which revision was good.
+      fix: Read `rollout history` — after a failed hotfix, the previous revision is still broken.
+    - mistake: Declaring victory as soon as the rollback finishes.
+      fix: Watch the symptom metric recover and the alert clear before you stand down.
+    - mistake: Writing "Alex deployed a bad version" in the postmortem.
+      fix: Describe the conditions (no canary, no load test of the pool size), not the person.
+missions:
+  - id: oncall-triage
+    title: Where does it hurt?
+    type: guided
+    prompt: |
+      📟 You're on call and **CatalogHighErrorRate** just paged you. Before touching anything, find
+      out what is failing.
+
+      **Find which endpoint of the catalog service returns the errors and write its path to
+      `~/incident/endpoint.txt`.**
+    initialState:
+      kubeImages: *images
+      kubeManifests: *catalog
+      setup: *deploy
+      observability:
+        firingSince: 1
+        rules:
+          /etc/prometheus/rules/alerts.yml: &rules |
+            groups:
+              - name: catalog
+                rules:
+                  - alert: CatalogHighErrorRate
+                    expr: sum(rate(http_requests_total{service="catalog",status=~"5.."}[5m])) / sum(rate(http_requests_total{service="catalog"}[5m])) > 0.05
+                    for: 5m
+                    labels: { severity: page }
+                    annotations: { summary: "catalog is failing {{ $value | humanizePercentage }} of requests" }
+        series: *series
+      files:
+        /home/student/incident/README: "Notes for the current incident go in this directory.\n"
+    hints:
+      - text: "`amtool alert` shows the page and its summary: how much of catalog is failing?"
+        cost: 5
+      - text: "Split the error ratio by path: `sum by (path) (rate(http_requests_total{service=\"catalog\",status=~\"5..\"}[5m])) / sum by (path) (rate(http_requests_total{service=\"catalog\"}[5m]))`."
+        cost: 10
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/incident/endpoint.txt
+          text: /api/search
+        - type: not
+          check: { type: fileContains, path: /home/student/incident/endpoint.txt, text: /api/products }
+          message: Only the failing endpoint belongs in the file.
+    xp: 50
+    par: 3
+    solution:
+      - amtool alert
+      - promtool query instant http://localhost:9090 'sum by (path) (rate(http_requests_total{service="catalog",status=~"5.."}[5m])) / sum by (path) (rate(http_requests_total{service="catalog"}[5m]))'
+      - echo /api/search > incident/endpoint.txt
+    explain: |
+      About a quarter of all catalog requests fail, but all of them on `/api/search`, where roughly
+      three in four requests get a 503. Splitting by a label narrows the incident from "catalog is
+      broken" to one endpoint in one query — and tells you who to update (search users) and where to
+      look next.
+
+  - id: oncall-what-changed
+    title: What changed?
+    type: guided
+    prompt: |
+      Errors on `/api/search` started about 40 minutes ago. Incidents usually follow a change.
+
+      **Find the change that lines up with the errors and the reason in the logs: write the bad
+      image tag (for example `1.2.3`) to `~/incident/suspect.txt`.**
+    initialState:
+      kubeImages: *images
+      kubeManifests: *catalog
+      setup: *deploy
+      observability:
+        firingSince: 1
+        rules:
+          /etc/prometheus/rules/alerts.yml: *rules
+        series: *series
+        logs:
+          - labels: { app: catalog, env: prod }
+            repeat:
+              every: 5
+              from: -3600
+              lines:
+                - 'level=info msg="request" path=/api/products status=200 ms=21'
+                - 'level=info msg="request" path=/api/search status=200 ms=48'
+          - labels: { app: catalog, env: prod }
+            repeat:
+              every: 4
+              from: -2400
+              when: { deploymentImage: { name: catalog, image: "ghcr.io/acme/catalog:1.8.0" } }
+              lines:
+                - 'level=error msg="search backend timeout" err="connection pool exhausted (max=10)" path=/api/search status=503'
+      files:
+        /home/student/incident/endpoint.txt: "/api/search\n"
+    hints:
+      - text: "`kubectl rollout history deployment/catalog` lists the deploys and their change-cause."
+        cost: 5
+      - text: "`kubectl describe deployment catalog | grep Image` or `kubectl logs -l app=catalog --tail=2` show the running version; `logcli query '{app=\"catalog\"} |= \"error\"'` shows why it fails."
+        cost: 10
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/incident/suspect.txt
+          text: 1.8.0
+        - type: commandUsed
+          command: kubectl
+    xp: 50
+    par: 4
+    solution:
+      - kubectl rollout history deployment/catalog
+      - kubectl logs -l app=catalog --tail=2
+      - logcli query -q --limit=3 '{app="catalog"} |= "error"'
+      - echo 1.8.0 > incident/suspect.txt
+    explain: |
+      Revision 2 — catalog 1.8.0, "new search connection pool" — went out when the errors began, and
+      the logs say why: the search backend's connection pool (max 10) is exhausted. That's enough to
+      act on: the change is the likely cause, and rolling it back is cheap. Why the pool is too small
+      is a question for after the incident.
+
+  - id: oncall-mitigate
+    title: Stop the bleeding
+    type: guided
+    prompt: |
+      Catalog 1.8.0 is the suspect and 1.7.2 ran fine for weeks.
+
+      **Roll catalog back to the last good version and confirm that `CatalogHighErrorRate` clears.**
+      (The alert uses 5-minute windows: give it time.)
+    initialState:
+      kubeImages: *images
+      kubeManifests: *catalog
+      setup: *deploy
+      observability:
+        firingSince: 1
+        rules:
+          /etc/prometheus/rules/alerts.yml: *rules
+        series: *series
+    hints:
+      - text: "`kubectl rollout undo deployment/catalog` goes back one revision; `kubectl rollout status deployment/catalog` waits for it."
+        cost: 5
+      - text: "`sleep 5m`, then `amtool alert` — the 5-minute windows must fill with good requests."
+        cost: 5
+    validator:
+      checks:
+        - type: kubeRollout
+          name: catalog
+          image: ghcr.io/acme/catalog:1.7.2
+          replicas: 3
+        - type: alertState
+          name: CatalogHighErrorRate
+          state: inactive
+          message: The alert should clear once the 5-minute windows hold only good requests — sleep, then check again.
+      guards:
+        - type: kubeResource
+          kind: Deployment
+          name: catalog
+          message: Never delete the deployment to "stop the errors" — that's a full outage.
+    xp: 70
+    par: 5
+    solution:
+      - kubectl rollout undo deployment/catalog
+      - kubectl rollout status deployment/catalog
+      - sleep 5m
+      - amtool alert
+    explain: |
+      The rollback replaced the pods within seconds; errors stopped at once, and the alert cleared when
+      its 5-minute windows held only good requests. Mitigation took four commands because the deploy
+      was versioned and the old ReplicaSet was kept (`revisionHistoryLimit`). Now there's time to
+      understand 1.8.0 without users waiting.
+
+  - id: oncall-postmortem
+    title: Write the postmortem
+    type: guided
+    prompt: |
+      Service is restored. `~/incident/postmortem.md` is the team's template.
+
+      **Fill in the postmortem: replace every `TODO`, give the impact as a percentage of failed
+      requests, name the version that caused it in the root cause, and list at least two action items
+      as `- [ ] ...` lines.** Keep it blameless: describe conditions, not people.
+    initialState:
+      files:
+        /home/student/incident/postmortem.md: |
+          # Postmortem: catalog search errors
+
+          ## Summary
+          TODO
+
+          ## Impact
+          TODO
+
+          ## Timeline
+          TODO
+
+          ## Root cause
+          TODO
+
+          ## Action items
+          - [ ] TODO
+        /home/student/incident/facts.txt: |
+          22:10 deploy catalog 1.8.0 (new search connection pool)
+          22:15 CatalogHighErrorRate pages; ~75% of /api/search requests fail (503), ~24% of all catalog requests
+          22:31 on-call identifies /api/search and the 1.8.0 deploy; logs: connection pool exhausted (max=10)
+          22:33 rollback to 1.7.2
+          22:39 alert clears
+    hints:
+      - text: "Open it with `nano incident/postmortem.md`; `incident/facts.txt` has the numbers and times."
+        cost: 5
+      - text: "Two action items, for example `- [ ] Load-test the search pool size before release` and `- [ ] Ship catalog behind a canary that watches the error ratio`."
+        cost: 5
+    validator:
+      checks:
+        - type: not
+          check: { type: fileContains, path: /home/student/incident/postmortem.md, text: TODO }
+          message: Replace every TODO.
+        - type: fileContains
+          path: /home/student/incident/postmortem.md
+          regex: "## Impact\\n[^#]*\\d+(\\.\\d+)?\\s?%"
+          message: The impact section should give the share of failed requests as a percentage.
+        - type: fileContains
+          path: /home/student/incident/postmortem.md
+          regex: "## Root cause\\n[^#]*1\\.8\\.0"
+          message: The root cause should name the version that caused it.
+        - type: fileContains
+          path: /home/student/incident/postmortem.md
+          regex: "- \\[ \\] [^\\n]+\\n- \\[ \\] [^\\n]+"
+          message: List at least two action items as "- [ ] ..." lines.
+    xp: 60
+    par: 6
+    solution:
+      - sed -i '4s/TODO/Catalog search failed for 24 minutes after the 1.8.0 deploy; a rollback restored it./' incident/postmortem.md
+      - sed -i '7s/TODO/About 75% of search requests (24% of all catalog requests) failed with 503 from 22:15 to 22:39./' incident/postmortem.md
+      - sed -i '10s/TODO/22:10 deploy 1.8.0, 22:15 page, 22:31 cause found, 22:33 rollback, 22:39 alert clears./' incident/postmortem.md
+      - sed -i '13s/TODO/Catalog 1.8.0 shipped a search connection pool capped at 10, too small for production traffic; the pool was not load-tested./' incident/postmortem.md
+      - sed -i 's/- \[ \] TODO/- [ ] Load-test the search pool size before release\n- [ ] Roll out catalog behind a canary that watches the error ratio/' incident/postmortem.md
+      - cat incident/postmortem.md
+    explain: |
+      A useful postmortem is short and specific: numbers for impact, times for the timeline, the
+      mechanism for the root cause, and action items that would have prevented or shortened the
+      incident — each with an owner and a ticket in real life. Note what it doesn't contain: who
+      pressed deploy. The question is why a too-small pool could reach production unnoticed.
+
+  - id: oncall-quiz
+    title: On-call check
+    type: quiz
+    prompt: Incident roles, priorities and postmortems.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: Errors started right after a deploy. What do you do **first**?
+        options:
+          - Roll the deploy back, then investigate
+          - Read the diff of the deploy to find the bug
+          - Write a hotfix and deploy it
+          - Open a ticket for the team that wrote the change
+        answer: 0
+        explain: Mitigation before diagnosis — a known-good rollback is the fastest safe way to restore service.
+      - kind: single
+        prompt: What is the **incident commander**'s main job?
+        options:
+          - Coordinate the response and communication, not type the fix
+          - Find the root cause personally
+          - Decide who is to blame
+          - Write the postmortem during the incident
+        answer: 0
+        explain: The commander keeps the overview, assigns work and sends updates, so responders can focus.
+      - kind: single
+        prompt: Which sentence belongs in a **blameless** postmortem?
+        options:
+          - "The deploy had no canary, so the bad version reached all users at once"
+          - "Sam deployed without testing"
+          - "The on-call engineer was too slow"
+          - "Human error"
+        answer: 0
+        explain: Describe the conditions that allowed the failure; "human error" ends the inquiry where it should start.
+      - kind: single
+        prompt: After a failed hotfix (revision 3) on top of a bad release (revision 2), what does `kubectl rollout undo` do?
+        options:
+          - Goes back to revision 2, which is still bad
+          - Goes back to the last revision that worked
+          - Deletes revision 3
+          - Nothing; it only works once
+        answer: 0
+        explain: "`undo` goes to the previous revision. Use `--to-revision=1` after checking `rollout history`."
+      - kind: single
+        prompt: When is the incident **over**?
+        options:
+          - When the symptom metric has recovered and the alert has cleared
+          - As soon as the rollback command returns
+          - When the root cause is fixed in code
+          - When the postmortem is published
+        answer: 0
+        explain: Verify user impact is gone; the root-cause fix and the postmortem follow the incident.
+
+  - id: boss-oncall-night
+    title: "Boss: 3 a.m. page"
+    type: boss
+    prompt: |
+      📟 03:02 — **CatalogHighErrorRate** pages you. In the team channel: "search was broken after the
+      1.8.0 release last night, so I pushed a hotfix around midnight, should be fine now".
+
+      **Restore catalog to a version that works, confirm the alert clears, and post a status update:
+      write a line containing the word `mitigated` and the version now running to
+      `~/incident/status.txt`.** Don't delete or scale down the deployment.
+    initialState:
+      kubeImages: *images
+      kubeManifests: *catalog
+      setup:
+        - kubectl set image deployment/catalog catalog=ghcr.io/acme/catalog:1.8.0
+        - kubectl annotate deployment/catalog kubernetes.io/change-cause="deploy 1.8.0 (new search connection pool)" --overwrite
+        - sleep 2m
+        - kubectl set image deployment/catalog catalog=ghcr.io/acme/catalog:1.8.1
+        - kubectl annotate deployment/catalog kubernetes.io/change-cause="hotfix 1.8.1 (retry search on timeout)" --overwrite
+      observability:
+        firingSince: 1
+        rules:
+          /etc/prometheus/rules/alerts.yml: *rules
+        series: *series
+    hints: []
+    validator:
+      checks:
+        - type: kubeRollout
+          name: catalog
+          image: ghcr.io/acme/catalog:1.7.2
+          replicas: 3
+        - type: alertState
+          name: CatalogHighErrorRate
+          state: inactive
+          message: The alert should clear once the 5-minute windows hold only good requests — sleep, then check again.
+        - type: fileContains
+          path: /home/student/incident/status.txt
+          text: mitigated
+        - type: fileContains
+          path: /home/student/incident/status.txt
+          text: 1.7.2
+      guards:
+        - type: kubeResource
+          kind: Deployment
+          name: catalog
+          message: Never delete the deployment — that's a full outage.
+        - type: kubeResource
+          kind: Deployment
+          name: catalog
+          path: spec.replicas
+          equals: "3"
+          message: Don't scale catalog down; users still need it.
+    xp: 150
+    par: 8
+    solution:
+      - amtool alert
+      - kubectl rollout history deployment/catalog
+      - kubectl rollout undo deployment/catalog --to-revision=1
+      - kubectl rollout status deployment/catalog
+      - sleep 5m
+      - amtool alert
+      - mkdir -p incident
+      - echo "03:15 mitigated - catalog rolled back to 1.7.2, search errors stopped; root cause investigation tomorrow" > incident/status.txt
+    explain: |
+      `rollout history` showed three revisions: 1.7.2, the bad 1.8.0 and the "hotfix" 1.8.1. A plain
+      `rollout undo` would have gone to 1.8.0 — still broken. `--to-revision=1` went straight to the
+      last version known to work. The hotfix is a classic incident pattern: a second change on top of
+      an unexplained failure, made without the signal that would show it didn't work. The status update
+      closes the loop with everyone waiting; the postmortem should ask why a hotfix could go out without
+      a canary watching the error ratio.

@@ -5,6 +5,11 @@ prerequisites: [ci-github-actions]
 sources:
   - 06-CI-CD/02-Pipeline-Design
   - 06-CI-CD/04-GitLab-CI
+reading:
+  - title: GitLab CI/CD
+    url: https://docs.gitlab.com/ci/
+  - title: .gitlab-ci.yml reference
+    url: https://docs.gitlab.com/ci/yaml/
 theory: |
   GitLab pipelines live in `.gitlab-ci.yml`. **Stages** run in order; jobs in the same stage run in
   parallel; a failed job stops later stages (they show as *skipped*):

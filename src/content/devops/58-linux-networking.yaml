@@ -3,8 +3,13 @@ title: Linux networking
 branch: linux-networking
 prerequisites: [network-tools]
 sources: []
+reading:
+  - title: ip-route(8) manual page
+    url: https://man7.org/linux/man-pages/man8/ip-route.8.html
+  - title: Netplan documentation
+    url: https://netplan.readthedocs.io/en/stable/
 theory: |
-  Written for DevOps Quest (not from the vault notes): configuring a Linux host's network, as the LFCS
+  This lesson covers configuring a Linux host's network, as the LFCS
   and CKA expect it. The missions run on a small routed network: your workstation, a `router`
   between two subnets, and servers behind it — all reachable with `ssh` when the network allows it.
 

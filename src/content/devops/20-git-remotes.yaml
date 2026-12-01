@@ -6,6 +6,11 @@ sources:
   - 01-Version-Control/01-Git-Fundamentals
   - 01-Version-Control/02-Branching-Strategies
   - 01-Version-Control/04-GitOps
+reading:
+  - title: Pro Git — working with remotes
+    url: https://git-scm.com/book/en/v2/Git-Basics-Working-with-Remotes
+  - title: GitHub flow
+    url: https://docs.github.com/en/get-started/using-github/github-flow
 theory: |
   A **remote** is another copy of the repository — usually on GitHub or GitLab — called `origin`
   when you clone. Your repo keeps **remote-tracking branches** like `origin/main`: what the remote
@@ -389,7 +394,7 @@ missions:
   - id: git-remotes-check
     title: "Knowledge check: remotes & GitOps"
     type: quiz
-    prompt: Collaboration commands and the GitOps model from your notes.
+    prompt: Collaboration commands and the GitOps model.
     xp: 30
     questions:
       - kind: single
