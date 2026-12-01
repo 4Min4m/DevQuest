@@ -142,10 +142,11 @@ Kubernetes pods: `kubectl exec -it POD -- sh`. Containers: `docker exec -it NAME
 | Kubernetes | a 3-node cluster: Deployments, Services, ConfigMaps/Secrets, probes, storage, StatefulSets, Jobs, HPA, Ingress, NetworkPolicies, RBAC, Helm, PodDisruptionBudgets and `kubectl drain`, Chaos Mesh experiments, an Istio service mesh (`istioctl`, VirtualServices, DestinationRules, mTLS), TLS at the Ingress and cert-manager with a simulated Let's Encrypt (`cmctl`, `kubectl wait`), the Gateway API (Envoy Gateway: Gateways, HTTPRoutes, ReferenceGrants), Kustomize (`kubectl apply -k`), ResourceQuota/LimitRange; kubeadm clusters with nodes you `ssh` to (kubelet, static pods, etcd backup/restore, `kubeadm upgrade`, `crictl`); security: Pod Security Admission, audit logs, encryption at rest, AppArmor, ValidatingAdmissionPolicy, RuntimeClass/gVisor, Falco |
 | Delivery | GitHub Actions and GitLab CI pipelines (`gh`, `glab`), a container registry, deployment strategies, Argo CD |
 | Cloud & IaC | a mock AWS account (`aws` CLI: IAM, S3, EC2/VPC, Cost Explorer, Budgets, tagging) that bills every resource, Terraform (init/plan/apply, modules, remote state), Ansible (inventories, playbooks, roles), Packer golden images, Crossplane (providers, XRDs, Compositions, claims — an internal developer platform) |
-| Observability | Prometheus/PromQL (`promtool`), alert rules, Alertmanager (`amtool`), Loki logs (`logcli`) |
+| Observability | Prometheus/PromQL (`promtool`), alert and recording rules, Alertmanager (`amtool`), Loki logs (`logcli`); 31 days of metric history for 30-day SLO windows |
 | Security | `trivy` (images, IaC, secrets, SBOMs), `gitleaks`, `syft` SBOMs, `cosign` signatures and attestations, `openssl` and TLS, `ufw`, `sshd`, key rotation, HashiCorp Vault (KV, policies, AppRole, seal/unseal) |
 | Data & streaming | PostgreSQL operations, Kafka (topics, partitions, consumer groups, brokers) |
-| ML Engineer (sample roadmap) | Python notebooks (Pyodide), training scripts, MLflow tracking and registry, DVC, model serving and drift monitoring |
+| Site Reliability Engineer (roadmap) | the operations lessons of the DevOps roadmap (shared, with shared progress) plus SLOs and error budgets: SLI queries, recording rules, multi-window burn-rate alerts, budget left |
+| ML Engineer (roadmap) | Python notebooks (Pyodide), training scripts, MLflow tracking and registry, DVC, model serving and drift monitoring |
 
 The output is modelled on the real tools (messages, tables, exit codes), so what you learn transfers.
 Credentials and keys in missions are fake.
@@ -200,7 +201,7 @@ Mode session once a week. Aim for "no hints, within par" on the second pass.
 
 ## 10. Writing your own lessons
 
-Lessons are YAML files in `src/content/<roadmap>/` (`devops`, `ml-engineer`) (no code changes needed for most content):
+Lessons are YAML files in `src/content/<roadmap>/` (`devops`, `sre`, `ml-engineer`) (no code changes needed for most content):
 
 ```yaml
 id: my-lesson
@@ -261,7 +262,7 @@ npm run learn:output -- --write linux-basics
 ml-python-basics` asks Claude to turn the note into a lesson, then plays the draft in the simulator
 and sends any problems back for a fix (up to `--rounds 3`). It needs an Anthropic API key
 (`ANTHROPIC_API_KEY`, or `ant auth login`) and costs a few cents per lesson; nothing in the app ever
-calls an API. Read and edit `drafts/<id>.yaml`, move it into `src/content/<roadmap>/`, add the branch
+calls an API. Read and edit `drafts/<id>.yaml`, move it into `src/content/<roadmap>/`, add the branch (a roadmap that borrows lessons lists them by id in its branches' `lessons:`)
 to the expected list in `content.test.ts` and run `npm test`.
 
 ### Capstone projects

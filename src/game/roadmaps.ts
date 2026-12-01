@@ -6,7 +6,7 @@
  * lessons instead of copying them. Progress is shared by every role (`src/game/library.ts`).
  */
 
-export type RoadmapId = 'devops' | 'ml-engineer';
+export type RoadmapId = 'devops' | 'sre' | 'ml-engineer';
 
 export interface Track {
   id: string;
@@ -148,7 +148,38 @@ const ML_ENGINEER: Roadmap = {
   ],
 };
 
-export const ROADMAPS: Roadmap[] = [DEVOPS, ML_ENGINEER];
+/**
+ * Site Reliability Engineer: mostly lessons borrowed from the DevOps library (every branch lists its
+ * lessons), plus SRE lessons of its own in `src/content/sre/`.
+ */
+const SRE: Roadmap = {
+  id: 'sre',
+  title: 'Site Reliability Engineer',
+  icon: '📈',
+  description: 'Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.',
+  tracks: [
+    { id: 'sre-theory', title: 'Theory & interviews', description: 'Knowledge checks on the ideas behind reliability. Open any time.' },
+    { id: 'sre-linux', title: 'Linux operations', description: 'The shell, services, networks and performance on a server' },
+    { id: 'sre-k8s', title: 'Containers & Kubernetes', description: 'Run, debug and schedule workloads' },
+    { id: 'sre-reliability', title: 'Reliability', description: 'Measure it, alert on it, respond to it, test it' },
+  ],
+  branches: [
+    { id: 'sre-foundations', title: 'Core Concepts', icon: '🧭', track: 'sre-theory', lessons: ['foundations', 'networking'] },
+    { id: 'sre-design', title: 'System Design & SRE', icon: '🏗️', track: 'sre-theory', lessons: ['system-design', 'sre'] },
+    { id: 'sre-shell', title: 'The Shell', icon: '🐧', track: 'sre-linux', lessons: ['linux-basics', 'files-permissions', 'processes', 'text-processing'] },
+    { id: 'sre-services', title: 'Services & Networks', icon: '🛠️', track: 'sre-linux', lessons: ['systemd', 'network-tools'] },
+    { id: 'sre-performance', title: 'Performance & Scripting', icon: '📊', track: 'sre-linux', lessons: ['performance', 'bash-scripting'] },
+    { id: 'sre-containers', title: 'Containers', icon: '🐳', track: 'sre-k8s', lessons: ['docker-basics'] },
+    { id: 'sre-kubernetes', title: 'Kubernetes', icon: '☸️', track: 'sre-k8s', lessons: ['k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting'] },
+    { id: 'sre-capacity', title: 'Scheduling & Capacity', icon: '⚖️', track: 'sre-k8s', lessons: ['k8s-storage', 'k8s-scheduling', 'k8s-quotas'] },
+    { id: 'sre-observability', title: 'Observability', icon: '🔭', track: 'sre-reliability', lessons: ['observability'] },
+    { id: 'slo-error-budgets', title: 'SLOs & Error Budgets', icon: '🎯', track: 'sre-reliability', lessons: ['sre-slos'] },
+    { id: 'sre-incidents', title: 'Incident Response', icon: '🚨', track: 'sre-reliability', lessons: ['security', 'incident-response'] },
+    { id: 'sre-chaos', title: 'Chaos Engineering', icon: '🐒', track: 'sre-reliability', lessons: ['chaos-engineering'] },
+  ],
+};
+
+export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, ML_ENGINEER];
 export const DEFAULT_ROADMAP: RoadmapId = 'devops';
 
 export function findRoadmap(id: string | undefined): Roadmap {

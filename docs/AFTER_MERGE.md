@@ -1,6 +1,6 @@
 # After merging `claude/determined-hopper-k9q2ld` — your to-do list
 
-This branch holds plan steps 44–47 on top of `main` (more steps may follow on the same branch; this
+This branch holds plan steps 44–48 on top of `main` (more steps may follow on the same branch; this
 page is updated with them). It lists everything **you** have to do or decide; you don't need to have
 read the chat. Work top to bottom; the first block takes about 20 minutes.
 
@@ -48,6 +48,8 @@ disclaimers (simulated tools, AI-assisted content, unofficial exams, trademarks,
       with the mission and your commands filled in. Close the tab without submitting.
 - [ ] Footer → **About & disclaimers**: read it once — it speaks in your name (`src/content/about.md`).
 - [ ] Switch to **ML Engineer** → **Start here**: three paths (first model, MLOps, LLM apps).
+- [ ] Switch to **Site Reliability Engineer**: lessons you finished in DevOps are already ticked; its
+      own lesson *SLOs and error budgets in Prometheus* opens after *Metrics, logs and alerts*.
 
 ## 3. Decide (each is a one-line change if you disagree)
 
@@ -81,6 +83,7 @@ disclaimers (simulated tools, AI-assisted content, unofficial exams, trademarks,
 | Further reading links (76 lessons) | the `reading:` block of each lesson | Written from memory, never fetched. Top-level doc pages are stable; a few deep links (GitLab, MLflow, Kubernetes task pages) may have moved. Click one lesson per track. |
 | Reworded quiz prompts | lessons 10–14, 18, 20 | "What do your notes say…" became neutral questions; the answers didn't change. |
 | About page | `src/content/about.md` | The honesty and trademark statements. |
+| SRE roadmap | `src/game/roadmaps.ts` (`SRE`), `src/content/sre/` | Which DevOps lessons it borrows and in what order; the SLO lesson's theory and boss fight. |
 
 ## 5. Before posting on LinkedIn (checkpoint §3, still open)
 

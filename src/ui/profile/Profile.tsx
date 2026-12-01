@@ -1,3 +1,4 @@
+import { ROADMAPS } from '../../game/roadmaps';
 import { useRef, useState } from 'react';
 import { BADGES } from '../../game/badges';
 import { formatClock } from '../../game/interview';
@@ -12,7 +13,8 @@ export function Profile() {
   const progress = useProgress();
   const { roadmap, lessons } = useRoadmap();
   const weak = weakAreas(progress, lessons).slice(0, 5);
-  const branchTitle = (id: string) => roadmap.branches.find((b) => b.id === id)?.title ?? id;
+  // Borrowed lessons keep their home branch: fall back to the branch titles of every roadmap.
+  const branchTitle = (id: string) => (roadmap.branches.find((b) => b.id === id) ?? ROADMAPS.flatMap((r) => r.branches).find((b) => b.id === id))?.title ?? id;
   const badges = BADGES.filter((b) => !b.roadmap || b.roadmap === roadmap.id);
   const fileInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);

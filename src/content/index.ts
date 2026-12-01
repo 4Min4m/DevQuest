@@ -1,3 +1,4 @@
+import { lessonsOfRoadmap } from '../game/library';
 import { ROADMAPS, RoadmapId } from '../game/roadmaps';
 import type { Lesson } from '../game/types';
 import type { Capstone } from '../game/capstone';
@@ -49,10 +50,10 @@ export function lessonsOf(roadmap: RoadmapId): Lesson[] {
   return lessons.filter((l) => l.roadmap === roadmap);
 }
 
-// Lesson and mission ids are unique across roadmaps (they are URLs and progress keys);
-// prerequisites stay inside a roadmap.
+// Lesson and mission ids are unique across roadmaps (they are URLs and progress keys); in every
+// roadmap's course order (borrowed lessons included) prerequisites come first.
 assertCatalog(lessons);
-for (const r of ROADMAPS) assertCatalog(lessonsOf(r.id));
+for (const r of ROADMAPS) assertCatalog(lessonsOfRoadmap(r, lessons));
 
 export function findLesson(id: string): Lesson | undefined {
   return lessons.find((l) => l.id === id);

@@ -55,7 +55,7 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
      S3 resources reconciled against the mock AWS account, XRDs with schema validation, Compositions with
      patch-and-transform, claims, `crossplane beta trace`); loaded by the `ops` pack (needs kube + cloud).
    - `obs/` metric **models** (computed on demand; phases can depend on live state via predicates so
-     fixes show in metrics), PromQL engine, Prometheus rules/alerts/HTTP API, promtool, amtool, Loki +
+     fixes show in metrics), PromQL engine, Prometheus rules/alerts/HTTP API (31 days of model history; ranges over 8 h are sampled at most ~2000 points), promtool, amtool, Loki +
      LogQL + logcli · `security/` X.509 + openssl + curl TLS verification, trivy (+ offline vulndb),
      gitleaks, ufw, sshd; `sbom.ts` (syft, trivy SBOMs), `cosign.ts` (keys, signatures and attestations on the registry by digest).
    - `ml/` training scripts (`trainer.ts` reads a scikit-learn script and fits a real small model to the
@@ -164,7 +164,7 @@ Stuck learners get a walkthrough (`walkthroughOffered` in `src/game/walkthrough.
 missions: base XP only, the record is `assisted`; capstone stages: half XP).
 
 ## Current content
-62 DevOps lessons (one per branch) + 14 ML Engineer lessons (4 hands-on: notebooks, MLflow, DVC, monitoring; 10 theory + knowledge-check lessons from general knowledge, step 43; ML "Start here" with three paths, step 46): 199 guided/free missions, 56 boss fights, 72 knowledge checks, built
+62 DevOps lessons (one per branch) + an SRE roadmap (`sre`, step 48: 25 lessons, 24 borrowed from the DevOps folder + `sre-slos`: SLI query, recording rules, burn-rate alert, budget left, quiz, boss; its own "Start here") + 14 ML Engineer lessons (4 hands-on: notebooks, MLflow, DVC, monitoring; 10 theory + knowledge-check lessons from general knowledge, step 43; ML "Start here" with three paths, step 46): 203 guided/free missions, 57 boss fights, 73 knowledge checks, built
 from the owner's Obsidian vault (14 chapters: foundations → SRE); lessons 50–55 have placeholder theory; lessons 56–62 (workload security, cluster maintenance, Linux networking, Kustomize, disks/LVM, runtime & supply chain, quotas & limits) are written for DevOps Quest; 3 capstone projects (Linux server, Kubernetes platform, ship the shop); 6 practice exams; 3 exam simulators (CKA 18 tasks, CKAD 17, CKS 14). Every hands-on DevOps lesson (57) has a `learn` section (steps 35–40) and the roadmap has a "Start here" guide (step 34).
 Launch-ready since steps 44–46 (Further reading, Report a problem, About page, licenses, Netlify). Handover: `docs/AFTER_MERGE.md` (owner's to-do list) and `docs/ROADMAP.md` (gaps and next steps).
 

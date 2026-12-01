@@ -6,6 +6,8 @@ import { withOnlyPacks } from '../sim/registry';
 import type { Question } from '../game/types';
 import { brokenGuards, validate } from '../game/validators';
 import { lessons, parseLesson } from './index';
+import { lessonsOfRoadmap } from '../game/library';
+import { ROADMAPS } from '../game/roadmaps';
 import { assertCatalog } from './schema';
 
 describe('lesson catalog', () => {
@@ -24,20 +26,24 @@ describe('lesson catalog', () => {
       'bash-scripting', 'users-sudo', 'cron-logs',
       'web-servers', 'firewalls', 'dns-servers',
       'secrets-vault', 'database-ops', 'kafka', 'finops', 'packer', 'chaos', 'service-mesh', 'platform-crossplane', 'https-nginx', 'cert-manager', 'gateway-api', 'k8s-security', 'cluster-maintenance', 'linux-networking', 'kustomize', 'storage-lvm', 'k8s-runtime-security', 'k8s-quotas',
-      // ML Engineer roadmap (sample lesson until the owner's notes arrive)
+      // ML Engineer roadmap
       'python-basics', 'experiment-tracking', 'data-versioning', 'model-monitoring',
       'numpy', 'pandas', 'statistics', 'ml-concepts', 'sklearn-models', 'model-evaluation', 'feature-engineering', 'neural-networks', 'model-serving', 'llm-basics',
+      // SRE roadmap: its own lessons (it borrows the rest from the DevOps folder)
+      'slo-error-budgets',
     ]);
     const missions = lessons.flatMap((l) => l.missions);
-    expect(missions.filter((m) => m.type === 'guided' || m.type === 'free')).toHaveLength(199); // 4 quotas & limits + 5 runtime & supply chain + 5 disks/LVM + 4 Kustomize + 4 Linux networking + 6 cluster maintenance + 5 workload security + 3 gateway + 3 cert-manager + 3 https + 3 crossplane + 4 mesh + 3 chaos + 3 Packer + 4 FinOps + 3 Kafka + 3 PostgreSQL + 3 Vault + 4 ML notebook missions + 9 MLOps (MLflow, DVC) + 9 web servers, firewalls & DNS + 9 Linux scripting, users & cron + 8 Linux + 8 Docker + 7 services/network/performance + 13 Git + 25 Kubernetes + 12 CI/CD + 16 Cloud & IaC + 11 Observability, Security & Incidents
-    expect(missions.filter((m) => m.type === 'boss')).toHaveLength(56);
+    expect(missions.filter((m) => m.type === 'guided' || m.type === 'free')).toHaveLength(203); // 4 SLOs & error budgets + 4 quotas & limits + 5 runtime & supply chain + 5 disks/LVM + 4 Kustomize + 4 Linux networking + 6 cluster maintenance + 5 workload security + 3 gateway + 3 cert-manager + 3 https + 3 crossplane + 4 mesh + 3 chaos + 3 Packer + 4 FinOps + 3 Kafka + 3 PostgreSQL + 3 Vault + 4 ML notebook missions + 9 MLOps (MLflow, DVC) + 9 web servers, firewalls & DNS + 9 Linux scripting, users & cron + 8 Linux + 8 Docker + 7 services/network/performance + 13 Git + 25 Kubernetes + 12 CI/CD + 16 Cloud & IaC + 11 Observability, Security & Incidents
+    expect(missions.filter((m) => m.type === 'boss')).toHaveLength(57);
     expect(missions.filter((m) => m.type === 'quiz').length).toBeGreaterThanOrEqual(20);
   });
 
   it('hands-on lessons build on earlier ones; theory lessons are open from the start', () => {
-    // Per roadmap: its first hands-on lesson is open, every later one builds on an earlier one.
-    for (const roadmap of new Set(lessons.map((l) => l.roadmap))) {
-      const handsOn = lessons.filter((l) => l.roadmap === roadmap && l.missions.some((m) => m.type !== 'quiz'));
+    // Per roadmap (in its course order, borrowed lessons included): the first hands-on lesson is open,
+    // every later one builds on an earlier one.
+    for (const r of ROADMAPS) {
+      const roadmap = r.id;
+      const handsOn = lessonsOfRoadmap(r, lessons).filter((l) => l.missions.some((m) => m.type !== 'quiz'));
       expect(handsOn[0]?.prerequisites ?? [], `${roadmap}: first lesson`).toEqual([]);
       handsOn.slice(1).forEach((l, i) => {
         const earlier = handsOn.slice(0, i + 1).map((x) => x.id);

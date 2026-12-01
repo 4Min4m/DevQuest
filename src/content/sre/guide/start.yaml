@@ -1,0 +1,107 @@
+title: Start here
+intro: |
+  Site reliability engineers keep services **reliable enough** and prove it with numbers: SLOs, error
+  budgets and alerts that page only for real user impact — and they run the incident when it happens.
+  This roadmap is mostly the operations half of the DevOps roadmap (Linux, Kubernetes, observability,
+  incident response), in an SRE order, plus SRE lessons of its own: **SLOs and error budgets** in
+  Prometheus.
+
+  **Progress is shared** between roadmaps: every lesson you finished in the DevOps roadmap is already
+  done here. Everything runs on simulated servers and clusters; reset a machine and try again as often
+  as you like.
+howItWorks: |
+  1. **Theory** opens each lesson; **📖 Learn the topic** explains it from scratch with a worked example,
+     and **📚 Further reading** links to free official documentation.
+  2. **Guided missions** state the goal and offer **hints** (each costs a little XP).
+  3. **Free missions and boss fights** only state the goal — a noisy pager, a cluster that won't
+     schedule, an outage. Investigate before you fix, as you would on call.
+  4. **Check** tells you which goal is still unmet; the simulator also checks after every command.
+  5. **Hearts:** three per lesson. **Stuck?** The walkthrough appears after the last hint or two failed
+     checks.
+  6. **Knowledge checks** (theory lessons) are open from the start.
+
+  Your progress lives in this browser only: **Profile → Export** now and then.
+paths:
+  - id: first-sre
+    title: Your first SRE role
+    icon: 📈
+    goal: You can use a terminal and want the skills an SRE or production-engineering role asks for.
+    summary: |
+      Linux operations first, then containers and Kubernetes, then reliability itself: metrics and
+      alerts, SLOs and error budgets, incident response, capacity and chaos engineering. Lessons you
+      finished in another roadmap are already ticked.
+    steps:
+      - lesson: sre
+        note: SLIs, SLOs, toil and capacity in a few questions. Open any time.
+      - lesson: foundations
+      - lesson: linux-basics
+      - lesson: files-permissions
+      - lesson: processes
+      - lesson: text-processing
+      - lesson: systemd
+        note: Services and the journal — where most incidents on a server start.
+      - lesson: network-tools
+      - lesson: performance
+        note: The USE method — utilisation, saturation, errors.
+      - lesson: bash-scripting
+        note: Automating toil starts with a script.
+      - lesson: networking
+      - lesson: docker-basics
+      - lesson: k8s-workloads
+      - lesson: k8s-services-config
+      - lesson: k8s-troubleshooting
+      - lesson: observability
+        note: PromQL, alerting rules and logs — the tools the SLO lesson builds on.
+      - lesson: sre-slos
+        note: The heart of the role — SLIs, recording rules, burn-rate alerts and error budgets.
+      - lesson: security
+      - lesson: incident-response
+      - lesson: system-design
+      - lesson: k8s-storage
+      - lesson: k8s-scheduling
+      - lesson: k8s-quotas
+        note: Capacity — requests, limits and quotas.
+      - lesson: chaos-engineering
+        note: Test the failure modes before your users find them.
+reading:
+  - track: sre-theory
+    before: |
+      SRE is what happens when you treat operations as a software problem: reliability targets agreed
+      with the business, a budget for failure, toil capped and automated away, and blameless learning
+      from every incident.
+    links:
+      - title: Google SRE book (free)
+        url: https://sre.google/sre-book/table-of-contents/
+      - title: The Site Reliability Workbook (free)
+        url: https://sre.google/workbook/table-of-contents/
+  - track: sre-linux
+    before: |
+      Most incidents end on a single machine: a service that won't start, a full disk, a port nobody
+      listens on. Know `systemctl`, `journalctl`, `ss`, `df` and the USE method before you need them
+      at 3 a.m.
+    links:
+      - title: Brendan Gregg — Linux performance
+        url: https://www.brendangregg.com/linuxperf.html
+      - title: systemd.unit — unit files
+        url: https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html
+  - track: sre-k8s
+    before: |
+      Kubernetes reconciles towards the state you declared; debugging it means reading events,
+      conditions and logs to find which controller is stuck and why.
+    links:
+      - title: Kubernetes — debug applications
+        url: https://kubernetes.io/docs/tasks/debug/debug-application/
+      - title: Resource management for pods
+        url: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+  - track: sre-reliability
+    before: |
+      Measure what users feel (SLIs), agree how much failure is fine (SLOs and the error budget), page
+      only when the budget burns fast, and run every incident the same way: mitigate first, understand
+      later, write it down without blame.
+    links:
+      - title: SRE workbook — implementing SLOs
+        url: https://sre.google/workbook/implementing-slos/
+      - title: SRE workbook — alerting on SLOs
+        url: https://sre.google/workbook/alerting-on-slos/
+      - title: Prometheus — alerting rules
+        url: https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/

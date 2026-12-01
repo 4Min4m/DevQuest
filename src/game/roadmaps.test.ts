@@ -28,8 +28,10 @@ describe('roadmaps', () => {
 
   it('group the lessons by content folder', () => {
     expect(lessonsOf('devops')).toHaveLength(62);
-    expect(lessons.every((l) => l.roadmap === 'devops' || l.roadmap === 'ml-engineer')).toBe(true);
-    expect(P.skillTree(P.initialProgress(), lessonsOf('ml-engineer'), ROADMAPS[1]).every((b) => b.status === 'coming-soon')).toBe(lessonsOf('ml-engineer').length === 0);
+    expect(lessons.every((l) => ROADMAPS.some((r) => r.id === l.roadmap))).toBe(true);
+    expect(lessonsOf('sre').map((l) => l.id)).toEqual(['sre-slos']);
+    const ml = ROADMAPS.find((r) => r.id === 'ml-engineer')!;
+    expect(P.skillTree(P.initialProgress(), lessonsOf('ml-engineer'), ml).every((b) => b.status !== 'coming-soon')).toBe(true);
   });
 
   it('validates a lesson branch against its own roadmap', () => {

@@ -590,6 +590,14 @@ new working session.
   merged on load and on import (`src/game/merge.ts`: XP adds up, the better or later record wins). The daily
   mission follows the active role (one bonus a day); Reset clears everything; Import replaces.
 
+- **SRE roadmap (step 48):** a third roadmap, *Site Reliability Engineer*, mostly borrowed from the
+  DevOps library (24 lessons: Linux operations, Kubernetes up to scheduling and quotas, observability,
+  security, incident response, chaos — progress shared) plus its own lesson in `src/content/sre/`:
+  **SLOs and error budgets in Prometheus** (SLI query, fixing recording rules, a multi-window fast-burn
+  alert, the 30-day error budget left, a knowledge check and a boss fight about which alerts should page),
+  with a Learn section and an SRE "Start here" path. Metric models now keep 31 days of history (long
+  ranges are sampled coarsely); the catalog check works per roadmap in course order, borrowed lessons included.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |
