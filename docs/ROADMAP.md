@@ -4,7 +4,7 @@ A one-page view to continue from, in a new chat or on your own. For the to-do li
 merge see `docs/AFTER_MERGE.md`; for how the code is organised see `CLAUDE.md`; for the history of each
 step see `README.md`.
 
-## 1. Where the project stands (December 2026, after step 49)
+## 1. Where the project stands (December 2026, after step 54)
 
 **What it is.** A free, fully client-side learning platform: you practise DevOps and platform
 engineering in a simulated terminal with Duolingo-style progression. No backend, no account, no
@@ -19,6 +19,10 @@ with disclaimers, MIT (code) + CC BY-NC-SA 4.0 (content).
 - **Site Reliability Engineer roadmap (steps 48–49):** 26 lessons — 24 borrowed from the DevOps
   library (progress shared) plus *SLOs and error budgets in Prometheus* and *On call — from page to
   postmortem*; its own "Start here" path.
+- **Platform Engineer roadmap (steps 51–53):** 33 lessons — 31 borrowed from the DevOps library plus
+  *Multi-tenancy — onboard a team onto a shared cluster* and *Golden paths and guardrails*; the
+  Kubernetes-platform and ship-the-shop capstones, CKA and Terraform practice exams, the CKA simulator;
+  its own "Start here" path. (SRE also borrows capstones and exams since step 50.)
 - **ML Engineer roadmap:** 14 lessons — 4 hands-on (Python notebooks, MLflow, DVC, model monitoring)
   and 10 theory lessons with knowledge checks (NumPy → LLM basics), written from general knowledge; a
   "Start here" page with three paths (first model, MLOps, LLM apps).
@@ -102,14 +106,14 @@ What is thinner, in order of impact:
 
 ## 5. Recommended next job
 
-Steps 44–49 are done: launch-ready, the skills library with shared progress, and the SRE roadmap.
-**Recommended next: the Platform Engineer roadmap** — the same recipe as SRE (about 70% borrowed:
-Kubernetes, GitOps, Terraform, Crossplane, Vault, security) plus two or three lessons of its own: golden
-paths and templates, multi-tenancy on a shared cluster (namespaces, quotas, RBAC, network policies per
-team), and policy as code. One step for the roadmap and guide, one per new lesson.
+Steps 44–54 are done: launch-ready, the shared library (lessons, capstones, exams) with one progress
+profile, and the SRE and Platform roadmaps. **Recommended next: launch polish** — decide the name (one
+constant in `src/brand.ts`), play one "Start here" path per role and fix what felt wrong (use **Report
+a problem**), then post on LinkedIn: "one app, four career paths".
 
-Before it, if you haven't yet: **merge, deploy on Netlify, playtest the SRE path on a phone**, and post
-on LinkedIn with DevOps and SRE live. Use **Report a problem** for anything that felt wrong.
+**After that: Cloud Engineer** — about half borrowed (AWS fundamentals, Terraform, Packer, FinOps,
+Crossplane), the rest needs new depth in the mock AWS account (VPC design with public/private subnets
+and NAT, RDS, Lambda, IAM policy evaluation). Plan one step per simulator piece and one per lesson.
 
 ## 6. Risks and constraints to keep in mind
 

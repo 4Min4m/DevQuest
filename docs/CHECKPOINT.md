@@ -11,6 +11,66 @@ instead of deleting them.
 
 ---
 
+## Checkpoint 4 — 2026-12-01, after step 54 (branch `claude/determined-hopper-k9q2ld`, Platform live)
+
+### The journey so far
+
+| Phase | Steps | Branch | What it built |
+|---|---|---|---|
+| Foundations → ML theory | 1–43 | earlier branches | See Checkpoint 1 |
+| Launch-ready | 44–46 | `claude/determined-hopper-k9q2ld` | See Checkpoint 2 |
+| Skills library + SRE | 47–49 | `claude/determined-hopper-k9q2ld` | See Checkpoint 3 |
+| Library extras | 50 | `claude/determined-hopper-k9q2ld` | Capstones, practice exams and exam simulators borrowed by id (`Roadmap.capstones/exams/examSims`); a borrowed exam draws tasks from its home roadmap |
+| Platform roadmap | 51–53 | `claude/determined-hopper-k9q2ld` | *Platform Engineer*: 31 borrowed lessons + multi-tenancy (namespace, quota, group RBAC, network fence, noisy neighbour) + golden paths and guardrails (Kustomize overlay, ValidatingAdmissionPolicy, Warn-first rollout, buggy-guardrail boss); 2 borrowed capstones, CKA/Terraform exams, CKA simulator |
+
+### 1. What exists
+
+- **Four roadmaps on one library:** DevOps Engineer (62 lessons), Site Reliability Engineer (26: 24
+  shared + 2 own), Platform Engineer (33: 31 shared + 2 own), ML Engineer (14). Capstones and exams are
+  shared the same way. One progress profile: a lesson finished anywhere counts everywhere.
+- **Content totals:** 215 guided/free missions, 60 boss fights, 76 knowledge checks; 3 capstones, 6
+  practice exams, 3 exam simulators; a "Start here" guide per roadmap whose path covers everything the
+  role shows (tested for SRE and Platform); Learn sections on every hands-on DevOps, SRE and Platform lesson.
+- **Launch pieces:** Further reading, Report a problem, About page and disclaimers, licenses, Netlify,
+  brand in `src/brand.ts`.
+- **Engineering:** about 1800 tests; first load 265 of 300 kB. Small simulator additions this phase:
+  `kubeCanI` takes `groups`; 31 days of metric history (step 48).
+
+### 2. Known gaps
+
+- **Not decided:** the app's name (four roles under "DevOps Quest"); analytics (none).
+- **Unreviewed by the owner:** the About page, the 4 new SRE/Platform lessons, reading links (never
+  fetched), Learn prose in general.
+- **Role depth:** no capstone of their own for SRE ("incident week") or Platform ("onboard three teams");
+  no practice exam drawn from the SRE or Platform lessons; Backstage-style developer portals, Kyverno and
+  Gatekeeper aren't simulated (guardrails use ValidatingAdmissionPolicy).
+- **Simulator note:** `kubeAdmission` checks run admission hooks (quota, VAP) but not Pod Security, which
+  is enforced on the apply path; missions check Pod Security by applying.
+- **Content (unchanged):** ML notebook missions for the 10 theory lessons; placeholder theory in DevOps
+  lessons 50–53.
+- **Progress safety:** browser-only (export/import).
+
+### 3. Must-haves before going public
+
+1. **Merge, deploy on Netlify, turn GitHub Pages off**, export progress before opening the new version
+   (save format v4), playtest one roadmap's "Start here" path on a phone.
+2. **Owner's review** of the About page and one track per role.
+3. **Copyright check** of content derived from paid courses, if any.
+4. **Name decision** before the LinkedIn post — four roles now live under "DevOps Quest".
+
+### 4. Direction
+
+1. ✅ Launch-ready (44–46). 2. ✅ Library + shared progress (47, 50). 3. ✅ SRE (48–49). 4. ✅ Platform (51–53).
+5. **Next (recommended): launch polish** — the name (one constant), fixes from your playtest and from
+   "Report a problem", then the LinkedIn post: "one app, four career paths".
+6. **Then: Cloud Engineer** — needs new simulator depth (VPC design, RDS, Lambda, IAM policies in more
+   detail) on the existing mock AWS account; about half borrowed. **AI Engineer** after the ML notebook
+   missions.
+7. Later: a capstone per role (SRE incident week, Platform onboard-three-teams) and role practice exams
+   drawn from their own lessons.
+
+---
+
 ## Checkpoint 3 — 2026-12-01, after step 49 (branch `claude/determined-hopper-k9q2ld`, SRE live)
 
 ### The journey so far
@@ -41,8 +101,8 @@ instead of deleting them.
 - **Unverified:** reading links (never fetched); the About page and the SRE lessons are unreviewed by the
   owner; Learn prose in general is untested.
 - **SRE depth:** no SRE capstone (an "incident week"), no capacity-planning or toil-automation hands-on
-  lesson, no practice exam for the role; the SRE roadmap has no capstones or exams of its own (those
-  still belong to one folder).
+  lesson, no practice exam for the role; ~~the SRE roadmap has no capstones or exams of its own (those
+  still belong to one folder)~~ ✅ borrowed since step 50.
 - **Content (unchanged):** ML notebook missions for the 10 theory lessons; placeholder theory in DevOps
   lessons 50–53.
 - **Progress safety:** still browser-only (export/import); Import now replaces the progress.
@@ -58,7 +118,7 @@ instead of deleting them.
 ### 4. Direction
 
 1. ✅ Launch-ready (44–46). 2. ✅ Skills library + shared progress (47). 3. ✅ SRE roadmap (48–49).
-4. **Next: Platform Engineer** — the same recipe (≈70% borrowed: Kubernetes, GitOps, Terraform,
+4. ✅ *Done in steps 50–53.* **Next: Platform Engineer** — the same recipe (≈70% borrowed: Kubernetes, GitOps, Terraform,
    Crossplane, Vault, security) plus golden paths, multi-tenancy and policy as code. Then **Cloud
    Engineer**, then **AI Engineer** after the ML notebook missions. Capstones and exams should become
    library items too (a roadmap lists them like lessons), so SRE can reuse the Kubernetes capstone.

@@ -1,6 +1,6 @@
 # After merging `claude/determined-hopper-k9q2ld` — your to-do list
 
-This branch holds plan steps 44–49 on top of `main` (7 commits). It lists everything **you** have to do or decide; you don't need to have
+This branch holds plan steps 44–54 on top of `main`. It lists everything **you** have to do or decide; you don't need to have
 read the chat. Work top to bottom; the first block takes about 20 minutes.
 
 **What the branch adds, in one paragraph.** The app is **launch-ready**: it no longer refers to your
@@ -12,7 +12,8 @@ disclaimers (simulated tools, AI-assisted content, unofficial exams, trademarks,
 "Start here" page now has three paths through all 14 ML lessons. Lessons now form **one shared
 library** with **one progress profile** for every roadmap, and a third roadmap is live: **Site
 Reliability Engineer** (24 lessons shared with DevOps, plus *SLOs and error budgets* and *On call —
-from page to postmortem*).
+from page to postmortem*). Capstones and exams are shared between roadmaps too, and a fourth roadmap is
+live: **Platform Engineer** (31 shared lessons plus *Multi-tenancy* and *Golden paths and guardrails*).
 
 ---
 
@@ -38,8 +39,8 @@ from page to postmortem*).
       build command set in the Netlify UI.
 - [ ] **GitHub Pages:** the deploy workflow is deleted. Turn Pages off: *Settings → Pages → Source:
       None* (or leave the last deployment up until Netlify is your public URL).
-- [ ] **Watch CI on `main`** (Actions tab): typecheck, about 1770 tests (with Pyodide), build and the
-      first-load budget (261 kB of 300 kB).
+- [ ] **Watch CI on `main`** (Actions tab): typecheck, about 1800 tests (with Pyodide), build and the
+      first-load budget (265 kB of 300 kB).
 - [ ] **Optional:** create the label `learner-report` in the repository (*Issues → Labels → New
       label*), so reported problems are easy to filter. Without it the link still works.
 
@@ -52,14 +53,17 @@ from page to postmortem*).
 - [ ] Switch to **ML Engineer** → **Start here**: three paths (first model, MLOps, LLM apps).
 - [ ] Switch to **Site Reliability Engineer**: lessons you finished in DevOps are already ticked; its
       own lessons *SLOs and error budgets in Prometheus* (after *Metrics, logs and alerts*) and *On call —
-      from page to postmortem* (after the SLO lesson). Try the 3 a.m. boss fight.
+      from page to postmortem* (after the SLO lesson). Try the 3 a.m. boss fight. **Projects** and
+      **Exams** now show the Linux-server and Kubernetes capstones and the LFCS/CKA exams.
+- [ ] Switch to **Platform Engineer**: its own lessons are at the end (*Multi-tenancy*, then *Golden paths
+      and guardrails*); the "Start here" path covers everything it shows.
 
 ## 3. Decide (each is a one-line change if you disagree)
 
 - [ ] **Analytics: none.** Kept the "no runtime network calls" rule. GitHub's *Insights → Traffic*
       (repo visits) and reported issues are the first signal. If you want numbers later, Netlify's
       server-side analytics needs no code change (paid); a client counter would be a new decision.
-- [ ] **Name: still "DevOps Quest".** Too narrow now that SRE and ML roles are live, and possibly taken. To rename,
+- [ ] **Name: still "DevOps Quest".** Too narrow now that SRE, Platform and ML roles are live, and possibly taken. To rename,
       edit `APP_NAME` in `src/brand.ts` (title, header, About page follow). Check the name on GitHub,
       the domain and LinkedIn first.
 - [ ] **Licenses:** MIT (code) and CC BY-NC-SA 4.0 (content, so nobody can sell your lessons). The
@@ -87,6 +91,7 @@ from page to postmortem*).
 | Reworded quiz prompts | lessons 10–14, 18, 20 | "What do your notes say…" became neutral questions; the answers didn't change. |
 | About page | `src/content/about.md` | The honesty and trademark statements. |
 | SRE roadmap | `src/game/roadmaps.ts` (`SRE`), `src/content/sre/` | Which DevOps lessons it borrows and in what order; the theory and boss fights of the SLO and on-call lessons; the SRE "Start here" path. |
+| Platform roadmap | `src/game/roadmaps.ts` (`PLATFORM`), `src/content/platform/` | The borrowed lessons and their order; the tenancy and golden-path lessons (their bosses especially). |
 | Metric history | `src/sim/obs/metrics.ts` | Models now keep 31 days (for 30-day SLO windows); long ranges are sampled coarsely. All existing missions still pass. |
 
 ## 5. Before posting on LinkedIn (checkpoint §3, still open)

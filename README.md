@@ -630,6 +630,9 @@ new working session.
   in every namespace with a `team` label, a new guardrail rolled out with `Warn` first, a knowledge check, and a
   boss where an `initContainers` check without `has()` blocks every deploy.
 
+- **Checkpoint 4 (step 54):** handover for steps 50–54 — `docs/CHECKPOINT.md` (Platform live),
+  `docs/ROADMAP.md`, `docs/AFTER_MERGE.md` and `docs/NEXT_SESSION_PROMPT.md` (steps from 55).
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |
