@@ -9,3 +9,10 @@ export const REPO_URL = 'https://github.com/4Min4m/DevQuest';
 /** Shown wherever exams are listed. */
 export const EXAM_DISCLAIMER =
   'Unofficial practice, not affiliated with or endorsed by the certification bodies. LFCS, CKA, CKAD and CKS are trademarks of The Linux Foundation.';
+/**
+ * The privacy-friendly visitor counter (GoatCounter: no cookies, no personal data). An empty string
+ * switches it off. It only runs in production builds and honours Do Not Track and the opt-out on the
+ * About page (`src/counter.ts`).
+ */
+export const COUNTER_URL = 'https://devquest.goatcounter.com/count';
+export const COUNTER_SCRIPT = 'https://gc.zgo.at/count.js';

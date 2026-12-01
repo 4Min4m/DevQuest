@@ -2454,3 +2454,9 @@ body {
 .disclaimer {
   font-size: 12px;
 }
+
+.counter-opt-out {
+  display: block;
+  margin: 8px 0 0;
+  font-size: 14px;
+}

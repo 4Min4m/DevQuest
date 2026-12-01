@@ -41,7 +41,11 @@ trademarks of their owners. {APP_NAME} is **not affiliated with, sponsored or en
 
 ## Privacy
 
-- **No tracking, no analytics, no cookies.** The app makes no network requests of its own once loaded.
+- **No cookies, no accounts, no personal data.** To know whether anyone uses {APP_NAME}, a
+  privacy-friendly counter (GoatCounter, goatcounter.com) counts **anonymous page views**
+  (which page, not who) and **when a mission is completed** (not which one, nor anything you typed). It
+  stores nothing on your device, respects your browser's *Do Not Track* setting, and you can switch it off
+  below. Nothing else leaves your browser.
 - **Your progress stays in this browser** (local storage and IndexedDB). Clearing site data deletes
   it, so use **Profile → Export** now and then; **Import** restores it on any device.
 - Links to documentation and "Report a problem" open other websites in a new tab; only then does your

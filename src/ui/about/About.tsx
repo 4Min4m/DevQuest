@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import aboutText from '../../content/about.md?raw';
+import { isOptedOut, setOptedOut } from '../../counter';
 import { APP_NAME, APP_TAGLINE, REPO_URL } from '../../brand';
 import { Markdown } from '../Markdown';
 import { ReportLink } from '../ReportLink';
@@ -10,6 +12,7 @@ export function About() {
       <h1>About {APP_NAME}</h1>
       <p className="muted">{APP_TAGLINE}</p>
       <Markdown text={aboutText.replace(/\{APP_NAME\}/g, APP_NAME)} />
+      <CounterOptOut />
       <p className="about-links">
         <ReportLink context={() => ({ where: 'the About page' })} />
         <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
@@ -20,5 +23,23 @@ export function About() {
         </a>
       </p>
     </div>
+  );
+}
+
+/** The visitor counter's opt-out (takes effect on the next page load). */
+function CounterOptOut() {
+  const [out, setOut] = useState(isOptedOut);
+  return (
+    <label className="counter-opt-out">
+      <input
+        type="checkbox"
+        checked={!out}
+        onChange={(e) => {
+          setOptedOut(!e.target.checked);
+          setOut(!e.target.checked);
+        }}
+      />{' '}
+      Count my visits anonymously (helps me see whether {APP_NAME} is used).{out ? ' Off in this browser.' : ''}
+    </label>
   );
 }

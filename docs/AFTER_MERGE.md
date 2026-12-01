@@ -1,6 +1,6 @@
 # After merging `claude/determined-hopper-k9q2ld` — your to-do list
 
-This branch holds plan steps 44–55 on top of `main`. It lists everything **you** have to do or decide; you don't need to have
+This branch holds plan steps 44–57 on top of `main`. It lists everything **you** have to do or decide; you don't need to have
 read the chat. Work top to bottom; the first block takes about 20 minutes.
 
 **What the branch adds, in one paragraph.** The app is **launch-ready**: it no longer refers to your
@@ -43,6 +43,11 @@ live: **Platform Engineer** (31 shared lessons plus *Multi-tenancy* and *Golden 
       first-load budget (265 kB of 300 kB).
 - [ ] **Optional:** create the label `learner-report` in the repository (*Issues → Labels → New
       label*), so reported problems are easy to filter. Without it the link still works.
+
+- [ ] **GoatCounter:** after the first deploy, open https://devquest.goatcounter.com — your own visit
+      should appear within a minute (page `/tree` or `/start`). Finish a mission and look for the
+      `first-mission` event. In GoatCounter's settings you can add your own browser to *Ignore IPs*, or
+      untick "Count my visits" on the About page.
 
 ## 2. Try it on the deployed site
 

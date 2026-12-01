@@ -645,6 +645,11 @@ new working session.
   (`devops-quest` storage key, file marker and IndexedDB name), so existing progress and export files load
   unchanged; new export files are named `devquest-progress-<date>.json`.
 
+- **Visitor counter (step 57):** anonymous usage counting with GoatCounter (`src/counter.ts`, URL in
+  `src/brand.ts`): page views by route (lesson ids, no mission numbers) and two events, `first-mission` and
+  `mission-completed`. No cookies, no personal data; production builds only; off with Do Not Track / Global
+  Privacy Control and with the opt-out on the About page. The About page's privacy section says exactly this.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |
