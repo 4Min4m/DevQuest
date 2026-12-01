@@ -36,7 +36,8 @@ first load 266 of 300 kB.
 
 ### 3. Must-haves before going public
 
-1. Merge, check Netlify and CI, turn GitHub Pages off, export progress first (save format v4).
+1. Merge, check Netlify and CI, export progress first (save format v4). The repository is private (GitHub
+   Pages is off): "Report a problem" and the About page's source/license links need a public target first.
 2. Check the GoatCounter dashboard shows your own first visit.
 3. Run `npm run check:links` once and fix what it reports.
 
