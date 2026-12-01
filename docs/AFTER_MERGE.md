@@ -1,6 +1,6 @@
 # After merging `claude/determined-hopper-k9q2ld` — your to-do list
 
-This branch holds plan steps 44–54 on top of `main`. It lists everything **you** have to do or decide; you don't need to have
+This branch holds plan steps 44–55 on top of `main`. It lists everything **you** have to do or decide; you don't need to have
 read the chat. Work top to bottom; the first block takes about 20 minutes.
 
 **What the branch adds, in one paragraph.** The app is **launch-ready**: it no longer refers to your
@@ -87,7 +87,7 @@ live: **Platform Engineer** (31 shared lessons plus *Multi-tenancy* and *Golden 
 
 | What | Where | Note |
 |---|---|---|
-| Further reading links (76 lessons) | the `reading:` block of each lesson | Written from memory, never fetched. Top-level doc pages are stable; a few deep links (GitLab, MLflow, Kubernetes task pages) may have moved. Click one lesson per track. |
+| Further reading links (177 links) | the `reading:` blocks | Written from memory. **Run `npm run check:links` on your machine** (it needs internet, which my container doesn't have): it lists every link that doesn't answer, with the file it's in. |
 | Reworded quiz prompts | lessons 10–14, 18, 20 | "What do your notes say…" became neutral questions; the answers didn't change. |
 | About page | `src/content/about.md` | The honesty and trademark statements. |
 | SRE roadmap | `src/game/roadmaps.ts` (`SRE`), `src/content/sre/` | Which DevOps lessons it borrows and in what order; the theory and boss fights of the SLO and on-call lessons; the SRE "Start here" path. |

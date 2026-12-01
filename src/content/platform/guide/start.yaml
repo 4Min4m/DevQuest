@@ -30,12 +30,12 @@ paths:
       GitOps, then infrastructure as code, secrets and self-service. Two projects and two practice exams
       check you along the way.
     steps:
-      - lesson: foundations
-        note: The ideas behind DevOps and platforms, in a few questions. Open any time.
       - lesson: linux-basics
       - lesson: files-permissions
       - lesson: processes
       - lesson: text-processing
+      - lesson: foundations
+        note: The ideas behind DevOps and platforms, in a few questions. Open any time.
       - lesson: docker-basics
       - lesson: images-dockerfile
         note: Every service on the platform starts as an image.

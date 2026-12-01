@@ -633,6 +633,13 @@ new working session.
 - **Checkpoint 4 (step 54):** handover for steps 50–54 — `docs/CHECKPOINT.md` (Platform live),
   `docs/ROADMAP.md`, `docs/AFTER_MERGE.md` and `docs/NEXT_SESSION_PROMPT.md` (steps from 55).
 
+- **Launch polish, part 1 (step 55):** a scripted playtest in a real browser: every page of all four
+  roadmaps (desktop and phone) and every lesson with its Learn and Further reading panels open — no errors and
+  nothing overflowing — plus a first-timer's flow (Start here → first mission → failed check → hint → solve →
+  next mission). Fixes from it: the DevOps, SRE and Platform paths now open in the terminal (their opening
+  theory quizzes come after the four Linux lessons), and the lesson sidebar scrolls to the current mission.
+  `npm run check:links` checks every Further reading and guide link (authoring time, needs internet).
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

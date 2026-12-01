@@ -35,13 +35,13 @@ paths:
       Kubernetes, CI, the cloud and running things in production. Plan on a few weeks at an hour a day.
       Two capstone projects tie it together.
     steps:
-      - lesson: foundations
-        note: What DevOps is about, in a few questions. Open any time.
       - lesson: linux-basics
       - lesson: files-permissions
       - lesson: processes
       - lesson: text-processing
         note: Pipes and filters are used in every later track.
+      - lesson: foundations
+        note: What DevOps is about, in a few questions. Open any time.
       - lesson: git-basics
       - lesson: git-branching
       - lesson: git-remotes

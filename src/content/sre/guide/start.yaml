@@ -31,13 +31,13 @@ paths:
       alerts, SLOs and error budgets, incident response, capacity and chaos engineering. Lessons you
       finished in another roadmap are already ticked.
     steps:
-      - lesson: sre
-        note: SLIs, SLOs, toil and capacity in a few questions. Open any time.
-      - lesson: foundations
       - lesson: linux-basics
       - lesson: files-permissions
       - lesson: processes
       - lesson: text-processing
+      - lesson: sre
+        note: SLIs, SLOs, toil and capacity in a few questions. Open any time.
+      - lesson: foundations
       - lesson: systemd
         note: Services and the journal — where most incidents on a server start.
       - lesson: network-tools
