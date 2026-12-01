@@ -220,7 +220,7 @@ const PLATFORM: Roadmap = {
     { id: 'pe-secrets', title: 'Observability, Security & Secrets', icon: '🔑', track: 'pe-infra', lessons: ['observability', 'security', 'secrets-vault'] },
     { id: 'pe-selfservice', title: 'Self-Service (Crossplane)', icon: '🧩', track: 'pe-infra', lessons: ['platform-crossplane'] },
     { id: 'pe-tenancy', title: 'Multi-Tenancy', icon: '🏘️', track: 'pe-paved', lessons: ['pe-tenancy'] },
-    { id: 'pe-golden-paths', title: 'Golden Paths & Guardrails', icon: '🛤️', track: 'pe-paved', lessons: [] },
+    { id: 'pe-golden-paths', title: 'Golden Paths & Guardrails', icon: '🛤️', track: 'pe-paved', lessons: ['pe-golden-paths'] },
   ],
   capstones: ['kube-platform', 'ship-the-shop'],
   exams: ['cka', 'terraform'],

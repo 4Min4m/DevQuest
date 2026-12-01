@@ -624,6 +624,12 @@ new working session.
   now takes `groups`), a default-deny plus allow NetworkPolicy across namespaces, a knowledge check, and a
   noisy-neighbour boss (quota + scale the other team down until payments schedules).
 
+- **Golden paths and guardrails (step 53):** the Platform roadmap's second lesson
+  (`src/content/platform/02-golden-paths.yaml`): ship a team's service as a small Kustomize overlay on the
+  platform's golden-path base, ValidatingAdmissionPolicies that require a `team` label and the company registry
+  in every namespace with a `team` label, a new guardrail rolled out with `Warn` first, a knowledge check, and a
+  boss where an `initContainers` check without `has()` blocks every deploy.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

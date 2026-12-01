@@ -53,6 +53,8 @@ paths:
       - lesson: k8s-security
       - lesson: pe-tenancy
         note: Put it together — onboard a team onto the shared cluster, and handle a noisy neighbour.
+      - lesson: pe-golden-paths
+        note: A paved road for every team, and guardrails the cluster enforces.
       - capstone: kube-platform
       - exam: cka
       - lesson: ci-github-actions
