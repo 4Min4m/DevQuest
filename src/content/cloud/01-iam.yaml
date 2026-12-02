@@ -1,0 +1,388 @@
+id: cl-iam
+title: IAM least privilege
+branch: cl-iam
+prerequisites: [aws-fundamentals]
+reading:
+  - title: IAM — security best practices
+    url: https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html
+  - title: IAM — policy evaluation logic
+    url: https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html
+  - title: IAM — roles
+    url: https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html
+theory: |
+  **Least privilege**: every identity gets exactly the permissions its job needs — no wildcards "for
+  now", no shared admin keys. In AWS that means writing **policies** and attaching them to the right
+  **principal**.
+
+  A policy is JSON: a list of statements, each with an `Effect`, the `Action`s and the `Resource`s:
+
+  ```json
+  {
+    "Version": "2012-10-17",
+    "Statement": [{
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject"],
+      "Resource": "arn:aws:s3:::app-releases/*"
+    }]
+  }
+  ```
+
+  **How AWS decides** every request: an explicit **Deny** in any policy wins; otherwise an **Allow** in any
+  policy allows; otherwise the request is **implicitly denied**. So a Deny is a guardrail no Allow can
+  override.
+
+  | Principal | Credentials | Use it for |
+  |---|---|---|
+  | IAM **user** | long-lived access keys | rarely — CI without OIDC, break-glass |
+  | IAM **role** | temporary credentials from `sts assume-role` | people, CI, EC2, Lambda — the default |
+
+  A role has two policies: its **trust policy** (who may assume it) and its **permissions policies**
+  (what it may do). `aws sts assume-role` returns `AccessKeyId`, `SecretAccessKey` and `SessionToken`
+  that expire; a **role profile** in `~/.aws/config` (`role_arn` + `source_profile`) makes the CLI assume
+  the role for you.
+
+  Commands: `aws iam create-policy`, `attach-user-policy` / `attach-role-policy`, `put-role-policy`
+  (inline), `create-role`, `aws sts assume-role`, and `aws iam simulate-principal-policy` to test a
+  principal's permissions **before** someone gets an AccessDenied in production.
+learn:
+  concept: |
+    Most cloud breaches don't start with a clever exploit; they start with credentials that could do far
+    more than their job needed. Least privilege limits the blast radius: a leaked CI key that can only
+    write to one bucket is an incident, a leaked admin key is a disaster.
+
+    **Scope by action and resource.** `s3:*` on `*` is "everything on every bucket". `s3:PutObject` on
+    `arn:aws:s3:::app-releases/*` is "upload releases". Note the two ARN forms for S3: bucket-level
+    actions (`s3:ListBucket`) use the bucket ARN, object-level actions (`s3:GetObject`) use `bucket/*`.
+
+    **Prefer roles to users.** A role has no permanent keys: whoever assumes it gets credentials that
+    expire within hours, and the trust policy says exactly who may. EC2 instances, Lambda functions and
+    CI systems (through OIDC) all assume roles.
+
+    **Test before you ship.** `simulate-principal-policy` answers "may this principal do X on Y?" with
+    `allowed`, `implicitDeny` or `explicitDeny`, without making the call. Add a **Deny** statement for
+    the few things nobody should ever do — it wins over any Allow someone attaches later.
+  example:
+    intro: |
+      The `ci` user has a policy for one bucket. What may it do?
+    initialState:
+      aws:
+        users: { student: ['*'], ci: [] }
+        policies:
+          CiReleases:
+            Version: '2012-10-17'
+            Statement:
+              - { Effect: Allow, Action: ['s3:PutObject', 's3:GetObject'], Resource: 'arn:aws:s3:::app-releases/*' }
+        userPolicies: { ci: [CiReleases] }
+    steps:
+      - cmd: aws iam list-attached-user-policies --user-name ci --output text
+        output: |-
+          ATTACHEDPOLICIES	CiReleases	arn:aws:iam::123456789012:policy/CiReleases
+      - cmd: aws iam simulate-principal-policy --policy-source-arn arn:aws:iam::123456789012:user/ci --action-names s3:PutObject s3:DeleteObject --resource-arns arn:aws:s3:::app-releases/v1.zip --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+        output: |-
+          s3:PutObject	allowed
+          s3:DeleteObject	implicitDeny
+        note: Upload yes, delete no — and nothing outside `app-releases`.
+  cheatsheet:
+    - cmd: aws iam create-policy --policy-name N --policy-document file://p.json
+      does: a customer managed policy, reusable on users and roles
+    - cmd: aws iam attach-role-policy --role-name R --policy-arn ARN
+      does: give a role a managed policy
+    - cmd: aws iam create-role --role-name R --assume-role-policy-document file://trust.json
+      does: a role, with who may assume it
+    - cmd: aws sts assume-role --role-arn ARN --role-session-name me
+      does: temporary credentials for the role
+    - cmd: aws iam simulate-principal-policy --policy-source-arn ARN --action-names A
+      does: allowed / implicitDeny / explicitDeny, without calling the API
+  mistakes:
+    - mistake: '"Action": "s3:*", "Resource": "*" because the exact actions were hard to find.'
+      fix: Start from the actions the app calls; simulate; add only what fails.
+    - mistake: Using `arn:aws:s3:::bucket/*` for `s3:ListBucket`.
+      fix: ListBucket is a bucket-level action — it needs `arn:aws:s3:::bucket`.
+    - mistake: Long-lived access keys for an app on EC2.
+      fix: Give the instance a role; the SDK picks up its temporary credentials.
+    - mistake: Relying on "nobody will attach that policy".
+      fix: Add an explicit Deny for what must never happen; Deny always wins.
+missions:
+  - id: iam-ci-policy
+    title: Just enough for CI
+    type: guided
+    prompt: |
+      The CI system logs in as the IAM user `ci`, which has no permissions yet. It must upload and read
+      release artifacts in the bucket `app-releases` and list what's in it — nothing else.
+
+      **Create a managed policy `CiReleases` that allows exactly that and attach it to `ci`.** Check it
+      with `aws iam simulate-principal-policy`.
+    initialState:
+      aws:
+        users: { student: ['*'], ci: [] }
+    hints:
+      - text: "Two statements: `s3:PutObject` and `s3:GetObject` on `arn:aws:s3:::app-releases/*`, and `s3:ListBucket` on `arn:aws:s3:::app-releases`."
+        cost: 10
+      - text: "`aws iam create-policy --policy-name CiReleases --policy-document file://ci.json`, then `aws iam attach-user-policy --user-name ci --policy-arn arn:aws:iam::123456789012:policy/CiReleases`."
+        cost: 5
+    validator:
+      checks:
+        - { type: awsCan, principal: user/ci, action: 's3:PutObject', resource: 'arn:aws:s3:::app-releases/build-42.zip', allowed: true }
+        - { type: awsCan, principal: user/ci, action: 's3:GetObject', resource: 'arn:aws:s3:::app-releases/build-42.zip', allowed: true }
+        - { type: awsCan, principal: user/ci, action: 's3:ListBucket', resource: 'arn:aws:s3:::app-releases', allowed: true }
+        - { type: awsCan, principal: user/ci, action: 's3:PutObject', resource: 'arn:aws:s3:::billing-exports/x.csv', allowed: false, message: "CI must not write to other buckets." }
+        - { type: awsCan, principal: user/ci, action: 's3:DeleteBucket', resource: 'arn:aws:s3:::app-releases', allowed: false, message: "CI must not delete the bucket." }
+        - { type: awsCan, principal: user/ci, action: 'ec2:RunInstances', allowed: false, message: "CI only needs S3." }
+    xp: 60
+    par: 4
+    solution:
+      - |
+        cat > ci.json <<'EOF'
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            { "Effect": "Allow", "Action": ["s3:PutObject", "s3:GetObject"], "Resource": "arn:aws:s3:::app-releases/*" },
+            { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::app-releases" }
+          ]
+        }
+        EOF
+      - aws iam create-policy --policy-name CiReleases --policy-document file://ci.json
+      - aws iam attach-user-policy --user-name ci --policy-arn arn:aws:iam::123456789012:policy/CiReleases
+      - aws iam simulate-principal-policy --policy-source-arn arn:aws:iam::123456789012:user/ci --action-names s3:PutObject s3:DeleteBucket --resource-arns arn:aws:s3:::app-releases/x --output table
+    explain: |
+      Two statements because S3 has two kinds of resources: objects (`bucket/*`) for Put and Get, the
+      bucket itself for List. A managed policy can be attached to many principals and changed in one
+      place; inline policies (`put-user-policy`) live and die with their one principal.
+
+  - id: iam-role-not-keys
+    title: A role instead of keys
+    type: guided
+    prompt: |
+      Deploys should stop using your admin key. The policy `CiReleases` already exists.
+
+      **Create a role `release-uploader` that you (the user `student`) may assume, give it `CiReleases`,
+      assume it, and upload `release.zip` to `s3://app-releases/` with the role's temporary credentials.**
+    initialState:
+      aws:
+        users: { student: ['*'] }
+        policies:
+          CiReleases:
+            Version: '2012-10-17'
+            Statement:
+              - { Effect: Allow, Action: ['s3:PutObject', 's3:GetObject'], Resource: 'arn:aws:s3:::app-releases/*' }
+              - { Effect: Allow, Action: 's3:ListBucket', Resource: 'arn:aws:s3:::app-releases' }
+      files:
+        /home/student/release.zip: "PK release 1.4.0\n"
+      setup:
+        - aws s3 mb s3://app-releases
+    hints:
+      - text: "Trust policy: `{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::123456789012:user/student\"},\"Action\":\"sts:AssumeRole\"}]}`."
+        cost: 10
+      - text: "`aws sts assume-role --role-arn arn:aws:iam::123456789012:role/release-uploader --role-session-name deploy` prints the credentials; export them as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`."
+        cost: 10
+      - text: "With `--query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text` you can `read` them into variables."
+        cost: 5
+    validator:
+      checks:
+        - { type: awsCan, principal: role/release-uploader, action: 's3:PutObject', resource: 'arn:aws:s3:::app-releases/release.zip', allowed: true }
+        - { type: awsCan, principal: role/release-uploader, action: 'iam:CreateUser', allowed: false, message: "The role should only have CiReleases." }
+        - { type: awsResource, kind: object, where: { bucket: app-releases, key: release.zip } }
+        - { type: outputContains, text: 'assumed-role/release-uploader/' }
+    xp: 70
+    par: 8
+    solution:
+      - |
+        cat > trust.json <<'EOF'
+        {
+          "Version": "2012-10-17",
+          "Statement": [{ "Effect": "Allow", "Principal": { "AWS": "arn:aws:iam::123456789012:user/student" }, "Action": "sts:AssumeRole" }]
+        }
+        EOF
+      - aws iam create-role --role-name release-uploader --assume-role-policy-document file://trust.json
+      - aws iam attach-role-policy --role-name release-uploader --policy-arn arn:aws:iam::123456789012:policy/CiReleases
+      - read -r AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN < <(aws sts assume-role --role-arn arn:aws:iam::123456789012:role/release-uploader --role-session-name deploy --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)
+      - export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+      - aws sts get-caller-identity --query Arn --output text
+      - aws s3 cp release.zip s3://app-releases/release.zip
+    explain: |
+      The upload ran as `assumed-role/release-uploader/deploy` with credentials that expire in an hour —
+      nothing long-lived to leak. The trust policy is the second lock: only `student` may assume the role.
+      In real CI, GitHub Actions or GitLab assume such a role through OIDC, so no AWS key is stored at all.
+      `unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN` takes you back to your own identity.
+
+  - id: iam-explicit-deny
+    title: A guardrail Allow can't override
+    type: guided
+    prompt: |
+      The `ops` user has `AdministratorAccess`. After a near-miss, the rule is: **nobody deletes objects in
+      `company-backups`, admins included**.
+
+      **Create a managed policy `ProtectBackups` with an explicit Deny and attach it to `ops`.** `ops` must
+      still be able to read backups and to delete objects in other buckets.
+    initialState:
+      aws:
+        users: { student: ['*'], ops: [] }
+        userPolicies: { ops: [AdministratorAccess] }
+    hints:
+      - text: "`{\"Effect\":\"Deny\",\"Action\":[\"s3:DeleteObject\",\"s3:DeleteObjectVersion\"],\"Resource\":\"arn:aws:s3:::company-backups/*\"}`"
+        cost: 10
+    validator:
+      checks:
+        - { type: awsCan, principal: user/ops, action: 's3:DeleteObject', resource: 'arn:aws:s3:::company-backups/db-2026-11-30.sql.gz', allowed: false }
+        - { type: awsCan, principal: user/ops, action: 's3:GetObject', resource: 'arn:aws:s3:::company-backups/db-2026-11-30.sql.gz', allowed: true, message: "ops must still read backups." }
+        - { type: awsCan, principal: user/ops, action: 's3:DeleteObject', resource: 'arn:aws:s3:::scratch/tmp.txt', allowed: true, message: "Don't block deletes in other buckets." }
+    xp: 50
+    par: 4
+    solution:
+      - |
+        cat > protect.json <<'EOF'
+        {
+          "Version": "2012-10-17",
+          "Statement": [{ "Effect": "Deny", "Action": ["s3:DeleteObject", "s3:DeleteObjectVersion"], "Resource": "arn:aws:s3:::company-backups/*" }]
+        }
+        EOF
+      - aws iam create-policy --policy-name ProtectBackups --policy-document file://protect.json
+      - aws iam attach-user-policy --user-name ops --policy-arn arn:aws:iam::123456789012:policy/ProtectBackups
+      - aws iam simulate-principal-policy --policy-source-arn arn:aws:iam::123456789012:user/ops --action-names s3:DeleteObject --resource-arns arn:aws:s3:::company-backups/x --query 'EvaluationResults[0].EvalDecision' --output text
+    explain: |
+      `explicitDeny`: the Deny wins over `AdministratorAccess`'s Allow, whatever else gets attached later.
+      In a real organization this guardrail lives one level up, as a **Service Control Policy** (applies to
+      every principal in the account) or a **bucket policy** with Object Lock — the evaluation rule is the
+      same: Deny beats Allow.
+
+  - id: iam-role-profile
+    title: Let the CLI assume the role
+    type: guided
+    prompt: |
+      Auditors use the role `auditor` (read-only). Exporting temporary credentials by hand gets old fast.
+
+      **Add a profile `auditor` to `~/.aws/config` that assumes `arn:aws:iam::123456789012:role/auditor`
+      from your default credentials, and run `aws sts get-caller-identity` with it.**
+    initialState:
+      aws:
+        users: { student: ['*'] }
+        roles:
+          - { name: auditor, trust: [student], policies: [ReadOnlyAccess] }
+    hints:
+      - text: "A section `[profile auditor]` with `role_arn = arn:aws:iam::123456789012:role/auditor` and `source_profile = default`."
+        cost: 10
+      - text: "`aws sts get-caller-identity --profile auditor` (or `export AWS_PROFILE=auditor`)."
+        cost: 5
+    validator:
+      checks:
+        - { type: fileContains, path: /home/student/.aws/config, regex: "\\[profile auditor\\][^\\[]*role_arn\\s*=\\s*arn:aws:iam::123456789012:role/auditor" }
+        - { type: outputContains, text: 'assumed-role/auditor/' }
+    xp: 40
+    par: 3
+    solution:
+      - printf '\n[profile auditor]\nrole_arn = arn:aws:iam::123456789012:role/auditor\nsource_profile = default\n' >> ~/.aws/config
+      - aws sts get-caller-identity --profile auditor
+      - aws ec2 describe-vpcs --profile auditor --query 'length(Vpcs)'
+    explain: |
+      The CLI read `role_arn` and `source_profile`, used your default keys to call `sts:AssumeRole`, and
+      ran the command with the role's temporary credentials. Read-only works; a write would get
+      AccessDenied. Organizations with AWS IAM Identity Center (SSO) configure the same thing with
+      `sso_*` settings — still a profile per role.
+
+  - id: iam-quiz
+    title: IAM check
+    type: quiz
+    prompt: Policy evaluation, roles and least privilege.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: One policy allows `s3:*` on `*`, another denies `s3:DeleteBucket` on `*`. What happens to DeleteBucket?
+        options:
+          - Denied — an explicit Deny always wins
+          - Allowed — the broader policy wins
+          - Allowed — the policy attached last wins
+          - Denied only for the root user
+        answer: 0
+        explain: Explicit Deny > Allow > implicit Deny, regardless of order.
+      - kind: single
+        prompt: Which resource does `s3:ListBucket` need?
+        options:
+          - "arn:aws:s3:::my-bucket"
+          - "arn:aws:s3:::my-bucket/*"
+          - "arn:aws:s3:::*/my-bucket"
+          - "No resource: list actions ignore it"
+        answer: 0
+        explain: ListBucket acts on the bucket; Get/Put/DeleteObject act on objects (`bucket/*`).
+      - kind: single
+        prompt: Why prefer a role over an IAM user's access keys for an app on EC2?
+        options:
+          - The role's credentials are temporary and rotated for you; nothing long-lived to leak
+          - Roles have more permissions
+          - Users can't call S3
+          - Roles are free and users cost money
+        answer: 0
+        explain: The instance profile delivers short-lived credentials; no key sits in a file or an env var.
+      - kind: single
+        prompt: A role's **trust policy** says…
+        options:
+          - who may assume the role
+          - what the role may do
+          - which regions the role works in
+          - how long the role exists
+        answer: 0
+        explain: Permissions policies say what; the trust policy says who.
+      - kind: single
+        prompt: "`simulate-principal-policy` returns `implicitDeny` for an action. What does that mean?"
+        options:
+          - No policy allows it (and none explicitly denies it)
+          - A Deny statement matched
+          - The action doesn't exist
+          - The principal doesn't exist
+        answer: 0
+        explain: Implicit deny is the default; add an Allow if the principal really needs it.
+
+  - id: boss-iam-app-admin
+    title: "Boss: the app that could do anything"
+    type: boss
+    prompt: |
+      🔍 A security review found that the role `app` — what the production app runs as — has
+      `AdministratorAccess`. The app only ever:
+
+      - reads its configuration from `s3://app-config/` (objects),
+      - uploads user files to `s3://app-uploads/` (objects),
+      - lists EC2 instances (`ec2:DescribeInstances`) for its health page.
+
+      **Cut the role down to exactly that.** It must not be able to touch IAM, delete buckets, terminate
+      instances or write to its own configuration. Don't delete the role — the app is running.
+    initialState:
+      aws:
+        users: { student: ['*'] }
+        roles:
+          - { name: app, trust: [student], policies: [AdministratorAccess], description: production app }
+    hints: []
+    validator:
+      checks:
+        - { type: awsCan, principal: role/app, action: 's3:GetObject', resource: 'arn:aws:s3:::app-config/settings.json', allowed: true }
+        - { type: awsCan, principal: role/app, action: 's3:PutObject', resource: 'arn:aws:s3:::app-uploads/u/42/avatar.png', allowed: true }
+        - { type: awsCan, principal: role/app, action: 'ec2:DescribeInstances', allowed: true }
+        - { type: awsCan, principal: role/app, action: 's3:PutObject', resource: 'arn:aws:s3:::app-config/settings.json', allowed: false, message: "The app must not change its own configuration." }
+        - { type: awsCan, principal: role/app, action: 'iam:CreateAccessKey', allowed: false, message: "No IAM for the app." }
+        - { type: awsCan, principal: role/app, action: 's3:DeleteBucket', resource: 'arn:aws:s3:::app-uploads', allowed: false }
+        - { type: awsCan, principal: role/app, action: 'ec2:TerminateInstances', allowed: false }
+        - { type: awsCan, principal: role/app, action: 's3:GetObject', resource: 'arn:aws:s3:::billing-exports/2026-11.csv', allowed: false, message: "Other buckets are off limits." }
+      guards:
+        - { type: awsCan, principal: role/app, action: 's3:GetObject', resource: 'arn:aws:s3:::app-config/settings.json', allowed: true, message: "The running app just lost access to its configuration. Add the narrow policy before you take the broad one away, and keep the role." }
+    xp: 150
+    par: 6
+    solution:
+      - aws iam list-attached-role-policies --role-name app
+      - |
+        cat > app.json <<'EOF'
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            { "Effect": "Allow", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::app-config/*" },
+            { "Effect": "Allow", "Action": "s3:PutObject", "Resource": "arn:aws:s3:::app-uploads/*" },
+            { "Effect": "Allow", "Action": "ec2:DescribeInstances", "Resource": "*" }
+          ]
+        }
+        EOF
+      - aws iam put-role-policy --role-name app --policy-name app-least-privilege --policy-document file://app.json
+      - aws iam detach-role-policy --role-name app --policy-arn arn:aws:iam::aws:policy/AdministratorAccess
+      - aws iam simulate-principal-policy --policy-source-arn arn:aws:iam::123456789012:role/app --action-names s3:GetObject s3:PutObject iam:CreateAccessKey --resource-arns arn:aws:s3:::app-config/settings.json --output table
+    explain: |
+      Add the narrow policy **first**, then detach the broad one — the other order leaves a window where the
+      running app has no permissions at all. `ec2:DescribeInstances` doesn't support resource-level
+      restrictions, so `"Resource": "*"` is correct there. In a real review you'd confirm the list of
+      actions from **CloudTrail** (what the role actually called) or IAM Access Analyzer's generated policy
+      rather than from memory.

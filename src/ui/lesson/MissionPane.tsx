@@ -11,6 +11,7 @@ import { FurtherReading } from './FurtherReading';
 import { LearnPanel } from './LearnPanel';
 import { Walkthrough } from './Walkthrough';
 import { ReportLink } from '../ReportLink';
+import { branchTitle } from '../../game/library';
 
 interface Props {
   lesson: Lesson;
@@ -102,7 +103,7 @@ export function MissionPane(props: Props) {
   return (
     <div className="mission-pane">
       <div className="lesson-head">
-        <span className="branch">{lesson.branch.replace(/-/g, ' ')}</span>
+        <span className="branch">{branchTitle(lesson)}</span>
         <h1>{lesson.title}</h1>
       </div>
 

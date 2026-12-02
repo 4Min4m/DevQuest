@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { capstones, examSims, lessons } from '../content';
 import { capstonesOf, examSimsOf } from '../content/catalog';
 import { EXAMS, examsOf } from './exams';
-import { branchLessons, lessonsOfRoadmap, roadmapExtrasProblems, roadmapIncludes, roadmapProblems } from './library';
+import { branchLessons, branchTitle, lessonsOfRoadmap, roadmapExtrasProblems, roadmapIncludes, roadmapProblems } from './library';
 import * as P from './progress';
 import { Roadmap, ROADMAPS } from './roadmaps';
 import type { SessionStats } from './session';
@@ -24,6 +24,12 @@ const ROLE: Roadmap = {
 };
 
 describe('lesson library', () => {
+  it('names a lesson by its home branch title', () => {
+    const find = (id: string) => lessons.find((l) => l.id === id)!;
+    expect(branchTitle(find('cl-iam'))).toBe('IAM & Least Privilege');
+    expect(branchTitle({ ...find('cl-iam'), branch: 'no-such-branch' })).toBe('no such branch');
+  });
+
   it('every real roadmap references existing lessons and shows its whole folder', () => {
     for (const r of ROADMAPS) expect(roadmapProblems(r, lessons), r.id).toEqual([]);
   });

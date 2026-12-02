@@ -7,9 +7,10 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** 62 DevOps lessons (one per skill-tree branch) and 14 ML Engineer lessons — 199
-hands-on missions, 56 boss fights and 72 knowledge checks, plus three capstone projects, six practice
-exams and three exam simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
+**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 81
+lessons — 62 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 1 Cloud — with 219 hands-on missions, 61 boss
+fights and 87 knowledge checks, plus three capstone projects, six practice exams and three exam
+simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
 offers learning paths per goal, and every hands-on lesson has a **Learn** section (concept, worked
 example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.md) for the design.
 
@@ -681,6 +682,15 @@ new working session.
   networking, Docker basics, AWS fundamentals, FinOps, Terraform basics and patterns, Packer, Ansible, theory), the
   build-a-server capstone, the AWS, Terraform and LFCS practice exams, and a "Start here" path through all of it.
   Two branches (*IAM & Least Privilege*, *VPC Design*) wait for its own lessons (steps 62–63).
+
+- **IAM least privilege (step 62):** the Cloud roadmap's first own lesson (`src/content/cloud/01-iam.yaml`):
+  a managed policy scoped to one bucket for a CI user (S3 object vs bucket ARNs), a role instead of access keys
+  (trust policy, `sts assume-role`, upload as `assumed-role/...`), an explicit Deny guardrail over
+  AdministratorAccess, a role profile in `~/.aws/config`, a knowledge check, and the boss "the app that could do
+  anything" (cut an admin role down to three actions without the running app losing access — a guard catches
+  detaching before attaching). Learn section with `simulate-principal-policy`. The library-wide catalog check now
+  only requires prerequisites to exist (each roadmap's course order is still checked), roadmap badges count
+  wherever their lessons are part of the active course, and the lesson header shows the branch title.
 
 ### Roadmap (from the knowledge vault)
 

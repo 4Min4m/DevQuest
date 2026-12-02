@@ -4,8 +4,13 @@
  * and progress is one profile for everything: a lesson done in one role is done in all of them.
  * Plain functions over the light catalog.
  */
-import type { Branch, Roadmap } from './roadmaps';
+import { findRoadmap, type Branch, type Roadmap } from './roadmaps';
 import type { LessonMeta } from './types';
+
+/** The title of a lesson's home branch ("IAM & Least Privilege"), or its id in words. */
+export function branchTitle(lesson: LessonMeta): string {
+  return findRoadmap(lesson.roadmap ?? 'devops').branches.find((b) => b.id === lesson.branch)?.title ?? lesson.branch.replace(/-/g, ' ');
+}
 
 /** The lessons a branch of `roadmap` shows, in order. */
 export function branchLessons<L extends LessonMeta>(roadmap: Roadmap, branch: Branch, library: L[]): L[] {

@@ -48,6 +48,8 @@ paths:
       - lesson: docker-basics
       - lesson: aws-fundamentals
         note: The CLI, IAM users, S3, EC2 and VPC basics on the mock account.
+      - lesson: cl-iam
+        note: Policies scoped to the job, roles instead of keys, Deny guardrails.
       - lesson: finops
         note: Every resource has a price — find what costs money and stop it.
       - lesson: storage-databases

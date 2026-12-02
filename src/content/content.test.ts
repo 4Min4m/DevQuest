@@ -13,6 +13,8 @@ import { assertCatalog } from './schema';
 describe('lesson catalog', () => {
   it('loads the hands-on and theory lessons', () => {
     expect(lessons.map((l) => l.branch)).toEqual([
+      // Cloud Engineer roadmap: its own lessons (folder `cloud` sorts first; it borrows the rest)
+      'cl-iam',
       'linux-basics', 'files-permissions', 'processes', 'text-processing',
       'docker-basics', 'images-dockerfile', 'volumes-networks', 'compose', 'troubleshooting',
       'foundations', 'networking', 'storage-databases', 'system-design', 'sre',
@@ -35,8 +37,8 @@ describe('lesson catalog', () => {
       'slo-error-budgets', 'sre-oncall',
     ]);
     const missions = lessons.flatMap((l) => l.missions);
-    expect(missions.filter((m) => m.type === 'guided' || m.type === 'free')).toHaveLength(215); // 4 golden paths + 4 multi-tenancy + 4 on call + 4 SLOs & error budgets + 4 quotas & limits + 5 runtime & supply chain + 5 disks/LVM + 4 Kustomize + 4 Linux networking + 6 cluster maintenance + 5 workload security + 3 gateway + 3 cert-manager + 3 https + 3 crossplane + 4 mesh + 3 chaos + 3 Packer + 4 FinOps + 3 Kafka + 3 PostgreSQL + 3 Vault + 4 ML notebook missions + 9 MLOps (MLflow, DVC) + 9 web servers, firewalls & DNS + 9 Linux scripting, users & cron + 8 Linux + 8 Docker + 7 services/network/performance + 13 Git + 25 Kubernetes + 12 CI/CD + 16 Cloud & IaC + 11 Observability, Security & Incidents
-    expect(missions.filter((m) => m.type === 'boss')).toHaveLength(60);
+    expect(missions.filter((m) => m.type === 'guided' || m.type === 'free')).toHaveLength(219); // 4 IAM least privilege + 4 golden paths + 4 multi-tenancy + 4 on call + 4 SLOs & error budgets + 4 quotas & limits + 5 runtime & supply chain + 5 disks/LVM + 4 Kustomize + 4 Linux networking + 6 cluster maintenance + 5 workload security + 3 gateway + 3 cert-manager + 3 https + 3 crossplane + 4 mesh + 3 chaos + 3 Packer + 4 FinOps + 3 Kafka + 3 PostgreSQL + 3 Vault + 4 ML notebook missions + 9 MLOps (MLflow, DVC) + 9 web servers, firewalls & DNS + 9 Linux scripting, users & cron + 8 Linux + 8 Docker + 7 services/network/performance + 13 Git + 25 Kubernetes + 12 CI/CD + 16 Cloud & IaC + 11 Observability, Security & Incidents
+    expect(missions.filter((m) => m.type === 'boss')).toHaveLength(61);
     expect(missions.filter((m) => m.type === 'quiz').length).toBeGreaterThanOrEqual(20);
   });
 
