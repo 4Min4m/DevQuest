@@ -656,6 +656,16 @@ new working session.
   issues. An "About the author" page (`#/author`, text in `src/content/author.md`, name and LinkedIn in
   `AUTHOR`) appears in the footer and on the About page once `AUTHOR.name` is filled in.
 
+- **IAM in depth (step 59):** the mock AWS account now evaluates IAM policies like AWS (`src/sim/aws/iam.ts`):
+  explicit deny beats allow beats implicit deny; Action/NotAction, Resource ARNs (S3 calls pass bucket and object
+  ARNs), StringEquals/Like conditions (`aws:RequestedRegion`, `aws:username`). New commands (`iamcli.ts`): customer
+  managed policies (create/get/list/delete, versions), user and role attachments and inline policies, roles with
+  trust policies, `sts assume-role` (temporary ASIA credentials with session token and expiry, `AWS_SESSION_TOKEN`),
+  role profiles in `~/.aws/config` (`role_arn` + `source_profile`), `iam simulate-principal-policy`,
+  `create-user`/`delete-user`. Errors match IAM (AccessDenied/UnauthorizedOperation with "explicit deny",
+  MalformedPolicyDocument, DeleteConflict, NoSuchEntity, ExpiredToken). Missions: the `awsCan` check and starting
+  state `aws.policies`, `userPolicies`, `userInline`, `roles`. Users' old `allow` patterns behave as before.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

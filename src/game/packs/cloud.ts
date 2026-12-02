@@ -3,6 +3,7 @@ import './git';
 import '../../sim/packs/cloud';
 import { createAwsState, DEFAULT_KEY } from '../../sim/aws/api';
 import { seedAwsResources } from './awsSeed';
+import { seedIam } from './iamSeed';
 import { identityOf } from '../../sim/shell/identity';
 import { Vfs } from '../../sim/vfs/vfs';
 import { describeInfra, evaluateInfra, InfraCheck } from '../infraChecks';
@@ -27,6 +28,7 @@ registerSeeder('cloud', {
         learner.writeFile(`${home}/.aws/credentials`, `[default]\naws_access_key_id = ${DEFAULT_KEY.id}\naws_secret_access_key = ${DEFAULT_KEY.secret}\n`);
         learner.writeFile(`${home}/.aws/config`, `[default]\nregion = ${spec.aws.region ?? 'us-east-1'}\noutput = json\n`);
       }
+      seedIam(state, spec.aws);
       seedAwsResources(state, spec.aws);
     }
   },

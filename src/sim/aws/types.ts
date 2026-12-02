@@ -87,6 +87,8 @@ export interface AwsState {
   budgets?: Budget[];
   /** AMIs created in this account (Packer, create-image). */
   images?: import('./images').CustomImage[];
+  /** IAM policies, roles and role sessions (`iam.ts`; created on first use). */
+  iam?: import('./iam').IamState;
   /** Counter for deterministic ids. */
   seq: number;
   /** API calls made (service:Operation), for validators. */

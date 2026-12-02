@@ -41,7 +41,7 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
    - `machines/` other servers (`state.machines`), `apt` package catalog, `ssh` · `ansible/` (inventory,
      Jinja subset, modules, playbook runner) · `aws/` mock account (`api.ts` is the single API used by
      both the `aws` CLI and Terraform; `prices.ts` + `costs.ts` bill every resource hourly with a ledger,
-     `finops.ts` = Cost Explorer, Budgets, tagging API; `images.ts` = custom AMIs as machine snapshots) ·
+     `finops.ts` = Cost Explorer, Budgets, tagging API; `images.ts` = custom AMIs as machine snapshots; `iam.ts` = IAM policy evaluation (explicit deny > allow > implicit deny, NotAction, resources, String* conditions), managed/inline policies, roles + trust, role sessions; `iamcli.ts` = the IAM policy/role commands, `sts assume-role`, `iam simulate-principal-policy`, role profiles in ~/.aws/config; users' legacy `allow` patterns still work, check `awsCan`, seeds `initialState.aws.policies/userPolicies/userInline/roles`) ·
      `packer/` (templates on the Terraform HCL parser, amazon-ebs builds into the mock account) · `terraform/` (HCL parser/evaluator, engine, plan renderer,
      providers, state/backends, fmt).
    - `certmanager/` cert-manager on the kube core through `kube/extensions.ts` (Issuer/ClusterIssuer: selfSigned, CA, ACME;

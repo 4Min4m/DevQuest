@@ -1,4 +1,5 @@
 /** The mock AWS API: every operation the aws CLI and Terraform's aws provider use. */
+import { decide, wildcard } from './iam';
 import type { SimState } from '../state';
 import { Vfs } from '../vfs/vfs';
 import { createMachine, machineShell } from '../machines';
@@ -82,24 +83,31 @@ function defaultSg(id: string, vpcId: string, region: string) {
 
 export interface Caller {
   aws: AwsState;
+  /** The IAM user (the source identity for a role session). */
   user: string;
   region: string;
   state: SimState;
+  /** Set when calling with temporary credentials from `sts assume-role`. */
+  role?: { name: string; session: string };
 }
 
-function actionMatches(pattern: string, action: string): boolean {
-  const re = new RegExp('^' + pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$', 'i');
-  return re.test(action);
+/** The ARN a caller shows in errors and `sts get-caller-identity`. */
+export function callerArn(c: Caller): string {
+  if (c.role) return `arn:aws:sts::${c.aws.account}:assumed-role/${c.role.name}/${c.role.session}`;
+  return c.aws.users[c.user]?.arn ?? `arn:aws:iam::${c.aws.account}:user/${c.user}`;
 }
 
-/** IAM: may the caller do `action`? Throws AccessDenied like the real API. */
+/** IAM: may the caller do `action` on `resource`? Throws AccessDenied like the real API (`iam.ts` evaluates). */
 export function authorize(c: Caller, action: string, op: string, resource = '*'): void {
   c.aws.calls.push(action);
-  const u = c.aws.users[c.user];
-  if (!u || u.allow.some((p) => actionMatches(p, action))) return;
-  const arn = u.arn;
-  if (action.startsWith('ec2:')) throw new AwsError('UnauthorizedOperation', `You are not authorized to perform this operation. User: ${arn} is not authorized to perform: ${action} because no identity-based policy allows the ${action} action. Encoded authorization failure message: 5Xh2...`, op);
-  throw new AwsError('AccessDenied', `User: ${arn} is not authorized to perform: ${action} on resource: ${resource} because no identity-based policy allows the ${action} action`, op);
+  if (!c.role && !c.aws.users[c.user]) return;
+  const principal = c.role ? { kind: 'role' as const, name: c.role.name } : { kind: 'user' as const, name: c.user };
+  const decision = decide(c.aws, principal, action, resource, { region: c.region });
+  if (decision === 'allowed') return;
+  const who = `User: ${callerArn(c)}`;
+  const why = decision === 'explicitDeny' ? 'with an explicit deny in an identity-based policy' : `because no identity-based policy allows the ${action} action`;
+  if (action.startsWith('ec2:')) throw new AwsError('UnauthorizedOperation', `You are not authorized to perform this operation. ${who} is not authorized to perform: ${action} ${why}. Encoded authorization failure message: 5Xh2...`, op);
+  throw new AwsError('AccessDenied', `${who} is not authorized to perform: ${action} on resource: ${resource} ${why}`, op);
 }
 
 // ------------------------------------------------------------------ S3
@@ -185,7 +193,7 @@ export function publicRead(b: Bucket): boolean {
       const actions = ([] as string[]).concat(s.Action ?? []);
       const res = ([] as string[]).concat(s.Resource ?? []);
       const anyone = s.Principal === '*' || (typeof s.Principal === 'object' && s.Principal !== null && (s.Principal as { AWS?: string }).AWS === '*');
-      return s.Effect === 'Allow' && anyone && actions.some((a) => actionMatches(a, 's3:GetObject')) && res.some((r) => r === `arn:aws:s3:::${b.name}/*` || r === `arn:aws:s3:::${b.name}*`);
+      return s.Effect === 'Allow' && anyone && actions.some((a) => wildcard(a, 's3:GetObject', true)) && res.some((r) => r === `arn:aws:s3:::${b.name}/*` || r === `arn:aws:s3:::${b.name}*`);
     });
   } catch {
     return false;

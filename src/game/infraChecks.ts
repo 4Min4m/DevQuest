@@ -3,6 +3,7 @@ import { monthlyRunRate } from '../sim/aws/costs';
 import { createShell } from '../sim/core';
 import { publicRead, WORKSTATION_PUBLIC_IP } from '../sim/aws/api';
 import { internetPath } from '../sim/aws/shapes';
+import { decide, iamOf } from '../sim/aws/iam';
 import { isInstalled } from '../sim/machines/apt';
 import { reach } from '../sim/machines';
 import type { SimState } from '../sim/state';
@@ -13,7 +14,7 @@ import { INFRA_CHECK_TYPES } from './checkTypes';
 
 export { INFRA_CHECK_TYPES };
 
-export type InfraCheck = Extract<Check, { type: 'packageInstalled' | 'ansibleRun' | 'awsResource' | 'awsHttp' | 'tfState' | 'tfNoChanges' | 'awsRunRate' | 'awsBudget' | 'awsTagged' | 'awsImage' }>;
+export type InfraCheck = Extract<Check, { type: 'packageInstalled' | 'ansibleRun' | 'awsResource' | 'awsHttp' | 'tfState' | 'tfNoChanges' | 'awsRunRate' | 'awsBudget' | 'awsTagged' | 'awsImage' | 'awsCan' }>;
 
 
 function get(o: unknown, path: string): unknown {
@@ -138,6 +139,13 @@ export function evaluateInfra(check: InfraCheck, state: SimState): boolean {
       if (check.min !== undefined) return list.length >= check.min;
       return check.exists === false ? list.length === 0 : list.length > 0;
     }
+    case 'awsCan': {
+      if (!state.aws) return false;
+      const [kind, name] = check.principal.split('/');
+      if ((kind !== 'user' && kind !== 'role') || !name) return false;
+      if (kind === 'user' ? !state.aws.users[name] : !iamOf(state.aws).roles[name]) return false;
+      return (decide(state.aws, { kind, name }, check.action, check.resource ?? '*') === 'allowed') === check.allowed;
+    }
     case 'awsHttp': {
       const inst = state.aws?.instances.find((i) => i.tags.Name === check.name && i.state !== 'terminated');
       if (!inst?.publicIp || !state.aws) return false;
@@ -195,6 +203,8 @@ export function describeInfra(check: InfraCheck): string {
       const n = check.count !== undefined ? `exactly ${check.count}` : check.exists === false ? 'no' : 'a';
       return `there should be ${n} ${check.kind}${check.count !== undefined && check.count !== 1 ? 's' : ''}${w ? ` with ${w}` : ''}`;
     }
+    case 'awsCan':
+      return `\`${check.principal}\` should ${check.allowed ? '' : 'NOT '}be allowed to \`${check.action}\`${check.resource && check.resource !== '*' ? ` on \`${check.resource}\`` : ''}`;
     case 'awsHttp':
       return `the instance \`${check.name}\` should answer on port ${check.port ?? 80} from the internet${check.contains ? ` with \`${check.contains}\`` : ''}`;
     case 'tfState':
