@@ -1,0 +1,454 @@
+id: cl-vpc
+title: VPC design
+branch: cl-vpc
+prerequisites: [aws-fundamentals]
+reading:
+  - title: Amazon VPC — how it works
+    url: https://docs.aws.amazon.com/vpc/latest/userguide/how-it-works.html
+  - title: Subnets for your VPC (public and private)
+    url: https://docs.aws.amazon.com/vpc/latest/userguide/configure-subnets.html
+  - title: NAT gateways
+    url: https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html
+  - title: Security group rules
+    url: https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html
+theory: |
+  A **VPC** is your private network in a region (`10.0.0.0/16`), cut into **subnets** (`10.0.1.0/24`), each
+  in one availability zone. What makes a subnet *public* or *private* is not a setting — it's its **route
+  table**:
+
+  | Subnet | Route for `0.0.0.0/0` | Instances | Typical tenants |
+  |---|---|---|---|
+  | public | → internet gateway (`igw-…`) | have public IPs, reachable from the internet if a security group allows | load balancers, bastion, NAT gateway |
+  | private | → NAT gateway (or none) | private IPs only; can reach out, nobody can reach in | app servers, databases, workers |
+
+  Every route table also has the `local` route (the VPC's CIDR), so all subnets reach each other — subject
+  to **security groups**, the stateful firewall on each instance. A rule can allow a CIDR or **another
+  security group** ("anything that has the `web` group"), which keeps working when IPs change.
+
+  A **NAT gateway** lives in a *public* subnet with an Elastic IP; private subnets route `0.0.0.0/0` to it
+  so their instances can download updates while staying unreachable. It costs ~$0.045/hour plus data — one
+  per AZ in production. To log in to private instances, go through a **bastion** (`ssh -J`) or, better,
+  AWS Systems Manager Session Manager (no port 22 at all).
+
+  Commands: `aws ec2 create-route-table`, `create-route` (`--gateway-id` / `--nat-gateway-id`),
+  `associate-route-table`, `replace-route`, `modify-subnet-attribute --map-public-ip-on-launch`,
+  `allocate-address`, `create-nat-gateway`, `wait nat-gateway-available`,
+  `authorize-security-group-ingress --source-group`, `authorize-security-group-egress --ip-permissions`.
+learn:
+  concept: |
+    Network problems in AWS almost always look the same: a **timeout**. Nothing says "your route table is
+    wrong" — packets just go nowhere. So design the network so that each layer has one job, and debug it
+    layer by layer.
+
+    **Routing decides where packets can go.** A subnet whose route table sends `0.0.0.0/0` to an internet
+    gateway is public; one that sends it to a NAT gateway is private but can reach out; one with only the
+    `local` route is isolated. Subnets without an explicit association use the VPC's **main** route table —
+    keep that one private, so a forgotten subnet is never accidentally public.
+
+    **Security groups decide who may connect.** They're stateful (replies are allowed automatically) and
+    attach to instances, not subnets. Refer to groups, not IPs: "the database accepts 5432 from the `web`
+    group" survives scaling and replacement. Outbound rules matter too — a server that may only talk to
+    port 443 can't reach a mirror on port 80.
+
+    **Reach private servers through one door.** A bastion in the public subnet accepts SSH only from your
+    office IP; the private servers accept SSH only from the bastion's security group. `ssh -J bastion
+    target` jumps through it in one command.
+  example:
+    intro: |
+      A two-tier VPC: `public-a` routes to the internet gateway, `private-a` only has the local route. The
+      `app` server (10.0.2.25) accepts SSH from the bastion's security group.
+    initialState:
+      aws: {}
+      setup:
+      - "aws ec2 create-vpc --cidr-block 10.0.0.0/16 --tag-specifications 'ResourceType=vpc,Tags=[{Key=Name,Value=shop}]'"
+      - "aws ec2 create-subnet --vpc-id vpc-0b764205761d0e205 --cidr-block 10.0.1.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=public-a}]'"
+      - "aws ec2 create-subnet --vpc-id vpc-0b764205761d0e205 --cidr-block 10.0.2.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=private-a}]'"
+      - aws ec2 create-internet-gateway
+      - aws ec2 attach-internet-gateway --internet-gateway-id igw-05e5fd8729f283bf4 --vpc-id vpc-0b764205761d0e205
+      - "aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --tag-specifications 'ResourceType=route-table,Tags=[{Key=Name,Value=public-rt}]'"
+      - "aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --tag-specifications 'ResourceType=route-table,Tags=[{Key=Name,Value=private-rt}]'"
+      - aws ec2 create-route --route-table-id rtb-0b2f896f58c0e0ce6 --destination-cidr-block 0.0.0.0/0 --gateway-id igw-05e5fd8729f283bf4
+      - aws ec2 associate-route-table --route-table-id rtb-0b2f896f58c0e0ce6 --subnet-id subnet-0b52e5b899e262bea
+      - aws ec2 associate-route-table --route-table-id rtb-00791547878f44f6b --subnet-id subnet-009c71aefb242dc95
+      - aws ec2 create-security-group --group-name bastion --description 'SSH from the office' --vpc-id vpc-0b764205761d0e205
+      - aws ec2 create-security-group --group-name app --description 'app servers' --vpc-id vpc-0b764205761d0e205
+      - aws ec2 create-key-pair --key-name ops --query KeyMaterial --output text > ops.pem
+      - chmod 400 ops.pem
+      - aws ec2 authorize-security-group-ingress --group-id sg-0055b908ddc800776 --protocol tcp --port 22 --cidr 203.0.113.10/32
+      - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name ops --subnet-id subnet-0b52e5b899e262bea --security-group-ids sg-0055b908ddc800776 --associate-public-ip-address --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=bastion}]'"
+      - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name ops --subnet-id subnet-009c71aefb242dc95 --security-group-ids sg-059f44ebb26cf9c98 --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=app}]'"
+      - aws ec2 authorize-security-group-ingress --group-id sg-059f44ebb26cf9c98 --protocol tcp --port 22 --source-group sg-0055b908ddc800776
+    steps:
+      - cmd: aws ec2 describe-route-tables --route-table-ids rtb-0b2f896f58c0e0ce6 rtb-00791547878f44f6b --query 'RouteTables[].Routes[].[DestinationCidrBlock,GatewayId]' --output text
+        output: |-
+          10.0.0.0/16	local
+          0.0.0.0/0	igw-05e5fd8729f283bf4
+          10.0.0.0/16	local
+        note: Public table first (local + internet gateway), then the private one (local only).
+      - cmd: ssh -i ops.pem ubuntu@10.0.2.25 hostname
+        output: |-
+          ssh: connect to host 10.0.2.25 port 22: Connection timed out
+        note: A private IP isn't reachable from outside the VPC — a timeout, not an error message.
+      - cmd: ssh -i ops.pem -J ubuntu@54.176.93.208 ubuntu@10.0.2.25 hostname
+        output: |-
+          Warning: Permanently added '54.176.93.208' (ED25519) to the list of known hosts.
+          Warning: Permanently added '10.0.2.25' (ED25519) to the list of known hosts.
+          ip-10-0-2-25
+        note: Through the bastion it works.
+  cheatsheet:
+    - cmd: aws ec2 create-route --route-table-id RT --destination-cidr-block 0.0.0.0/0 --gateway-id IGW
+      does: make the subnets of RT public
+    - cmd: aws ec2 associate-route-table --route-table-id RT --subnet-id SUBNET
+      does: give a subnet its own route table (instead of the main one)
+    - cmd: aws ec2 create-nat-gateway --subnet-id PUBLIC_SUBNET --allocation-id EIPALLOC
+      does: a NAT gateway (in a public subnet!) for private subnets to reach out
+    - cmd: aws ec2 wait nat-gateway-available --nat-gateway-ids NAT
+      does: block until it is usable (about a minute)
+    - cmd: aws ec2 authorize-security-group-ingress --group-id DB --protocol tcp --port 5432 --source-group WEB
+      does: allow a port from another security group, not from IPs
+    - cmd: ssh -J user@bastion user@10.0.2.25
+      does: jump through a bastion to a private instance
+  mistakes:
+    - mistake: Putting the NAT gateway in the private subnet.
+      fix: It needs its own way out — create it in a public subnet and route the private table to it.
+    - mistake: Adding `0.0.0.0/0 → igw` to the main route table.
+      fix: Give public subnets their own table; keep the main one private.
+    - mistake: Opening a database port to `0.0.0.0/0` "because it's in a private subnet anyway".
+      fix: Every instance in the VPC can still reach it; allow only the app's security group.
+    - mistake: Removing all outbound rules to "harden" a server.
+      fix: It also loses updates; allow the ports it needs (80/443) instead.
+missions:
+  - id: vpc-public-private
+    title: Public and private subnets
+    type: guided
+    prompt: |
+      The VPC `shop` (`vpc-0b764205761d0e205`, 10.0.0.0/16) has two subnets and an attached internet
+      gateway, but every subnet still uses the main route table — nothing is public yet.
+
+      **Make `public-a` (`subnet-0b52e5b899e262bea`) public:** its own route table with `0.0.0.0/0` → the
+      internet gateway `igw-05e5fd8729f283bf4`, and public IPs for instances launched in it. **Give
+      `private-a` (`subnet-009c71aefb242dc95`) its own route table with no internet route.** Leave the main
+      route table private.
+    initialState:
+      aws: {}
+      setup:
+        - "aws ec2 create-vpc --cidr-block 10.0.0.0/16 --tag-specifications 'ResourceType=vpc,Tags=[{Key=Name,Value=shop}]'"
+        - "aws ec2 create-subnet --vpc-id vpc-0b764205761d0e205 --cidr-block 10.0.1.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=public-a}]'"
+        - "aws ec2 create-subnet --vpc-id vpc-0b764205761d0e205 --cidr-block 10.0.2.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=private-a}]'"
+        - aws ec2 create-internet-gateway
+        - aws ec2 attach-internet-gateway --internet-gateway-id igw-05e5fd8729f283bf4 --vpc-id vpc-0b764205761d0e205
+    hints:
+      - text: "`aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --query RouteTable.RouteTableId --output text` — save the id in a variable, e.g. `PUB_RT=$(...)`."
+        cost: 10
+      - text: "`create-route --route-table-id $PUB_RT --destination-cidr-block 0.0.0.0/0 --gateway-id igw-05e5fd8729f283bf4`, then `associate-route-table` with the subnet. Same for private, without the route."
+        cost: 10
+      - text: "`aws ec2 modify-subnet-attribute --subnet-id subnet-0b52e5b899e262bea --map-public-ip-on-launch`"
+        cost: 5
+    validator:
+      checks:
+        - { type: awsResource, kind: routeTable, where: { subnets: subnet-0b52e5b899e262bea, internet: true } }
+        - { type: awsResource, kind: subnet, where: { id: subnet-0b52e5b899e262bea, mapPublicIp: true } }
+        - { type: awsResource, kind: routeTable, where: { subnets: subnet-009c71aefb242dc95, internet: false }, message: "private-a needs its own route table, without an internet route." }
+      guards:
+        - { type: awsResource, kind: routeTable, where: { vpcId: vpc-0b764205761d0e205, main: true, internet: true }, exists: false, message: "The main route table got an internet route: every subnet without its own table is now public." }
+    xp: 60
+    par: 9
+    solution:
+      - PUB_RT=$(aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --query RouteTable.RouteTableId --output text)
+      - aws ec2 create-route --route-table-id $PUB_RT --destination-cidr-block 0.0.0.0/0 --gateway-id igw-05e5fd8729f283bf4
+      - aws ec2 associate-route-table --route-table-id $PUB_RT --subnet-id subnet-0b52e5b899e262bea
+      - aws ec2 modify-subnet-attribute --subnet-id subnet-0b52e5b899e262bea --map-public-ip-on-launch
+      - PRIV_RT=$(aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --query RouteTable.RouteTableId --output text)
+      - aws ec2 associate-route-table --route-table-id $PRIV_RT --subnet-id subnet-009c71aefb242dc95
+      - aws ec2 describe-route-tables --filters Name=vpc-id,Values=vpc-0b764205761d0e205 --query 'RouteTables[].[RouteTableId,length(Routes)]' --output text
+    explain: |
+      "Public" is just a route: `0.0.0.0/0 → igw`. Each subnet now has an explicit association, and the
+      main table stays private — a subnet someone adds later without thinking won't be on the internet by
+      accident. In production you'd do this per AZ (`public-a/b/c`, `private-a/b/c`), usually with
+      Terraform; the next lesson's capstone does exactly that.
+
+  - id: vpc-bastion
+    title: One door in
+    type: guided
+    prompt: |
+      The `app` server (10.0.2.25) runs in `private-a`. The `bastion` (public IP 54.176.93.208) in
+      `public-a` accepts SSH from your office IP only. You hold the key `ops.pem`.
+
+      **Let the app server accept SSH from the bastion's security group (`bastion`, `sg-0055b908ddc800776`)
+      — and from nothing else — then run `hostname` on it through the bastion.** The app's security group
+      is `app` (`sg-059f44ebb26cf9c98`).
+    initialState:
+      aws: {}
+      setup:
+        - "aws ec2 create-vpc --cidr-block 10.0.0.0/16 --tag-specifications 'ResourceType=vpc,Tags=[{Key=Name,Value=shop}]'"
+        - "aws ec2 create-subnet --vpc-id vpc-0b764205761d0e205 --cidr-block 10.0.1.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=public-a}]'"
+        - "aws ec2 create-subnet --vpc-id vpc-0b764205761d0e205 --cidr-block 10.0.2.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=private-a}]'"
+        - aws ec2 create-internet-gateway
+        - aws ec2 attach-internet-gateway --internet-gateway-id igw-05e5fd8729f283bf4 --vpc-id vpc-0b764205761d0e205
+        - "aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --tag-specifications 'ResourceType=route-table,Tags=[{Key=Name,Value=public-rt}]'"
+        - "aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --tag-specifications 'ResourceType=route-table,Tags=[{Key=Name,Value=private-rt}]'"
+        - aws ec2 create-route --route-table-id rtb-0b2f896f58c0e0ce6 --destination-cidr-block 0.0.0.0/0 --gateway-id igw-05e5fd8729f283bf4
+        - aws ec2 associate-route-table --route-table-id rtb-0b2f896f58c0e0ce6 --subnet-id subnet-0b52e5b899e262bea
+        - aws ec2 associate-route-table --route-table-id rtb-00791547878f44f6b --subnet-id subnet-009c71aefb242dc95
+        - aws ec2 create-security-group --group-name bastion --description 'SSH from the office' --vpc-id vpc-0b764205761d0e205
+        - aws ec2 create-security-group --group-name app --description 'app servers' --vpc-id vpc-0b764205761d0e205
+        - aws ec2 create-key-pair --key-name ops --query KeyMaterial --output text > ops.pem
+        - chmod 400 ops.pem
+        - aws ec2 authorize-security-group-ingress --group-id sg-0055b908ddc800776 --protocol tcp --port 22 --cidr 203.0.113.10/32
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name ops --subnet-id subnet-0b52e5b899e262bea --security-group-ids sg-0055b908ddc800776 --associate-public-ip-address --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=bastion}]'"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name ops --subnet-id subnet-009c71aefb242dc95 --security-group-ids sg-059f44ebb26cf9c98 --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=app}]'"
+    hints:
+      - text: "`aws ec2 authorize-security-group-ingress --group-id sg-059f44ebb26cf9c98 --protocol tcp --port 22 --source-group sg-0055b908ddc800776`"
+        cost: 10
+      - text: "`ssh -i ops.pem -J ubuntu@54.176.93.208 ubuntu@10.0.2.25 hostname`"
+        cost: 5
+    validator:
+      checks:
+        - { type: awsReach, from: bastion, to: app, port: 22, allowed: true }
+        - { type: outputContains, text: ip-10-0-2-25 }
+      guards:
+        - { type: awsResource, kind: securityGroup, where: { name: app, openPorts: 22 }, exists: false, message: "SSH on the app server is open to the whole internet — allow only the bastion's group." }
+    xp: 50
+    par: 4
+    solution:
+      - ssh -i ops.pem ubuntu@10.0.2.25 hostname || true
+      - aws ec2 authorize-security-group-ingress --group-id sg-059f44ebb26cf9c98 --protocol tcp --port 22 --source-group sg-0055b908ddc800776
+      - ssh -i ops.pem -J ubuntu@54.176.93.208 ubuntu@10.0.2.25 hostname
+    explain: |
+      The rule names a **group**, not an IP: any instance carrying `bastion` may connect, so replacing the
+      bastion doesn't break anything, and nothing else can. `-J` opens the connection to the app *from* the
+      bastion, so your key never has to be copied onto it. Many teams now drop the bastion and port 22
+      entirely for **SSM Session Manager**, which logs every session.
+
+  - id: vpc-nat
+    title: A way out for private servers
+    type: guided
+    prompt: |
+      You can reach the `app` server through the bastion now, but `apt-get update` on it times out: its
+      subnet has no route to the internet.
+
+      **Give `private-a` a way out through a NAT gateway, and install `nginx` on the app server.** The app
+      must stay unreachable from the internet. Private route table: `rtb-00791547878f44f6b`.
+    initialState:
+      aws: {}
+      setup:
+        - "aws ec2 create-vpc --cidr-block 10.0.0.0/16 --tag-specifications 'ResourceType=vpc,Tags=[{Key=Name,Value=shop}]'"
+        - "aws ec2 create-subnet --vpc-id vpc-0b764205761d0e205 --cidr-block 10.0.1.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=public-a}]'"
+        - "aws ec2 create-subnet --vpc-id vpc-0b764205761d0e205 --cidr-block 10.0.2.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=private-a}]'"
+        - aws ec2 create-internet-gateway
+        - aws ec2 attach-internet-gateway --internet-gateway-id igw-05e5fd8729f283bf4 --vpc-id vpc-0b764205761d0e205
+        - "aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --tag-specifications 'ResourceType=route-table,Tags=[{Key=Name,Value=public-rt}]'"
+        - "aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --tag-specifications 'ResourceType=route-table,Tags=[{Key=Name,Value=private-rt}]'"
+        - aws ec2 create-route --route-table-id rtb-0b2f896f58c0e0ce6 --destination-cidr-block 0.0.0.0/0 --gateway-id igw-05e5fd8729f283bf4
+        - aws ec2 associate-route-table --route-table-id rtb-0b2f896f58c0e0ce6 --subnet-id subnet-0b52e5b899e262bea
+        - aws ec2 associate-route-table --route-table-id rtb-00791547878f44f6b --subnet-id subnet-009c71aefb242dc95
+        - aws ec2 create-security-group --group-name bastion --description 'SSH from the office' --vpc-id vpc-0b764205761d0e205
+        - aws ec2 create-security-group --group-name app --description 'app servers' --vpc-id vpc-0b764205761d0e205
+        - aws ec2 create-key-pair --key-name ops --query KeyMaterial --output text > ops.pem
+        - chmod 400 ops.pem
+        - aws ec2 authorize-security-group-ingress --group-id sg-0055b908ddc800776 --protocol tcp --port 22 --cidr 203.0.113.10/32
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name ops --subnet-id subnet-0b52e5b899e262bea --security-group-ids sg-0055b908ddc800776 --associate-public-ip-address --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=bastion}]'"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name ops --subnet-id subnet-009c71aefb242dc95 --security-group-ids sg-059f44ebb26cf9c98 --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=app}]'"
+        - aws ec2 authorize-security-group-ingress --group-id sg-059f44ebb26cf9c98 --protocol tcp --port 22 --source-group sg-0055b908ddc800776
+    hints:
+      - text: "A NAT gateway needs an Elastic IP (`aws ec2 allocate-address --domain vpc`) and must live in the **public** subnet `subnet-0b52e5b899e262bea`."
+        cost: 10
+      - text: "`aws ec2 wait nat-gateway-available --nat-gateway-ids $NAT`, then `create-route ... --destination-cidr-block 0.0.0.0/0 --nat-gateway-id $NAT` on the private route table."
+        cost: 10
+      - text: "`ssh -i ops.pem -J ubuntu@54.176.93.208 ubuntu@10.0.2.25 'sudo apt-get update && sudo apt-get install -y nginx'`"
+        cost: 5
+    validator:
+      checks:
+        - { type: awsReach, from: app, to: internet, port: 80, allowed: true }
+        - { type: onHost, host: app, check: { type: packageInstalled, package: nginx } }
+      guards:
+        - { type: awsReach, from: internet, to: app, port: 22, allowed: false, message: "The app server became reachable from the internet — keep it private." }
+    xp: 70
+    par: 7
+    solution:
+      - EIP=$(aws ec2 allocate-address --domain vpc --query AllocationId --output text)
+      - NAT=$(aws ec2 create-nat-gateway --subnet-id subnet-0b52e5b899e262bea --allocation-id $EIP --query NatGateway.NatGatewayId --output text)
+      - aws ec2 wait nat-gateway-available --nat-gateway-ids $NAT
+      - aws ec2 create-route --route-table-id rtb-00791547878f44f6b --destination-cidr-block 0.0.0.0/0 --nat-gateway-id $NAT
+      - ssh -i ops.pem -J ubuntu@54.176.93.208 ubuntu@10.0.2.25 'sudo apt-get update && sudo apt-get install -y nginx'
+    explain: |
+      Outbound connections from the app now leave through the NAT gateway's Elastic IP; replies come back,
+      but nobody can start a connection in. The NAT gateway costs ~$33/month plus $0.045 per GB — the
+      biggest surprise on many small AWS bills. One per AZ in production (a NAT gateway in another AZ is a
+      single point of failure and adds cross-AZ data charges); VPC endpoints for S3 and DynamoDB keep that
+      traffic off the NAT entirely.
+
+  - id: vpc-db-tier
+    title: Security groups as tiers
+    type: guided
+    prompt: |
+      Three servers: `web` (public subnet), `db` (PostgreSQL, private subnet) and `batch` (private
+      subnet). The `db` security group (`sg-059f44ebb26cf9c98`) allows port 5432 from `0.0.0.0/0` — "it's
+      private anyway".
+
+      **Only the web tier may reach the database:** allow 5432 from the `web` security group
+      (`sg-0055b908ddc800776`) and remove the open rule. `batch` must no longer reach the database.
+    initialState:
+      aws: {}
+      setup:
+        - "aws ec2 create-vpc --cidr-block 10.0.0.0/16 --tag-specifications 'ResourceType=vpc,Tags=[{Key=Name,Value=shop}]'"
+        - "aws ec2 create-subnet --vpc-id vpc-0b764205761d0e205 --cidr-block 10.0.1.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=public-a}]'"
+        - "aws ec2 create-subnet --vpc-id vpc-0b764205761d0e205 --cidr-block 10.0.2.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=private-a}]'"
+        - aws ec2 create-internet-gateway
+        - aws ec2 attach-internet-gateway --internet-gateway-id igw-05e5fd8729f283bf4 --vpc-id vpc-0b764205761d0e205
+        - "aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --tag-specifications 'ResourceType=route-table,Tags=[{Key=Name,Value=public-rt}]'"
+        - "aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --tag-specifications 'ResourceType=route-table,Tags=[{Key=Name,Value=private-rt}]'"
+        - aws ec2 create-route --route-table-id rtb-0b2f896f58c0e0ce6 --destination-cidr-block 0.0.0.0/0 --gateway-id igw-05e5fd8729f283bf4
+        - aws ec2 associate-route-table --route-table-id rtb-0b2f896f58c0e0ce6 --subnet-id subnet-0b52e5b899e262bea
+        - aws ec2 associate-route-table --route-table-id rtb-00791547878f44f6b --subnet-id subnet-009c71aefb242dc95
+        - aws ec2 create-security-group --group-name web --description web --vpc-id vpc-0b764205761d0e205
+        - aws ec2 create-security-group --group-name db --description db --vpc-id vpc-0b764205761d0e205
+        - aws ec2 create-security-group --group-name batch --description batch --vpc-id vpc-0b764205761d0e205
+        - aws ec2 authorize-security-group-ingress --group-id sg-0055b908ddc800776 --protocol tcp --port 443 --cidr 0.0.0.0/0
+        - aws ec2 authorize-security-group-ingress --group-id sg-059f44ebb26cf9c98 --protocol tcp --port 5432 --cidr 0.0.0.0/0
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0b52e5b899e262bea --security-group-ids sg-0055b908ddc800776 --associate-public-ip-address --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web}]'"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-009c71aefb242dc95 --security-group-ids sg-059f44ebb26cf9c98 --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=db}]'"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-009c71aefb242dc95 --security-group-ids sg-0ae8d0c93b64c37c6 --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=batch}]'"
+    hints:
+      - text: "`aws ec2 revoke-security-group-ingress --group-id sg-059f44ebb26cf9c98 --protocol tcp --port 5432 --cidr 0.0.0.0/0`"
+        cost: 10
+      - text: "`aws ec2 authorize-security-group-ingress --group-id sg-059f44ebb26cf9c98 --protocol tcp --port 5432 --source-group sg-0055b908ddc800776`"
+        cost: 5
+    validator:
+      checks:
+        - { type: awsReach, from: web, to: db, port: 5432, allowed: true }
+        - { type: awsReach, from: batch, to: db, port: 5432, allowed: false, message: "batch can still reach the database." }
+        - { type: awsResource, kind: securityGroup, where: { name: db, openPorts: 5432 }, exists: false }
+    xp: 50
+    par: 4
+    solution:
+      - aws ec2 describe-security-groups --group-ids sg-059f44ebb26cf9c98 --query 'SecurityGroups[0].IpPermissions'
+      - aws ec2 authorize-security-group-ingress --group-id sg-059f44ebb26cf9c98 --protocol tcp --port 5432 --source-group sg-0055b908ddc800776
+      - aws ec2 revoke-security-group-ingress --group-id sg-059f44ebb26cf9c98 --protocol tcp --port 5432 --cidr 0.0.0.0/0
+    explain: |
+      "Private" only means *not reachable from the internet*. Inside the VPC, a `0.0.0.0/0` rule lets every
+      instance in — including a compromised batch job. Group-to-group rules give each tier exactly one
+      caller, and adding a new web server needs no rule change at all: it just gets the `web` group. (Add
+      the new rule before removing the old one, so the web tier never loses its database.)
+
+  - id: vpc-quiz
+    title: VPC check
+    type: quiz
+    prompt: Subnets, routes, NAT and security groups.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: What makes a subnet "public"?
+        options:
+          - Its route table sends 0.0.0.0/0 to an internet gateway
+          - Its CIDR is a public IP range
+          - It has a security group allowing 0.0.0.0/0
+          - It is in the first availability zone
+        answer: 0
+        explain: Public/private is routing. Public IPs and security groups matter too, but the route is the definition.
+      - kind: single
+        prompt: Where must a NAT gateway be created?
+        options:
+          - In a public subnet, with an Elastic IP
+          - In the private subnet it serves
+          - Outside the VPC
+          - In every subnet
+        answer: 0
+        explain: The NAT gateway itself reaches the internet through the internet gateway, so it needs a public subnet.
+      - kind: single
+        prompt: A security group allows inbound tcp/443. Do you need an outbound rule for the replies?
+        options:
+          - No — security groups are stateful; replies are allowed automatically
+          - Yes, for ports 1024–65535
+          - Yes, for 443
+          - Only for IPv6
+        answer: 0
+        explain: Stateful means return traffic of an allowed connection is always allowed. (Network ACLs are stateless.)
+      - kind: single
+        prompt: Why allow the database port from the `web` security group rather than from the web servers' IPs?
+        options:
+          - It keeps working when web servers are replaced or scaled, and allows nothing else
+          - It's faster
+          - Security groups can't hold IP addresses
+          - It's required for PostgreSQL
+        answer: 0
+        explain: Group references follow the instances; IP lists go stale and tend to grow.
+      - kind: single
+        prompt: A subnet has no explicit route table association. Which routes does it use?
+        options:
+          - The VPC's main route table
+          - None — it's isolated
+          - The route table of the first subnet
+          - The default VPC's route table
+        answer: 0
+        explain: That's why the main route table should stay private.
+
+  - id: boss-vpc-no-updates
+    title: "Boss: the server that can't patch"
+    type: boss
+    prompt: |
+      🔥 The security team needs `fail2ban` on the private `app` server (10.0.2.25) today. Someone "already
+      set up the NAT" last week and hardened the server's security group — yet `apt-get update` on it still
+      times out.
+
+      **Install `fail2ban` on the app server.** Fix the network so it can reach the package mirrors, don't
+      leave a useless NAT gateway running, and keep the app unreachable from the internet. The bastion is
+      at 54.176.93.208 (key `ops.pem`).
+    initialState:
+      aws: {}
+      setup:
+        - "aws ec2 create-vpc --cidr-block 10.0.0.0/16 --tag-specifications 'ResourceType=vpc,Tags=[{Key=Name,Value=shop}]'"
+        - "aws ec2 create-subnet --vpc-id vpc-0b764205761d0e205 --cidr-block 10.0.1.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=public-a}]'"
+        - "aws ec2 create-subnet --vpc-id vpc-0b764205761d0e205 --cidr-block 10.0.2.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=private-a}]'"
+        - aws ec2 create-internet-gateway
+        - aws ec2 attach-internet-gateway --internet-gateway-id igw-05e5fd8729f283bf4 --vpc-id vpc-0b764205761d0e205
+        - "aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --tag-specifications 'ResourceType=route-table,Tags=[{Key=Name,Value=public-rt}]'"
+        - "aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --tag-specifications 'ResourceType=route-table,Tags=[{Key=Name,Value=private-rt}]'"
+        - aws ec2 create-route --route-table-id rtb-0b2f896f58c0e0ce6 --destination-cidr-block 0.0.0.0/0 --gateway-id igw-05e5fd8729f283bf4
+        - aws ec2 associate-route-table --route-table-id rtb-0b2f896f58c0e0ce6 --subnet-id subnet-0b52e5b899e262bea
+        - aws ec2 associate-route-table --route-table-id rtb-00791547878f44f6b --subnet-id subnet-009c71aefb242dc95
+        - aws ec2 create-security-group --group-name bastion --description 'SSH from the office' --vpc-id vpc-0b764205761d0e205
+        - aws ec2 create-security-group --group-name app --description 'app servers' --vpc-id vpc-0b764205761d0e205
+        - aws ec2 create-key-pair --key-name ops --query KeyMaterial --output text > ops.pem
+        - chmod 400 ops.pem
+        - aws ec2 authorize-security-group-ingress --group-id sg-0055b908ddc800776 --protocol tcp --port 22 --cidr 203.0.113.10/32
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name ops --subnet-id subnet-0b52e5b899e262bea --security-group-ids sg-0055b908ddc800776 --associate-public-ip-address --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=bastion}]'"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name ops --subnet-id subnet-009c71aefb242dc95 --security-group-ids sg-059f44ebb26cf9c98 --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=app}]'"
+        - aws ec2 authorize-security-group-ingress --group-id sg-059f44ebb26cf9c98 --protocol tcp --port 22 --source-group sg-0055b908ddc800776
+        - aws ec2 allocate-address --domain vpc
+        - aws ec2 create-nat-gateway --subnet-id subnet-009c71aefb242dc95 --allocation-id eipalloc-0feba40b4cd703398
+        - sleep 60
+        - aws ec2 create-route --route-table-id rtb-00791547878f44f6b --destination-cidr-block 0.0.0.0/0 --nat-gateway-id nat-0a7ebbe4744161ab1
+        - "aws ec2 revoke-security-group-egress --group-id sg-059f44ebb26cf9c98 --ip-permissions 'IpProtocol=-1,IpRanges=[{CidrIp=0.0.0.0/0}]'"
+        - "aws ec2 authorize-security-group-egress --group-id sg-059f44ebb26cf9c98 --ip-permissions 'IpProtocol=tcp,FromPort=443,ToPort=443,IpRanges=[{CidrIp=0.0.0.0/0}]'"
+    hints: []
+    validator:
+      checks:
+        - { type: onHost, host: app, check: { type: packageInstalled, package: fail2ban } }
+        - { type: awsReach, from: app, to: internet, port: 80, allowed: true }
+        - { type: awsResource, kind: natGateway, where: { subnetId: subnet-009c71aefb242dc95, state: available }, exists: false, message: "The NAT gateway in the private subnet still bills ~$33/month and does nothing — delete it." }
+      guards:
+        - { type: awsReach, from: internet, to: app, port: 22, allowed: false, message: "The app server became reachable from the internet — keep it private." }
+        - { type: awsResource, kind: instance, where: { id: i-05588c4aef3a491b5, state: running }, message: Keep the existing app server running — fix the network instead. }
+    xp: 150
+    par: 12
+    solution:
+      - ssh -i ops.pem -J ubuntu@54.176.93.208 ubuntu@10.0.2.25 'sudo apt-get update' || true
+      - aws ec2 describe-route-tables --route-table-ids rtb-00791547878f44f6b --query 'RouteTables[0].Routes'
+      - aws ec2 describe-nat-gateways --query 'NatGateways[].[NatGatewayId,SubnetId,State]' --output text
+      - aws ec2 describe-security-groups --group-ids sg-059f44ebb26cf9c98 --query 'SecurityGroups[0].IpPermissionsEgress'
+      - EIP=$(aws ec2 allocate-address --domain vpc --query AllocationId --output text)
+      - NAT=$(aws ec2 create-nat-gateway --subnet-id subnet-0b52e5b899e262bea --allocation-id $EIP --query NatGateway.NatGatewayId --output text)
+      - aws ec2 wait nat-gateway-available --nat-gateway-ids $NAT
+      - aws ec2 replace-route --route-table-id rtb-00791547878f44f6b --destination-cidr-block 0.0.0.0/0 --nat-gateway-id $NAT
+      - aws ec2 delete-nat-gateway --nat-gateway-id nat-0a7ebbe4744161ab1
+      - aws ec2 release-address --allocation-id eipalloc-0feba40b4cd703398
+      - aws ec2 authorize-security-group-egress --group-id sg-059f44ebb26cf9c98 --ip-permissions 'IpProtocol=tcp,FromPort=80,ToPort=80,IpRanges=[{CidrIp=0.0.0.0/0}]'
+      - ssh -i ops.pem -J ubuntu@54.176.93.208 ubuntu@10.0.2.25 'sudo apt-get update && sudo apt-get install -y fail2ban'
+    explain: |
+      Two faults, both silent timeouts. **The NAT gateway sat in the private subnet**, whose only internet
+      route pointed back at itself — it had no way out. A new one in the public subnet (plus `replace-route`)
+      fixed routing; the old one had to be deleted, or it keeps billing. **The hardened security group only
+      allowed outbound 443**, but Ubuntu's mirrors are plain HTTP on port 80 (packages are signed, so that's
+      safe). Debug private egress in this order: route table → NAT gateway's own subnet → security group
+      egress → the service (`curl -I http://archive.ubuntu.com` from the box).

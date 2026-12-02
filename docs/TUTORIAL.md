@@ -147,7 +147,7 @@ Kubernetes pods: `kubectl exec -it POD -- sh`. Containers: `docker exec -it NAME
 | Data & streaming | PostgreSQL operations, Kafka (topics, partitions, consumer groups, brokers) |
 | Site Reliability Engineer (roadmap) | the operations lessons of the DevOps roadmap (shared, with shared progress) plus SLOs and error budgets (SLI queries, recording rules, multi-window burn-rate alerts, budget left) and on call (triage, rollback, postmortem) |
 | Platform Engineer (roadmap) | the Kubernetes, delivery and infrastructure lessons of the DevOps roadmap (shared, with shared progress), its capstones and exams; multi-tenancy (namespaces, quotas, group RBAC, network fences), golden paths (Kustomize) and guardrails (ValidatingAdmissionPolicy) |
-| Cloud Engineer (roadmap) | the Linux, AWS and infrastructure-as-code lessons of the DevOps roadmap (shared progress), plus its own IAM least privilege lesson; a VPC design lesson is on the way |
+| Cloud Engineer (roadmap) | the Linux, AWS and infrastructure-as-code lessons of the DevOps roadmap (shared progress), plus its own IAM least privilege and VPC design lessons |
 | ML Engineer (roadmap) | Python notebooks (Pyodide), training scripts, MLflow tracking and registry, DVC, model serving and drift monitoring |
 
 The output is modelled on the real tools (messages, tables, exit codes), so what you learn transfers.

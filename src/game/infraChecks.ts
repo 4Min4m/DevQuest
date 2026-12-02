@@ -4,7 +4,7 @@ import { createShell } from '../sim/core';
 import { publicRead, WORKSTATION_PUBLIC_IP } from '../sim/aws/api';
 import { internetPath } from '../sim/aws/shapes';
 import { decide, iamOf } from '../sim/aws/iam';
-import { egressPath, privatePath } from '../sim/aws/vpc';
+import { egressPath, natsOf, natState, privatePath } from '../sim/aws/vpc';
 import { isInstalled } from '../sim/machines/apt';
 import { reach } from '../sim/machines';
 import type { SimState } from '../sim/state';
@@ -50,6 +50,8 @@ function awsObjects(state: SimState, kind: string): Record<string, unknown>[] {
       return aws.igws as unknown as Record<string, unknown>[];
     case 'routeTable':
       return aws.routeTables.map((r) => ({ ...r, internet: r.routes.some((x) => x.dest === '0.0.0.0/0' && x.target.startsWith('igw-')) }));
+    case 'natGateway':
+      return natsOf(aws).map((n) => ({ ...n, state: natState(n, state.clock) }));
   }
   return [];
 }

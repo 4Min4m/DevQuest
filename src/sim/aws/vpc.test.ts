@@ -104,4 +104,24 @@ describe('VPC paths: bastion and private instances', () => {
     expect(t.run('aws ec2 delete-nat-gateway --nat-gateway-id nat-0abc').err).toContain('(NatGatewayNotFound)');
     expect(q(t, `aws ec2 describe-nat-gateways --filter Name=vpc-id,Values=${v.vpc} --query 'length(NatGateways)'`)).toBe('1');
   });
+
+  it('waits for a NAT gateway to become available', () => {
+    const v = twoTier();
+    const { t } = v;
+    const eip = q(t, 'aws ec2 allocate-address --query AllocationId --output text');
+    const nat = q(t, `aws ec2 create-nat-gateway --subnet-id ${v.pub} --allocation-id ${eip} --query NatGateway.NatGatewayId --output text`);
+    const before = t.state.clock;
+    expect(t.run(`aws ec2 wait nat-gateway-available --nat-gateway-ids ${nat}`).code).toBe(0);
+    expect(t.state.clock - before).toBeGreaterThanOrEqual(58_000);
+    expect(q(t, `aws ec2 describe-nat-gateways --nat-gateway-ids ${nat} --query 'NatGateways[0].State' --output text`)).toBe('available');
+    // Already available: returns at once.
+    const now = t.state.clock;
+    t.setup(`aws ec2 wait nat-gateway-available --nat-gateway-ids ${nat}`);
+    expect(t.state.clock - now).toBeLessThan(5_000);
+    const missing = t.run('aws ec2 wait nat-gateway-available --nat-gateway-ids nat-0123');
+    expect(missing.code).toBe(255);
+    expect(missing.err).toContain('Matched expected service error code: NatGatewayNotFound');
+    t.setup(`aws ec2 delete-nat-gateway --nat-gateway-id ${nat}`);
+    expect(t.run(`aws ec2 wait nat-gateway-available --nat-gateway-ids ${nat}`).err).toContain('Waiter NatGatewayAvailable failed');
+  });
 });

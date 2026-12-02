@@ -7,9 +7,9 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 81
-lessons — 62 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 1 Cloud — with 219 hands-on missions, 61 boss
-fights and 87 knowledge checks, plus three capstone projects, six practice exams and three exam
+**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 82
+lessons — 62 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 2 Cloud — with 223 hands-on missions, 62 boss
+fights and 88 knowledge checks, plus three capstone projects, six practice exams and three exam
 simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
 offers learning paths per goal, and every hands-on lesson has a **Learn** section (concept, worked
 example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.md) for the design.
@@ -691,6 +691,15 @@ new working session.
   detaching before attaching). Learn section with `simulate-principal-policy`. The library-wide catalog check now
   only requires prerequisites to exist (each roadmap's course order is still checked), roadmap badges count
   wherever their lessons are part of the active course, and the lesson header shows the branch title.
+
+- **VPC design (step 63):** the Cloud roadmap's second lesson (`src/content/cloud/02-vpc.yaml`): public and private
+  subnets by route table (the main table must stay private), one door in (SSH to a private server only from the
+  bastion's security group, `ssh -J`), a NAT gateway so a private server can install packages while staying
+  unreachable, security groups as tiers (the database accepts 5432 only from the `web` group), a knowledge check,
+  and the boss "the server that can't patch" (a NAT gateway in the private subnet plus egress hardened to 443 only:
+  move the NAT, delete the useless one, allow port 80, install `fail2ban`). Simulator: `aws ec2 wait
+  nat-gateway-available` (the clock jumps in 15 s polls; NotFound/deleted fail like the real waiter) and a
+  `natGateway` kind for the `awsResource` check.
 
 ### Roadmap (from the knowledge vault)
 

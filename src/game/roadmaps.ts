@@ -250,7 +250,7 @@ const CLOUD: Roadmap = {
     { id: 'cl-automation', title: 'Performance & Scripting', icon: '📊', track: 'cl-linux', lessons: ['performance', 'bash-scripting', 'docker-basics'] },
     { id: 'cl-aws-basics', title: 'AWS Fundamentals', icon: '☁️', track: 'cl-aws', lessons: ['aws-fundamentals'] },
     { id: 'cl-iam', title: 'IAM & Least Privilege', icon: '🔐', track: 'cl-aws', lessons: ['cl-iam'] },
-    { id: 'cl-vpc', title: 'VPC Design', icon: '🌐', track: 'cl-aws', lessons: [] },
+    { id: 'cl-vpc', title: 'VPC Design', icon: '🌐', track: 'cl-aws', lessons: ['cl-vpc'] },
     { id: 'cl-finops', title: 'Cost (FinOps)', icon: '💰', track: 'cl-aws', lessons: ['finops'] },
     { id: 'cl-terraform', title: 'Terraform', icon: '🏗️', track: 'cl-iac', lessons: ['terraform-basics', 'terraform-patterns'] },
     { id: 'cl-images', title: 'Images & Configuration', icon: '📦', track: 'cl-iac', lessons: ['packer', 'ansible'] },

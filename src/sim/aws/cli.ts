@@ -1129,6 +1129,7 @@ export const awsCommand: CommandDef = {
       const x: Ctx = { ctx, c, args, g, op };
       if (svc === 's3') return s3(x, rest);
       if (svc === 'ec2' && op === 'wait') {
+        if (rest[0] === 'nat-gateway-available') return waitNat(x);
         api.settle(c);
         return 0;
       }
@@ -1166,3 +1167,22 @@ export const awsCommand: CommandDef = {
 };
 
 export type { SimState };
+
+/** `aws ec2 wait nat-gateway-available`: polls (the clock jumps) until the NAT gateways are available. */
+function waitNat(x: Ctx): number {
+  const ids = many(x, 'nat-gateway-ids');
+  const all = vpc.natsOf(x.c.aws).filter((n) => n.region === x.c.region && (!ids.length || ids.includes(n.id)));
+  const missing = ids.find((id) => !all.some((n) => n.id === id));
+  if (missing || !all.length) {
+    x.ctx.err('\nWaiter NatGatewayAvailable failed: Waiter encountered a terminal failure state: Matched expected service error code: NatGatewayNotFound\n');
+    return 255;
+  }
+  if (all.some((n) => vpc.natState(n, x.c.state.clock) === 'deleted')) {
+    x.ctx.err('\nWaiter NatGatewayAvailable failed: Waiter encountered a terminal failure state: For expression "NatGateways[].State" we matched expected path: "failed" at least once\n');
+    return 255;
+  }
+  // The waiter polls every 15 seconds.
+  const ready = Math.max(...all.map((n) => n.created + 60_000));
+  while (x.c.state.clock < ready) x.c.state.clock += 15_000;
+  return 0;
+}
