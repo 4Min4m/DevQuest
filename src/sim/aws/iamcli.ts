@@ -21,7 +21,7 @@ export interface IamCtx {
 
 const awsPolicyArn = (name: string) => `arn:aws:iam::aws:policy/${name}`;
 
-function token(aws: Caller['aws'], prefix: string, len: number): string {
+export function token(aws: Caller['aws'], prefix: string, len: number): string {
   const raw = api.newId(aws, 'x', len + 2).slice(3).toUpperCase().replace(/[^A-Z0-9]/g, '7');
   return (prefix + raw + 'Q7MKD2XW4LN8RTPZ').slice(0, prefix.length + len);
 }

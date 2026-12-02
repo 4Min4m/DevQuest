@@ -9,7 +9,7 @@ hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
 **Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 82
 lessons — 62 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 2 Cloud — with 223 hands-on missions, 62 boss
-fights and 88 knowledge checks, plus three capstone projects, six practice exams and three exam
+fights and 88 knowledge checks, plus four capstone projects, six practice exams and three exam
 simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
 offers learning paths per goal, and every hands-on lesson has a **Learn** section (concept, worked
 example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.md) for the design.
@@ -700,6 +700,17 @@ new working session.
   move the NAT, delete the useless one, allow port 80, install `fail2ban`). Simulator: `aws ec2 wait
   nat-gateway-available` (the clock jumps in 15 s polls; NotFound/deleted fail like the real waiter) and a
   `natGateway` kind for the `awsResource` check.
+
+- **Landing-zone capstone (step 64):** the Cloud roadmap's own project (`src/content/cloud/capstones/landing-zone.yaml`),
+  five stages on one mock AWS account, all in Terraform: remote state (versioned S3 bucket, `s3` backend, default
+  tags), the network (VPC, two public and two private subnets across AZs, internet gateway, NAT gateway with an
+  Elastic IP, route tables), IAM roles instead of keys (`deployer` with a scoped customer managed policy, `auditor`
+  with ReadOnlyAccess, assumed with `sts`), guardrails (a monthly AWS Budget with an 80% alert, the run rate, no
+  pending changes) and drift (someone pointed the private route table at the internet gateway: find it with
+  `terraform plan`, fix it with `apply`). Simulator: new Terraform resources `aws_nat_gateway` (waits until
+  available), `aws_iam_role`, `aws_iam_policy`, `aws_iam_role_policy_attachment`, `aws_budgets_budget`
+  (`src/sim/terraform/awsextra.ts`), `nat_gateway_id` in `aws_route` and route blocks, shared provider helpers in
+  `kit.ts`; `terraform init` records the backend's settings in `.terraform/terraform.tfstate` as Terraform does.
 
 ### Roadmap (from the knowledge vault)
 

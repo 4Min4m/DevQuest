@@ -28,6 +28,7 @@ export interface ManagedPolicy {
   document: string;
   created: number;
   description?: string;
+  tags?: Record<string, string>;
 }
 
 export interface Role {
@@ -41,6 +42,7 @@ export interface Role {
   inline: Record<string, string>;
   description?: string;
   maxSession?: number;
+  tags?: Record<string, string>;
 }
 
 /** Temporary credentials from `sts assume-role`. */

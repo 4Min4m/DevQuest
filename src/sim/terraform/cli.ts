@@ -371,7 +371,9 @@ function init(cli: Cli, fl: Flags): number {
     }
     cli.out(`\nSuccessfully configured the backend "s3"! Terraform will automatically\nuse this backend unless the backend configuration changes.\n`);
   }
-  cli.write('.terraform/terraform.tfstate', JSON.stringify({ version: 3, terraform_version: TF_VERSION, backend: { type: newType } }));
+  // As Terraform records it: the backend type and its settings (pretty-printed JSON).
+  const beConfig = cfg.backend ? Object.fromEntries(cfg.backend.block.body.attrs.map((x) => [x.name, evaluate(x.expr, { root: () => null })])) : { path: null, workspace_dir: null };
+  cli.write('.terraform/terraform.tfstate', JSON.stringify({ version: 3, terraform_version: TF_VERSION, backend: { type: newType, config: beConfig, hash: Math.abs(JSON.stringify(beConfig).split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7)) } }, null, 2) + '\n');
   // Providers
   cli.out('\nInitializing provider plugins...\n');
   const req = cli.required(cfg, all);

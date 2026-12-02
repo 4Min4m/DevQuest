@@ -59,6 +59,8 @@ paths:
       - exam: aws
       - lesson: terraform-basics
       - lesson: terraform-patterns
+      - capstone: landing-zone
+        note: VPC, IAM roles, remote state and a budget — a whole account foundation in Terraform.
       - exam: terraform
       - lesson: packer
       - lesson: ansible

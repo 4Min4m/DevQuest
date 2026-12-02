@@ -68,7 +68,7 @@ describe('lesson library', () => {
     expect(capstonesOf('platform').map((c) => c.id)).toEqual(['kube-platform', 'ship-the-shop']);
     expect(examsOf('platform').map((e) => e.id)).toEqual(['cka', 'terraform']);
     expect(examsOf('cloud').map((e) => e.id)).toEqual(['aws', 'terraform', 'lfcs']);
-    expect(capstonesOf('cloud').map((c) => c.id)).toEqual(['build-a-server']);
+    expect(capstonesOf('cloud').map((c) => c.id)).toEqual(['landing-zone', 'build-a-server']);
     expect(examsOf('devops').map((e) => e.id)).toEqual(['lfcs', 'cka', 'ckad', 'cks', 'terraform', 'aws']);
     const bad: Roadmap = { ...ROLE, id: 'sre', capstones: ['nope', 'build-a-server', 'build-a-server'], exams: ['lfcs'], examSims: ['nope'] };
     expect(roadmapExtrasProblems(bad, { capstones, exams: EXAMS, examSims })).toEqual([
