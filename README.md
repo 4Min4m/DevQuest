@@ -712,6 +712,11 @@ new working session.
   (`src/sim/terraform/awsextra.ts`), `nat_gateway_id` in `aws_route` and route blocks, shared provider helpers in
   `kit.ts`; `terraform init` records the backend's settings in `.terraform/terraform.tfstate` as Terraform does.
 
+- **Cloud handover (step 65):** Checkpoint 6 in `docs/CHECKPOINT.md` (Cloud Engineer: what exists, gaps, must-haves,
+  direction), `docs/ROADMAP.md` (state after step 65, AWS gaps, recommended next: launch, then Cloud part 2 — load
+  balancer, RDS, Lambda, CloudWatch), `docs/AFTER_MERGE.md` (steps 44–65, Cloud items to try and check, stale
+  decisions closed) and `docs/NEXT_SESSION_PROMPT.md` (steps from 66).
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |
