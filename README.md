@@ -666,6 +666,17 @@ new working session.
   MalformedPolicyDocument, DeleteConflict, NoSuchEntity, ExpiredToken). Missions: the `awsCan` check and starting
   state `aws.policies`, `userPolicies`, `userInline`, `roles`. Users' old `allow` patterns behave as before.
 
+- **VPCs in depth (step 60):** NAT gateways (`create/describe/delete-nat-gateway`, pending for a minute, billed
+  $0.045/h plus the Elastic IP; routes with `--nat-gateway-id`, blackhole when deleted), `ec2 delete-route` and
+  `replace-route`. Network paths (`src/sim/aws/vpc.ts`): an instance reaches the internet through its public IP +
+  internet gateway or through a NAT gateway that itself sits in a public subnet, and only if a security group allows
+  the egress; instances reach each other by private IP when the target's security group allows the source (CIDR or
+  source group). apt on an instance with no way out times out like the real mirror (`Err: ... connection timed
+  out`, `E: Unable to fetch some archives`), also in user-data. `ssh -J user@bastion user@private-ip` jumps through a
+  bastion. Terraform-launched instances boot after the apply (cloud-init starts after Terraform has created their
+  routes). Missions: the `awsReach` check (instance ↔ internet ↔ instance). The AWS boss "the API nobody can reach"
+  now builds its broken network after the instance booted (same ids, same solution).
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

@@ -87,6 +87,8 @@ export interface AwsState {
   budgets?: Budget[];
   /** AMIs created in this account (Packer, create-image). */
   images?: import('./images').CustomImage[];
+  /** NAT gateways (`vpc.ts`). */
+  natGateways?: import('./vpc').NatGateway[];
   /** IAM policies, roles and role sessions (`iam.ts`; created on first use). */
   iam?: import('./iam').IamState;
   /** Counter for deterministic ids. */

@@ -642,6 +642,7 @@ const instance: ResourceType = {
         subnetId: (cfg.subnet_id as string) ?? undefined,
         publicIp: cfg.associate_public_ip_address === undefined || cfg.associate_public_ip_address === null ? undefined : b(cfg.associate_public_ip_address),
         userData: (cfg.user_data as string) ?? undefined,
+        bootLater: true,
         tags: tagsOf(p, cfg),
       }),
     );

@@ -7,6 +7,7 @@ import { joinPath } from '../vfs/path';
 import { Vfs } from '../vfs/vfs';
 import * as api from './api';
 import { iamOf } from './iam';
+import * as vpc from './vpc';
 import { assumeRole, iamExtra, sessionCaller } from './iamcli';
 import { AwsError, Caller } from './api';
 import { jmes, JmesError } from './jmes';
@@ -112,7 +113,7 @@ type Args = Record<string, string[] | true>;
 const BOOL_FLAGS = new Set(['dry-run', 'no-dry-run', 'recursive', 'force', 'delete', 'map-public-ip-on-launch', 'no-map-public-ip-on-launch', 'associate-public-ip-address', 'no-associate-public-ip-address', 'no-cli-pager', 'human-readable', 'summarize', 'debug', 'include-all-instances', 'enable-dns-hostnames', 'no-paginate']);
 
 /** Options that take several values (`--instance-ids i-1 i-2`). */
-const LIST_OPTS = new Set(['action-names', 'resource-arns', 'metrics', 'group-by', 'tag-filters', 'resource-type-filters', 'instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners']);
+const LIST_OPTS = new Set(['nat-gateway-ids', 'action-names', 'resource-arns', 'metrics', 'group-by', 'tag-filters', 'resource-type-filters', 'instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners']);
 
 function parseArgs(raw: string[]): { pos: string[]; args: Args; g: Globals } {
   const pos: string[] = [];
@@ -455,6 +456,12 @@ const ec2 = (x: Ctx): unknown => {
     case 'create-route':
       api.createRoute(c, need(x, 'route-table-id'), need(x, 'destination-cidr-block'), one(x, 'gateway-id') ?? need(x, 'nat-gateway-id'));
       return { Return: true };
+    case 'delete-route':
+      api.deleteRoute(c, need(x, 'route-table-id'), need(x, 'destination-cidr-block'));
+      return undefined;
+    case 'replace-route':
+      api.replaceRoute(c, need(x, 'route-table-id'), need(x, 'destination-cidr-block'), one(x, 'gateway-id') ?? need(x, 'nat-gateway-id'));
+      return undefined;
     case 'associate-route-table':
       return { AssociationId: api.associateRouteTable(c, need(x, 'route-table-id'), need(x, 'subnet-id')), AssociationState: { State: 'associated' } };
     case 'describe-security-groups': {
@@ -577,6 +584,28 @@ const ec2 = (x: Ctx): unknown => {
     case 'wait': {
       return undefined;
     }
+    case 'create-nat-gateway': {
+      const n = vpc.createNatGateway(c, need(x, 'subnet-id'), need(x, 'allocation-id'), tagsFrom(many(x, 'tag-specifications'), 'natgateway'));
+      return { ClientToken: `${n.id}-token`, NatGateway: vpc.natShape(n, c.state.clock) };
+    }
+    case 'describe-nat-gateways': {
+      api.authorize(c, 'ec2:DescribeNatGateways', T);
+      const ids = many(x, 'nat-gateway-ids');
+      const all = vpc.natsOf(aws).filter((n) => n.region === c.region);
+      for (const id of ids) if (!all.some((n) => n.id === id)) throw new AwsError('NatGatewayNotFound', `The Nat Gateway ${id} was not found`, T);
+      const filters = many(x, 'filter').concat(many(x, 'filters'));
+      const keep = (n: vpc.NatGateway) =>
+        filters.every((f) => {
+          const m = /Name=([\w:.-]+),Values=(.+)/.exec(f);
+          if (!m) return true;
+          const vals = m[2].split(',');
+          const v = m[1] === 'vpc-id' ? n.vpcId : m[1] === 'subnet-id' ? n.subnetId : m[1] === 'state' ? vpc.natState(n, c.state.clock) : m[1].startsWith('tag:') ? n.tags[m[1].slice(4)] : undefined;
+          return v !== undefined && vals.includes(v);
+        });
+      return { NatGateways: all.filter((n) => (!ids.length || ids.includes(n.id)) && keep(n)).map((n) => vpc.natShape(n, c.state.clock)) };
+    }
+    case 'delete-nat-gateway':
+      return { NatGatewayId: vpc.deleteNatGateway(c, need(x, 'nat-gateway-id')).id };
   }
   throw unsupported('ec2', x.op);
 };

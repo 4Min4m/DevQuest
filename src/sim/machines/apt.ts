@@ -6,6 +6,7 @@ import { Systemd } from '../systemd/manager';
 import { dirname } from '../vfs/path';
 import { Vfs } from '../vfs/vfs';
 import { BASE_PACKAGES, PACKAGES } from './packages';
+import { internetBlocked } from './egress';
 
 const ROOT = { name: 'root', groups: ['root'] };
 const MIRROR = 'http://archive.ubuntu.com/ubuntu';
@@ -255,6 +256,9 @@ function run(ctx: CommandContext): number {
     }
     return 100;
   }
+  // No way out to the internet (an EC2 instance in a private subnet without a NAT gateway): the mirror times out.
+  const offline = ['update', 'install', 'upgrade'].includes(sub) ? internetBlocked(state) : null;
+  if (offline) return aptOffline(ctx, sub, pkgs);
   switch (sub) {
     case 'update': {
       state.aptLists = true;
@@ -355,3 +359,19 @@ export const aptCache: CommandDef = {
 
 export const apt: CommandDef = { name: 'apt', summary: 'install, remove and list packages (Ubuntu)', run };
 export const aptGet: CommandDef = { name: 'apt-get', summary: 'install and remove packages (scriptable apt)', run };
+
+const MIRROR_IP = '91.189.91.83';
+const TIMEOUT = `Could not connect to archive.ubuntu.com:80 (${MIRROR_IP}), connection timed out`;
+
+/** apt when the mirrors can't be reached: what apt prints after its connections time out. */
+function aptOffline(ctx: CommandContext, sub: string, pkgs: string[]): number {
+  if (sub === 'update') {
+    ctx.out(`Ign:1 ${MIRROR} noble InRelease\nIgn:2 ${MIRROR} noble-updates InRelease\nIgn:3 http://security.ubuntu.com/ubuntu noble-security InRelease\nErr:1 ${MIRROR} noble InRelease\n  ${TIMEOUT}\nErr:2 ${MIRROR} noble-updates InRelease\n  Unable to connect to archive.ubuntu.com:80:\nErr:3 http://security.ubuntu.com/ubuntu noble-security InRelease\n  Could not connect to security.ubuntu.com:80 (185.125.190.36), connection timed out\nReading package lists... Done\n`);
+    ctx.err(`W: Failed to fetch ${MIRROR}/dists/noble/InRelease  ${TIMEOUT}\nW: Failed to fetch ${MIRROR}/dists/noble-updates/InRelease  Unable to connect to archive.ubuntu.com:80:\nW: Some index files failed to download. They have been ignored, or old ones used instead.\n`);
+    return 0;
+  }
+  const names = pkgs.length ? pkgs : ['(upgrades)'];
+  ctx.out(`Reading package lists... Done\nBuilding dependency tree... Done\nReading state information... Done\n` + names.map((n, i) => `Err:${i + 1} ${MIRROR} noble-updates/main amd64 ${n} amd64 ${PACKAGES[n]?.version ?? '1.0'}\n  ${TIMEOUT}\n`).join(''));
+  ctx.err(names.map((n) => `E: Failed to fetch ${MIRROR}/pool/main/${n[0]}/${n}/${n}_${PACKAGES[n]?.version ?? '1.0'}_amd64.deb  ${TIMEOUT}\n`).join('') + 'E: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?\n');
+  return 100;
+}

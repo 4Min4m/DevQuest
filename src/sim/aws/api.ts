@@ -2,7 +2,7 @@
 import { decide, wildcard } from './iam';
 import type { SimState } from '../state';
 import { Vfs } from '../vfs/vfs';
-import { createMachine, machineShell } from '../machines';
+import { attachWorld, createMachine, machineShell } from '../machines';
 import type { Address, AwsState, Bucket, Instance, SgRule, Tags } from './types';
 
 export const ACCOUNT = '123456789012';
@@ -373,8 +373,42 @@ export function createRoute(c: Caller, rtId: string, dest: string, target: strin
     if (!g) throw new AwsError('InvalidGatewayID.NotFound', `The gateway ID '${target}' does not exist`, op);
     if (g.vpcId !== rt.vpcId) throw new AwsError('InvalidParameterValue', `route table ${rtId} and network gateway ${target} belong to different networks`, op);
   }
+  if (target.startsWith('nat-')) {
+    const n = (c.aws.natGateways ?? []).find((x) => x.id === target && x.deleted === undefined);
+    if (!n) throw new AwsError('InvalidNatGatewayID.NotFound', `The natGateway ID '${target}' does not exist`, op);
+    if (n.vpcId !== rt.vpcId) throw new AwsError('InvalidParameterValue', `route table ${rtId} and network gateway ${target} belong to different networks`, op);
+  }
   if (rt.routes.some((r) => r.dest === dest)) throw new AwsError('RouteAlreadyExists', `The route identified by ${dest} already exists.`, op);
   rt.routes.push({ dest, target });
+}
+
+export function deleteRoute(c: Caller, rtId: string, dest: string) {
+  const op = 'DeleteRoute';
+  authorize(c, 'ec2:DeleteRoute', op);
+  const rt = rtOf(c, rtId, op);
+  const r = rt.routes.find((x) => x.dest === dest);
+  if (!r) throw new AwsError('InvalidRoute.NotFound', `no route with destination-cidr-block ${dest} in route table ${rtId}`, op);
+  if (r.target === 'local') throw new AwsError('InvalidParameterValue', `cannot remove local route ${dest} in route table ${rtId}`, op);
+  rt.routes = rt.routes.filter((x) => x !== r);
+}
+
+export function replaceRoute(c: Caller, rtId: string, dest: string, target: string) {
+  const op = 'ReplaceRoute';
+  authorize(c, 'ec2:ReplaceRoute', op);
+  const rt = rtOf(c, rtId, op);
+  const r = rt.routes.find((x) => x.dest === dest);
+  if (!r) throw new AwsError('InvalidParameterValue', `There is no route defined for '${dest}' in the route table. Use a different destination.`, op);
+  const before = rt.routes;
+  rt.routes = rt.routes.filter((x) => x !== r);
+  try {
+    createRoute({ ...c, aws: c.aws }, rtId, dest, target);
+  } catch (e) {
+    rt.routes = before;
+    if (e instanceof AwsError) e.op = op;
+    throw e;
+  }
+  const added = rt.routes.pop()!;
+  rt.routes = before.map((x) => (x === r ? added : x));
 }
 
 export function associateRouteTable(c: Caller, rtId: string, subnetId: string): string {
@@ -493,6 +527,24 @@ export interface RunOptions {
   userData?: string;
   tags?: Tags;
   volumeSize?: number;
+  /**
+   * Run user-data later (`bootPending`), like cloud-init starting ~30 s after launch: Terraform creates
+   * the instance before the route table association it doesn't depend on, which is in place by then.
+   */
+  bootLater?: boolean;
+}
+
+/** User-data waiting for first boot (not serialized: it runs before the command that launched the instance ends). */
+const pendingBoot = new WeakMap<AwsState, { m: SimState; script: string }[]>();
+
+/** Run the user-data of instances launched with `bootLater` (first boot). */
+export function bootPending(state: SimState): void {
+  const aws = state.aws;
+  const list = aws ? pendingBoot.get(aws) : undefined;
+  if (!list?.length) return;
+  pendingBoot.delete(aws!);
+  attachWorld(state);
+  for (const { m, script } of list) runUserData(m, script);
 }
 
 function setDns(state: SimState, ip: string | undefined, add: boolean) {
@@ -537,7 +589,14 @@ export function runInstances(c: Caller, o: RunOptions): Instance[] {
     const inst: Instance = { id, ami: o.ami, type: o.type, state: 'pending', launched: c.state.clock, subnetId: subnet.id, vpcId: subnet.vpcId, privateIp, publicIp: pub, keyName: o.keyName, sgIds: sgs, tags: { ...(o.tags ?? {}) }, region: c.region, az: subnet.az, machine: id, rootVolume: volId, userData: o.userData, since: c.state.clock, autoPublicIp: !!pub };
     c.aws.instances.push(inst);
     setDns(c.state, pub, true);
-    if (o.userData) runUserData(m, o.userData);
+    if (o.userData && o.bootLater) {
+      const list = pendingBoot.get(c.aws) ?? [];
+      list.push({ m, script: o.userData });
+      pendingBoot.set(c.aws, list);
+    } else if (o.userData) {
+      attachWorld(c.state);
+      runUserData(m, o.userData);
+    }
     out.push(inst);
   }
   return out;
@@ -701,7 +760,7 @@ export function releaseAddress(c: Caller, allocationId: string) {
   authorize(c, 'ec2:ReleaseAddress', op);
   const a = c.aws.addresses.find((x) => x.allocationId === allocationId);
   if (!a) throw new AwsError('InvalidAllocationID.NotFound', `The allocation ID '${allocationId}' does not exist`, op);
-  if (a.instanceId) throw new AwsError('InvalidIPAddress.InUse', `Address ${a.publicIp} is in use.`, op);
+  if (a.instanceId || a.associationId) throw new AwsError('InvalidIPAddress.InUse', `Address ${a.publicIp} is in use.`, op);
   closeAddress(c.aws, a, c.state.clock);
   c.aws.addresses = c.aws.addresses.filter((x) => x !== a);
 }

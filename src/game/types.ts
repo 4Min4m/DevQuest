@@ -190,6 +190,13 @@ export type Check = CheckBase &
      * like `iam simulate-principal-policy` (explicit deny > allow > implicit deny).
      */
     | { type: 'awsCan'; principal: string; action: string; resource?: string; allowed: boolean }
+    /**
+     * VPC paths: can `from` reach `to` on tcp/`port`? Each end is an instance (its Name tag) or `internet`.
+     * instance → internet: outbound through a public IP + internet gateway or a NAT gateway (port 443 by
+     * default); internet → instance: public IP, internet gateway route and security group (port 22 by
+     * default); instance → instance: by private IP inside the VPC, security group by CIDR or group (port 22).
+     */
+    | { type: 'awsReach'; from: string; to: string; port?: number; allowed: boolean }
     /** Terraform state in `dir`: a resource address (and attribute), an output value, or a resource count. */
     | { type: 'tfState'; dir: string; address?: string; attr?: string; equals?: unknown; output?: string; count?: number; exists?: boolean }
     /** `terraform plan` in `dir` reports no changes (config and real infrastructure agree). */

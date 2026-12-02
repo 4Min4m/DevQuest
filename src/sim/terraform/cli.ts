@@ -3,6 +3,7 @@ import type { CommandContext, CommandDef } from '../shell/types';
 import { unifiedHunks } from '../git/diff';
 import { Vfs } from '../vfs/vfs';
 import { applyPlan } from './apply';
+import { bootPending } from '../aws/api';
 import { Diag, loadModule, ModuleCfg, renderDiag, TfError } from './config';
 import { Engine, instAddr, normalizeDir } from './engine';
 import { evaluate, Sensitive } from './eval';
@@ -303,6 +304,8 @@ function run(cli: Cli, fl: Flags, mode: 'plan' | 'apply' | 'destroy'): number {
     }
     if (changes.length || outDiff || e.drift.length) cli.out('\n');
     const r = applyPlan(e, prior, cli.out);
+    // Instances boot once the apply has created everything else (their route tables, NAT gateways...).
+    bootPending(cli.ctx.state);
     if (changes.length || outDiff || e.drift.length || r.error) backend.write(r.state);
     if (r.error) {
       cli.err(r.error.diags);

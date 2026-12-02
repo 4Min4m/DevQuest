@@ -158,6 +158,8 @@ export function registerMachineGate(g: Gate): void {
   if (!gates.includes(g)) gates.push(g);
 }
 
+export { internetBlocked, registerEgressGate } from './egress';
+
 /** Can the workstation (or, with `from`, another machine at that address) open a TCP connection to `port` on machine `m` (reached at `ip`)? */
 export function reach(state: SimState, m: SimState, ip: string, port: number, from?: string, proto: 'tcp' | 'udp' = 'tcp'): 'ok' | 'timeout' | 'refused' {
   if (!m.machine?.up) return 'timeout';

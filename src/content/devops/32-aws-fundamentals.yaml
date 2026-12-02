@@ -410,7 +410,13 @@ missions:
         - aws ec2 create-internet-gateway
         - aws ec2 create-security-group --group-name api-sg --description api --vpc-id vpc-0b764205761d0e205
         - aws ec2 authorize-security-group-ingress --group-id sg-05e5fd8729f283bf4 --protocol tcp --port 8080 --cidr 0.0.0.0/0
+        # It booted (and installed nginx) while the VPC still had its internet route...
+        - aws ec2 attach-internet-gateway --internet-gateway-id igw-009c71aefb242dc95 --vpc-id vpc-0b764205761d0e205
+        - aws ec2 create-route --route-table-id rtb-00bfcdeda4eb6248b --destination-cidr-block 0.0.0.0/0 --gateway-id igw-009c71aefb242dc95
         - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0b52e5b899e262bea --security-group-ids sg-05e5fd8729f283bf4 --user-data file://.cache/api-init.sh --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=api}]'"
+        # ...then someone "cleaned up" the network.
+        - aws ec2 delete-route --route-table-id rtb-00bfcdeda4eb6248b --destination-cidr-block 0.0.0.0/0
+        - aws ec2 detach-internet-gateway --internet-gateway-id igw-009c71aefb242dc95 --vpc-id vpc-0b764205761d0e205
         - rm .cache/api-init.sh
     hints: []
     validator:
