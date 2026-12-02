@@ -17,7 +17,7 @@ describe('hash router', () => {
     expect(parseHash('#/nonsense')).toEqual({ view: 'tree' });
   });
   it('round-trips', () => {
-    for (const r of [{ view: 'tree' }, { view: 'start' }, { view: 'profile' }, { view: 'about' }, { view: 'interview' }, { view: 'review', missionId: 'x' }, { view: 'lesson', lessonId: 'a b', mission: 3 }] as const) {
+    for (const r of [{ view: 'tree' }, { view: 'start' }, { view: 'profile' }, { view: 'about' }, { view: 'author' }, { view: 'interview' }, { view: 'review', missionId: 'x' }, { view: 'lesson', lessonId: 'a b', mission: 3 }] as const) {
       expect(parseHash(routeHash(r))).toEqual(r);
     }
   });

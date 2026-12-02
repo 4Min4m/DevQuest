@@ -37,11 +37,10 @@ live: **Platform Engineer** (31 shared lessons plus *Multi-tenancy* and *Golden 
 - [ ] **Netlify:** open the site's *Deploys* page and check the build of `main` used `netlify.toml`
       (build command `npm run fetch:python && npm run build`, publish `dist`). The file overrides any
       build command set in the Netlify UI.
-- [ ] **Private repository — decide before launch.** "Report a problem" opens an issue on
-      `github.com/4Min4m/DevQuest`, and the About page links to the source code and license there. While
-      the repository is private, learners get a 404 on all three. Either make the repository public, or
-      tell me where reports should go instead (a public issues-only repository, or an email address) and
-      I'll change `REPO_URL` / the report link in `src/brand.ts`.
+- [x] **Private repository:** reports now go by email to your address and the source/license links are
+      hidden (`REPO_PUBLIC = false` in `src/brand.ts`; flip it if you make the repository public).
+- [ ] **About the author:** fill in `AUTHOR` (name, LinkedIn URL) in `src/brand.ts` and your own words in
+      `src/content/author.md` — or send them to me. The page stays hidden until the name is set.
 - [ ] **Watch CI on `main`** (Actions tab): typecheck, about 1800 tests (with Pyodide), build and the
       first-load budget (265 kB of 300 kB).
 - [ ] **Optional:** create the label `learner-report` in the repository (*Issues → Labels → New

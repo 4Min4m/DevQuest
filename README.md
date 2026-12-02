@@ -650,6 +650,12 @@ new working session.
   `mission-completed`. No cookies, no personal data; production builds only; off with Do Not Track / Global
   Privacy Control and with the opt-out on the About page. The About page's privacy section says exactly this.
 
+- **Reports by email, author page (step 58):** while the repository is private (`REPO_PUBLIC = false` in
+  `src/brand.ts`), "Report a problem" opens a pre-filled email to `REPORT_EMAIL` (plain-text body, under 1800
+  characters) and the About page hides its source/license links; set `REPO_PUBLIC` to `true` to go back to GitHub
+  issues. An "About the author" page (`#/author`, text in `src/content/author.md`, name and LinkedIn in
+  `AUTHOR`) appears in the footer and on the About page once `AUTHOR.name` is filled in.
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |

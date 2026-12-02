@@ -4,8 +4,17 @@
  */
 export const APP_NAME = 'DevQuest';
 export const APP_TAGLINE = 'Learn DevOps, SRE, platform and ML engineering by doing, in a simulated terminal.';
-/** The public repository: source, issues ("Report a problem") and license. */
+/** The repository: source and license (and issues for "Report a problem" when it is public). */
 export const REPO_URL = 'https://github.com/4Min4m/DevQuest';
+/** While the repository is private, the About page hides its source/license links and reports go by email. */
+export const REPO_PUBLIC = false;
+/** Where "Report a problem" sends a pre-filled email (used while the repository is private). */
+export const REPORT_EMAIL = 'm.a.amini2011@gmail.com';
+/**
+ * The author, for the "About the author" page (text in `src/content/author.md`). The page and its
+ * links stay hidden until `name` is filled in.
+ */
+export const AUTHOR = { name: '', linkedin: '' };
 /** Shown wherever exams are listed. */
 export const EXAM_DISCLAIMER =
   'Unofficial practice, not affiliated with or endorsed by the certification bodies. LFCS, CKA, CKAD and CKS are trademarks of The Linux Foundation.';
