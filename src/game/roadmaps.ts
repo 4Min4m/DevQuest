@@ -6,7 +6,7 @@
  * lessons instead of copying them. Progress is shared by every role (`src/game/library.ts`).
  */
 
-export type RoadmapId = 'devops' | 'sre' | 'platform' | 'ml-engineer';
+export type RoadmapId = 'devops' | 'sre' | 'platform' | 'cloud' | 'ml-engineer';
 
 export interface Track {
   id: string;
@@ -227,7 +227,39 @@ const PLATFORM: Roadmap = {
   examSims: ['cka-sim'],
 };
 
-export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, PLATFORM, ML_ENGINEER];
+/**
+ * Cloud Engineer: Linux, AWS and infrastructure-as-code lessons from the DevOps library, plus cloud
+ * lessons of its own in `src/content/cloud/` (IAM least privilege, VPC design).
+ */
+const CLOUD: Roadmap = {
+  id: 'cloud',
+  title: 'Cloud Engineer',
+  icon: '☁️',
+  description: 'AWS accounts done right: IAM least privilege, VPC design, Terraform and golden images, cost control — on a solid Linux base.',
+  tracks: [
+    { id: 'cl-theory', title: 'Theory & interviews', description: 'Knowledge checks on the ideas behind cloud architecture. Open any time.' },
+    { id: 'cl-linux', title: 'Linux & networking', description: 'The servers and networks every cloud runs on' },
+    { id: 'cl-aws', title: 'AWS', description: 'Accounts, identity, networks and cost' },
+    { id: 'cl-iac', title: 'Infrastructure as code', description: 'Terraform, golden images and configuration management' },
+  ],
+  branches: [
+    { id: 'cl-concepts', title: 'Core Concepts', icon: '🧭', track: 'cl-theory', lessons: ['foundations', 'networking'] },
+    { id: 'cl-design', title: 'Storage & System Design', icon: '🏗️', track: 'cl-theory', lessons: ['storage-databases', 'system-design'] },
+    { id: 'cl-shell', title: 'The Shell', icon: '🐧', track: 'cl-linux', lessons: ['linux-basics', 'files-permissions', 'processes', 'text-processing'] },
+    { id: 'cl-services', title: 'Services & Networks', icon: '🛠️', track: 'cl-linux', lessons: ['systemd', 'network-tools', 'linux-networking'] },
+    { id: 'cl-automation', title: 'Performance & Scripting', icon: '📊', track: 'cl-linux', lessons: ['performance', 'bash-scripting', 'docker-basics'] },
+    { id: 'cl-aws-basics', title: 'AWS Fundamentals', icon: '☁️', track: 'cl-aws', lessons: ['aws-fundamentals'] },
+    { id: 'cl-iam', title: 'IAM & Least Privilege', icon: '🔐', track: 'cl-aws', lessons: [] },
+    { id: 'cl-vpc', title: 'VPC Design', icon: '🌐', track: 'cl-aws', lessons: [] },
+    { id: 'cl-finops', title: 'Cost (FinOps)', icon: '💰', track: 'cl-aws', lessons: ['finops'] },
+    { id: 'cl-terraform', title: 'Terraform', icon: '🏗️', track: 'cl-iac', lessons: ['terraform-basics', 'terraform-patterns'] },
+    { id: 'cl-images', title: 'Images & Configuration', icon: '📦', track: 'cl-iac', lessons: ['packer', 'ansible'] },
+  ],
+  capstones: ['build-a-server'],
+  exams: ['aws', 'terraform', 'lfcs'],
+};
+
+export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, PLATFORM, CLOUD, ML_ENGINEER];
 export const DEFAULT_ROADMAP: RoadmapId = 'devops';
 
 export function findRoadmap(id: string | undefined): Roadmap {

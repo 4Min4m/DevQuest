@@ -677,6 +677,11 @@ new working session.
   routes). Missions: the `awsReach` check (instance ↔ internet ↔ instance). The AWS boss "the API nobody can reach"
   now builds its broken network after the instance booted (same ids, same solution).
 
+- **Cloud Engineer roadmap (step 61):** a fifth roadmap from the library — 20 borrowed lessons (Linux and
+  networking, Docker basics, AWS fundamentals, FinOps, Terraform basics and patterns, Packer, Ansible, theory), the
+  build-a-server capstone, the AWS, Terraform and LFCS practice exams, and a "Start here" path through all of it.
+  Two branches (*IAM & Least Privilege*, *VPC Design*) wait for its own lessons (steps 62–63).
+
 ### Roadmap (from the knowledge vault)
 
 | Step | Chapters | What gets built |
