@@ -43,8 +43,11 @@ whose IAM and VPC networking now decide like AWS.
       build command set in the Netlify UI.
 - [x] **Private repository:** reports now go by email to your address and the source/license links are
       hidden (`REPO_PUBLIC = false` in `src/brand.ts`; flip it if you make the repository public).
-- [ ] **About the author:** fill in `AUTHOR` (name, LinkedIn URL) in `src/brand.ts` and your own words in
-      `src/content/author.md` — or send them to me. The page stays hidden until the name is set.
+- [x] **About the author:** written from your résumé (step 66): `AUTHOR` in `src/brand.ts`, text in
+      `src/content/author.md`. Read it at `#/author` and change any words you like.
+- [ ] **Netlify deploy previews:** docs-only changes no longer build (step 66). To stop previews for pull
+      requests altogether: *Site configuration → Build & deploy → Branches and deploy contexts* → Deploy
+      Previews: *None*, Branch deploys: *Deploy only the production branch*.
 - [ ] **Watch CI on `main`** (Actions tab): typecheck, about 1800 tests (with Pyodide), build and the
       first-load budget (270 kB of 300 kB).
 - [ ] **Optional, once the repository is public:** set `REPO_PUBLIC = true` in `src/brand.ts` (reports then

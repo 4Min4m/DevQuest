@@ -12,7 +12,7 @@ gaps, must-haves before going public, direction), `docs/ROADMAP.md` (open gaps a
 
 This is **DevQuest**, a free, fully client-side, gamified learning platform with simulated tools
 (no backend, no runtime AI; the only runtime network call is the anonymous GoatCounter counter). Plan
-steps 1–65 are done and merged into `main`. Keep following the working rules in CLAUDE.md: plan first,
+steps 1–66 are done and merged into `main`. Keep following the working rules in CLAUDE.md: plan first,
 work in numbered steps, run tests and typecheck after each step, commit and push after each step to the
 session's branch, **no pull requests**, verify UI changes in a real browser, give me a recommended choice
 rather than a survey, after each step summarize and wait for "start step N", and update
@@ -26,13 +26,12 @@ Engineer (14); 223 hands-on missions, 62 boss fights, 88 knowledge checks; 4 cap
 
 What I want now (edit this list before pasting):
 
-1. About me (for the author page): <name>, <2–4 sentences>, <LinkedIn URL>, optional <why I built DevQuest>.
-2. What the GoatCounter dashboard shows after launch: <visitors, top pages, roles picked, first-mission events>.
-3. My playtest findings, if any: <commands that should have worked, with mission ids, or reports I received>.
-4. Next body of work (choose): **Cloud part 2** — the application tier (load balancer + Auto Scaling, RDS
+1. What the GoatCounter dashboard shows after launch: <visitors, top pages, roles picked, first-mission events>.
+2. My playtest findings, if any: <commands that should have worked, with mission ids, or reports I received>.
+3. Next body of work (choose): **Cloud part 2** — the application tier (load balancer + Auto Scaling, RDS
    on the PostgreSQL simulator, Lambda, CloudWatch alarms, then a three-tier-app capstone; recommended), or
    **optional accounts with cloud sync** (I've done sign-up + GDPR in my project WatchClock — reuse that
    approach).
 
 Start with a short plan for this session (steps, what each builds, risks), then begin step 1 (number
-the new steps from 66).
+the new steps from 67).

@@ -716,6 +716,9 @@ new working session.
   direction), `docs/ROADMAP.md` (state after step 65, AWS gaps, recommended next: launch, then Cloud part 2 — load
   balancer, RDS, Lambda, CloudWatch), `docs/AFTER_MERGE.md` (steps 44–65, Cloud items to try and check, stale
   decisions closed) and `docs/NEXT_SESSION_PROMPT.md` (steps from 66).
+- **Author page and quieter deploys (step 66):** the "About the author" page is live (`AUTHOR` in `src/brand.ts`,
+  text in `src/content/author.md`). Netlify skips the build when only docs, notes, tests or CI files changed
+  (`ignore` in `netlify.toml`), and CI skips documentation-only pushes and pull requests (`paths-ignore`).
 
 ### Roadmap (from the knowledge vault)
 

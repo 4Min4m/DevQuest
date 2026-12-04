@@ -1,8 +1,23 @@
 name: CI
 
+# Documentation-only changes don't run the tests (nothing the app is built from changed).
 on:
   push:
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'CLAUDE.md'
+      - 'LICENSE'
+      - 'LICENSE-CONTENT.md'
+      - 'drafts/**'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'CLAUDE.md'
+      - 'LICENSE'
+      - 'LICENSE-CONTENT.md'
+      - 'drafts/**'
 
 jobs:
   test:

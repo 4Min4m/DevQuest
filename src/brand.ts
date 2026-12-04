@@ -14,7 +14,7 @@ export const REPORT_EMAIL = 'm.a.amini2011@gmail.com';
  * The author, for the "About the author" page (text in `src/content/author.md`). The page and its
  * links stay hidden until `name` is filled in.
  */
-export const AUTHOR = { name: '', linkedin: '' };
+export const AUTHOR = { name: 'Amin Amini', linkedin: 'https://www.linkedin.com/in/mohammad-amin-amini/' };
 /** Shown wherever exams are listed. */
 export const EXAM_DISCLAIMER =
   'Unofficial practice, not affiliated with or endorsed by the certification bodies. LFCS, CKA, CKAD and CKS are trademarks of The Linux Foundation.';
