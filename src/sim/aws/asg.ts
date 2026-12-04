@@ -622,12 +622,38 @@ export function deferUserData<T>(f: () => T): T {
  * One pass of the Auto Scaling controller over every group. `bootLater`: user-data runs at the end of
  * the calling command (Terraform applies), like cloud-init a few seconds after launch.
  */
+/** The controller looks at the world this often; a long `sleep` is replayed in steps of this size. */
+const STEP_MS = 15_000;
+/** At most this many steps are replayed (8 hours); anything longer jumps. */
+const MAX_STEPS = 1920;
+
 export function reconcileAsgs(world: SimState, bootLater = deferBoot): void {
   const aws = world.aws;
-  if (!aws?.asgs?.length || busy) return;
+  if (!aws || busy) return;
+  const now = world.clock;
+  const last = aws.asgClock ?? now;
+  aws.asgClock = now;
+  if (!aws.asgs?.length) return;
   busy = true;
   try {
-    for (const g of aws.asgs) {
+    // Replay the time since the last look, so health checks, replacements and scaling happen when they would have.
+    if (now - last > STEP_MS && now - last <= STEP_MS * MAX_STEPS) {
+      for (let t = last + STEP_MS; t < now; t += STEP_MS) {
+        world.clock = t;
+        reconcileOnce(world, aws, bootLater);
+      }
+      world.clock = now;
+    }
+    reconcileOnce(world, aws, bootLater);
+  } finally {
+    world.clock = now;
+    busy = false;
+  }
+}
+
+function reconcileOnce(world: SimState, aws: AwsState, bootLater: typeof deferBoot): void {
+  {
+    for (const g of aws.asgs!) {
       const c = serviceCaller(world, aws, g.region);
       settle(c);
       const now = world.clock;
@@ -665,8 +691,6 @@ export function reconcileAsgs(world: SimState, bootLater = deferBoot): void {
         g.cause = undefined;
       }
     }
-  } finally {
-    busy = false;
   }
 }
 

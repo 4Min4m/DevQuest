@@ -730,6 +730,12 @@ new working session.
   Terraform has the same resources (`aws_lb*`, `aws_launch_template`, `aws_autoscaling_*`). Checks: `awsLbHttp` and the
   `awsResource` kinds `loadBalancer`, `targetGroup`, `target`, `listener`, `launchTemplate`, `autoScalingGroup`.
   The AWS view has a Load balancing diagram.
+- **Lesson: Load balancing and Auto Scaling (step 69):** the Cloud roadmap's `cl-elb` lesson (after VPC design): an ALB
+  in front of two servers, debugging unhealthy targets (`Target.Timeout`, then `[404]`), path rules and a fixed 403,
+  an Auto Scaling group with ELB health checks, target tracking on CPU, an instance refresh to v2, a quiz, and the
+  "flapping fleet" boss (a wrong health-check path churns a one-server group). Missions seed CPU load with
+  `initialState.aws.demand`. The Auto Scaling controller now replays a long `sleep` in 15-second steps, so
+  replacements and scaling happen at the times they would have.
 
 ### Roadmap (from the knowledge vault)
 

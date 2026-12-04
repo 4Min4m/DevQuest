@@ -52,6 +52,8 @@ paths:
         note: Policies scoped to the job, roles instead of keys, Deny guardrails.
       - lesson: cl-vpc
         note: Public and private subnets, a bastion, NAT gateways and security groups as tiers.
+      - lesson: cl-elb
+        note: A load balancer in front of a self-healing Auto Scaling group; scale on CPU, roll out with instance refresh.
       - lesson: finops
         note: Every resource has a price — find what costs money and stop it.
       - lesson: storage-databases

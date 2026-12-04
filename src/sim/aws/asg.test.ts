@@ -83,6 +83,19 @@ describe('Auto Scaling groups', () => {
     expect(evaluateInfra({ type: 'awsLbHttp', name: 'web', contains: 'hello from' }, s.t.state)).toBe(true);
   });
 
+  it('replays a long sleep step by step: a broken health check churns the group every grace period', () => {
+    const s = base();
+    const tg = q(s.t, `aws elbv2 create-target-group --name web --protocol HTTP --port 80 --vpc-id ${s.vpc} --health-check-path /health --query 'TargetGroups[0].TargetGroupArn' --output text`);
+    const lb = q(s.t, `aws elbv2 create-load-balancer --name web --subnets ${s.subnets.join(' ')} --security-groups ${s.albSg} --query 'LoadBalancers[0].LoadBalancerArn' --output text`);
+    s.t.setup(`aws elbv2 create-listener --load-balancer-arn ${lb} --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=${tg}`, 'aws elbv2 wait load-balancer-available --names web');
+    s.t.setup(`aws autoscaling create-auto-scaling-group --auto-scaling-group-name web --launch-template LaunchTemplateName=web --min-size 1 --max-size 1 --vpc-zone-identifier "${s.zones}" --target-group-arns ${tg} --health-check-type ELB --health-check-grace-period 300`, 'sleep 1600');
+    const times = q(s.t, `aws autoscaling describe-scaling-activities --auto-scaling-group-name web --query 'Activities[?starts_with(Description, \`Terminating\`)].StartTime' --output text`).split('\t');
+    // One replacement every ~5 minutes, at the time it happened, not all at the end of the sleep.
+    expect(times.length).toBe(5);
+    const gaps = times.slice(1).map((t, i) => (Date.parse(times[i]) - Date.parse(t)) / 1000);
+    for (const g of gaps) expect(g).toBeGreaterThanOrEqual(300);
+  });
+
   it('target tracking scales out after 3 minutes above target and in after 15 minutes below', () => {
     const s = base();
     s.t.setup(`aws autoscaling create-auto-scaling-group --auto-scaling-group-name web --launch-template LaunchTemplateName=web --min-size 2 --max-size 6 --vpc-zone-identifier "${s.zones}"`);

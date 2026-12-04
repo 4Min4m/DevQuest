@@ -491,7 +491,16 @@ const ec2 = (x: Ctx): unknown => {
       api.authorizeIngress(c, id, ruleFrom(x), x.op.endsWith('egress'));
       const g = api.sgOf(c, id, T);
       const r = ruleFrom(x);
-      return { Return: true, SecurityGroupRules: r.cidrs.map((cidr) => ({ SecurityGroupRuleId: 'sgr-0' + api.newId(aws, 'x').slice(3), GroupId: g.id, GroupOwnerId: api.ACCOUNT, IsEgress: x.op.endsWith('egress'), IpProtocol: r.protocol, FromPort: r.from, ToPort: r.to, CidrIpv4: cidr })) };
+      const base = { GroupId: g.id, GroupOwnerId: api.ACCOUNT, IsEgress: x.op.endsWith('egress'), IpProtocol: r.protocol, FromPort: r.from, ToPort: r.to };
+      // Source-group rule ids come from a hash, so they don't shift the ids of everything created later.
+      const ruleId = (s: string) => 'sgr-0' + [...s].reduce((h, ch) => (Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0), 2166136261).toString(16).padStart(8, '0') + '7c1d9e0b';
+      return {
+        Return: true,
+        SecurityGroupRules: [
+          ...r.cidrs.map((cidr) => ({ SecurityGroupRuleId: 'sgr-0' + api.newId(aws, 'x').slice(3), ...base, CidrIpv4: cidr })),
+          ...r.groups.map((src) => ({ SecurityGroupRuleId: ruleId(`${g.id}/${src}/${r.from}/${base.IsEgress}`), ...base, ReferencedGroupInfo: { GroupId: src, UserId: api.ACCOUNT } })),
+        ],
+      };
     }
     case 'revoke-security-group-ingress':
     case 'revoke-security-group-egress':

@@ -102,6 +102,8 @@ export interface AwsState {
    * instances busy). Spread over the group's InService instances; drives target-tracking policies.
    */
   demand?: Record<string, number>;
+  /** When the Auto Scaling controller last looked (it replays the time since in steps). */
+  asgClock?: number;
   /** Counter for deterministic ids. */
   seq: number;
   /** API calls made (service:Operation), for validators. */

@@ -536,6 +536,11 @@ export interface InitialStateSpec {
     volumes?: { size: number; type?: string; daysAgo: number; tags?: Record<string, string> }[];
     /** Elastic IPs allocated `daysAgo` days ago, optionally associated with an instance (by name). */
     addresses?: { daysAgo: number; tags?: Record<string, string>; attachTo?: string }[];
+    /**
+     * Simulated CPU demand per Auto Scaling group (group name → percent of one instance; 180 = almost two
+     * instances' worth). Target tracking scales on it; the group's average CPU = demand / running instances.
+     */
+    demand?: Record<string, number>;
   };
   /** Install Argo CD into the cluster (namespace argocd, Application CRDs). */
   argocd?: boolean;
