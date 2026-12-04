@@ -4,6 +4,7 @@
  */
 import { ALB_HOURLY, EBS_GB_MONTH, HOURS_PER_MONTH, INSTANCE_TYPES, NAT_HOURLY, PUBLIC_IPV4_HOURLY, S3_GB_MONTH, SERVICE } from './prices';
 import type { Address, AwsState, Instance, Tags, Volume } from './types';
+import { DB_CLASSES, DB_STORAGE_GB_MONTH, type DbInstance, type DbSnapshot } from './rds';
 
 export interface Charge {
   service: string;
@@ -42,6 +43,14 @@ export function liveCharges(aws: AwsState, now: number): Charge[] {
     if (n.deleted === undefined) out.push({ service: SERVICE.ebs, usageType: 'NatGateway-Hours', resource: n.id, tags: n.tags, rate: NAT_HOURLY, from: n.created, to: now });
   }
   for (const lb of aws.elb?.lbs ?? []) out.push({ service: SERVICE.elb, usageType: 'LoadBalancerUsage', resource: lb.arn, tags: lb.tags, rate: ALB_HOURLY, from: lb.created, to: now });
+  for (const db of aws.rds?.instances ?? []) {
+    if (db.billedFrom <= now) out.push(dbInstanceCharge(db, db.billedFrom, now));
+    if (db.timeline.some((e) => e.status === 'deleting')) continue;
+    out.push(dbStorageCharge(db, now));
+  }
+  for (const s of aws.rds?.snapshots ?? []) {
+    if (s.type === 'manual') out.push({ service: SERVICE.rds, usageType: 'ChargedBackupUsage', resource: s.arn, tags: s.tags, rate: (s.storage * 0.095) / HOURS_PER_MONTH, from: s.created, to: now });
+  }
   for (const a of aws.addresses) out.push({ service: SERVICE.ipv4, usageType: a.instanceId || a.associationId ? 'PublicIPv4:InUseAddress' : 'PublicIPv4:IdleAddress', resource: a.allocationId, tags: a.tags, rate: PUBLIC_IPV4_HOURLY, from: a.allocated ?? now, to: now });
   for (const b of Object.values(aws.buckets)) {
     const bytes = b.storedBytes ?? Object.values(b.objects).reduce((n, o) => n + o.body.length, 0);
@@ -77,6 +86,27 @@ export function closeNat(aws: AwsState, n: { id: string; created: number; tags: 
 /** A load balancer is deleted: keep what it ran. */
 export function closeLoadBalancer(aws: AwsState, lb: { arn: string; created: number; tags: Tags }, now: number): void {
   ledger(aws).push({ service: SERVICE.elb, usageType: 'LoadBalancerUsage', resource: lb.arn, tags: { ...lb.tags }, rate: ALB_HOURLY, from: lb.created, to: now });
+}
+
+const az = (db: DbInstance) => (db.multiAz ? 'Multi-AZUsage' : 'InstanceUsage');
+
+function dbInstanceCharge(db: DbInstance, from: number, to: number): Charge {
+  return { service: SERVICE.rds, usageType: `${az(db)}:${db.cls}`, resource: db.arn, tags: { ...db.tags }, rate: (DB_CLASSES[db.cls]?.hourly ?? 0) * (db.multiAz ? 2 : 1), from, to };
+}
+
+function dbStorageCharge(db: DbInstance, to: number): Charge {
+  return { service: SERVICE.rds, usageType: db.multiAz ? 'RDS:Multi-AZ-GP2-Storage' : 'RDS:GP2-Storage', resource: db.arn, tags: { ...db.tags }, rate: (db.storage * DB_STORAGE_GB_MONTH * (db.multiAz ? 2 : 1)) / HOURS_PER_MONTH, from: db.created, to };
+}
+
+/** A DB instance stops, changes class or is deleted: keep what it ran (its storage too, once deleted). */
+export function closeDbInstance(aws: AwsState, db: DbInstance, now: number): void {
+  if (db.billedFrom < now) ledger(aws).push(dbInstanceCharge(db, db.billedFrom, now));
+  if (db.timeline.some((e) => e.status === 'deleting')) ledger(aws).push(dbStorageCharge(db, now));
+}
+
+/** A manual snapshot is deleted. */
+export function closeDbSnapshot(aws: AwsState, s: DbSnapshot, now: number): void {
+  ledger(aws).push({ service: SERVICE.rds, usageType: 'ChargedBackupUsage', resource: s.arn, tags: { ...s.tags }, rate: (s.storage * 0.095) / HOURS_PER_MONTH, from: s.created, to: now });
 }
 
 export function allCharges(aws: AwsState, now: number): Charge[] {

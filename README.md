@@ -736,6 +736,17 @@ new working session.
   "flapping fleet" boss (a wrong health-check path churns a one-server group). Missions seed CPU load with
   `initialState.aws.demand`. The Auto Scaling controller now replays a long `sleep` in 15-second steps, so
   replacements and scaling happen at the times they would have.
+- **Amazon RDS for PostgreSQL (step 70):** each DB instance is a hidden managed machine running the PostgreSQL
+  simulator, so `psql` to its endpoint (`<id>.c8xk2p4hq9vz.<region>.rds.amazonaws.com`) is a real connection: security
+  groups by CIDR or source group, public only with an internet gateway, split-horizon DNS inside the VPC, port 5432 only.
+  `aws rds` covers DB subnet groups (two AZs), `create/describe/modify/reboot/stop/start/delete-db-instance` (status
+  timeline: creating → backing-up → available in 5 minutes; changes now with `--apply-immediately` or pending; Multi-AZ
+  standby and `--force-failover`; deletion protection; final snapshot or `--skip-final-snapshot`), manual and automated
+  snapshots that keep the data, `restore-db-instance-from-db-snapshot`, and `aws rds wait`. The master user can create
+  databases and roles but is not a superuser (`rdsadmin` is). Billed by class (×2 Multi-AZ, nothing while stopped) and
+  storage. Terraform: `aws_db_subnet_group`, `aws_db_instance` (waits for available; destroy needs
+  `skip_final_snapshot`). Checks: `awsResource` kinds `dbInstance`, `dbSubnetGroup`, `dbSnapshot`, plus the existing
+  `pgQuery`/`pgConnect` with the endpoint as host. The AWS view has a Databases section.
 
 ### Roadmap (from the knowledge vault)
 

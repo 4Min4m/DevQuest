@@ -8,6 +8,7 @@ import { awsCall, b, block, diffTags, ProviderError, TAGS, tagsOf } from './kit'
 import type { Attrs, AttrSchema, DataType, ProviderCtx, ResourceType } from './kit';
 import { AWS_EXTRA } from './awsextra';
 import { AWS_APP } from './awsapp';
+import { AWS_RDS } from './awsrds';
 
 export { ProviderError } from './kit';
 export type { Attrs, AttrSchema, DataType, ProviderCtx, ResourceType } from './kit';
@@ -925,6 +926,7 @@ export const PROVIDERS: Record<string, Provider> = {
       aws_ebs_volume: ebs,
       ...AWS_EXTRA,
       ...AWS_APP,
+      ...AWS_RDS,
     },
     data: awsData,
   },

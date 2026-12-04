@@ -505,7 +505,7 @@ export function deleteKeyPair(c: Caller, name: string) {
 
 // ------------------------------------------------------------------ instances
 
-function publicIp(aws: AwsState): string {
+export function publicIp(aws: AwsState): string {
   aws.seq++;
   const n = aws.seq;
   return `54.${160 + (n % 60)}.${(n * 37) % 250 + 1}.${(n * 91) % 250 + 2}`;
@@ -575,6 +575,7 @@ export function runInstances(c: Caller, o: RunOptions): Instance[] {
   const out: Instance[] = [];
   for (let n = 0; n < (o.count ?? 1); n++) {
     const used = new Set(c.aws.instances.filter((i) => i.subnetId === subnet.id && i.state !== 'terminated').map((i) => i.privateIp));
+    for (const d of c.aws.rds?.instances ?? []) for (const p of [d.primary, d.standby]) if (p?.subnetId === subnet.id) used.add(p.ip);
     const base = ipToNum(subnet.cidr.split('/')[0]);
     let k = 4 + ((c.aws.seq * 13) % 200);
     while (used.has(numToIp(base + k))) k++;

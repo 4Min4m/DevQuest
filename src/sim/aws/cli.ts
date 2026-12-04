@@ -10,6 +10,7 @@ import { iamOf } from './iam';
 import * as vpc from './vpc';
 import { assumeRole, iamExtra, sessionCaller } from './iamcli';
 import { autoscaling, elbv2, elbv2Wait, launchTemplates, LT_OPS, type AppCtx } from './appcli';
+import { rdsCli, rdsWait } from './rdscli';
 import { reconcileAsgs } from './asg';
 import { AwsError, Caller } from './api';
 import { jmes, JmesError } from './jmes';
@@ -112,10 +113,10 @@ export interface Globals {
 
 type Args = Record<string, string[] | true>;
 
-const BOOL_FLAGS = new Set(['dry-run', 'no-dry-run', 'recursive', 'force', 'delete', 'map-public-ip-on-launch', 'no-map-public-ip-on-launch', 'associate-public-ip-address', 'no-associate-public-ip-address', 'no-cli-pager', 'human-readable', 'summarize', 'debug', 'include-all-instances', 'enable-dns-hostnames', 'no-paginate', 'health-check-enabled', 'no-health-check-enabled', 'force-delete', 'should-decrement-desired-capacity', 'no-should-decrement-desired-capacity', 'honor-cooldown', 'no-honor-cooldown']);
+const BOOL_FLAGS = new Set(['dry-run', 'no-dry-run', 'recursive', 'force', 'delete', 'map-public-ip-on-launch', 'no-map-public-ip-on-launch', 'associate-public-ip-address', 'no-associate-public-ip-address', 'no-cli-pager', 'human-readable', 'summarize', 'debug', 'include-all-instances', 'enable-dns-hostnames', 'no-paginate', 'health-check-enabled', 'no-health-check-enabled', 'force-delete', 'should-decrement-desired-capacity', 'no-should-decrement-desired-capacity', 'honor-cooldown', 'no-honor-cooldown', 'publicly-accessible', 'no-publicly-accessible', 'multi-az', 'no-multi-az', 'skip-final-snapshot', 'no-skip-final-snapshot', 'apply-immediately', 'no-apply-immediately', 'deletion-protection', 'no-deletion-protection', 'storage-encrypted', 'no-storage-encrypted', 'force-failover', 'no-force-failover']);
 
 /** Options that take several values (`--instance-ids i-1 i-2`). */
-const LIST_OPTS = new Set(['names', 'load-balancer-arns', 'target-group-arns', 'targets', 'subnets', 'listener-arns', 'conditions', 'actions', 'default-actions', 'auto-scaling-group-names', 'policy-names', 'versions', 'launch-template-names', 'launch-template-ids', 'nat-gateway-ids', 'action-names', 'resource-arns', 'metrics', 'group-by', 'tag-filters', 'resource-type-filters', 'instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners']);
+const LIST_OPTS = new Set(['vpc-security-group-ids', 'names', 'load-balancer-arns', 'target-group-arns', 'targets', 'subnets', 'listener-arns', 'conditions', 'actions', 'default-actions', 'auto-scaling-group-names', 'policy-names', 'versions', 'launch-template-names', 'launch-template-ids', 'nat-gateway-ids', 'action-names', 'resource-arns', 'metrics', 'group-by', 'tag-filters', 'resource-type-filters', 'instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners']);
 
 function parseArgs(raw: string[]): { pos: string[]; args: Args; g: Globals } {
   const pos: string[] = [];
@@ -1063,8 +1064,8 @@ function configure(ctx: CommandContext, pos: string[], g: Globals): number {
 
 // ------------------------------------------------------------------ entry
 
-const SERVICES = new Set(['s3', 's3api', 'ec2', 'elbv2', 'autoscaling', 'sts', 'iam', 'ce', 'budgets', 'resourcegroupstaggingapi', 'configure']);
-const NEEDS_REGION = new Set(['ec2', 'elbv2', 'autoscaling']);
+const SERVICES = new Set(['s3', 's3api', 'ec2', 'elbv2', 'autoscaling', 'rds', 'sts', 'iam', 'ce', 'budgets', 'resourcegroupstaggingapi', 'configure']);
+const NEEDS_REGION = new Set(['ec2', 'elbv2', 'autoscaling', 'rds']);
 
 export function callerFor(ctx: CommandContext, g: Globals, svc: string, opName: string): Caller {
   const st = ctx.state;
@@ -1106,7 +1107,7 @@ const S3_OPS: Record<string, string> = { ls: 'ListObjectsV2', mb: 'CreateBucket'
 
 export const awsCommand: CommandDef = {
   name: 'aws',
-  summary: 'the AWS command line interface (mock AWS account: sts, s3, s3api, ec2, elbv2, autoscaling, iam, ce, budgets)',
+  summary: 'the AWS command line interface (mock AWS account: sts, s3, s3api, ec2, elbv2, autoscaling, rds, iam, ce, budgets)',
   run(ctx) {
     let parsed;
     try {
@@ -1156,15 +1157,24 @@ export const awsCommand: CommandDef = {
         }
         return 0;
       }
+      if (svc === 'rds' && op === 'wait') {
+        if (!rest[0]) throw new CliError('\naws: error: the following arguments are required: wait_name\n', 252);
+        const failed = rdsWait(app, rest[0]);
+        if (failed) {
+          ctx.err(`\n${failed}\n`);
+          return 255;
+        }
+        return 0;
+      }
       if (svc === 'ec2' && op === 'wait') {
         if (rest[0] === 'nat-gateway-available') return waitNat(x);
         api.settle(c);
         return 0;
       }
       const fin: FinCtx = { c, op, one: (k) => one(x, k), many: (k) => many(x, k), need: (k) => need(x, k), shorthand };
-      const appResult = svc === 'elbv2' ? elbv2(app) : svc === 'autoscaling' ? autoscaling(app) : svc === 'ec2' && LT_OPS.has(op) ? launchTemplates(app, (type) => tagsFrom(many(x, 'tag-specifications'), type)) : undefined;
+      const appResult = svc === 'rds' ? rdsCli(app) : svc === 'elbv2' ? elbv2(app) : svc === 'autoscaling' ? autoscaling(app) : svc === 'ec2' && LT_OPS.has(op) ? launchTemplates(app, (type) => tagsFrom(many(x, 'tag-specifications'), type)) : undefined;
       if (appResult === null) throw unsupported(svc, op);
-      const result = appResult !== undefined || svc === 'elbv2' || svc === 'autoscaling' || (svc === 'ec2' && LT_OPS.has(op)) ? appResult : svc === 'ec2' ? ec2(x) : svc === 's3api' ? s3api(x) : svc === 'sts' ? sts(x) : svc === 'ce' ? ce(fin) : svc === 'budgets' ? budgets(fin, (v) => readArg(ctx, v)) : svc === 'resourcegroupstaggingapi' ? tagging(fin) : iam(x);
+      const result = appResult !== undefined || svc === 'rds' || svc === 'elbv2' || svc === 'autoscaling' || (svc === 'ec2' && LT_OPS.has(op)) ? appResult : svc === 'ec2' ? ec2(x) : svc === 's3api' ? s3api(x) : svc === 'sts' ? sts(x) : svc === 'ce' ? ce(fin) : svc === 'budgets' ? budgets(fin, (v) => readArg(ctx, v)) : svc === 'resourcegroupstaggingapi' ? tagging(fin) : iam(x);
       if (result === undefined) return 0;
       let v: unknown = result;
       if (g.query) v = jmes(g.query, v);

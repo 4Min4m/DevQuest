@@ -7,6 +7,7 @@ import { decide, iamOf } from '../sim/aws/iam';
 import { egressPath, natsOf, natState, privatePath } from '../sim/aws/vpc';
 import { albRequest, describeHealth, elbOf, lbsOfTg, lbState } from '../sim/aws/elb';
 import { asgsOf, lifecycle, templatesOf } from '../sim/aws/asg';
+import { dbStatus, endpointOf, rdsOf, snapshotStatus, tidyRds } from '../sim/aws/rds';
 import { isInstalled } from '../sim/machines/apt';
 import { reach } from '../sim/machines';
 import type { SimState } from '../sim/state';
@@ -73,6 +74,14 @@ function awsObjects(state: SimState, kind: string): Record<string, unknown>[] {
       return templatesOf(aws).map((t) => ({ ...t, latestVersion: Math.max(...t.versions.map((v) => v.number)) }));
     case 'autoScalingGroup':
       return asgsOf(aws).map((g) => ({ ...g, instances: g.instances.length, inService: g.instances.filter((m) => lifecycle(aws, m) === 'InService').length, launchTemplate: g.lt.name, version: g.lt.version, targetGroupCount: g.targetGroups.length, policies: g.policies.map((p) => p.name), refresh: g.refreshes[0]?.status ?? null }));
+    case 'dbInstance':
+      tidyRds(state, aws);
+      return rdsOf(aws).instances.map((d) => ({ ...d, status: dbStatus(d, state.clock), endpoint: endpointOf(d), az: d.primary.az, standbyAz: d.standby?.az ?? null, pendingClass: d.pending.cls ?? null }));
+    case 'dbSubnetGroup':
+      return rdsOf(aws).subnetGroups.map((g) => ({ ...g, azs: [...new Set(g.subnetIds.map((id) => aws.subnets.find((s) => s.id === id)?.az))] }));
+    case 'dbSnapshot':
+      tidyRds(state, aws);
+      return rdsOf(aws).snapshots.map((s) => ({ ...s, data: undefined, status: snapshotStatus(s, state.clock) }));
   }
   return [];
 }

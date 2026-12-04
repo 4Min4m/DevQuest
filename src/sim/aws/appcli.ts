@@ -77,14 +77,14 @@ export function parseShorthand(text: string): unknown {
   return obj('\u0000');
 }
 
-const items = (x: AppCtx, k: string): Record<string, unknown>[] => x.many(k).flatMap((v) => {
+export const items = (x: AppCtx, k: string): Record<string, unknown>[] => x.many(k).flatMap((v) => {
   const p = parseShorthand(v);
   return (Array.isArray(p) ? p : [p]) as Record<string, unknown>[];
 });
 
 const list = (v: unknown): string[] => (v === undefined ? [] : ([] as unknown[]).concat(v).map(String));
 
-function int(x: AppCtx, k: string, label: string): number | undefined {
+export function int(x: AppCtx, k: string, label: string): number | undefined {
   const v = x.one(k);
   if (v === undefined) return undefined;
   if (!/^-?\d+$/.test(v.trim())) throw x.usage(`\nParameter validation failed:\nInvalid type for parameter ${label}, value: ${v}, type: <class 'str'>, valid types: <class 'int'>\n`);

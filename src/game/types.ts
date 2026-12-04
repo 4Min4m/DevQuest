@@ -171,7 +171,7 @@ export type Check = CheckBase &
     /** The latest ansible-playbook run (of `playbook`): no failed/unreachable hosts; `changed: 0` = idempotent rerun. */
     | { type: 'ansibleRun'; playbook?: string; check?: boolean; changed?: number; minChanged?: number; minRuns?: number; hosts?: string[] }
     /** Objects in the mock AWS account matching `where` (dotted paths, tags.Name...): exists / count / min. */
-    | { type: 'awsResource'; kind: 'bucket' | 'object' | 'instance' | 'volume' | 'address' | 'securityGroup' | 'vpc' | 'subnet' | 'keyPair' | 'igw' | 'routeTable' | 'natGateway' | 'loadBalancer' | 'targetGroup' | 'target' | 'listener' | 'launchTemplate' | 'autoScalingGroup'; where?: Record<string, string | number | boolean>; count?: number; min?: number; exists?: boolean }
+    | { type: 'awsResource'; kind: 'bucket' | 'object' | 'instance' | 'volume' | 'address' | 'securityGroup' | 'vpc' | 'subnet' | 'keyPair' | 'igw' | 'routeTable' | 'natGateway' | 'loadBalancer' | 'targetGroup' | 'target' | 'listener' | 'launchTemplate' | 'autoScalingGroup' | 'dbInstance' | 'dbSubnetGroup' | 'dbSnapshot'; where?: Record<string, string | number | boolean>; count?: number; min?: number; exists?: boolean }
     /** The account's monthly cost at its current hourly run rate (USD) is at most `max` (and at least `min`). */
     | { type: 'awsRunRate'; max: number; min?: number }
     /** An AWS budget named `name` exists (with exactly `limit`, or at most `maxLimit` USD). */

@@ -3,6 +3,7 @@ import { section, Status, TopoEdge, TopoNode, TopologyView, TopoSection } from '
 import { publicRead, routeTableFor } from './api';
 import type { AwsState, Instance, Vpc } from './types';
 import { describeHealth, elbOf, lbsOfTg, lbState } from './elb';
+import { dbStatus, snapshotStatus } from './rds';
 
 const nameOf = (tags: Record<string, string>, fallback: string) => tags.Name ?? fallback;
 
@@ -82,6 +83,28 @@ function lbSection(state: SimState, aws: AwsState): TopoSection | null {
   return section('Load balancing', ['', 'Load balancers', 'Target groups', 'Targets'], nodes, edges);
 }
 
+/** RDS: subnet groups → DB instances → snapshots. */
+function dbSection(state: SimState, aws: AwsState): TopoSection | null {
+  const r = aws.rds;
+  if (!r || (!r.instances.length && !r.snapshots.length)) return null;
+  const nodes: TopoNode[] = [];
+  const edges: TopoEdge[] = [];
+  for (const g of r.subnetGroups.filter((g) => r.instances.some((d) => d.subnetGroup === g.name))) {
+    nodes.push({ id: `sg:${g.name}`, kind: 'DB subnet group', label: g.name, layer: 0, detail: `${g.subnetIds.length} subnets · ${g.vpcId}` });
+  }
+  for (const d of r.instances) {
+    const st = dbStatus(d, state.clock);
+    const status: Status = st === 'available' ? 'ok' : st === 'stopped' ? 'off' : st === 'failed' ? 'bad' : 'warn';
+    nodes.push({ id: `db:${d.id}`, kind: `postgres ${d.engineVersion} · ${d.cls}`, label: d.id, layer: 1, status, detail: `${st} · ${d.primary.az}${d.standby ? ' (standby ' + d.standby.az + ')' : ''} · ${d.publicly ? 'public' : 'private'}` });
+    edges.push({ from: `sg:${d.subnetGroup}`, to: `db:${d.id}` });
+  }
+  for (const sn of r.snapshots) {
+    nodes.push({ id: `snap:${sn.id}`, kind: `${sn.type} snapshot`, label: sn.id, layer: 2, status: snapshotStatus(sn, state.clock) === 'available' ? 'ok' : 'warn', detail: `${sn.instance} · ${sn.storage} GiB` });
+    if (r.instances.some((d) => d.id === sn.instance)) edges.push({ from: `db:${sn.instance}`, to: `snap:${sn.id}` });
+  }
+  return section('Databases (RDS)', ['Subnet groups', 'DB instances', 'Snapshots'], nodes, edges);
+}
+
 /** Per VPC: internet → gateway → subnets → instances; load balancing; plus the S3 buckets. */
 export const awsView: TopologyView = {
   kind: 'topology',
@@ -95,6 +118,8 @@ export const awsView: TopologyView = {
     const sections = aws.vpcs.map((v) => vpcSection(aws, v)).filter((s): s is TopoSection => s !== null);
     const lbs = lbSection(state, aws);
     if (lbs) sections.push(lbs);
+    const dbs = dbSection(state, aws);
+    if (dbs) sections.push(dbs);
     const buckets = Object.values(aws.buckets);
     if (buckets.length) {
       const nodes: TopoNode[] = buckets.map((b) => {

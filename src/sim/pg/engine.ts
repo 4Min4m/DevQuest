@@ -100,6 +100,8 @@ function evalExpr(s: Session, e: Expr, row?: { cols: Column[]; vals: Value[] }):
         case 'current_database':
           return s.db.name;
         case 'version':
+          // Amazon RDS (its engine superuser is rdsadmin) prints its own build.
+          if (s.cluster.roles.rdsadmin?.superuser) return `PostgreSQL ${s.cluster.version} on x86_64-pc-linux-gnu, compiled by gcc (GCC) 12.4.0, 64-bit`;
           return `PostgreSQL ${s.cluster.version} (Ubuntu ${s.cluster.version}-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.2.0-23ubuntu4) 13.2.0, 64-bit`;
         case 'pg_is_in_recovery':
           return false;

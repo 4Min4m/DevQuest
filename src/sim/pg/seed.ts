@@ -8,7 +8,9 @@ import { parse, splitStatements, SqlError } from './sql';
 function session(m: SimState, db: string): Session | null {
   const c = clusterOf(m);
   const d = c.databases[db];
-  return d ? { cluster: c, role: c.roles.postgres, db: d, now: m.clock } : null;
+  // A superuser: postgres, or rdsadmin on Amazon RDS.
+  const role = c.roles.postgres?.superuser ? c.roles.postgres : Object.values(c.roles).find((r) => r.superuser) ?? c.roles.postgres;
+  return d ? { cluster: c, role, db: d, now: m.clock } : null;
 }
 
 /** Run statements as postgres; COPY blocks are not supported here. Throws on SQL errors (mission bugs). */

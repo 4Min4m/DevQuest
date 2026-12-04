@@ -40,4 +40,5 @@ export const SERVICE = {
   ipv4: 'Amazon Virtual Private Cloud',
   s3: 'Amazon Simple Storage Service',
   elb: 'Amazon Elastic Load Balancing',
+  rds: 'Amazon Relational Database Service',
 } as const;

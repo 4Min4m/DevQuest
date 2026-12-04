@@ -93,6 +93,8 @@ export interface AwsState {
   iam?: import('./iam').IamState;
   /** Elastic Load Balancing v2: load balancers, target groups, listeners (`elb.ts`). */
   elb?: import('./elb').ElbState;
+  /** RDS: DB subnet groups, DB instances (PostgreSQL machines) and snapshots. */
+  rds?: import('./rds').RdsState;
   /** EC2 launch templates (`asg.ts`). */
   launchTemplates?: import('./asg').LaunchTemplate[];
   /** Auto Scaling groups (`asg.ts`). */
