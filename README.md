@@ -719,6 +719,9 @@ new working session.
 - **Author page and quieter deploys (step 66):** the "About the author" page is live (`AUTHOR` in `src/brand.ts`,
   text in `src/content/author.md`). Netlify skips the build when only docs, notes, tests or CI files changed
   (`ignore` in `netlify.toml`), and CI skips documentation-only pushes and pull requests (`paths-ignore`).
+- **CI no longer fails with every test green (step 67):** `Timeout calling "onTaskUpdate"` came from
+  `content.test.ts` running ~60 s of synchronous tests without letting its worker read Vitest's replies;
+  `src/testSetup.ts` yields one event-loop turn after each test.
 
 ### Roadmap (from the knowledge vault)
 
