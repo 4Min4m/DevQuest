@@ -1,85 +1,15 @@
 /** Terraform providers: schemas and CRUD for each resource type, on top of the simulated world. */
 import type { CommandContext } from '../shell/types';
-import type { SimState } from '../state';
 import * as api from '../aws/api';
 import { AwsError, Caller } from '../aws/api';
 import { callerFor, CliError } from '../aws/cli';
 import { Vfs } from '../vfs/vfs';
+import { awsCall, b, block, diffTags, ProviderError, TAGS, tagsOf } from './kit';
+import type { Attrs, AttrSchema, DataType, ProviderCtx, ResourceType } from './kit';
+import { AWS_EXTRA } from './awsextra';
 
-export type Attrs = Record<string, unknown>;
-
-export interface AttrSchema {
-  type: 'string' | 'number' | 'bool' | 'list' | 'set' | 'map' | 'any';
-  required?: boolean;
-  optional?: boolean;
-  computed?: boolean;
-  forceNew?: boolean;
-  sensitive?: boolean;
-  default?: unknown;
-  /** Nested block (repeated); its attributes. */
-  block?: Record<string, AttrSchema>;
-  maxItems?: number;
-}
-
-export interface ProviderCtx {
-  state: SimState;
-  cmd: CommandContext;
-  /** Provider configuration (region, default_tags...). */
-  config: Attrs;
-  /** Directory of the module (local_file paths). */
-  dir: string;
-  /** Deterministic randomness per resource address. */
-  seed: number;
-  aws(): Caller;
-}
-
-export interface ResourceType {
-  /** Name used in error messages, e.g. "S3 Bucket". */
-  label: string;
-  schema: Record<string, AttrSchema>;
-  create(p: ProviderCtx, cfg: Attrs): Attrs;
-  /** Current attributes, or null when the object no longer exists. */
-  read(p: ProviderCtx, prior: Attrs): Attrs | null;
-  update?(p: ProviderCtx, prior: Attrs, cfg: Attrs): Attrs;
-  delete(p: ProviderCtx, prior: Attrs): void;
-  importer?(p: ProviderCtx, id: string): Attrs | null;
-  /** Computed values that can be known at plan time. */
-  plan?(p: ProviderCtx, cfg: Attrs): Attrs;
-  /** Seconds the create takes (progress lines). */
-  createSeconds?: number;
-}
-
-export interface DataType {
-  schema: Record<string, AttrSchema>;
-  read(p: ProviderCtx, cfg: Attrs): Attrs;
-}
-
-export class ProviderError extends Error {
-  constructor(public summary: string, public detail = '') {
-    super(summary);
-  }
-}
-
-const STATUS: Record<string, number> = { NoSuchBucket: 404, BucketAlreadyExists: 409, BucketAlreadyOwnedByYou: 409, BucketNotEmpty: 409, AccessDenied: 403, UnauthorizedOperation: 403 };
-
-/** Wrap an AWS API error the way the AWS provider (SDK v2) reports it. */
-function awsCall<T>(what: string, service: string, op: string, f: () => T): T {
-  try {
-    return f();
-  } catch (e) {
-    if (e instanceof AwsError) {
-      const status = STATUS[e.code] ?? (e.code.includes('NotFound') ? 400 : 400);
-      throw new ProviderError(`${what}: operation error ${service}: ${e.op || op}, https response error StatusCode: ${status}, RequestID: 2b4f6a8c-1d3e-4f5a-9b7c-0e1d2c3b4a59, api error ${e.code}: ${e.message}`);
-    }
-    throw e;
-  }
-}
-
-const tagsOf = (p: ProviderCtx, cfg: Attrs) => ({ ...((p.config.default_tags as Attrs[] | undefined)?.[0]?.tags as Record<string, string> | undefined), ...((cfg.tags as Record<string, string>) ?? {}) });
-const TAGS: Record<string, AttrSchema> = { tags: { type: 'map', optional: true }, tags_all: { type: 'map', computed: true } };
-
-const b = (v: unknown, d = false) => (v === undefined || v === null ? d : v === true || v === 'true');
-const block = (cfg: Attrs, name: string): Attrs | undefined => (cfg[name] as Attrs[] | undefined)?.[0];
+export { ProviderError } from './kit';
+export type { Attrs, AttrSchema, DataType, ProviderCtx, ResourceType } from './kit';
 
 // ------------------------------------------------------------------ AWS
 
@@ -144,12 +74,6 @@ const s3Bucket: ResourceType = {
 };
 
 /** Tags as Terraform sees them after refresh: what's on the object minus provider default_tags. */
-function diffTags(_prior: Record<string, string> | null, real: Record<string, string>, p: ProviderCtx): Record<string, string> | null {
-  const defaults = ((p.config.default_tags as Attrs[] | undefined)?.[0]?.tags as Record<string, string>) ?? {};
-  const own = Object.fromEntries(Object.entries(real).filter(([k, v]) => defaults[k] !== v));
-  return Object.keys(own).length ? own : null;
-}
-
 function bucketSub(label: string, schema: Record<string, AttrSchema>, apply: (p: ProviderCtx, bk: ReturnType<Caller['aws']['buckets']['x']['valueOf']> & import('../aws/types').Bucket, cfg: Attrs | null) => void, readBack: (bk: import('../aws/types').Bucket) => Attrs | null): ResourceType {
   return {
     label,
@@ -435,7 +359,10 @@ const igw: ResourceType = {
   },
 };
 
-const routeBlock: Record<string, AttrSchema> = { cidr_block: { type: 'string', optional: true }, gateway_id: { type: 'string', optional: true } };
+const routeBlock: Record<string, AttrSchema> = { cidr_block: { type: 'string', optional: true }, gateway_id: { type: 'string', optional: true }, nat_gateway_id: { type: 'string', optional: true } };
+/** A route's target from config (internet gateway or NAT gateway), and back. */
+const targetOf = (r: Attrs) => (r.gateway_id ?? r.nat_gateway_id) as string;
+const targetAttrs = (target: string): Attrs => (target.startsWith('nat-') ? { nat_gateway_id: target } : { gateway_id: target });
 
 const routeTable: ResourceType = {
   label: 'Route Table',
@@ -443,19 +370,19 @@ const routeTable: ResourceType = {
   create(p, cfg) {
     const c = p.aws();
     const rt = awsCall('creating Route Table', 'EC2', 'CreateRouteTable', () => api.createRouteTable(c, cfg.vpc_id as string, tagsOf(p, cfg)));
-    for (const r of (cfg.route as Attrs[]) ?? []) awsCall(`creating Route in Route Table (${rt.id}) with destination (${r.cidr_block})`, 'EC2', 'CreateRoute', () => api.createRoute(c, rt.id, r.cidr_block as string, r.gateway_id as string));
+    for (const r of (cfg.route as Attrs[]) ?? []) awsCall(`creating Route in Route Table (${rt.id}) with destination (${r.cidr_block})`, 'EC2', 'CreateRoute', () => api.createRoute(c, rt.id, r.cidr_block as string, targetOf(r)));
     return { ...this.read(p, { id: rt.id })!, tags: cfg.tags ?? null };
   },
   read(p, prior) {
     const rt = p.aws().aws.routeTables.find((x) => x.id === prior.id);
     if (!rt) return null;
-    return { vpc_id: rt.vpcId, route: rt.routes.filter((r) => r.target !== 'local').map((r) => ({ cidr_block: r.dest, gateway_id: r.target })), id: rt.id, arn: `arn:aws:ec2:${rt.region}:${api.ACCOUNT}:route-table/${rt.id}`, owner_id: api.ACCOUNT, tags: diffTags(null, rt.tags, p), tags_all: rt.tags };
+    return { vpc_id: rt.vpcId, route: rt.routes.filter((r) => r.target !== 'local').map((r) => ({ cidr_block: r.dest, ...targetAttrs(r.target) })), id: rt.id, arn: `arn:aws:ec2:${rt.region}:${api.ACCOUNT}:route-table/${rt.id}`, owner_id: api.ACCOUNT, tags: diffTags(null, rt.tags, p), tags_all: rt.tags };
   },
   update(p, prior, cfg) {
     const c = p.aws();
     const rt = c.aws.routeTables.find((x) => x.id === prior.id)!;
     rt.routes = rt.routes.filter((r) => r.target === 'local');
-    for (const r of (cfg.route as Attrs[]) ?? []) awsCall(`creating Route in Route Table (${rt.id})`, 'EC2', 'CreateRoute', () => api.createRoute(c, rt.id, r.cidr_block as string, r.gateway_id as string));
+    for (const r of (cfg.route as Attrs[]) ?? []) awsCall(`creating Route in Route Table (${rt.id})`, 'EC2', 'CreateRoute', () => api.createRoute(c, rt.id, r.cidr_block as string, targetOf(r)));
     rt.tags = tagsOf(p, cfg);
     return this.read(p, prior)!;
   },
@@ -469,16 +396,16 @@ const routeTable: ResourceType = {
 
 const route: ResourceType = {
   label: 'Route',
-  schema: { route_table_id: { type: 'string', required: true, forceNew: true }, destination_cidr_block: { type: 'string', required: true, forceNew: true }, gateway_id: { type: 'string', optional: true }, id: { type: 'string', computed: true } },
+  schema: { route_table_id: { type: 'string', required: true, forceNew: true }, destination_cidr_block: { type: 'string', required: true, forceNew: true }, gateway_id: { type: 'string', optional: true }, nat_gateway_id: { type: 'string', optional: true }, id: { type: 'string', computed: true } },
   create(p, cfg) {
-    awsCall(`creating Route in Route Table (${cfg.route_table_id}) with destination (${cfg.destination_cidr_block})`, 'EC2', 'CreateRoute', () => api.createRoute(p.aws(), cfg.route_table_id as string, cfg.destination_cidr_block as string, cfg.gateway_id as string));
+    awsCall(`creating Route in Route Table (${cfg.route_table_id}) with destination (${cfg.destination_cidr_block})`, 'EC2', 'CreateRoute', () => api.createRoute(p.aws(), cfg.route_table_id as string, cfg.destination_cidr_block as string, targetOf(cfg)));
     return this.read(p, cfg)!;
   },
   read(p, prior) {
     const rt = p.aws().aws.routeTables.find((x) => x.id === prior.route_table_id);
     const r = rt?.routes.find((x) => x.dest === prior.destination_cidr_block);
     if (!r) return null;
-    return { route_table_id: rt!.id, destination_cidr_block: r.dest, gateway_id: r.target, id: `r-${rt!.id}${Math.abs(hashStr(r.dest))}` };
+    return { route_table_id: rt!.id, destination_cidr_block: r.dest, ...targetAttrs(r.target), id: `r-${rt!.id}${Math.abs(hashStr(r.dest))}` };
   },
   update(p, prior, cfg) {
     const rt = p.aws().aws.routeTables.find((x) => x.id === prior.route_table_id)!;
@@ -642,6 +569,7 @@ const instance: ResourceType = {
         subnetId: (cfg.subnet_id as string) ?? undefined,
         publicIp: cfg.associate_public_ip_address === undefined || cfg.associate_public_ip_address === null ? undefined : b(cfg.associate_public_ip_address),
         userData: (cfg.user_data as string) ?? undefined,
+        bootLater: true,
         tags: tagsOf(p, cfg),
       }),
     );
@@ -994,6 +922,7 @@ export const PROVIDERS: Record<string, Provider> = {
       aws_instance: instance,
       aws_eip: eip,
       aws_ebs_volume: ebs,
+      ...AWS_EXTRA,
     },
     data: awsData,
   },

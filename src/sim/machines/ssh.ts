@@ -25,7 +25,7 @@ export interface SshTarget {
 }
 
 /** Connect and authenticate like ssh does; returns the target or prints ssh's error. */
-export function sshConnect(state: SimState, dest: string, opts: { identity?: string; err: (s: string) => void; note: (s: string) => void; vfsRead: (p: string) => { mode: number } | null }): SshTarget | null {
+export function sshConnect(state: SimState, dest: string, opts: { identity?: string; err: (s: string) => void; note: (s: string) => void; vfsRead: (p: string) => { mode: number } | null; /** Connect through this jump host (`ssh -J`): the connection comes from its address. */ jump?: SimState }): SshTarget | null {
   const at = dest.lastIndexOf('@');
   const host = at >= 0 ? dest.slice(at + 1) : dest;
   const user = at >= 0 ? dest.slice(0, at) : state.user;
@@ -42,9 +42,10 @@ export function sshConnect(state: SimState, dest: string, opts: { identity?: str
     else opts.err(`ssh: connect to host ${host} port 22: Connection timed out\n`);
     return null;
   }
-  const r = reach(state, m, ip, 22);
+  const r = reach(state, m, ip, 22, opts.jump?.machine?.ip);
   if (r !== 'ok') {
-    opts.err(`ssh: connect to host ${host} port 22: ${r === 'timeout' ? 'Connection timed out' : 'Connection refused'}\n`);
+    if (opts.jump) opts.err(`channel 0: open failed: connect failed: ${r === 'timeout' ? 'Connection timed out' : 'Connection refused'}\nstdio forwarding failed\nConnection closed by UNKNOWN port 65535\n`);
+    else opts.err(`ssh: connect to host ${host} port 22: ${r === 'timeout' ? 'Connection timed out' : 'Connection refused'}\n`);
     return null;
   }
   const knownPath = `${state.vars.HOME}/.ssh/known_hosts`;
@@ -98,6 +99,7 @@ export const ssh: CommandDef = {
   run(ctx: CommandContext) {
     const args = [...ctx.args];
     let identity: string | undefined;
+    let jump: string | undefined;
     const rest: string[] = [];
     while (args.length) {
       const a = args.shift()!;
@@ -106,6 +108,7 @@ export const ssh: CommandDef = {
         continue;
       }
       if (a === '-i') identity = args.shift();
+      else if (a === '-J') jump = args.shift();
       else if (a === '-o') args.shift();
       else if (a === '-t' || a === '-T' || a === '-q') continue;
       else if (a === '-p') {
@@ -115,7 +118,7 @@ export const ssh: CommandDef = {
           return 255;
         }
       } else if (a.startsWith('-')) {
-        ctx.err(`devquest: ssh supports -i, -o, -p, -t (got ${a})\n`);
+        ctx.err(`devquest: ssh supports -i, -J, -o, -p, -t (got ${a})\n`);
         return 255;
       } else rest.push(a);
     }
@@ -133,7 +136,19 @@ export const ssh: CommandDef = {
         return null;
       }
     };
-    const t = sshConnect(ctx.state, dest, { identity, err: ctx.err, note: ctx.note, vfsRead });
+    // ProxyJump: authenticate to the jump host, then to the target through it (both with the local key).
+    let via: SimState | undefined;
+    if (jump) {
+      if (jump.includes(',')) {
+        ctx.err('devquest: ssh -J simulates a single jump host\n');
+        return 255;
+      }
+      const j = sshConnect(ctx.state, jump, { identity, err: ctx.err, note: ctx.note, vfsRead });
+      if (!j) return 255;
+      rememberHost(ctx, jump.slice(jump.lastIndexOf('@') + 1));
+      via = j.m;
+    }
+    const t = sshConnect(ctx.state, dest, { identity, err: ctx.err, note: ctx.note, vfsRead, jump: via });
     if (!t) return 255;
     rememberHost(ctx, dest.slice(dest.lastIndexOf('@') + 1));
     const m = loginAs(t.m, t.user);

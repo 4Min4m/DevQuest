@@ -7,9 +7,10 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** 62 DevOps lessons (one per skill-tree branch) and 14 ML Engineer lessons — 199
-hands-on missions, 56 boss fights and 72 knowledge checks, plus three capstone projects, six practice
-exams and three exam simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
+**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 82
+lessons — 62 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 2 Cloud — with 223 hands-on missions, 62 boss
+fights and 88 knowledge checks, plus four capstone projects, six practice exams and three exam
+simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
 offers learning paths per goal, and every hands-on lesson has a **Learn** section (concept, worked
 example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.md) for the design.
 
@@ -649,6 +650,75 @@ new working session.
   `src/brand.ts`): page views by route (lesson ids, no mission numbers) and two events, `first-mission` and
   `mission-completed`. No cookies, no personal data; production builds only; off with Do Not Track / Global
   Privacy Control and with the opt-out on the About page. The About page's privacy section says exactly this.
+
+- **Reports by email, author page (step 58):** while the repository is private (`REPO_PUBLIC = false` in
+  `src/brand.ts`), "Report a problem" opens a pre-filled email to `REPORT_EMAIL` (plain-text body, under 1800
+  characters) and the About page hides its source/license links; set `REPO_PUBLIC` to `true` to go back to GitHub
+  issues. An "About the author" page (`#/author`, text in `src/content/author.md`, name and LinkedIn in
+  `AUTHOR`) appears in the footer and on the About page once `AUTHOR.name` is filled in.
+
+- **IAM in depth (step 59):** the mock AWS account now evaluates IAM policies like AWS (`src/sim/aws/iam.ts`):
+  explicit deny beats allow beats implicit deny; Action/NotAction, Resource ARNs (S3 calls pass bucket and object
+  ARNs), StringEquals/Like conditions (`aws:RequestedRegion`, `aws:username`). New commands (`iamcli.ts`): customer
+  managed policies (create/get/list/delete, versions), user and role attachments and inline policies, roles with
+  trust policies, `sts assume-role` (temporary ASIA credentials with session token and expiry, `AWS_SESSION_TOKEN`),
+  role profiles in `~/.aws/config` (`role_arn` + `source_profile`), `iam simulate-principal-policy`,
+  `create-user`/`delete-user`. Errors match IAM (AccessDenied/UnauthorizedOperation with "explicit deny",
+  MalformedPolicyDocument, DeleteConflict, NoSuchEntity, ExpiredToken). Missions: the `awsCan` check and starting
+  state `aws.policies`, `userPolicies`, `userInline`, `roles`. Users' old `allow` patterns behave as before.
+
+- **VPCs in depth (step 60):** NAT gateways (`create/describe/delete-nat-gateway`, pending for a minute, billed
+  $0.045/h plus the Elastic IP; routes with `--nat-gateway-id`, blackhole when deleted), `ec2 delete-route` and
+  `replace-route`. Network paths (`src/sim/aws/vpc.ts`): an instance reaches the internet through its public IP +
+  internet gateway or through a NAT gateway that itself sits in a public subnet, and only if a security group allows
+  the egress; instances reach each other by private IP when the target's security group allows the source (CIDR or
+  source group). apt on an instance with no way out times out like the real mirror (`Err: ... connection timed
+  out`, `E: Unable to fetch some archives`), also in user-data. `ssh -J user@bastion user@private-ip` jumps through a
+  bastion. Terraform-launched instances boot after the apply (cloud-init starts after Terraform has created their
+  routes). Missions: the `awsReach` check (instance ↔ internet ↔ instance). The AWS boss "the API nobody can reach"
+  now builds its broken network after the instance booted (same ids, same solution).
+
+- **Cloud Engineer roadmap (step 61):** a fifth roadmap from the library — 20 borrowed lessons (Linux and
+  networking, Docker basics, AWS fundamentals, FinOps, Terraform basics and patterns, Packer, Ansible, theory), the
+  build-a-server capstone, the AWS, Terraform and LFCS practice exams, and a "Start here" path through all of it.
+  Two branches (*IAM & Least Privilege*, *VPC Design*) wait for its own lessons (steps 62–63).
+
+- **IAM least privilege (step 62):** the Cloud roadmap's first own lesson (`src/content/cloud/01-iam.yaml`):
+  a managed policy scoped to one bucket for a CI user (S3 object vs bucket ARNs), a role instead of access keys
+  (trust policy, `sts assume-role`, upload as `assumed-role/...`), an explicit Deny guardrail over
+  AdministratorAccess, a role profile in `~/.aws/config`, a knowledge check, and the boss "the app that could do
+  anything" (cut an admin role down to three actions without the running app losing access — a guard catches
+  detaching before attaching). Learn section with `simulate-principal-policy`. The library-wide catalog check now
+  only requires prerequisites to exist (each roadmap's course order is still checked), roadmap badges count
+  wherever their lessons are part of the active course, and the lesson header shows the branch title.
+
+- **VPC design (step 63):** the Cloud roadmap's second lesson (`src/content/cloud/02-vpc.yaml`): public and private
+  subnets by route table (the main table must stay private), one door in (SSH to a private server only from the
+  bastion's security group, `ssh -J`), a NAT gateway so a private server can install packages while staying
+  unreachable, security groups as tiers (the database accepts 5432 only from the `web` group), a knowledge check,
+  and the boss "the server that can't patch" (a NAT gateway in the private subnet plus egress hardened to 443 only:
+  move the NAT, delete the useless one, allow port 80, install `fail2ban`). Simulator: `aws ec2 wait
+  nat-gateway-available` (the clock jumps in 15 s polls; NotFound/deleted fail like the real waiter) and a
+  `natGateway` kind for the `awsResource` check.
+
+- **Landing-zone capstone (step 64):** the Cloud roadmap's own project (`src/content/cloud/capstones/landing-zone.yaml`),
+  five stages on one mock AWS account, all in Terraform: remote state (versioned S3 bucket, `s3` backend, default
+  tags), the network (VPC, two public and two private subnets across AZs, internet gateway, NAT gateway with an
+  Elastic IP, route tables), IAM roles instead of keys (`deployer` with a scoped customer managed policy, `auditor`
+  with ReadOnlyAccess, assumed with `sts`), guardrails (a monthly AWS Budget with an 80% alert, the run rate, no
+  pending changes) and drift (someone pointed the private route table at the internet gateway: find it with
+  `terraform plan`, fix it with `apply`). Simulator: new Terraform resources `aws_nat_gateway` (waits until
+  available), `aws_iam_role`, `aws_iam_policy`, `aws_iam_role_policy_attachment`, `aws_budgets_budget`
+  (`src/sim/terraform/awsextra.ts`), `nat_gateway_id` in `aws_route` and route blocks, shared provider helpers in
+  `kit.ts`; `terraform init` records the backend's settings in `.terraform/terraform.tfstate` as Terraform does.
+
+- **Cloud handover (step 65):** Checkpoint 6 in `docs/CHECKPOINT.md` (Cloud Engineer: what exists, gaps, must-haves,
+  direction), `docs/ROADMAP.md` (state after step 65, AWS gaps, recommended next: launch, then Cloud part 2 — load
+  balancer, RDS, Lambda, CloudWatch), `docs/AFTER_MERGE.md` (steps 44–65, Cloud items to try and check, stale
+  decisions closed) and `docs/NEXT_SESSION_PROMPT.md` (steps from 66).
+- **Author page and quieter deploys (step 66):** the "About the author" page is live (`AUTHOR` in `src/brand.ts`,
+  text in `src/content/author.md`). Netlify skips the build when only docs, notes, tests or CI files changed
+  (`ignore` in `netlify.toml`), and CI skips documentation-only pushes and pull requests (`paths-ignore`).
 
 ### Roadmap (from the knowledge vault)
 

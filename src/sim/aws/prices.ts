@@ -23,6 +23,9 @@ export const EBS_GB_MONTH: Record<string, number> = { gp3: 0.08, gp2: 0.1, io1: 
 /** Every public IPv4 address (attached or idle), per hour, since February 2024. */
 export const PUBLIC_IPV4_HOURLY = 0.005;
 
+/** A NAT gateway, per hour (plus data processed, not simulated). */
+export const NAT_HOURLY = 0.045;
+
 /** S3 Standard, per GB-month. */
 export const S3_GB_MONTH = 0.023;
 

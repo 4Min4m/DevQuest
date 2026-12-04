@@ -6,6 +6,9 @@ import type { SimState } from '../state';
 import { joinPath } from '../vfs/path';
 import { Vfs } from '../vfs/vfs';
 import * as api from './api';
+import { iamOf } from './iam';
+import * as vpc from './vpc';
+import { assumeRole, iamExtra, sessionCaller } from './iamcli';
 import { AwsError, Caller } from './api';
 import { jmes, JmesError } from './jmes';
 import { iso, instanceShape, shapes, stateOf } from './shapes';
@@ -53,9 +56,15 @@ function writeIni(ctx: CommandContext, path: string, data: Record<string, Record
 interface Resolved {
   keyId?: string;
   secret?: string;
+  /** Session token of temporary credentials (AWS_SESSION_TOKEN / aws_session_token). */
+  token?: string;
   region?: string;
   profile: string;
   source: string;
+  /** A role profile: `role_arn` + `source_profile` in ~/.aws/config. */
+  roleArn?: string;
+  sourceProfile?: string;
+  sessionName?: string;
 }
 
 export function resolveConfig(ctx: CommandContext, g: Globals): Resolved {
@@ -68,10 +77,17 @@ export function resolveConfig(ctx: CommandContext, g: Globals): Resolved {
   if (ctx.env.AWS_ACCESS_KEY_ID && ctx.env.AWS_SECRET_ACCESS_KEY) {
     r.keyId = ctx.env.AWS_ACCESS_KEY_ID;
     r.secret = ctx.env.AWS_SECRET_ACCESS_KEY;
+    r.token = ctx.env.AWS_SESSION_TOKEN;
     r.source = 'env';
+  } else if (conf[profile]?.role_arn) {
+    r.roleArn = conf[profile].role_arn;
+    r.sourceProfile = conf[profile].source_profile;
+    r.sessionName = conf[profile].role_session_name;
+    r.source = 'assume-role';
   } else if (creds[profile]?.aws_access_key_id) {
     r.keyId = creds[profile].aws_access_key_id;
     r.secret = creds[profile].aws_secret_access_key;
+    r.token = creds[profile].aws_session_token;
     r.source = 'shared-credentials-file';
   } else if (conf[profile]?.aws_access_key_id) {
     r.keyId = conf[profile].aws_access_key_id;
@@ -97,7 +113,7 @@ type Args = Record<string, string[] | true>;
 const BOOL_FLAGS = new Set(['dry-run', 'no-dry-run', 'recursive', 'force', 'delete', 'map-public-ip-on-launch', 'no-map-public-ip-on-launch', 'associate-public-ip-address', 'no-associate-public-ip-address', 'no-cli-pager', 'human-readable', 'summarize', 'debug', 'include-all-instances', 'enable-dns-hostnames', 'no-paginate']);
 
 /** Options that take several values (`--instance-ids i-1 i-2`). */
-const LIST_OPTS = new Set(['metrics', 'group-by', 'tag-filters', 'resource-type-filters', 'instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners']);
+const LIST_OPTS = new Set(['nat-gateway-ids', 'action-names', 'resource-arns', 'metrics', 'group-by', 'tag-filters', 'resource-type-filters', 'instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners']);
 
 function parseArgs(raw: string[]): { pos: string[]; args: Args; g: Globals } {
   const pos: string[] = [];
@@ -440,6 +456,12 @@ const ec2 = (x: Ctx): unknown => {
     case 'create-route':
       api.createRoute(c, need(x, 'route-table-id'), need(x, 'destination-cidr-block'), one(x, 'gateway-id') ?? need(x, 'nat-gateway-id'));
       return { Return: true };
+    case 'delete-route':
+      api.deleteRoute(c, need(x, 'route-table-id'), need(x, 'destination-cidr-block'));
+      return undefined;
+    case 'replace-route':
+      api.replaceRoute(c, need(x, 'route-table-id'), need(x, 'destination-cidr-block'), one(x, 'gateway-id') ?? need(x, 'nat-gateway-id'));
+      return undefined;
     case 'associate-route-table':
       return { AssociationId: api.associateRouteTable(c, need(x, 'route-table-id'), need(x, 'subnet-id')), AssociationState: { State: 'associated' } };
     case 'describe-security-groups': {
@@ -562,6 +584,28 @@ const ec2 = (x: Ctx): unknown => {
     case 'wait': {
       return undefined;
     }
+    case 'create-nat-gateway': {
+      const n = vpc.createNatGateway(c, need(x, 'subnet-id'), need(x, 'allocation-id'), tagsFrom(many(x, 'tag-specifications'), 'natgateway'));
+      return { ClientToken: `${n.id}-token`, NatGateway: vpc.natShape(n, c.state.clock) };
+    }
+    case 'describe-nat-gateways': {
+      api.authorize(c, 'ec2:DescribeNatGateways', T);
+      const ids = many(x, 'nat-gateway-ids');
+      const all = vpc.natsOf(aws).filter((n) => n.region === c.region);
+      for (const id of ids) if (!all.some((n) => n.id === id)) throw new AwsError('NatGatewayNotFound', `The Nat Gateway ${id} was not found`, T);
+      const filters = many(x, 'filter').concat(many(x, 'filters'));
+      const keep = (n: vpc.NatGateway) =>
+        filters.every((f) => {
+          const m = /Name=([\w:.-]+),Values=(.+)/.exec(f);
+          if (!m) return true;
+          const vals = m[2].split(',');
+          const v = m[1] === 'vpc-id' ? n.vpcId : m[1] === 'subnet-id' ? n.subnetId : m[1] === 'state' ? vpc.natState(n, c.state.clock) : m[1].startsWith('tag:') ? n.tags[m[1].slice(4)] : undefined;
+          return v !== undefined && vals.includes(v);
+        });
+      return { NatGateways: all.filter((n) => (!ids.length || ids.includes(n.id)) && keep(n)).map((n) => vpc.natShape(n, c.state.clock)) };
+    }
+    case 'delete-nat-gateway':
+      return { NatGatewayId: vpc.deleteNatGateway(c, need(x, 'nat-gateway-id')).id };
   }
   throw unsupported('ec2', x.op);
 };
@@ -652,7 +696,7 @@ function s3api(x: Ctx): unknown {
       return undefined;
     case 'list-objects-v2':
     case 'list-objects': {
-      api.authorize(c, 's3:ListBucket', T);
+      api.authorize(c, 's3:ListBucket', T, `arn:aws:s3:::${bucket()}`);
       const b = api.bucketOf(c, bucket(), T);
       const prefix = one(x, 'prefix') ?? '';
       const keys = Object.keys(b.objects).filter((k) => k.startsWith(prefix)).sort();
@@ -742,7 +786,7 @@ function s3(x: Ctx, pos: string[]): number {
       }
       const t = parse(target);
       if (!t) throw new CliError(`\nusage: aws s3 ls [<S3Uri>]\n`, 252);
-      api.authorize(c, 's3:ListBucket', 'ListObjectsV2');
+      api.authorize(c, 's3:ListBucket', 'ListObjectsV2', `arn:aws:s3:::${t.bucket}`);
       const b = api.bucketOf(c, t.bucket, 'ListObjectsV2');
       const keys = Object.keys(b.objects).filter((k) => k.startsWith(t.key)).sort();
       if (x.args.recursive) {
@@ -826,7 +870,7 @@ function s3(x: Ctx, pos: string[]): number {
         return code;
       }
       if (s && !d) {
-        api.authorize(c, 's3:GetObject', 'GetObject');
+        api.authorize(c, 's3:GetObject', 'GetObject', `arn:aws:s3:::${s.bucket}/${s.key}`);
         const b = api.bucketOf(c, s.bucket, 'ListObjectsV2');
         const keys = x.args.recursive || x.op === 'sync' ? Object.keys(b.objects).filter((k) => k.startsWith(s.key)) : [s.key];
         for (const k of keys) {
@@ -879,7 +923,12 @@ function s3(x: Ctx, pos: string[]): number {
 }
 
 function sts(x: Ctx): unknown {
+  if (x.op === 'assume-role') return assumeRole(x.c, need(x, 'role-arn'), need(x, 'role-session-name'), 'AssumeRole', Number(one(x, 'duration-seconds') ?? 3600));
   if (x.op !== 'get-caller-identity') throw unsupported('sts', x.op);
+  if (x.c.role) {
+    const role = iamOf(x.c.aws).roles[x.c.role.name];
+    return { UserId: `${role?.id ?? 'AROA'}:${x.c.role.session}`, Account: api.ACCOUNT, Arn: api.callerArn(x.c) };
+  }
   const u = x.c.aws.users[x.c.user];
   return { UserId: u.id, Account: api.ACCOUNT, Arn: u.arn };
 }
@@ -887,6 +936,8 @@ function sts(x: Ctx): unknown {
 function iam(x: Ctx): unknown {
   const { c } = x;
   const T = opTitle(x.op);
+  const extra = iamExtra({ c, op: x.op, T, one: (k) => one(x, k), need: (k) => need(x, k), many: (k) => many(x, k) });
+  if (extra) return extra.result;
   const userOf = (name: string) => {
     const u = c.aws.users[name];
     if (!u) throw new AwsError('NoSuchEntity', `The user with name ${name} cannot be found.`, T);
@@ -929,9 +980,6 @@ function iam(x: Ctx): unknown {
       }
       return undefined;
     }
-    case 'list-attached-user-policies':
-      api.authorize(c, 'iam:ListAttachedUserPolicies', T);
-      return { AttachedPolicies: userOf(need(x, 'user-name')).policies.map((p) => ({ PolicyName: p, PolicyArn: `arn:aws:iam::aws:policy/${p}` })) };
   }
   throw unsupported('iam', x.op);
 }
@@ -1007,11 +1055,22 @@ export function callerFor(ctx: CommandContext, g: Globals, svc: string, opName: 
   const st = ctx.state;
   if (!st.aws) throw new CliError(`\nCould not connect to the endpoint URL: "https://${svc}.amazonaws.com/"\n`, 255);
   const r = resolveConfig(ctx, g);
+  if (r.roleArn) {
+    // A role profile: get the source profile's credentials, then assume the role (as the CLI does).
+    if (!r.sourceProfile) throw new CliError(`\nThe source_profile "None" referenced in the profile "${r.profile}" does not exist.\n`, 255);
+    const source = callerFor(ctx, { ...g, profile: r.sourceProfile, region: g.region ?? r.region }, svc, opName);
+    const name = r.sessionName ?? `botocore-session-${Math.floor(st.clock / 1000)}`;
+    const creds = assumeRole(source, r.roleArn, name, opName).Credentials;
+    const s = iamOf(st.aws).sessions[creds.AccessKeyId];
+    return { ...source, region: r.region ?? source.region, user: s.source, role: { name: s.role, session: s.name } };
+  }
   if (!r.keyId || !r.secret) throw new CliError('\nUnable to locate credentials. You can configure credentials by running "aws configure".\n', 253);
   const region = r.region ?? (NEEDS_REGION.has(svc) ? undefined : 'us-east-1');
   if (!region) throw new CliError('\nYou must specify a region. You can also configure your region by running "aws configure".\n', 253);
   if (!api.REGIONS.includes(region)) throw new CliError(`\nCould not connect to the endpoint URL: "https://${svc === 's3api' ? 's3' : svc}.${region}.amazonaws.com/"\n`, 255);
   const key = st.aws.keys[r.keyId];
+  const session = !key ? sessionCaller({ aws: st.aws, region, state: st }, r.keyId, r.secret, r.token, opName) : undefined;
+  if (session) return session;
   if (!key) {
     if (svc === 'ec2') throw new AwsError('AuthFailure', 'AWS was not able to validate the provided access credentials', opName);
     if (svc.startsWith('s3')) throw new AwsError('InvalidAccessKeyId', 'The AWS Access Key Id you provided does not exist in our records.', opName);
@@ -1070,6 +1129,7 @@ export const awsCommand: CommandDef = {
       const x: Ctx = { ctx, c, args, g, op };
       if (svc === 's3') return s3(x, rest);
       if (svc === 'ec2' && op === 'wait') {
+        if (rest[0] === 'nat-gateway-available') return waitNat(x);
         api.settle(c);
         return 0;
       }
@@ -1107,3 +1167,22 @@ export const awsCommand: CommandDef = {
 };
 
 export type { SimState };
+
+/** `aws ec2 wait nat-gateway-available`: polls (the clock jumps) until the NAT gateways are available. */
+function waitNat(x: Ctx): number {
+  const ids = many(x, 'nat-gateway-ids');
+  const all = vpc.natsOf(x.c.aws).filter((n) => n.region === x.c.region && (!ids.length || ids.includes(n.id)));
+  const missing = ids.find((id) => !all.some((n) => n.id === id));
+  if (missing || !all.length) {
+    x.ctx.err('\nWaiter NatGatewayAvailable failed: Waiter encountered a terminal failure state: Matched expected service error code: NatGatewayNotFound\n');
+    return 255;
+  }
+  if (all.some((n) => vpc.natState(n, x.c.state.clock) === 'deleted')) {
+    x.ctx.err('\nWaiter NatGatewayAvailable failed: Waiter encountered a terminal failure state: For expression "NatGateways[].State" we matched expected path: "failed" at least once\n');
+    return 255;
+  }
+  // The waiter polls every 15 seconds.
+  const ready = Math.max(...all.map((n) => n.created + 60_000));
+  while (x.c.state.clock < ready) x.c.state.clock += 15_000;
+  return 0;
+}

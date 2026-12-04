@@ -9,6 +9,58 @@ merge: `docs/AFTER_MERGE.md`.
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
 
+## Checkpoint 6 — 2026-12-02, after step 65 (branch `claude/determined-hopper-k9q2ld`, Cloud Engineer)
+
+### The journey so far
+
+| Phase | Steps | What it built |
+|---|---|---|
+| Foundations → launch polish | 1–57 | See Checkpoints 1–5 |
+| Reports and author | 58 | "Report a problem" by email while the repository is private (`REPO_PUBLIC`), an author page (hidden until `AUTHOR.name` is set) |
+| Cloud depth in the simulator | 59–60 | IAM policy evaluation (explicit Deny > Allow > implicit deny, managed/inline policies, roles with trust policies, `sts assume-role`, role profiles, `simulate-principal-policy`); VPC paths (NAT gateways, egress through IGW or NAT, private paths by security group, `ssh -J`, apt timing out without a way out) |
+| Cloud Engineer roadmap | 61–64 | A fifth roadmap: 20 borrowed lessons + *IAM least privilege* + *VPC design* + the Terraform **landing-zone** capstone (state, network, IAM roles, budget, drift); new Terraform resources (NAT gateway, IAM role/policy/attachment, budgets) |
+| Handover | 65 | This checkpoint, ROADMAP, AFTER_MERGE, NEXT_SESSION_PROMPT |
+
+### 1. What exists
+
+- **Five roadmaps on one library of 82 lessons:** DevOps Engineer (62), Site Reliability Engineer (26: 24 shared +
+  2 own), Platform Engineer (33: 31 + 2), **Cloud Engineer (22: 20 + 2)**, ML Engineer (14). One progress profile.
+- **Content totals:** 223 guided/free missions, 62 boss fights, 88 knowledge checks; **4 capstones** (Linux server,
+  Kubernetes platform, ship the shop, landing zone), 6 practice exams, 3 exam simulators; a "Start here" path per
+  roadmap that covers everything the role shows.
+- **Mock AWS account:** IAM that decides like AWS (checked by the `awsCan` check), VPC networking that decides
+  reachability like AWS (`awsReach`), NAT gateways billed by the hour, `aws ec2 wait nat-gateway-available`, and
+  Terraform for all of it.
+- **Engineering:** about 1850 tests (every reference solution, Learn example and capstone stage); first load 270 of
+  300 kB. Terraform provider helpers split into `kit.ts`; extra AWS resources in `awsextra.ts`.
+
+### 2. Known gaps
+
+- The **owner's launch to-dos are still open** (Checkpoint 5 §3): merge, Netlify/CI, GoatCounter check,
+  `npm run check:links` (now 275 lesson links + 62 guide links).
+- **Author page:** waiting for the owner's name, short intro and LinkedIn URL.
+- **Cloud roadmap depth:** still mostly borrowed. Not simulated: RDS, Lambda, load balancers (ALB/NLB), Route 53,
+  CloudWatch, KMS, Organizations/SCPs, VPC endpoints, IAM resource policies (bucket policies don't take part in
+  IAM decisions), condition keys beyond region/username/principal tags.
+- **Cloud lessons have no Learn-prose review** (examples are replayed by tests; explanations are not).
+- No accounts (progress lives in the browser, export/import).
+
+### 3. Must-haves before going public
+
+1. Everything in Checkpoint 5 §3 (merge, check Netlify/CI and GoatCounter, run `npm run check:links`).
+2. Fill in the author page, or leave it hidden.
+3. Play the Cloud "Start here" path once (at least *IAM least privilege*, *VPC design* and stage 2 of the landing
+   zone) and report what felt wrong.
+
+### 4. Direction
+
+1. **Launch** — five career paths, free and private; post on LinkedIn.
+2. Watch the counter for a few weeks (which roles people pick, how many finish a first mission).
+3. Then, recommended: **Cloud part 2** (an application tier: load balancer + Auto Scaling, RDS on the PostgreSQL
+   simulator, Lambda, CloudWatch alarms — one simulator step and one lesson each, then a "three-tier app"
+   capstone). Alternative: **optional accounts with cloud sync**, if the counter shows people coming back on
+   other devices.
+
 ---
 
 ## Checkpoint 5 — 2026-12-01, after step 57 (branch `claude/determined-hopper-k9q2ld`, launch polish)
@@ -33,6 +85,7 @@ first load 266 of 300 kB.
 - No accounts: progress lives in the browser (export/import). The owner has built account sign-up with
   GDPR handling before (project "WatchClock") and may add optional accounts later.
 - Role depth (capstones and exams of their own for SRE/Platform), Cloud and AI roadmaps — as in Checkpoint 4.
+  ✅ *Cloud Engineer roadmap done in steps 61–64 (Checkpoint 6).*
 
 ### 3. Must-haves before going public
 
@@ -46,7 +99,8 @@ first load 266 of 300 kB.
 1. **Post on LinkedIn** — DevQuest, four career paths, free and private.
 2. Watch the counter for a few weeks: which roadmaps and lessons people open, how many finish a first mission.
 3. Then decide between **optional accounts with cloud sync** (keeps progress across devices; never required to
-   play) and the **Cloud Engineer** roadmap — let the numbers choose.
+   play) and the **Cloud Engineer** roadmap — let the numbers choose. ✅ *Owner chose Cloud Engineer (steps 59–64,
+   Checkpoint 6).*
 
 ---
 

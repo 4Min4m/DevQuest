@@ -171,7 +171,7 @@ export type Check = CheckBase &
     /** The latest ansible-playbook run (of `playbook`): no failed/unreachable hosts; `changed: 0` = idempotent rerun. */
     | { type: 'ansibleRun'; playbook?: string; check?: boolean; changed?: number; minChanged?: number; minRuns?: number; hosts?: string[] }
     /** Objects in the mock AWS account matching `where` (dotted paths, tags.Name...): exists / count / min. */
-    | { type: 'awsResource'; kind: 'bucket' | 'object' | 'instance' | 'volume' | 'address' | 'securityGroup' | 'vpc' | 'subnet' | 'keyPair' | 'igw' | 'routeTable'; where?: Record<string, string | number | boolean>; count?: number; min?: number; exists?: boolean }
+    | { type: 'awsResource'; kind: 'bucket' | 'object' | 'instance' | 'volume' | 'address' | 'securityGroup' | 'vpc' | 'subnet' | 'keyPair' | 'igw' | 'routeTable' | 'natGateway'; where?: Record<string, string | number | boolean>; count?: number; min?: number; exists?: boolean }
     /** The account's monthly cost at its current hourly run rate (USD) is at most `max` (and at least `min`). */
     | { type: 'awsRunRate'; max: number; min?: number }
     /** An AWS budget named `name` exists (with exactly `limit`, or at most `maxLimit` USD). */
@@ -185,6 +185,18 @@ export type Check = CheckBase &
     | { type: 'awsTagged'; key: string; values?: string[] }
     /** An EC2 instance (by Name tag) answers HTTP from the internet (route + security group + a listening service). */
     | { type: 'awsHttp'; name: string; port?: number; path?: string; contains?: string }
+    /**
+     * IAM: may the principal (`user/NAME` or `role/NAME`) do `action` on `resource` (default `*`)? Evaluated
+     * like `iam simulate-principal-policy` (explicit deny > allow > implicit deny).
+     */
+    | { type: 'awsCan'; principal: string; action: string; resource?: string; allowed: boolean }
+    /**
+     * VPC paths: can `from` reach `to` on tcp/`port`? Each end is an instance (its Name tag) or `internet`.
+     * instance → internet: outbound through a public IP + internet gateway or a NAT gateway (port 443 by
+     * default); internet → instance: public IP, internet gateway route and security group (port 22 by
+     * default); instance → instance: by private IP inside the VPC, security group by CIDR or group (port 22).
+     */
+    | { type: 'awsReach'; from: string; to: string; port?: number; allowed: boolean }
     /** Terraform state in `dir`: a resource address (and attribute), an output value, or a resource count. */
     | { type: 'tfState'; dir: string; address?: string; attr?: string; equals?: unknown; output?: string; count?: number; exists?: boolean }
     /** `terraform plan` in `dir` reports no changes (config and real infrastructure agree). */
@@ -502,6 +514,17 @@ export interface InitialStateSpec {
     region?: string;
     users?: Record<string, string[]>;
     keys?: Record<string, { secret: string; user: string }>;
+    /** Customer managed policies: name → policy document (object). */
+    policies?: Record<string, unknown>;
+    /** Managed policies attached to users: user → policy names (AWS managed, e.g. `ReadOnlyAccess`, or customer managed). */
+    userPolicies?: Record<string, string[]>;
+    /** Inline user policies: user → policy name → document. */
+    userInline?: Record<string, Record<string, unknown>>;
+    /**
+     * IAM roles. `trust`: user names (or `*` for the whole account) allowed to assume the role; `policies`:
+     * managed policy names; `inline`: inline policies (name → document).
+     */
+    roles?: { name: string; trust?: string[]; policies?: string[]; inline?: Record<string, unknown>; description?: string }[];
     /** Instances (Name tag = name) launched `daysAgo` days ago, optionally stopped `stoppedDaysAgo` days ago. */
     instances?: { name: string; type: string; daysAgo: number; tags?: Record<string, string>; state?: 'running' | 'stopped'; stoppedDaysAgo?: number; publicIp?: boolean; disk?: number }[];
     /** Unattached EBS volumes created `daysAgo` days ago. */

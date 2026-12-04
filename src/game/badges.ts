@@ -69,8 +69,9 @@ export const BADGES: BadgeDef[] = [
 
 /** Award any newly earned badges. Returns the updated progress and the new badges. */
 export function awardBadges(p: ProgressState, lessons: LessonMeta[], now: Date): { progress: ProgressState; earned: BadgeDef[] } {
-  const roadmap = lessons[0]?.roadmap ?? 'devops';
-  const earned = BADGES.filter((b) => !(b.id in p.badges) && (!b.roadmap || b.roadmap === roadmap) && b.earned(p, lessons));
+  // A badge tied to a roadmap's lessons counts wherever those lessons are part of the course.
+  const homes = new Set(lessons.map((l) => l.roadmap ?? 'devops'));
+  const earned = BADGES.filter((b) => !(b.id in p.badges) && (!b.roadmap || homes.has(b.roadmap)) && b.earned(p, lessons));
   if (!earned.length) return { progress: p, earned };
   const badges = { ...p.badges };
   for (const b of earned) badges[b.id] = now.toISOString();

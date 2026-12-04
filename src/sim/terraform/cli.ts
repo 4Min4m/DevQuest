@@ -3,6 +3,7 @@ import type { CommandContext, CommandDef } from '../shell/types';
 import { unifiedHunks } from '../git/diff';
 import { Vfs } from '../vfs/vfs';
 import { applyPlan } from './apply';
+import { bootPending } from '../aws/api';
 import { Diag, loadModule, ModuleCfg, renderDiag, TfError } from './config';
 import { Engine, instAddr, normalizeDir } from './engine';
 import { evaluate, Sensitive } from './eval';
@@ -303,6 +304,8 @@ function run(cli: Cli, fl: Flags, mode: 'plan' | 'apply' | 'destroy'): number {
     }
     if (changes.length || outDiff || e.drift.length) cli.out('\n');
     const r = applyPlan(e, prior, cli.out);
+    // Instances boot once the apply has created everything else (their route tables, NAT gateways...).
+    bootPending(cli.ctx.state);
     if (changes.length || outDiff || e.drift.length || r.error) backend.write(r.state);
     if (r.error) {
       cli.err(r.error.diags);
@@ -368,7 +371,9 @@ function init(cli: Cli, fl: Flags): number {
     }
     cli.out(`\nSuccessfully configured the backend "s3"! Terraform will automatically\nuse this backend unless the backend configuration changes.\n`);
   }
-  cli.write('.terraform/terraform.tfstate', JSON.stringify({ version: 3, terraform_version: TF_VERSION, backend: { type: newType } }));
+  // As Terraform records it: the backend type and its settings (pretty-printed JSON).
+  const beConfig = cfg.backend ? Object.fromEntries(cfg.backend.block.body.attrs.map((x) => [x.name, evaluate(x.expr, { root: () => null })])) : { path: null, workspace_dir: null };
+  cli.write('.terraform/terraform.tfstate', JSON.stringify({ version: 3, terraform_version: TF_VERSION, backend: { type: newType, config: beConfig, hash: Math.abs(JSON.stringify(beConfig).split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7)) } }, null, 2) + '\n');
   // Providers
   cli.out('\nInitializing provider plugins...\n');
   const req = cli.required(cfg, all);

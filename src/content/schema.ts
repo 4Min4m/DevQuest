@@ -414,7 +414,11 @@ export function assertLesson(data: unknown, source: string, roadmap: RoadmapId =
 }
 
 /** Cross-lesson checks: unique ids and prerequisites that exist. */
-export function assertCatalog(lessons: Lesson[]): void {
+/**
+ * Lesson ids are unique and prerequisites exist. With `ordered` (a roadmap's course), every
+ * prerequisite also comes earlier; the whole library is not one course, so it skips that.
+ */
+export function assertCatalog(lessons: Lesson[], ordered = true): void {
   const ids = new Set(lessons.map((l) => l.id));
   const problems: string[] = [];
   if (ids.size !== lessons.length) problems.push('duplicate lesson ids');
@@ -422,7 +426,7 @@ export function assertCatalog(lessons: Lesson[]): void {
   for (const l of lessons) {
     for (const pre of l.prerequisites) {
       if (!ids.has(pre)) problems.push(`${l.id}: unknown prerequisite '${pre}'`);
-      else if (!seen.has(pre)) problems.push(`${l.id}: prerequisite '${pre}' must come earlier in the course`);
+      else if (ordered && !seen.has(pre)) problems.push(`${l.id}: prerequisite '${pre}' must come earlier in the course`);
     }
     seen.add(l.id);
   }

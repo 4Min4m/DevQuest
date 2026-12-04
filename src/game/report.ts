@@ -1,8 +1,9 @@
 /**
- * "Report a problem": a link that opens a pre-filled GitHub issue in a new tab. Nothing is sent by
- * the app; the learner sees and edits the text on GitHub before submitting it.
+ * "Report a problem": a link that opens a pre-filled report — an email to the author while the
+ * repository is private, a GitHub issue once it is public. Nothing is sent by the app; the learner
+ * sees and edits the text before sending it.
  */
-import { REPO_URL } from '../brand';
+import { REPO_PUBLIC, REPO_URL, REPORT_EMAIL } from '../brand';
 
 export interface ReportContext {
   /** Where the learner is, e.g. "lesson linux-basics, mission 2" or "the skill tree". */
@@ -60,4 +61,32 @@ export function reportIssueUrl(ctx: ReportContext): string {
     u = url(reportBody(c));
   }
   return u;
+}
+
+/** Plain-text body for an email (no Markdown comment or code fences). */
+export function reportEmailBody(ctx: ReportContext): string {
+  return reportBody(ctx)
+    .replace(/\*\*/g, '')
+    .replace(/^<!--\s*(.*?)\s*-->$/m, '($1)')
+    .replace(/^```\w*\n?/gm, '');
+}
+
+/** Mail clients cut long mailto: links; keep it short. */
+const MAX_MAILTO = 1800;
+
+/** A mailto: link with the report pre-filled. */
+export function reportMailto(ctx: ReportContext, email = REPORT_EMAIL): string {
+  const url = (c: ReportContext) => `mailto:${email}?subject=${encodeURIComponent(`[DevQuest] ${reportTitle(c)}`.trim())}&body=${encodeURIComponent(reportEmailBody(c))}`;
+  let c = { ...ctx };
+  let u = url(c);
+  while (u.length > MAX_MAILTO && c.commands?.length) {
+    c = { ...c, commands: c.commands.slice(1) };
+    u = url(c);
+  }
+  return u;
+}
+
+/** Where "Report a problem" points: GitHub issues when the repository is public, otherwise email. */
+export function reportHref(ctx: ReportContext): string {
+  return REPO_PUBLIC || !REPORT_EMAIL ? reportIssueUrl(ctx) : reportMailto(ctx);
 }

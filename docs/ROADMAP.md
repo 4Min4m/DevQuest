@@ -4,13 +4,17 @@ A one-page view to continue from, in a new chat or on your own. For the to-do li
 merge see `docs/AFTER_MERGE.md`; for how the code is organised see `CLAUDE.md`; for the history of each
 step see `README.md`.
 
-## 1. Where the project stands (December 2026, after step 54)
+## 1. Where the project stands (December 2026, after step 65)
 
 **What it is.** A free, fully client-side learning platform: you practise DevOps and platform
 engineering in a simulated terminal with Duolingo-style progression. No backend, no account, no
 runtime API cost; static hosting on Netlify, works offline once loaded. Launch-ready since step 45:
-public "Further reading" on every lesson, "Report a problem" (pre-filled GitHub issue), an About page
-with disclaimers, MIT (code) + CC BY-NC-SA 4.0 (content).
+public "Further reading" on every lesson, "Report a problem" (a pre-filled email while the repository is
+private, a GitHub issue once it is public), an About page with disclaimers, MIT (code) + CC BY-NC-SA 4.0
+(content); named **DevQuest**, with an anonymous GoatCounter visitor counter (step 57).
+
+Five roadmaps draw on **one library of 82 lessons** with one progress profile: 223 guided/free
+missions, 62 boss fights, 88 knowledge checks, 4 capstones, 6 practice exams, 3 exam simulators.
 
 **Content**
 - **DevOps Engineer roadmap:** 62 lessons in 8 tracks (theory, linux, containers, git, kubernetes,
@@ -23,10 +27,14 @@ with disclaimers, MIT (code) + CC BY-NC-SA 4.0 (content).
   *Multi-tenancy — onboard a team onto a shared cluster* and *Golden paths and guardrails*; the
   Kubernetes-platform and ship-the-shop capstones, CKA and Terraform practice exams, the CKA simulator;
   its own "Start here" path. (SRE also borrows capstones and exams since step 50.)
+- **Cloud Engineer roadmap (steps 59–64):** 22 lessons — 20 borrowed (Linux and networking, Docker
+  basics, AWS fundamentals, FinOps, Terraform, Packer, Ansible, theory) plus *IAM least privilege* and *VPC
+  design*; its own **landing-zone** capstone (Terraform: remote state, two-AZ VPC with NAT, IAM roles, a
+  budget, drift), the build-a-server capstone, AWS/Terraform/LFCS practice exams, its own "Start here" path.
 - **ML Engineer roadmap:** 14 lessons — 4 hands-on (Python notebooks, MLflow, DVC, model monitoring)
   and 10 theory lessons with knowledge checks (NumPy → LLM basics), written from general knowledge; a
   "Start here" page with three paths (first model, MLOps, LLM apps).
-- **Extras:** 3 capstone projects, 6 practice exams (LFCS, CKA, CKAD, CKS, Terraform, AWS style) with
+- **Extras:** 4 capstone projects, 6 practice exams (LFCS, CKA, CKAD, CKS, Terraform, AWS style) with
   score history, **3 exam simulators** (CKA 18 tasks, CKAD 17, CKS 14 — killer.sh-style, on kubeadm
   clusters whose nodes you `ssh` to), Interview Mode, a daily mission, spaced-repetition recall
   challenges, recommendations from your weak areas, and a **walkthrough** for stuck learners (missions,
@@ -35,7 +43,7 @@ with disclaimers, MIT (code) + CC BY-NC-SA 4.0 (content).
   LFCS, CKA, CKAD, CKS, cloud) that track your progress, and a **"📖 Learn the topic"** section on all 57
   hands-on lessons (concept, worked example with real simulator output, cheat-sheet, common mistakes).
 
-**Simulators** (TypeScript, about 1800 tests including every lesson's reference solution and every Learn example)
+**Simulators** (TypeScript, about 1850 tests including every lesson's reference solution and every Learn example)
 - **Linux:** a bash subset (scripts, control flow, functions, arrays, here-docs, background jobs,
   `awk`, GNU `sed`, `jq`, `xargs`...), systemd, users/sudo, cron, logrotate, apt, ssh/scp, nginx
   (proxy, load balancing, TLS), iptables/ufw, BIND DNS, routed networks (`ip`, `sysctl`, `netplan`),
@@ -47,14 +55,18 @@ with disclaimers, MIT (code) + CC BY-NC-SA 4.0 (content).
   storage, HPA, Ingress (+TLS, cert-manager), Gateway API, NetworkPolicies, RBAC, Helm, Kustomize,
   PDBs/drain, Chaos Mesh, Istio, Pod Security Admission, audit logs, encryption at rest, AppArmor,
   ValidatingAdmissionPolicy (CEL), RuntimeClass/gVisor, Falco, ResourceQuota/LimitRange.
-- **Cloud:** a mock AWS account (IAM, S3, EC2/VPC, billing, Cost Explorer, Budgets), Terraform,
+- **Cloud:** a mock AWS account (S3, EC2/VPC, billing, Cost Explorer, Budgets) whose **IAM decides
+  like AWS** (explicit Deny > Allow > implicit deny, managed/inline policies, roles and trust policies,
+  `sts assume-role`, role profiles, `simulate-principal-policy`) and whose **VPC decides reachability like
+  AWS** (internet gateway or NAT gateway routes, security groups by CIDR or group, `ssh -J` through a
+  bastion, apt timing out without a way out); Terraform (incl. NAT gateways, IAM roles/policies, budgets),
   Ansible, Packer, Crossplane.
 - **Operations and security:** Prometheus/PromQL, Alertmanager, Loki, trivy, gitleaks, openssl/TLS,
   syft SBOMs, cosign signatures.
 - **Platform services:** Vault, PostgreSQL, Kafka. **ML:** Pyodide notebooks, training scripts,
   MLflow, DVC, model serving with drift metrics.
 
-**Architecture.** First load about 260 kB (budget 300 kB). Simulators live in 8 lazily loaded packs.
+**Architecture.** First load about 270 kB (budget 300 kB). Simulators live in 8 lazily loaded packs.
 All content is YAML. Lessons form **one shared library**: a roadmap's branch can list lessons from any
 content folder, and progress is **one profile for every roadmap** (save format v4, older saves merged).
 An authoring-time script drafts lessons from your notes with Claude and verifies them.
@@ -71,8 +83,7 @@ What is thinner, in order of impact:
 1. **The ML Engineer roadmap** has 4 hands-on lessons; the 10 theory lessons need notebook missions.
 2. **Placeholder theory** in lessons 50–53 (the Learn sections now cover the gap for learners, but the
    theory should come from your notes).
-3. **No cloud capstone** (a landing zone with Terraform + IAM + networking + budgets) and no
-   "incident week" capstone.
+3. ~~**No cloud capstone**~~ ✅ the landing zone (step 64). Still no "incident week" capstone.
 4. **Breadth gaps a job may still ask for** (each one lesson or less): observability depth (dashboards,
    traces), Azure/GCP (only AWS is simulated), Redis/MongoDB, `kubectl debug`/`explain`, RAID/LUKS/NFS,
    Kyverno/Gatekeeper, certbot for nginx.
@@ -91,6 +102,9 @@ What is thinner, in order of impact:
 - **Chaos/mesh:** NetworkChaos bandwidth/duplicate/corrupt, IOChaos/TimeChaos/HTTPChaos, Istio native
   sidecars.
 - **Storage:** RAID (mdadm), LUKS, NFS, filesystem quotas, LVM snapshots, shrinking.
+- **AWS:** RDS, Lambda, load balancers + Auto Scaling, Route 53, CloudWatch, KMS, Organizations/SCPs, VPC
+  endpoints; IAM resource policies (bucket policies) don't take part in IAM decisions; IAM conditions only
+  know `aws:RequestedRegion`, `aws:username` and `aws:PrincipalTag/*`.
 - **TLS:** certbot/ACME for nginx on servers, DNS-01, GRPCRoute/TLSRoute.
 
 ## 4. Larger options (for more users and more roadmaps)
@@ -106,14 +120,17 @@ What is thinner, in order of impact:
 
 ## 5. Recommended next job
 
-Steps 44–54 are done: launch-ready, the shared library (lessons, capstones, exams) with one progress
-profile, and the SRE and Platform roadmaps. **Recommended next: launch polish** — decide the name (one
-constant in `src/brand.ts`), play one "Start here" path per role and fix what felt wrong (use **Report
-a problem**), then post on LinkedIn: "one app, four career paths".
+Steps 44–65 are done: launch-ready, DevQuest name and counter, the shared library, and four role
+roadmaps on top of DevOps (SRE, Platform, Cloud, ML). **Recommended next: launch** — merge, check Netlify,
+CI and the counter, run `npm run check:links`, play one "Start here" path per role (Cloud especially:
+it's the newest) and post on LinkedIn: "one app, five career paths".
 
-**After that: Cloud Engineer** — about half borrowed (AWS fundamentals, Terraform, Packer, FinOps,
-Crossplane), the rest needs new depth in the mock AWS account (VPC design with public/private subnets
-and NAT, RDS, Lambda, IAM policy evaluation). Plan one step per simulator piece and one per lesson.
+**After that: Cloud part 2 — the application tier.** The Cloud roadmap is still mostly borrowed. One
+simulator step and one lesson each: an **Application Load Balancer + Auto Scaling group** (target health,
+scaling on CPU), **RDS** on the existing PostgreSQL simulator (subnet groups, security groups, snapshots,
+Multi-AZ failover), **Lambda** (a Python handler, an IAM execution role, logs), **CloudWatch** alarms; then a
+"three-tier app" capstone on the landing zone. Alternative if the counter shows people returning on other
+devices: optional accounts with cloud sync.
 
 ## 6. Risks and constraints to keep in mind
 

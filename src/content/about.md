@@ -25,8 +25,8 @@ explanations are not all reviewed yet and may contain mistakes. The app itself m
 while you use it.
 
 If something is wrong, unclear or doesn't work, please **report a problem** (the link is at the bottom
-of every mission and on this page). It opens a pre-filled GitHub issue that you can edit before
-sending.
+of every mission and on this page). It opens a pre-filled email in your mail app — where you were and
+your last commands — that you can edit before sending.
 
 ## Practice exams are unofficial
 
@@ -48,12 +48,12 @@ trademarks of their owners. {APP_NAME} is **not affiliated with, sponsored or en
   below. Nothing else leaves your browser.
 - **Your progress stays in this browser** (local storage and IndexedDB). Clearing site data deletes
   it, so use **Profile → Export** now and then; **Import** restores it on any device.
-- Links to documentation and "Report a problem" open other websites in a new tab; only then does your
-  browser contact them.
+- Links to documentation open other websites in a new tab, and "Report a problem" opens your mail app;
+  only then does anything leave your device.
 
-## License and source
+## License
 
-The source code is open on GitHub under the **MIT License**. The lesson content (`src/content/`) is
+The source code is licensed under the **MIT License**. The lesson content is
 licensed under **Creative Commons Attribution-NonCommercial-ShareAlike 4.0** (CC BY-NC-SA 4.0): share and
 adapt it for non-commercial use with attribution.
 

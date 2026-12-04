@@ -1,0 +1,105 @@
+title: Start here
+intro: |
+  Cloud engineers build and run the accounts other teams deploy into: who may do what (IAM), how traffic
+  flows (VPCs, subnets, gateways), everything as code (Terraform, golden images), and what it all costs.
+  This roadmap takes the Linux, AWS and infrastructure-as-code lessons of the DevOps roadmap in a cloud
+  order, and adds cloud lessons of its own — IAM least privilege and VPC design — on a mock AWS account
+  that evaluates IAM policies and routes traffic like the real one.
+
+  **Progress is shared** between roadmaps: every lesson you finished elsewhere is already done here. The
+  AWS account is simulated: nothing you create costs real money, and the bill you see is still realistic.
+howItWorks: |
+  1. **Theory** opens each lesson; **📖 Learn the topic** explains it from scratch with a worked example,
+     and **📚 Further reading** links to free official documentation.
+  2. **Guided missions** state the goal and offer **hints** (each costs a little XP).
+  3. **Free missions and boss fights** only state the goal — an API nobody can reach, a bill that keeps
+     growing, a role with too many rights. Investigate before you fix.
+  4. **Check** tells you which goal is still unmet; the simulator also checks after every command.
+  5. **Hearts:** three per lesson. **Stuck?** The walkthrough appears after the last hint or two failed
+     checks.
+  6. **Projects** tie a track together; **Exams** time you without hints.
+
+  Your progress lives in this browser only: **Profile → Export** now and then.
+paths:
+  - id: first-cloud
+    title: Your first cloud role
+    icon: ☁️
+    goal: You can use a terminal and want the skills a cloud-engineer or cloud-operations role asks for.
+    summary: |
+      The Linux base first, then AWS itself — accounts, identity, networks and cost — then everything as
+      code with Terraform, Packer and Ansible. A project and three practice exams check you along the way.
+    steps:
+      - lesson: linux-basics
+      - lesson: files-permissions
+      - lesson: processes
+      - lesson: text-processing
+      - lesson: foundations
+        note: The ideas behind cloud and DevOps, in a few questions. Open any time.
+      - lesson: systemd
+      - lesson: network-tools
+      - lesson: networking
+        note: TCP/IP, DNS and CIDR — you'll need them for VPC design.
+      - lesson: linux-networking
+      - lesson: performance
+      - lesson: bash-scripting
+      - capstone: build-a-server
+        note: Everything from the Linux lessons on one server.
+      - exam: lfcs
+      - lesson: docker-basics
+      - lesson: aws-fundamentals
+        note: The CLI, IAM users, S3, EC2 and VPC basics on the mock account.
+      - lesson: cl-iam
+        note: Policies scoped to the job, roles instead of keys, Deny guardrails.
+      - lesson: cl-vpc
+        note: Public and private subnets, a bastion, NAT gateways and security groups as tiers.
+      - lesson: finops
+        note: Every resource has a price — find what costs money and stop it.
+      - lesson: storage-databases
+      - lesson: system-design
+      - exam: aws
+      - lesson: terraform-basics
+      - lesson: terraform-patterns
+      - capstone: landing-zone
+        note: VPC, IAM roles, remote state and a budget — a whole account foundation in Terraform.
+      - exam: terraform
+      - lesson: packer
+      - lesson: ansible
+reading:
+  - track: cl-theory
+    before: |
+      Cloud architecture is trade-offs written down: availability against cost, managed services against
+      control, regions against latency. Learn the vocabulary (SLAs, CIDR, durability) before the tools.
+    links:
+      - title: AWS Well-Architected Framework
+        url: https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html
+      - title: Cloudflare Learning — what is DNS?
+        url: https://www.cloudflare.com/learning/dns/what-is-dns/
+  - track: cl-linux
+    before: |
+      Nearly every cloud server is Linux. Services, logs, networking and scripting are what you use when an
+      instance misbehaves at 2 a.m.
+    links:
+      - title: The Linux Command Line (free book)
+        url: https://linuxcommand.org/tlcl.php
+      - title: systemd.unit — unit files
+        url: https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html
+  - track: cl-aws
+    before: |
+      An AWS account is identities (IAM), networks (VPC) and resources that bill by the hour. Least privilege
+      for the first, private by default for the second, tags and budgets for the third.
+    links:
+      - title: AWS CLI user guide
+        url: https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-welcome.html
+      - title: IAM user guide
+        url: https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html
+      - title: Amazon VPC user guide
+        url: https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html
+  - track: cl-iac
+    before: |
+      Click-ops doesn't scale or survive audits. Describe the account in Terraform, bake images with
+      Packer, configure what's left with Ansible — reviewed, versioned and repeatable.
+    links:
+      - title: Terraform documentation
+        url: https://developer.hashicorp.com/terraform/docs
+      - title: Packer documentation
+        url: https://developer.hashicorp.com/packer/docs

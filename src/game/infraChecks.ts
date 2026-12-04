@@ -3,6 +3,8 @@ import { monthlyRunRate } from '../sim/aws/costs';
 import { createShell } from '../sim/core';
 import { publicRead, WORKSTATION_PUBLIC_IP } from '../sim/aws/api';
 import { internetPath } from '../sim/aws/shapes';
+import { decide, iamOf } from '../sim/aws/iam';
+import { egressPath, natsOf, natState, privatePath } from '../sim/aws/vpc';
 import { isInstalled } from '../sim/machines/apt';
 import { reach } from '../sim/machines';
 import type { SimState } from '../sim/state';
@@ -13,7 +15,7 @@ import { INFRA_CHECK_TYPES } from './checkTypes';
 
 export { INFRA_CHECK_TYPES };
 
-export type InfraCheck = Extract<Check, { type: 'packageInstalled' | 'ansibleRun' | 'awsResource' | 'awsHttp' | 'tfState' | 'tfNoChanges' | 'awsRunRate' | 'awsBudget' | 'awsTagged' | 'awsImage' }>;
+export type InfraCheck = Extract<Check, { type: 'packageInstalled' | 'ansibleRun' | 'awsResource' | 'awsHttp' | 'tfState' | 'tfNoChanges' | 'awsRunRate' | 'awsBudget' | 'awsTagged' | 'awsImage' | 'awsCan' | 'awsReach' }>;
 
 
 function get(o: unknown, path: string): unknown {
@@ -48,6 +50,8 @@ function awsObjects(state: SimState, kind: string): Record<string, unknown>[] {
       return aws.igws as unknown as Record<string, unknown>[];
     case 'routeTable':
       return aws.routeTables.map((r) => ({ ...r, internet: r.routes.some((x) => x.dest === '0.0.0.0/0' && x.target.startsWith('igw-')) }));
+    case 'natGateway':
+      return natsOf(aws).map((n) => ({ ...n, state: natState(n, state.clock) }));
   }
   return [];
 }
@@ -138,6 +142,26 @@ export function evaluateInfra(check: InfraCheck, state: SimState): boolean {
       if (check.min !== undefined) return list.length >= check.min;
       return check.exists === false ? list.length === 0 : list.length > 0;
     }
+    case 'awsCan': {
+      if (!state.aws) return false;
+      const [kind, name] = check.principal.split('/');
+      if ((kind !== 'user' && kind !== 'role') || !name) return false;
+      if (kind === 'user' ? !state.aws.users[name] : !iamOf(state.aws).roles[name]) return false;
+      return (decide(state.aws, { kind, name }, check.action, check.resource ?? '*') === 'allowed') === check.allowed;
+    }
+    case 'awsReach': {
+      const aws = state.aws;
+      if (!aws) return false;
+      const byName = (n: string) => aws.instances.find((i) => i.tags.Name === n && i.state !== 'terminated');
+      const from = check.from === 'internet' ? 'internet' : byName(check.from);
+      const to = check.to === 'internet' ? 'internet' : byName(check.to);
+      if (!from || !to || (from === 'internet' && to === 'internet')) return false;
+      let reason: string | null;
+      if (to === 'internet') reason = egressPath(aws, from as Exclude<typeof from, 'internet'>, state.clock, check.port ?? 443);
+      else if (from === 'internet') reason = internetPath(aws, to, check.port ?? 22, WORKSTATION_PUBLIC_IP);
+      else reason = privatePath(aws, from, to, check.port ?? 22);
+      return (reason === null) === check.allowed;
+    }
     case 'awsHttp': {
       const inst = state.aws?.instances.find((i) => i.tags.Name === check.name && i.state !== 'terminated');
       if (!inst?.publicIp || !state.aws) return false;
@@ -195,6 +219,10 @@ export function describeInfra(check: InfraCheck): string {
       const n = check.count !== undefined ? `exactly ${check.count}` : check.exists === false ? 'no' : 'a';
       return `there should be ${n} ${check.kind}${check.count !== undefined && check.count !== 1 ? 's' : ''}${w ? ` with ${w}` : ''}`;
     }
+    case 'awsCan':
+      return `\`${check.principal}\` should ${check.allowed ? '' : 'NOT '}be allowed to \`${check.action}\`${check.resource && check.resource !== '*' ? ` on \`${check.resource}\`` : ''}`;
+    case 'awsReach':
+      return `\`${check.from}\` should ${check.allowed ? '' : 'NOT '}reach \`${check.to}\`${check.port ? ` on tcp/${check.port}` : ''}`;
     case 'awsHttp':
       return `the instance \`${check.name}\` should answer on port ${check.port ?? 80} from the internet${check.contains ? ` with \`${check.contains}\`` : ''}`;
     case 'tfState':

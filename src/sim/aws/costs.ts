@@ -2,7 +2,7 @@
  * What the mock account costs. Every resource bills by the hour from a price table; when a resource
  * stops or is deleted its usage so far is kept in a ledger, so Cost Explorer can still report it.
  */
-import { EBS_GB_MONTH, HOURS_PER_MONTH, INSTANCE_TYPES, PUBLIC_IPV4_HOURLY, S3_GB_MONTH, SERVICE } from './prices';
+import { EBS_GB_MONTH, HOURS_PER_MONTH, INSTANCE_TYPES, NAT_HOURLY, PUBLIC_IPV4_HOURLY, S3_GB_MONTH, SERVICE } from './prices';
 import type { Address, AwsState, Instance, Tags, Volume } from './types';
 
 export interface Charge {
@@ -38,7 +38,10 @@ export function liveCharges(aws: AwsState, now: number): Charge[] {
     if (i.publicIp && !hasEip(aws, i)) out.push({ service: SERVICE.ipv4, usageType: 'PublicIPv4:InUseAddress', resource: i.id, tags: i.tags, rate: PUBLIC_IPV4_HOURLY, from: i.launched, to: now });
   }
   for (const v of aws.volumes) out.push({ service: SERVICE.ebs, usageType: `EBS:VolumeUsage.${v.type}`, resource: v.id, tags: v.tags, rate: volumeRate(v), from: v.created, to: now });
-  for (const a of aws.addresses) out.push({ service: SERVICE.ipv4, usageType: a.instanceId ? 'PublicIPv4:InUseAddress' : 'PublicIPv4:IdleAddress', resource: a.allocationId, tags: a.tags, rate: PUBLIC_IPV4_HOURLY, from: a.allocated ?? now, to: now });
+  for (const n of aws.natGateways ?? []) {
+    if (n.deleted === undefined) out.push({ service: SERVICE.ebs, usageType: 'NatGateway-Hours', resource: n.id, tags: n.tags, rate: NAT_HOURLY, from: n.created, to: now });
+  }
+  for (const a of aws.addresses) out.push({ service: SERVICE.ipv4, usageType: a.instanceId || a.associationId ? 'PublicIPv4:InUseAddress' : 'PublicIPv4:IdleAddress', resource: a.allocationId, tags: a.tags, rate: PUBLIC_IPV4_HOURLY, from: a.allocated ?? now, to: now });
   for (const b of Object.values(aws.buckets)) {
     const bytes = b.storedBytes ?? Object.values(b.objects).reduce((n, o) => n + o.body.length, 0);
     if (bytes) out.push({ service: SERVICE.s3, usageType: 'TimedStorage-ByteHrs', resource: b.name, tags: b.tags ?? {}, rate: (bytes / 1024 ** 3) * (S3_GB_MONTH / HOURS_PER_MONTH), from: b.created, to: now });
@@ -63,6 +66,11 @@ export function closeVolume(aws: AwsState, v: Volume, now: number): void {
 
 export function closeAddress(aws: AwsState, a: Address, now: number): void {
   ledger(aws).push({ service: SERVICE.ipv4, usageType: 'PublicIPv4:IdleAddress', resource: a.allocationId, tags: { ...a.tags }, rate: PUBLIC_IPV4_HOURLY, from: a.allocated ?? now, to: now });
+}
+
+/** A NAT gateway is deleted: keep what it ran. */
+export function closeNat(aws: AwsState, n: { id: string; created: number; tags: Tags }, now: number): void {
+  ledger(aws).push({ service: SERVICE.ebs, usageType: 'NatGateway-Hours', resource: n.id, tags: { ...n.tags }, rate: NAT_HOURLY, from: n.created, to: now });
 }
 
 export function allCharges(aws: AwsState, now: number): Charge[] {

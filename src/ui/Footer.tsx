@@ -1,4 +1,4 @@
-import { APP_NAME } from '../brand';
+import { APP_NAME, AUTHOR } from '../brand';
 import { navigate, Route } from './router';
 import { ReportLink } from './ReportLink';
 
@@ -10,6 +10,11 @@ export function Footer({ route }: { route: Route }) {
       <button className="link-button" onClick={() => navigate({ view: 'about' })}>
         About &amp; disclaimers
       </button>
+      {AUTHOR.name && (
+        <button className="link-button" onClick={() => navigate({ view: 'author' })}>
+          About the author
+        </button>
+      )}
       <ReportLink context={() => ({ where: `the ${route.view} page` })} />
     </footer>
   );

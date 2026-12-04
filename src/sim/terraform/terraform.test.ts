@@ -190,6 +190,13 @@ resource "aws_security_group" "web" {
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
+  # Terraform drops AWS's default allow-all egress: without this the instances can't reach the mirror.
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
 }
 
 resource "aws_instance" "web" {
@@ -323,5 +330,9 @@ output "subnet_ids" {
     t.setup('aws s3 mb s3://dq-tfstate', 'terraform init', 'terraform apply -auto-approve');
     expect(t.state.aws!.buckets['dq-tfstate'].objects['prod/terraform.tfstate'].body).toContain('"random_pet"');
     expect(t.vfs().exists('/home/student/tf/terraform.tfstate')).toBe(false);
+    // init records the backend and its settings, as Terraform does.
+    const rec = JSON.parse(t.vfs().readFile('/home/student/tf/.terraform/terraform.tfstate'));
+    expect(rec.backend).toMatchObject({ type: 's3', config: { bucket: 'dq-tfstate', key: 'prod/terraform.tfstate', region: 'us-east-1', use_lockfile: true } });
+    expect(t.vfs().readFile('/home/student/tf/.terraform/terraform.tfstate')).toContain('"type": "s3"');
   });
 });

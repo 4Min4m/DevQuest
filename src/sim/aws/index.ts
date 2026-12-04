@@ -1,7 +1,8 @@
 /** Mock AWS: the aws CLI, public S3 endpoints, and EC2 networking rules for instances. */
 import { registerHttpProvider } from '../net';
 import type { HttpResult } from '../net';
-import { registerMachineGate } from '../machines';
+import { registerEgressGate, registerMachineGate, worldOf } from '../machines';
+import { egressPath, instanceByIp, privatePath } from './vpc';
 import { publicRead, WORKSTATION_PUBLIC_IP } from './api';
 import { internetPath } from './shapes';
 
@@ -13,13 +14,27 @@ const xmlError = (code: string, msg: string, extra = '') =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<Error><Code>${code}</Code><Message>${msg}</Message>${extra}<RequestId>8F2A3B4C5D6E7F80</RequestId><HostId>devquest</HostId></Error>`;
 
 // EC2 instances are reachable only through an internet gateway route and an open security group.
-registerMachineGate((state, m, port, via) => {
+// Inside a VPC, another instance reaches it by private IP when a security group allows the source
+// (by CIDR or by security group) — the bastion pattern.
+registerMachineGate((state, m, port, via, from) => {
   const id = m.machine?.ec2;
   if (!id || !state.aws) return null;
   const inst = state.aws.instances.find((i) => i.id === id);
   if (!inst) return 'timeout';
-  if (via === 'private') return 'timeout';
+  if (via === 'private') {
+    const src = instanceByIp(state.aws, from);
+    return src && src.id !== inst.id && !privatePath(state.aws, src, inst, port) ? null : 'timeout';
+  }
   return internetPath(state.aws, inst, port, WORKSTATION_PUBLIC_IP) ? 'timeout' : null;
+});
+
+// An instance reaches the internet (package mirrors) through a public IP + internet gateway, or a NAT gateway.
+registerEgressGate((m) => {
+  const id = m.machine?.ec2;
+  const world = worldOf(m);
+  const inst = id && world?.aws ? world.aws.instances.find((i) => i.id === id) : undefined;
+  if (!inst || !world?.aws) return null;
+  return egressPath(world.aws, inst, Math.max(world.clock, m.clock), 80);
 });
 
 registerHttpProvider((state, req): HttpResult | undefined => {

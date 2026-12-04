@@ -52,7 +52,7 @@ export function lessonsOf(roadmap: RoadmapId): Lesson[] {
 
 // Lesson and mission ids are unique across roadmaps (they are URLs and progress keys); in every
 // roadmap's course order (borrowed lessons included) prerequisites come first.
-assertCatalog(lessons);
+assertCatalog(lessons, false);
 for (const r of ROADMAPS) assertCatalog(lessonsOfRoadmap(r, lessons));
 
 export function findLesson(id: string): Lesson | undefined {

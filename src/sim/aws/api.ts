@@ -1,7 +1,8 @@
 /** The mock AWS API: every operation the aws CLI and Terraform's aws provider use. */
+import { decide, wildcard } from './iam';
 import type { SimState } from '../state';
 import { Vfs } from '../vfs/vfs';
-import { createMachine, machineShell } from '../machines';
+import { attachWorld, createMachine, machineShell } from '../machines';
 import type { Address, AwsState, Bucket, Instance, SgRule, Tags } from './types';
 
 export const ACCOUNT = '123456789012';
@@ -82,24 +83,31 @@ function defaultSg(id: string, vpcId: string, region: string) {
 
 export interface Caller {
   aws: AwsState;
+  /** The IAM user (the source identity for a role session). */
   user: string;
   region: string;
   state: SimState;
+  /** Set when calling with temporary credentials from `sts assume-role`. */
+  role?: { name: string; session: string };
 }
 
-function actionMatches(pattern: string, action: string): boolean {
-  const re = new RegExp('^' + pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$', 'i');
-  return re.test(action);
+/** The ARN a caller shows in errors and `sts get-caller-identity`. */
+export function callerArn(c: Caller): string {
+  if (c.role) return `arn:aws:sts::${c.aws.account}:assumed-role/${c.role.name}/${c.role.session}`;
+  return c.aws.users[c.user]?.arn ?? `arn:aws:iam::${c.aws.account}:user/${c.user}`;
 }
 
-/** IAM: may the caller do `action`? Throws AccessDenied like the real API. */
+/** IAM: may the caller do `action` on `resource`? Throws AccessDenied like the real API (`iam.ts` evaluates). */
 export function authorize(c: Caller, action: string, op: string, resource = '*'): void {
   c.aws.calls.push(action);
-  const u = c.aws.users[c.user];
-  if (!u || u.allow.some((p) => actionMatches(p, action))) return;
-  const arn = u.arn;
-  if (action.startsWith('ec2:')) throw new AwsError('UnauthorizedOperation', `You are not authorized to perform this operation. User: ${arn} is not authorized to perform: ${action} because no identity-based policy allows the ${action} action. Encoded authorization failure message: 5Xh2...`, op);
-  throw new AwsError('AccessDenied', `User: ${arn} is not authorized to perform: ${action} on resource: ${resource} because no identity-based policy allows the ${action} action`, op);
+  if (!c.role && !c.aws.users[c.user]) return;
+  const principal = c.role ? { kind: 'role' as const, name: c.role.name } : { kind: 'user' as const, name: c.user };
+  const decision = decide(c.aws, principal, action, resource, { region: c.region });
+  if (decision === 'allowed') return;
+  const who = `User: ${callerArn(c)}`;
+  const why = decision === 'explicitDeny' ? 'with an explicit deny in an identity-based policy' : `because no identity-based policy allows the ${action} action`;
+  if (action.startsWith('ec2:')) throw new AwsError('UnauthorizedOperation', `You are not authorized to perform this operation. ${who} is not authorized to perform: ${action} ${why}. Encoded authorization failure message: 5Xh2...`, op);
+  throw new AwsError('AccessDenied', `${who} is not authorized to perform: ${action} on resource: ${resource} ${why}`, op);
 }
 
 // ------------------------------------------------------------------ S3
@@ -185,7 +193,7 @@ export function publicRead(b: Bucket): boolean {
       const actions = ([] as string[]).concat(s.Action ?? []);
       const res = ([] as string[]).concat(s.Resource ?? []);
       const anyone = s.Principal === '*' || (typeof s.Principal === 'object' && s.Principal !== null && (s.Principal as { AWS?: string }).AWS === '*');
-      return s.Effect === 'Allow' && anyone && actions.some((a) => actionMatches(a, 's3:GetObject')) && res.some((r) => r === `arn:aws:s3:::${b.name}/*` || r === `arn:aws:s3:::${b.name}*`);
+      return s.Effect === 'Allow' && anyone && actions.some((a) => wildcard(a, 's3:GetObject', true)) && res.some((r) => r === `arn:aws:s3:::${b.name}/*` || r === `arn:aws:s3:::${b.name}*`);
     });
   } catch {
     return false;
@@ -365,8 +373,42 @@ export function createRoute(c: Caller, rtId: string, dest: string, target: strin
     if (!g) throw new AwsError('InvalidGatewayID.NotFound', `The gateway ID '${target}' does not exist`, op);
     if (g.vpcId !== rt.vpcId) throw new AwsError('InvalidParameterValue', `route table ${rtId} and network gateway ${target} belong to different networks`, op);
   }
+  if (target.startsWith('nat-')) {
+    const n = (c.aws.natGateways ?? []).find((x) => x.id === target && x.deleted === undefined);
+    if (!n) throw new AwsError('InvalidNatGatewayID.NotFound', `The natGateway ID '${target}' does not exist`, op);
+    if (n.vpcId !== rt.vpcId) throw new AwsError('InvalidParameterValue', `route table ${rtId} and network gateway ${target} belong to different networks`, op);
+  }
   if (rt.routes.some((r) => r.dest === dest)) throw new AwsError('RouteAlreadyExists', `The route identified by ${dest} already exists.`, op);
   rt.routes.push({ dest, target });
+}
+
+export function deleteRoute(c: Caller, rtId: string, dest: string) {
+  const op = 'DeleteRoute';
+  authorize(c, 'ec2:DeleteRoute', op);
+  const rt = rtOf(c, rtId, op);
+  const r = rt.routes.find((x) => x.dest === dest);
+  if (!r) throw new AwsError('InvalidRoute.NotFound', `no route with destination-cidr-block ${dest} in route table ${rtId}`, op);
+  if (r.target === 'local') throw new AwsError('InvalidParameterValue', `cannot remove local route ${dest} in route table ${rtId}`, op);
+  rt.routes = rt.routes.filter((x) => x !== r);
+}
+
+export function replaceRoute(c: Caller, rtId: string, dest: string, target: string) {
+  const op = 'ReplaceRoute';
+  authorize(c, 'ec2:ReplaceRoute', op);
+  const rt = rtOf(c, rtId, op);
+  const r = rt.routes.find((x) => x.dest === dest);
+  if (!r) throw new AwsError('InvalidParameterValue', `There is no route defined for '${dest}' in the route table. Use a different destination.`, op);
+  const before = rt.routes;
+  rt.routes = rt.routes.filter((x) => x !== r);
+  try {
+    createRoute({ ...c, aws: c.aws }, rtId, dest, target);
+  } catch (e) {
+    rt.routes = before;
+    if (e instanceof AwsError) e.op = op;
+    throw e;
+  }
+  const added = rt.routes.pop()!;
+  rt.routes = before.map((x) => (x === r ? added : x));
 }
 
 export function associateRouteTable(c: Caller, rtId: string, subnetId: string): string {
@@ -485,6 +527,24 @@ export interface RunOptions {
   userData?: string;
   tags?: Tags;
   volumeSize?: number;
+  /**
+   * Run user-data later (`bootPending`), like cloud-init starting ~30 s after launch: Terraform creates
+   * the instance before the route table association it doesn't depend on, which is in place by then.
+   */
+  bootLater?: boolean;
+}
+
+/** User-data waiting for first boot (not serialized: it runs before the command that launched the instance ends). */
+const pendingBoot = new WeakMap<AwsState, { m: SimState; script: string }[]>();
+
+/** Run the user-data of instances launched with `bootLater` (first boot). */
+export function bootPending(state: SimState): void {
+  const aws = state.aws;
+  const list = aws ? pendingBoot.get(aws) : undefined;
+  if (!list?.length) return;
+  pendingBoot.delete(aws!);
+  attachWorld(state);
+  for (const { m, script } of list) runUserData(m, script);
 }
 
 function setDns(state: SimState, ip: string | undefined, add: boolean) {
@@ -529,7 +589,14 @@ export function runInstances(c: Caller, o: RunOptions): Instance[] {
     const inst: Instance = { id, ami: o.ami, type: o.type, state: 'pending', launched: c.state.clock, subnetId: subnet.id, vpcId: subnet.vpcId, privateIp, publicIp: pub, keyName: o.keyName, sgIds: sgs, tags: { ...(o.tags ?? {}) }, region: c.region, az: subnet.az, machine: id, rootVolume: volId, userData: o.userData, since: c.state.clock, autoPublicIp: !!pub };
     c.aws.instances.push(inst);
     setDns(c.state, pub, true);
-    if (o.userData) runUserData(m, o.userData);
+    if (o.userData && o.bootLater) {
+      const list = pendingBoot.get(c.aws) ?? [];
+      list.push({ m, script: o.userData });
+      pendingBoot.set(c.aws, list);
+    } else if (o.userData) {
+      attachWorld(c.state);
+      runUserData(m, o.userData);
+    }
     out.push(inst);
   }
   return out;
@@ -693,7 +760,7 @@ export function releaseAddress(c: Caller, allocationId: string) {
   authorize(c, 'ec2:ReleaseAddress', op);
   const a = c.aws.addresses.find((x) => x.allocationId === allocationId);
   if (!a) throw new AwsError('InvalidAllocationID.NotFound', `The allocation ID '${allocationId}' does not exist`, op);
-  if (a.instanceId) throw new AwsError('InvalidIPAddress.InUse', `Address ${a.publicIp} is in use.`, op);
+  if (a.instanceId || a.associationId) throw new AwsError('InvalidIPAddress.InUse', `Address ${a.publicIp} is in use.`, op);
   closeAddress(c.aws, a, c.state.clock);
   c.aws.addresses = c.aws.addresses.filter((x) => x !== a);
 }

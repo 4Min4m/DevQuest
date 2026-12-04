@@ -1,6 +1,6 @@
 # After merging `claude/determined-hopper-k9q2ld` — your to-do list
 
-This branch holds plan steps 44–57 on top of `main`. It lists everything **you** have to do or decide; you don't need to have
+This branch holds plan steps 44–65 on top of `main`. It lists everything **you** have to do or decide; you don't need to have
 read the chat. Work top to bottom; the first block takes about 20 minutes.
 
 **What the branch adds, in one paragraph.** The app is **launch-ready**: it no longer refers to your
@@ -14,6 +14,10 @@ library** with **one progress profile** for every roadmap, and a third roadmap i
 Reliability Engineer** (24 lessons shared with DevOps, plus *SLOs and error budgets* and *On call —
 from page to postmortem*). Capstones and exams are shared between roadmaps too, and a fourth roadmap is
 live: **Platform Engineer** (31 shared lessons plus *Multi-tenancy* and *Golden paths and guardrails*).
+The app is now called **DevQuest**, counts visits anonymously with GoatCounter, sends problem reports to
+your email while the repository is private, and has a fifth roadmap: **Cloud Engineer** (20 shared lessons
+plus *IAM least privilege*, *VPC design* and a Terraform **landing-zone** project), on a mock AWS account
+whose IAM and VPC networking now decide like AWS.
 
 ---
 
@@ -37,15 +41,17 @@ live: **Platform Engineer** (31 shared lessons plus *Multi-tenancy* and *Golden 
 - [ ] **Netlify:** open the site's *Deploys* page and check the build of `main` used `netlify.toml`
       (build command `npm run fetch:python && npm run build`, publish `dist`). The file overrides any
       build command set in the Netlify UI.
-- [ ] **Private repository — decide before launch.** "Report a problem" opens an issue on
-      `github.com/4Min4m/DevQuest`, and the About page links to the source code and license there. While
-      the repository is private, learners get a 404 on all three. Either make the repository public, or
-      tell me where reports should go instead (a public issues-only repository, or an email address) and
-      I'll change `REPO_URL` / the report link in `src/brand.ts`.
+- [x] **Private repository:** reports now go by email to your address and the source/license links are
+      hidden (`REPO_PUBLIC = false` in `src/brand.ts`; flip it if you make the repository public).
+- [x] **About the author:** written from your résumé (step 66): `AUTHOR` in `src/brand.ts`, text in
+      `src/content/author.md`. Read it at `#/author` and change any words you like.
+- [ ] **Netlify deploy previews:** docs-only changes no longer build (step 66). To stop previews for pull
+      requests altogether: *Site configuration → Build & deploy → Branches and deploy contexts* → Deploy
+      Previews: *None*, Branch deploys: *Deploy only the production branch*.
 - [ ] **Watch CI on `main`** (Actions tab): typecheck, about 1800 tests (with Pyodide), build and the
-      first-load budget (265 kB of 300 kB).
-- [ ] **Optional:** create the label `learner-report` in the repository (*Issues → Labels → New
-      label*), so reported problems are easy to filter. Without it the link still works.
+      first-load budget (270 kB of 300 kB).
+- [ ] **Optional, once the repository is public:** set `REPO_PUBLIC = true` in `src/brand.ts` (reports then
+      open a pre-filled GitHub issue) and create the label `learner-report` (*Issues → Labels → New label*).
 
 - [ ] **GoatCounter:** after the first deploy, open https://devquest.goatcounter.com — your own visit
       should appear within a minute (page `/tree` or `/start`). Finish a mission and look for the
@@ -55,8 +61,8 @@ live: **Platform Engineer** (31 shared lessons plus *Multi-tenancy* and *Golden 
 ## 2. Try it on the deployed site
 
 - [ ] Any lesson: open **📚 Further reading** under the theory; click a link or two.
-- [ ] In a mission, type a couple of commands, press **Check**, then **⚑ Report a problem**: GitHub opens
-      with the mission and your commands filled in. Close the tab without submitting.
+- [ ] In a mission, type a couple of commands, press **Check**, then **⚑ Report a problem**: your mail app
+      opens a message to your report address with the mission and your commands filled in. Don't send it.
 - [ ] Footer → **About & disclaimers**: read it once — it speaks in your name (`src/content/about.md`).
 - [ ] Switch to **ML Engineer** → **Start here**: three paths (first model, MLOps, LLM apps).
 - [ ] Switch to **Site Reliability Engineer**: lessons you finished in DevOps are already ticked; its
@@ -65,19 +71,22 @@ live: **Platform Engineer** (31 shared lessons plus *Multi-tenancy* and *Golden 
       **Exams** now show the Linux-server and Kubernetes capstones and the LFCS/CKA exams.
 - [ ] Switch to **Platform Engineer**: its own lessons are at the end (*Multi-tenancy*, then *Golden paths
       and guardrails*); the "Start here" path covers everything it shows.
+- [ ] Switch to **Cloud Engineer** → **Start here**: *IAM least privilege* and *VPC design* come right after
+      *AWS fundamentals*; **Projects** shows *Build a landing zone* (5 stages, all Terraform — stage 2's apply
+      takes a moment: the NAT gateway). Try the two bosses ("the app that could do anything", "the server that
+      can't patch").
 
 ## 3. Decide (each is a one-line change if you disagree)
 
-- [ ] **Analytics: none.** Kept the "no runtime network calls" rule. GitHub's *Insights → Traffic*
-      (repo visits) and reported issues are the first signal. If you want numbers later, Netlify's
-      server-side analytics needs no code change (paid); a client counter would be a new decision.
-- [ ] **Name: still "DevQuest".** Too narrow now that SRE, Platform and ML roles are live, and possibly taken. To rename,
-      edit `APP_NAME` in `src/brand.ts` (title, header, About page follow). Check the name on GitHub,
-      the domain and LinkedIn first.
+- [x] **Analytics:** decided — GoatCounter (step 57), anonymous, honours Do Not Track, opt-out on the About
+      page. It is the only runtime network call.
+- [x] **Name:** decided — **DevQuest** (step 56), like the repository. `APP_NAME` in `src/brand.ts`.
 - [ ] **Licenses:** MIT (code) and CC BY-NC-SA 4.0 (content, so nobody can sell your lessons). The
       copyright line in `LICENSE` uses your GitHub handle `4Min4m`; put your real name there if you
       prefer.
 - [ ] **The ML paths** in `src/content/ml-engineer/guide/start.yaml` are my proposal.
+- [ ] **The Cloud roadmap** (`CLOUD` in `src/game/roadmaps.ts`): which DevOps lessons it borrows and in what
+      order, and its "Start here" path (`src/content/cloud/guide/start.yaml`) are my proposal.
 - [ ] Older open decisions from the previous branch still apply: half XP for capstone stages solved
       with the walkthrough (`assistedStageXp` in `src/game/walkthrough.ts`) and the order of the DevOps
       learning paths (`src/content/devops/guide/start.yaml`).
@@ -95,11 +104,13 @@ live: **Platform Engineer** (31 shared lessons plus *Multi-tenancy* and *Golden 
 
 | What | Where | Note |
 |---|---|---|
-| Further reading links (177 links) | the `reading:` blocks | Written from memory. **Run `npm run check:links` on your machine** (it needs internet, which my container doesn't have): it lists every link that doesn't answer, with the file it's in. |
+| Further reading links (275 lesson links + 62 in the guides) | the `reading:` blocks | Written from memory. **Run `npm run check:links` on your machine** (it needs internet, which my container doesn't have): it lists every link that doesn't answer, with the file it's in. |
 | Reworded quiz prompts | lessons 10–14, 18, 20 | "What do your notes say…" became neutral questions; the answers didn't change. |
 | About page | `src/content/about.md` | The honesty and trademark statements. |
 | SRE roadmap | `src/game/roadmaps.ts` (`SRE`), `src/content/sre/` | Which DevOps lessons it borrows and in what order; the theory and boss fights of the SLO and on-call lessons; the SRE "Start here" path. |
 | Platform roadmap | `src/game/roadmaps.ts` (`PLATFORM`), `src/content/platform/` | The borrowed lessons and their order; the tenancy and golden-path lessons (their bosses especially). |
+| Cloud lessons and project | `src/content/cloud/` | *IAM least privilege*, *VPC design* and the landing-zone capstone: theory, explanations and boss stories. Prices quoted (NAT gateway ~$33/month) are us-east-1 list prices as I know them. |
+| IAM and VPC behaviour | `src/sim/aws/iam.ts`, `vpc.ts` | Evaluation order and reachability follow AWS's documented rules; resource policies (bucket policies) are not part of IAM decisions yet. |
 | Metric history | `src/sim/obs/metrics.ts` | Models now keep 31 days (for 30-day SLO windows); long ranges are sampled coarsely. All existing missions still pass. |
 
 ## 5. Before posting on LinkedIn (checkpoint §3, still open)

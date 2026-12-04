@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import aboutText from '../../content/about.md?raw';
 import { isOptedOut, setOptedOut } from '../../counter';
-import { APP_NAME, APP_TAGLINE, REPO_URL } from '../../brand';
+import { APP_NAME, APP_TAGLINE, AUTHOR, REPO_PUBLIC, REPO_URL } from '../../brand';
+import { navigate } from '../router';
 import { Markdown } from '../Markdown';
 import { ReportLink } from '../ReportLink';
 
@@ -15,12 +16,21 @@ export function About() {
       <CounterOptOut />
       <p className="about-links">
         <ReportLink context={() => ({ where: 'the About page' })} />
-        <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
-          Source code ↗
-        </a>
-        <a href={`${REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">
-          License ↗
-        </a>
+        {AUTHOR.name && (
+          <button className="link-button about-author-link" onClick={() => navigate({ view: 'author' })}>
+            About the author
+          </button>
+        )}
+        {REPO_PUBLIC && (
+          <>
+            <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
+              Source code ↗
+            </a>
+            <a href={`${REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">
+              License ↗
+            </a>
+          </>
+        )}
       </p>
     </div>
   );
