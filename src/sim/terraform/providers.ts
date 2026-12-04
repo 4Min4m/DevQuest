@@ -7,6 +7,7 @@ import { Vfs } from '../vfs/vfs';
 import { awsCall, b, block, diffTags, ProviderError, TAGS, tagsOf } from './kit';
 import type { Attrs, AttrSchema, DataType, ProviderCtx, ResourceType } from './kit';
 import { AWS_EXTRA } from './awsextra';
+import { AWS_APP } from './awsapp';
 
 export { ProviderError } from './kit';
 export type { Attrs, AttrSchema, DataType, ProviderCtx, ResourceType } from './kit';
@@ -923,6 +924,7 @@ export const PROVIDERS: Record<string, Provider> = {
       aws_eip: eip,
       aws_ebs_volume: ebs,
       ...AWS_EXTRA,
+      ...AWS_APP,
     },
     data: awsData,
   },

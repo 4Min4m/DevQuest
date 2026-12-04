@@ -5,6 +5,9 @@ import { registerEgressGate, registerMachineGate, worldOf } from '../machines';
 import { egressPath, instanceByIp, privatePath } from './vpc';
 import { publicRead, WORKSTATION_PUBLIC_IP } from './api';
 import { internetPath } from './shapes';
+import { albRequest } from './elb';
+import { reconcileAsgs } from './asg';
+import { registerTick } from '../registry';
 
 export { awsCommand } from './cli';
 export { createAwsState } from './api';
@@ -35,6 +38,22 @@ registerEgressGate((m) => {
   const inst = id && world?.aws ? world.aws.instances.find((i) => i.id === id) : undefined;
   if (!inst || !world?.aws) return null;
   return egressPath(world.aws, inst, Math.max(world.clock, m.clock), 80);
+});
+
+// Requests to an Application Load Balancer's DNS name (from the workstation, or from an instance).
+registerHttpProvider((state, req, opts): HttpResult | undefined => {
+  if (state.context || !req.host.toLowerCase().endsWith('.elb.amazonaws.com')) return undefined;
+  const world = state.aws ? state : worldOf(state);
+  if (!world?.aws) return { kind: 'error', code: 6, message: `Could not resolve host: ${req.host}` };
+  const id = state.machine?.ec2;
+  const from = id ? world.aws.instances.find((i) => i.id === id) : undefined;
+  return albRequest(world, req, !!opts.silent, from);
+}, 3);
+
+// The Auto Scaling service keeps working between commands (instances come and go as time passes).
+registerTick((state) => {
+  const world = state.aws ? state : worldOf(state);
+  if (world?.aws?.asgs?.length) reconcileAsgs(world);
 });
 
 registerHttpProvider((state, req): HttpResult | undefined => {

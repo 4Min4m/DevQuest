@@ -87,7 +87,7 @@ learn:
           2026-11-03 09:00:03         15 2026/11/report.txt
       - cmd: aws ec2 describe-vpcs --query 'Vpcs[].[VpcId,CidrBlock,IsDefault]' --output text
         output: |-
-          vpc-0d1e2f3a4b5c6d7e8	172.31.0.0/16	true
+          vpc-0d1e2f3a4b5c6d7e8	172.31.0.0/16	True
         note: '`--query` picks fields; `--output text` makes them easy to use in scripts.'
       - cmd: aws ec2 describe-instances --query 'Reservations[].Instances[].InstanceId' --output text
         output: ''

@@ -91,6 +91,17 @@ export interface AwsState {
   natGateways?: import('./vpc').NatGateway[];
   /** IAM policies, roles and role sessions (`iam.ts`; created on first use). */
   iam?: import('./iam').IamState;
+  /** Elastic Load Balancing v2: load balancers, target groups, listeners (`elb.ts`). */
+  elb?: import('./elb').ElbState;
+  /** EC2 launch templates (`asg.ts`). */
+  launchTemplates?: import('./asg').LaunchTemplate[];
+  /** Auto Scaling groups (`asg.ts`). */
+  asgs?: import('./asg').AutoScalingGroup[];
+  /**
+   * Simulated CPU demand per Auto Scaling group (its name → percent of one instance, e.g. 260 = 2.6
+   * instances busy). Spread over the group's InService instances; drives target-tracking policies.
+   */
+  demand?: Record<string, number>;
   /** Counter for deterministic ids. */
   seq: number;
   /** API calls made (service:Operation), for validators. */

@@ -26,6 +26,9 @@ export const PUBLIC_IPV4_HOURLY = 0.005;
 /** A NAT gateway, per hour (plus data processed, not simulated). */
 export const NAT_HOURLY = 0.045;
 
+/** An Application Load Balancer, per hour (plus LCUs, not simulated). */
+export const ALB_HOURLY = 0.0225;
+
 /** S3 Standard, per GB-month. */
 export const S3_GB_MONTH = 0.023;
 
@@ -36,4 +39,5 @@ export const SERVICE = {
   ebs: 'EC2 - Other',
   ipv4: 'Amazon Virtual Private Cloud',
   s3: 'Amazon Simple Storage Service',
+  elb: 'Amazon Elastic Load Balancing',
 } as const;

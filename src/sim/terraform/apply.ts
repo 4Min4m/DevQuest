@@ -5,6 +5,9 @@ import { TfError, Diag } from './config';
 import { Attrs, PROVIDERS, providerOf, ProviderError, ResourceType, DataType } from './providers';
 import { StateFile, StateResource, TF_VERSION } from './state';
 
+/** A duration as Terraform (Go) prints it: 45s, 1m0s, 3m5s. */
+const dur = (secs: number) => (secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m${secs % 60}s`);
+
 function hash(s: string): number {
   let h = 2166136261;
   for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
@@ -74,7 +77,7 @@ export function applyPlan(e: Engine, prior: StateFile, out: (s: string) => void)
     throw err;
   };
   const progress = (addr: string, verb: string, secs: number) => {
-    for (let s = 10; s < secs; s += 10) out(`${addr}: Still ${verb.toLowerCase()}... [${s}s elapsed]\n`);
+    for (let s = 10; s < secs; s += 10) out(`${addr}: Still ${verb.toLowerCase()}... [${dur(s)} elapsed]\n`);
     return secs;
   };
   try {
@@ -125,7 +128,7 @@ export function applyPlan(e: Engine, prior: StateFile, out: (s: string) => void)
           throw fail(c, err);
         }
         const secs = progress(c.addr, 'creating', t.createSeconds ?? 1);
-        out(`${c.addr}: Creation complete after ${secs}s [id=${attrs.id}]\n`);
+        out(`${c.addr}: Creation complete after ${dur(secs)} [id=${attrs.id}]\n`);
         put(c, attrs);
       };
       if (c.action === 'create') {

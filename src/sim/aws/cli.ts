@@ -9,6 +9,8 @@ import * as api from './api';
 import { iamOf } from './iam';
 import * as vpc from './vpc';
 import { assumeRole, iamExtra, sessionCaller } from './iamcli';
+import { autoscaling, elbv2, elbv2Wait, launchTemplates, LT_OPS, type AppCtx } from './appcli';
+import { reconcileAsgs } from './asg';
 import { AwsError, Caller } from './api';
 import { jmes, JmesError } from './jmes';
 import { iso, instanceShape, shapes, stateOf } from './shapes';
@@ -110,10 +112,10 @@ export interface Globals {
 
 type Args = Record<string, string[] | true>;
 
-const BOOL_FLAGS = new Set(['dry-run', 'no-dry-run', 'recursive', 'force', 'delete', 'map-public-ip-on-launch', 'no-map-public-ip-on-launch', 'associate-public-ip-address', 'no-associate-public-ip-address', 'no-cli-pager', 'human-readable', 'summarize', 'debug', 'include-all-instances', 'enable-dns-hostnames', 'no-paginate']);
+const BOOL_FLAGS = new Set(['dry-run', 'no-dry-run', 'recursive', 'force', 'delete', 'map-public-ip-on-launch', 'no-map-public-ip-on-launch', 'associate-public-ip-address', 'no-associate-public-ip-address', 'no-cli-pager', 'human-readable', 'summarize', 'debug', 'include-all-instances', 'enable-dns-hostnames', 'no-paginate', 'health-check-enabled', 'no-health-check-enabled', 'force-delete', 'should-decrement-desired-capacity', 'no-should-decrement-desired-capacity', 'honor-cooldown', 'no-honor-cooldown']);
 
 /** Options that take several values (`--instance-ids i-1 i-2`). */
-const LIST_OPTS = new Set(['nat-gateway-ids', 'action-names', 'resource-arns', 'metrics', 'group-by', 'tag-filters', 'resource-type-filters', 'instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners']);
+const LIST_OPTS = new Set(['names', 'load-balancer-arns', 'target-group-arns', 'targets', 'subnets', 'listener-arns', 'conditions', 'actions', 'default-actions', 'auto-scaling-group-names', 'policy-names', 'versions', 'launch-template-names', 'launch-template-ids', 'nat-gateway-ids', 'action-names', 'resource-arns', 'metrics', 'group-by', 'tag-filters', 'resource-type-filters', 'instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners']);
 
 function parseArgs(raw: string[]): { pos: string[]; args: Args; g: Globals } {
   const pos: string[] = [];
@@ -207,15 +209,19 @@ function tagsFrom(specs: string[] | undefined, type: string): Tags {
 
 // ------------------------------------------------------------------ output
 
+/** A scalar as the CLI (Python) prints it in text output. */
+const pyStr = (x: unknown) => (x === null || x === undefined ? 'None' : x === true ? 'True' : x === false ? 'False' : String(x));
+
 function textOut(v: unknown): string {
   if (v === null || v === undefined) return 'None';
+  if (typeof v === 'boolean') return pyStr(v);
   if (typeof v !== 'object') return String(v);
   if (Array.isArray(v)) {
-    if (v.every((x) => x === null || typeof x !== 'object')) return v.map((x) => (x === null ? 'None' : String(x))).join('\t');
+    if (v.every((x) => x === null || typeof x !== 'object')) return v.map(pyStr).join('\t');
     return v.map(textOut).join('\n');
   }
   const entries = Object.entries(v as Record<string, unknown>);
-  const scalars = entries.filter(([, x]) => x === null || typeof x !== 'object').map(([, x]) => (x === null ? 'None' : String(x)));
+  const scalars = entries.filter(([, x]) => x === null || typeof x !== 'object').map(([, x]) => pyStr(x));
   const nested = entries.filter(([, x]) => x !== null && typeof x === 'object');
   const lines: string[] = [];
   if (scalars.length) lines.push(scalars.join('\t'));
@@ -1048,8 +1054,8 @@ function configure(ctx: CommandContext, pos: string[], g: Globals): number {
 
 // ------------------------------------------------------------------ entry
 
-const SERVICES = new Set(['s3', 's3api', 'ec2', 'sts', 'iam', 'ce', 'budgets', 'resourcegroupstaggingapi', 'configure']);
-const NEEDS_REGION = new Set(['ec2']);
+const SERVICES = new Set(['s3', 's3api', 'ec2', 'elbv2', 'autoscaling', 'sts', 'iam', 'ce', 'budgets', 'resourcegroupstaggingapi', 'configure']);
+const NEEDS_REGION = new Set(['ec2', 'elbv2', 'autoscaling']);
 
 export function callerFor(ctx: CommandContext, g: Globals, svc: string, opName: string): Caller {
   const st = ctx.state;
@@ -1091,7 +1097,7 @@ const S3_OPS: Record<string, string> = { ls: 'ListObjectsV2', mb: 'CreateBucket'
 
 export const awsCommand: CommandDef = {
   name: 'aws',
-  summary: 'the AWS command line interface (mock AWS account: sts, s3, s3api, ec2, iam)',
+  summary: 'the AWS command line interface (mock AWS account: sts, s3, s3api, ec2, elbv2, autoscaling, iam, ce, budgets)',
   run(ctx) {
     let parsed;
     try {
@@ -1127,14 +1133,29 @@ export const awsCommand: CommandDef = {
       const opName = svc === 's3' ? S3_OPS[op] ?? opTitle(op) : opTitle(op);
       const c = callerFor(ctx, g, svc, opName);
       const x: Ctx = { ctx, c, args, g, op };
+      // Instances finish starting or stopping, and the Auto Scaling service catches up, before the API answers.
+      api.settle(c);
+      reconcileAsgs(ctx.state);
       if (svc === 's3') return s3(x, rest);
+      const app: AppCtx = { c, op, one: (k) => one(x, k), many: (k) => many(x, k), need: (k) => need(x, k), flag: (k) => x.args[k] === true, usage: (m) => new CliError(m, 252) };
+      if (svc === 'elbv2' && op === 'wait') {
+        if (!rest[0]) throw new CliError('\naws: error: the following arguments are required: wait_name\n', 252);
+        const failed = elbv2Wait(app, rest[0], () => reconcileAsgs(ctx.state));
+        if (failed) {
+          ctx.err(`\n${failed}\n`);
+          return 255;
+        }
+        return 0;
+      }
       if (svc === 'ec2' && op === 'wait') {
         if (rest[0] === 'nat-gateway-available') return waitNat(x);
         api.settle(c);
         return 0;
       }
       const fin: FinCtx = { c, op, one: (k) => one(x, k), many: (k) => many(x, k), need: (k) => need(x, k), shorthand };
-      const result = svc === 'ec2' ? ec2(x) : svc === 's3api' ? s3api(x) : svc === 'sts' ? sts(x) : svc === 'ce' ? ce(fin) : svc === 'budgets' ? budgets(fin, (v) => readArg(ctx, v)) : svc === 'resourcegroupstaggingapi' ? tagging(fin) : iam(x);
+      const appResult = svc === 'elbv2' ? elbv2(app) : svc === 'autoscaling' ? autoscaling(app) : svc === 'ec2' && LT_OPS.has(op) ? launchTemplates(app, (type) => tagsFrom(many(x, 'tag-specifications'), type)) : undefined;
+      if (appResult === null) throw unsupported(svc, op);
+      const result = appResult !== undefined || svc === 'elbv2' || svc === 'autoscaling' || (svc === 'ec2' && LT_OPS.has(op)) ? appResult : svc === 'ec2' ? ec2(x) : svc === 's3api' ? s3api(x) : svc === 'sts' ? sts(x) : svc === 'ce' ? ce(fin) : svc === 'budgets' ? budgets(fin, (v) => readArg(ctx, v)) : svc === 'resourcegroupstaggingapi' ? tagging(fin) : iam(x);
       if (result === undefined) return 0;
       let v: unknown = result;
       if (g.query) v = jmes(g.query, v);

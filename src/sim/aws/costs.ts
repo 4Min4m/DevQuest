@@ -2,7 +2,7 @@
  * What the mock account costs. Every resource bills by the hour from a price table; when a resource
  * stops or is deleted its usage so far is kept in a ledger, so Cost Explorer can still report it.
  */
-import { EBS_GB_MONTH, HOURS_PER_MONTH, INSTANCE_TYPES, NAT_HOURLY, PUBLIC_IPV4_HOURLY, S3_GB_MONTH, SERVICE } from './prices';
+import { ALB_HOURLY, EBS_GB_MONTH, HOURS_PER_MONTH, INSTANCE_TYPES, NAT_HOURLY, PUBLIC_IPV4_HOURLY, S3_GB_MONTH, SERVICE } from './prices';
 import type { Address, AwsState, Instance, Tags, Volume } from './types';
 
 export interface Charge {
@@ -41,6 +41,7 @@ export function liveCharges(aws: AwsState, now: number): Charge[] {
   for (const n of aws.natGateways ?? []) {
     if (n.deleted === undefined) out.push({ service: SERVICE.ebs, usageType: 'NatGateway-Hours', resource: n.id, tags: n.tags, rate: NAT_HOURLY, from: n.created, to: now });
   }
+  for (const lb of aws.elb?.lbs ?? []) out.push({ service: SERVICE.elb, usageType: 'LoadBalancerUsage', resource: lb.arn, tags: lb.tags, rate: ALB_HOURLY, from: lb.created, to: now });
   for (const a of aws.addresses) out.push({ service: SERVICE.ipv4, usageType: a.instanceId || a.associationId ? 'PublicIPv4:InUseAddress' : 'PublicIPv4:IdleAddress', resource: a.allocationId, tags: a.tags, rate: PUBLIC_IPV4_HOURLY, from: a.allocated ?? now, to: now });
   for (const b of Object.values(aws.buckets)) {
     const bytes = b.storedBytes ?? Object.values(b.objects).reduce((n, o) => n + o.body.length, 0);
@@ -71,6 +72,11 @@ export function closeAddress(aws: AwsState, a: Address, now: number): void {
 /** A NAT gateway is deleted: keep what it ran. */
 export function closeNat(aws: AwsState, n: { id: string; created: number; tags: Tags }, now: number): void {
   ledger(aws).push({ service: SERVICE.ebs, usageType: 'NatGateway-Hours', resource: n.id, tags: { ...n.tags }, rate: NAT_HOURLY, from: n.created, to: now });
+}
+
+/** A load balancer is deleted: keep what it ran. */
+export function closeLoadBalancer(aws: AwsState, lb: { arn: string; created: number; tags: Tags }, now: number): void {
+  ledger(aws).push({ service: SERVICE.elb, usageType: 'LoadBalancerUsage', resource: lb.arn, tags: { ...lb.tags }, rate: ALB_HOURLY, from: lb.created, to: now });
 }
 
 export function allCharges(aws: AwsState, now: number): Charge[] {

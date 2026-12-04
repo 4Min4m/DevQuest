@@ -2,6 +2,7 @@ import type { SimState } from '../state';
 import { section, Status, TopoEdge, TopoNode, TopologyView, TopoSection } from '../views';
 import { publicRead, routeTableFor } from './api';
 import type { AwsState, Instance, Vpc } from './types';
+import { describeHealth, elbOf, lbsOfTg, lbState } from './elb';
 
 const nameOf = (tags: Record<string, string>, fallback: string) => tags.Name ?? fallback;
 
@@ -50,7 +51,38 @@ function vpcSection(aws: AwsState, vpc: Vpc): TopoSection | null {
   return section(`VPC ${nameOf(vpc.tags, vpc.id)} (${vpc.cidr})${vpc.isDefault ? ' · default' : ''}`, ['', 'Gateways', 'Subnets', 'Instances'], nodes, edges);
 }
 
-/** Per VPC: internet → gateway → subnets → instances; plus the S3 buckets. */
+/** Internet → load balancers (listeners) → target groups → targets with their health. */
+function lbSection(state: SimState, aws: AwsState): TopoSection | null {
+  const e = elbOf(aws);
+  if (!e.lbs.length && !e.tgs.length) return null;
+  const nodes: TopoNode[] = [{ id: 'internet', kind: '', label: 'Internet', layer: 0 }];
+  const edges: TopoEdge[] = [];
+  for (const lb of e.lbs) {
+    const ports = e.listeners.filter((l) => l.lbArn === lb.arn).map((l) => `:${l.port}`);
+    const st = lbState(lb, state.clock);
+    nodes.push({ id: lb.arn, kind: `load balancer · ${lb.scheme}`, label: lb.name, layer: 1, status: st === 'active' ? 'ok' : 'warn', detail: `${st} · ${ports.length ? 'listeners ' + ports.join(' ') : 'no listeners'}` });
+    if (lb.scheme === 'internet-facing') edges.push({ from: 'internet', to: lb.arn });
+  }
+  for (const tg of e.tgs) {
+    const rows = describeHealth(state, tg);
+    const healthy = rows.filter((r) => r.h.state === 'healthy').length;
+    const unhealthy = rows.filter((r) => r.h.state === 'unhealthy').length;
+    const inUse = rows.filter((r) => r.h.state !== 'unused').length;
+    const status = !inUse ? undefined : healthy === rows.length ? 'ok' : unhealthy && !healthy ? 'bad' : 'warn';
+    nodes.push({ id: tg.arn, kind: 'target group', label: tg.name, layer: 2, status, detail: `HTTP:${tg.port} · health ${tg.health.path} · ${healthy}/${rows.length} healthy` });
+    for (const lb of lbsOfTg(aws, tg.arn)) edges.push({ from: lb.arn, to: tg.arn });
+    for (const { t, h } of rows) {
+      const inst = aws.instances.find((i) => i.id === t.id);
+      const id = `${tg.arn}/${t.id}`;
+      const group = inst?.tags['aws:autoscaling:groupName'];
+      nodes.push({ id, kind: `target${group ? ' · asg ' + group : ''}`, label: inst ? nameOf(inst.tags, inst.id) : t.id, layer: 3, status: h.state === 'healthy' ? 'ok' : h.state === 'unhealthy' ? 'bad' : h.state === 'unused' ? 'off' : 'warn', detail: `${h.state}${h.reason ? ' · ' + h.reason : ''}` });
+      edges.push({ from: tg.arn, to: id, dashed: h.state !== 'healthy' });
+    }
+  }
+  return section('Load balancing', ['', 'Load balancers', 'Target groups', 'Targets'], nodes, edges);
+}
+
+/** Per VPC: internet → gateway → subnets → instances; load balancing; plus the S3 buckets. */
 export const awsView: TopologyView = {
   kind: 'topology',
   id: 'aws',
@@ -61,6 +93,8 @@ export const awsView: TopologyView = {
     const aws = state.aws;
     if (!aws) return [];
     const sections = aws.vpcs.map((v) => vpcSection(aws, v)).filter((s): s is TopoSection => s !== null);
+    const lbs = lbSection(state, aws);
+    if (lbs) sections.push(lbs);
     const buckets = Object.values(aws.buckets);
     if (buckets.length) {
       const nodes: TopoNode[] = buckets.map((b) => {

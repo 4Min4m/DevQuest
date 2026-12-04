@@ -722,6 +722,14 @@ new working session.
 - **CI no longer fails with every test green (step 67):** `Timeout calling "onTaskUpdate"` came from
   `content.test.ts` running ~60 s of synchronous tests without letting its worker read Vitest's replies;
   `src/testSetup.ts` yields one event-loop turn after each test.
+- **Load balancers and Auto Scaling (step 68):** `aws elbv2` (application load balancers that provision for 2 min,
+  target groups with real health checks through security groups and the instances' own web servers, listeners,
+  path/host rules, fixed responses, draining, an internal scheme, `wait`; 502/503/504 from `awselb/2.0`; billed
+  hourly), `aws ec2 *-launch-template*`, and `aws autoscaling` (AZ-balanced groups, EC2 and ELB health replacement,
+  target tracking on a modelled CPU demand, instance refresh with min healthy % and warm-up, scaling activities).
+  Terraform has the same resources (`aws_lb*`, `aws_launch_template`, `aws_autoscaling_*`). Checks: `awsLbHttp` and the
+  `awsResource` kinds `loadBalancer`, `targetGroup`, `target`, `listener`, `launchTemplate`, `autoScalingGroup`.
+  The AWS view has a Load balancing diagram.
 
 ### Roadmap (from the knowledge vault)
 

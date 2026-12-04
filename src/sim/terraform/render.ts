@@ -134,6 +134,11 @@ function changeLines(before: Attrs, after: Attrs, schema: Record<string, AttrSch
     }
     const b = (bRaw as Attrs[]) ?? [];
     const enc = (x: Attrs) => JSON.stringify(Object.keys(x).sort().map((kk) => [kk, x[kk]]));
+    // A single nested block changed in place: show the attribute changes inside it.
+    if (s.maxItems === 1 && a.length === 1 && b.length === 1 && !sameValue(a[0], b[0]) && !forces.has(k)) {
+      out.push(`${pad(indent)}~ ${k} {`, ...changeLines(a[0], b[0], s.block!, new Set(), indent + 4), `${pad(indent + 2)}}`);
+      continue;
+    }
     for (const x of a) if (!b.some((y) => sameValue(x, y))) out.push(`${pad(indent)}- ${k} {${forces.has(k) ? ' # forces replacement' : ''}`, ...allLines(x, s.block!, indent + 4, '-'), `${pad(indent + 2)}}`);
     for (const y of b) if (!a.some((x) => sameValue(x, y))) out.push(`${pad(indent)}+ ${k} {`, ...allLines(y, s.block!, indent + 4, '+'), `${pad(indent + 2)}}`);
     void enc;

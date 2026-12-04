@@ -73,10 +73,10 @@ export function natShape(n: NatGateway, now: number) {
 
 // ------------------------------------------------------------------ paths
 
-const tcpRule = (r: SgRule, port: number) => r.protocol === '-1' || ((r.protocol === 'tcp' || r.protocol === '6') && port >= r.from && port <= r.to);
+export const tcpRule = (r: SgRule, port: number) => r.protocol === '-1' || ((r.protocol === 'tcp' || r.protocol === '6') && port >= r.from && port <= r.to);
 
 /** The internet route of a subnet: `igw` (attached gateway), `nat` (available NAT gateway with its own way out) or a reason. */
-function defaultRoute(aws: AwsState, subnetId: string, vpcId: string, now: number, depth = 0): { via: 'igw' | 'nat' } | { reason: string } {
+export function defaultRoute(aws: AwsState, subnetId: string, vpcId: string, now: number, depth = 0): { via: 'igw' | 'nat' } | { reason: string } {
   const def = routeTableFor(aws, subnetId)?.routes.find((r) => r.dest === '0.0.0.0/0');
   if (!def) return { reason: 'the subnet has no route to 0.0.0.0/0' };
   if (def.target.startsWith('igw-')) {
