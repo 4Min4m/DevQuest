@@ -55,6 +55,8 @@ paths:
       - lesson: k8s-troubleshooting
       - lesson: observability
         note: PromQL, alerting rules and logs — the tools the SLO lesson builds on.
+      - lesson: grafana-dashboards
+        note: Dashboards in Grafana's web UI, and getting back into a Grafana nobody can log in to.
       - lesson: sre-slos
         note: The heart of the role — SLIs, recording rules, burn-rate alerts and error budgets.
       - lesson: security

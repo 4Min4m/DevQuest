@@ -1,0 +1,482 @@
+id: grafana-dashboards
+title: Dashboards with Grafana
+branch: grafana
+prerequisites: [observability]
+sources:
+  - 09-Observability/05-Dashboards-and-Alerting
+  - written for DevQuest (Grafana 11 web UI, data sources, provisioning, admin recovery)
+reading:
+  - title: Build your first dashboard
+    url: https://grafana.com/docs/grafana/latest/getting-started/build-first-dashboard/
+  - title: Prometheus data source
+    url: https://grafana.com/docs/grafana/latest/datasources/prometheus/
+  - title: Dashboard variables
+    url: https://grafana.com/docs/grafana/latest/dashboards/variables/
+  - title: Provision Grafana
+    url: https://grafana.com/docs/grafana/latest/administration/provisioning/
+theory: |
+  **Grafana** draws dashboards from data it does not store itself. It asks **data sources**
+  (Prometheus for metrics, Loki for logs, and many more) and turns the answers into panels. In this
+  lesson you work in its **web UI**: open the 🌐 **Browser** next to the terminal once `grafana-server`
+  runs (`http://localhost:3000`).
+
+  **The pieces**
+
+  | Thing | What it is |
+  |---|---|
+  | Data source | Where queries go: type + URL (e.g. Prometheus at `http://localhost:9090`) |
+  | Dashboard | A page of panels with one **time range** and optional **variables** |
+  | Panel | One or more queries + a **visualization** (time series, stat, gauge, table, logs) |
+  | Unit, thresholds | How values print (`req/s`, `%`) and when they turn yellow or red |
+  | Variable | A dropdown (`$service`) whose value is put into every query |
+
+  **The data source URL is seen from the Grafana server.** With the default *proxy* access, the
+  Grafana *server* sends the query, not your laptop. `http://prometheus:9090` copied from a
+  docker-compose file only works where that name resolves. *Save & test* shows the server's exact error
+  (`dial tcp: lookup prometheus ... no such host`, `connection refused`).
+
+  **Queries in panels** are plain PromQL. Use `$__rate_interval` instead of a fixed `[5m]` if you
+  like: Grafana picks a window that fits the time range and scrape interval. Give every panel a
+  **unit** — `0.0316` means nothing at 3 a.m., `3.16%` does — and thresholds that match your SLO.
+  Lead with what users feel: the **RED** signals (rate, errors, duration) in the top row.
+
+  **Variables** keep one dashboard for many services: `label_values(http_requests_total, service)`
+  lists the values, and queries use `{service=~"$service"}` (`=~` also works for *All* and multi-select).
+
+  **Running Grafana** (`apt install grafana`, then `systemctl enable --now grafana-server`):
+  - `/etc/grafana/grafana.ini` is read at start: `[server] http_port`, `[auth.anonymous]`, and
+    `[security] admin_password`, which only sets the password **on the very first start**.
+  - Lost the admin password? `sudo grafana cli admin reset-admin-password NEW-PASSWORD`.
+  - **Provisioning**: YAML under `/etc/grafana/provisioning/` creates data sources (read at start) and
+    loads dashboard JSON files (re-read while running). Provisioned things are **read-only in the UI**:
+    fix the file, then restart for data sources.
+  - Everything the UI does goes through Grafana's HTTP API (`curl -u admin:PASSWORD localhost:3000/api/...`).
+learn:
+  concept: |
+    A dashboard is only as good as the questions behind it. Grafana's job is the drawing: you connect
+    a **data source**, write a query per **panel**, choose a **visualization** and a **unit**, and save
+    the **dashboard**. Every viewer then sees the same panels over the **time range** they pick.
+
+    The workflow in the web UI:
+
+    1. **Connections → Data sources → Add new data source → Prometheus**, enter the URL, **Save & test**.
+    2. **Dashboards → New dashboard → + Add visualization**: pick the data source, type the PromQL,
+       choose *Time series* or *Stat*, set the unit (`Throughput: requests/sec`, `Percent (0-100)`),
+       then **Back to dashboard** and **Save dashboard**.
+    3. **Settings → Variables** turns a hard-coded label (`service="checkout"`) into a dropdown (`$service`).
+    4. **Explore** is the scratchpad: try a query against any data source before it becomes a panel.
+
+    Behind the UI is an HTTP API, handy for checks and scripts. The example asks a running Grafana what
+    it has, the way the UI does.
+  example:
+    intro: A Grafana that already has a Prometheus data source and one dashboard.
+    initialState:
+      observability:
+        series:
+          - { name: http_requests_total, type: counter, rate: 40, labels: { service: checkout, status: "200" } }
+          - { name: http_requests_total, type: counter, rate: 2, labels: { service: checkout, status: "500" } }
+      grafana:
+        datasources:
+          - { name: Prometheus, uid: prom, url: "http://localhost:9090" }
+        dashboards:
+          - title: Checkout
+            uid: checkout
+            panels:
+              - { id: 1, type: timeseries, title: Requests, gridPos: { x: 0, y: 0, w: 12, h: 8 }, targets: [{ refId: A, expr: "sum(rate(http_requests_total[5m]))" }] }
+    steps:
+      - cmd: curl -s localhost:3000/api/health
+        output: |-
+          {"commit":"d9455ff7db","database":"ok","version":"11.3.0"}
+        note: No login needed for the health check; everything else asks who you are.
+      - cmd: curl -s localhost:3000/api/datasources
+        output: |-
+          {"extra":null,"message":"Unauthorized","messageId":"auth.unauthorized","statusCode":401,"traceID":""}
+      - cmd: "curl -s -u admin:admin localhost:3000/api/datasources | jq -r '.[] | .name + \" -> \" + .url'"
+        output: |-
+          Prometheus -> http://localhost:9090
+      - cmd: curl -s -u admin:admin localhost:3000/api/datasources/name/Prometheus/health
+        output: |-
+          {"status":"OK","message":"Successfully queried the Prometheus API."}
+        note: The same check as the Save & test button.
+      - cmd: "curl -s -u admin:admin 'localhost:3000/api/search?type=dash-db' | jq -r '.[] | .title + \" \" + .url'"
+        output: |-
+          Checkout /d/checkout/checkout
+  cheatsheet:
+    - cmd: sudo apt-get install -y grafana && sudo systemctl enable --now grafana-server
+      does: install and start Grafana (port 3000, admin / admin)
+    - cmd: Connections → Data sources → Add new data source
+      does: connect Prometheus or Loki, then Save & test
+    - cmd: Dashboards → New dashboard → + Add visualization
+      does: a panel = query + visualization + unit
+    - cmd: Settings → Variables → + New variable
+      does: a dropdown such as label_values(http_requests_total, service)
+    - cmd: '{service=~"$service"}'
+      does: use a variable in PromQL (=~ works for All and multi-select)
+    - cmd: sudo grafana cli admin reset-admin-password NEW
+      does: get back into a Grafana nobody can log in to
+    - cmd: /etc/grafana/provisioning/datasources/*.yaml
+      does: data sources from files (read-only in the UI, read at start)
+    - cmd: curl -u admin:PASSWORD localhost:3000/api/datasources
+      does: the HTTP API behind every page
+  mistakes:
+    - mistake: Using a URL that works from your laptop (or another container) as the data source URL.
+      fix: The Grafana server sends the queries. Use an address that resolves and is reachable from it; Save & test tells you.
+    - mistake: Changing admin_password in grafana.ini to reset a lost password.
+      fix: It only counts on the first start. Run `sudo grafana cli admin reset-admin-password NEW`.
+    - mistake: Editing a provisioned data source or dashboard in the UI.
+      fix: The UI refuses (read-only). Change the provisioning file; restart Grafana for data sources.
+    - mistake: Panels without units, so `0.0316` could be a ratio, seconds or requests.
+      fix: Set the unit (Percent, requests/sec, seconds) and thresholds on every panel.
+missions:
+  - id: grafana-install
+    title: Install Grafana and log in
+    type: guided
+    prompt: |
+      Prometheus already watches the shop. The team wants dashboards.
+
+      **Install Grafana (`apt` package `grafana`), make `grafana-server` start now and at every boot,
+      then log in to its web UI as `admin` and replace the default password.**
+
+      Grafana listens on port 3000. Once it runs, open 🌐 **Browser** above the terminal and pick the
+      Grafana bookmark.
+    initialState:
+      observability:
+        series: &shop
+          - { name: up, labels: { job: apps, instance: "checkout:8080" }, type: gauge, value: 1 }
+          - { name: up, labels: { job: apps, instance: "catalog:8080" }, type: gauge, value: 1 }
+          - { name: up, labels: { job: apps, instance: "payments:8080" }, type: gauge, value: 1 }
+          - { name: http_requests_total, labels: { service: checkout, status: "200" }, type: counter, rate: 40 }
+          - { name: http_requests_total, labels: { service: checkout, status: "500" }, type: counter, rate: 2 }
+          - { name: http_requests_total, labels: { service: catalog, status: "200" }, type: counter, rate: 120 }
+          - { name: http_requests_total, labels: { service: catalog, status: "404" }, type: counter, rate: 6 }
+          - { name: http_requests_total, labels: { service: payments, status: "200" }, type: counter, rate: 18 }
+          - { name: http_requests_total, labels: { service: payments, status: "503" }, type: counter, rate: 4 }
+    hints:
+      - text: "`sudo apt-get install -y grafana`, then `sudo systemctl enable --now grafana-server` (the package doesn't start it for you)."
+        cost: 5
+      - text: "In the Browser, log in with `admin` / `admin`. Grafana then asks you to **Update your password**: type a new one twice and Submit (Skip keeps the default)."
+        cost: 5
+    validator:
+      checks:
+        - type: serviceActive
+          unit: grafana-server
+        - type: serviceEnabled
+          unit: grafana-server
+        - type: grafanaPassword
+          login: admin
+          not: admin
+    xp: 50
+    par: 5
+    solution:
+      - sudo apt-get install -y grafana
+      - sudo systemctl enable --now grafana-server
+      - "curl -s -u admin:admin -X PUT -H 'Content-Type: application/json' -d '{\"oldPassword\":\"admin\",\"newPassword\":\"DevQuest-2026\",\"confirmNew\":\"DevQuest-2026\"}' localhost:3000/api/user/password"
+    explain: |
+      The Grafana package installs but doesn't start (its postinst says so); `enable --now` starts it and
+      makes it survive a reboot. A fresh Grafana has one user, `admin` / `admin`, so changing that is the
+      first thing to do on any Grafana that others can reach. The web UI did it with the *Update your
+      password* step; the reference solution uses the same HTTP API (`PUT /api/user/password`) the page calls.
+
+  - id: grafana-datasource
+    title: Connect Prometheus
+    type: guided
+    prompt: |
+      Grafana runs (log in as `admin` / `admin`), but it has nothing to show yet.
+
+      **Add a Prometheus data source pointing at the Prometheus on this machine (port 9090), make it the
+      default, and make sure *Save & test* succeeds.**
+    initialState:
+      observability:
+        series: *shop
+      grafana: {}
+    hints:
+      - text: "Connections → Data sources → **+ Add new data source** → Prometheus."
+        cost: 5
+      - text: "Prometheus server URL: `http://localhost:9090` — the Grafana server sends the queries, and Prometheus runs on the same machine. Tick **Default**, then **Save & test**."
+        cost: 5
+    validator:
+      checks:
+        - type: grafanaDatasource
+          dsType: prometheus
+          url: http://localhost:9090
+          isDefault: true
+          healthy: true
+    xp: 50
+    par: 4
+    solution:
+      - "curl -s -u admin:admin -H 'Content-Type: application/json' -d '{\"name\":\"Prometheus\",\"type\":\"prometheus\",\"access\":\"proxy\",\"url\":\"http://localhost:9090\",\"isDefault\":true}' localhost:3000/api/datasources"
+      - curl -s -u admin:admin localhost:3000/api/datasources/name/Prometheus/health
+    explain: |
+      A data source is a type plus a URL that the **Grafana server** can reach. *Save & test* ran a
+      tiny query (`1+1`) through it and reported "Successfully queried the Prometheus API." The default
+      data source is what new panels use unless you pick another.
+
+  - id: grafana-red-dashboard
+    title: A RED dashboard
+    type: guided
+    prompt: |
+      The data source `Prometheus` is connected (log in as `admin` / `admin`).
+
+      **Create and save a dashboard titled `Shop RED` with two panels:**
+
+      1. a **Time series** panel with the request rate **per service**, unit *requests/sec*:
+         `sum by (service) (rate(http_requests_total[5m]))`
+      2. a **Stat** panel with the **percentage** of requests that failed with a 5xx status, across all
+         services, unit *Percent (0-100)*.
+    initialState:
+      observability:
+        series: *shop
+      grafana:
+        datasources:
+          - { name: Prometheus, uid: prom, url: "http://localhost:9090" }
+    hints:
+      - text: "Dashboards → **New dashboard** → **+ Add visualization**. Type the query, pick the unit under *Standard options*, then **Back to dashboard**. Add the second panel the same way and choose the *Stat* visualization."
+        cost: 5
+      - text: "The error percentage: `sum(rate(http_requests_total{status=~\"5..\"}[5m])) / sum(rate(http_requests_total[5m])) * 100`. Then **Save dashboard** and give it the title."
+        cost: 10
+    validator:
+      checks:
+        - type: grafanaDashboard
+          title: Shop RED
+          panels:
+            - type: timeseries
+              unit: reqps
+              reference: sum by (service) (rate(http_requests_total[5m]))
+            - type: stat
+              unit: percent
+              reference: sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) * 100
+    xp: 80
+    par: 4
+    solution:
+      - |
+        cat > red.json <<'EOF'
+        {"dashboard":{"title":"Shop RED","time":{"from":"now-1h","to":"now"},"panels":[
+          {"id":1,"type":"timeseries","title":"Request rate","gridPos":{"x":0,"y":0,"w":16,"h":8},"fieldConfig":{"defaults":{"unit":"reqps"}},
+           "targets":[{"refId":"A","expr":"sum by (service) (rate(http_requests_total[5m]))","legendFormat":"{{service}}"}]},
+          {"id":2,"type":"stat","title":"Error ratio","gridPos":{"x":16,"y":0,"w":8,"h":8},"fieldConfig":{"defaults":{"unit":"percent"}},
+           "targets":[{"refId":"A","expr":"sum(rate(http_requests_total{status=~\"5..\"}[5m])) / sum(rate(http_requests_total[5m])) * 100"}]}
+        ]},"folderUid":""}
+        EOF
+      - "curl -s -u admin:admin -H 'Content-Type: application/json' -d @red.json localhost:3000/api/dashboards/db"
+    explain: |
+      Rate and errors are two of the **RED** signals (the third is duration, from a histogram). The stat
+      shows about **3.2%** — 6 failing requests per second out of 190 — and its unit makes that obvious.
+      Panels without a data source use the default one. The reference solution saves the same JSON model
+      the UI builds (Settings → JSON Model shows it), through `POST /api/dashboards/db`.
+
+  - id: grafana-variables
+    title: One dashboard for every service
+    type: guided
+    prompt: |
+      `Service overview` (log in as `admin` / `admin`) only shows **checkout**: its queries hard-code
+      `service="checkout"`.
+
+      **Add a query variable named `service` that lists the values of the `service` label of
+      `http_requests_total`, and make every panel query use `$service` instead of the hard-coded name.
+      Save the dashboard.**
+    initialState:
+      observability:
+        series: *shop
+      grafana:
+        datasources:
+          - { name: Prometheus, uid: prom, url: "http://localhost:9090" }
+        dashboards:
+          - title: Service overview
+            uid: svc
+            time: { from: now-1h, to: now }
+            panels:
+              - { id: 1, type: timeseries, title: Request rate, gridPos: { x: 0, y: 0, w: 16, h: 8 }, fieldConfig: { defaults: { unit: reqps } }, targets: [{ refId: A, expr: 'sum(rate(http_requests_total{service="checkout"}[5m]))' }] }
+              - { id: 2, type: stat, title: Errors, gridPos: { x: 16, y: 0, w: 8, h: 8 }, fieldConfig: { defaults: { unit: reqps } }, targets: [{ refId: A, expr: 'sum(rate(http_requests_total{service="checkout", status=~"5.."}[5m]))' }] }
+    hints:
+      - text: "⚙ **Settings → Variables → + New variable**: type *Query*, name `service`, data source Prometheus, query `label_values(http_requests_total, service)`. Then **Back to dashboard**."
+        cost: 5
+      - text: "Edit each panel (✎) and replace `\"checkout\"` with `\"$service\"` (or use `=~\"$service\"`). Back to dashboard → **Save dashboard**; the dropdown fills in after the save."
+        cost: 5
+    validator:
+      checks:
+        - type: grafanaDashboard
+          title: Service overview
+          variables:
+            - { name: service, queryContains: "label_values(http_requests_total,service)" }
+          useVariable: service
+          variableValues: { service: payments }
+          panels:
+            - { type: timeseries, reference: 'sum(rate(http_requests_total{service="payments"}[5m]))' }
+            - { type: stat, reference: 'sum(rate(http_requests_total{service="payments", status=~"5.."}[5m]))' }
+    xp: 80
+    par: 4
+    solution:
+      - |
+        cat > svc.json <<'EOF'
+        {"overwrite":true,"dashboard":{"uid":"svc","title":"Service overview","time":{"from":"now-1h","to":"now"},
+          "templating":{"list":[{"name":"service","type":"query","datasource":{"type":"prometheus","uid":"prom"},"query":"label_values(http_requests_total, service)"}]},
+          "panels":[
+            {"id":1,"type":"timeseries","title":"Request rate","gridPos":{"x":0,"y":0,"w":16,"h":8},"fieldConfig":{"defaults":{"unit":"reqps"}},
+             "targets":[{"refId":"A","expr":"sum(rate(http_requests_total{service=\"$service\"}[5m]))"}]},
+            {"id":2,"type":"stat","title":"Errors","gridPos":{"x":16,"y":0,"w":8,"h":8},"fieldConfig":{"defaults":{"unit":"reqps"}},
+             "targets":[{"refId":"A","expr":"sum(rate(http_requests_total{service=\"$service\", status=~\"5..\"}[5m]))"}]}
+          ]}}
+        EOF
+      - "curl -s -u admin:admin -H 'Content-Type: application/json' -d @svc.json localhost:3000/api/dashboards/db"
+    explain: |
+      `label_values(http_requests_total, service)` asked Prometheus for the label's values
+      (`/api/v1/label/service/values`); the dropdown sets `$service`, and Grafana replaces it in every
+      query before sending it. With *Multi-value* or *Include All*, write `service=~"$service"`:
+      Grafana then sends a regex such as `(catalog|checkout)`.
+
+  - id: grafana-blank-dashboard
+    title: The dashboard is blank
+    type: free
+    prompt: |
+      Someone set up Grafana by copying settings from the team's docker-compose files. The
+      `Shop RED` dashboard now shows errors instead of graphs, on every panel.
+
+      **Make every panel of `Shop RED` show data again** (log in as `admin` / `admin`).
+      Prometheus itself is fine.
+    initialState:
+      observability:
+        series: *shop
+      grafana:
+        datasources:
+          - { name: Prometheus, uid: prom, url: "http://prometheus:9090" }
+        dashboards:
+          - title: Shop RED
+            uid: shop-red
+            time: { from: now-1h, to: now }
+            panels:
+              - { id: 1, type: timeseries, title: Request rate, gridPos: { x: 0, y: 0, w: 16, h: 8 }, datasource: { type: prometheus, uid: prom }, fieldConfig: { defaults: { unit: reqps } }, targets: [{ refId: A, expr: "sum by (service) (rate(http_requests_total[5m]))", legendFormat: "{{service}}" }] }
+              - { id: 2, type: stat, title: Error ratio, gridPos: { x: 16, y: 0, w: 8, h: 8 }, datasource: { type: prometheus, uid: compose-prometheus }, fieldConfig: { defaults: { unit: percent } }, targets: [{ refId: A, expr: 'sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) * 100' }] }
+    hints: []
+    validator:
+      checks:
+        - type: grafanaDatasource
+          name: Prometheus
+          healthy: true
+        - type: grafanaDashboard
+          title: Shop RED
+          healthy: true
+    xp: 90
+    par: 5
+    solution:
+      - curl -s -u admin:admin localhost:3000/api/datasources/name/Prometheus/health || true
+      - "curl -s -u admin:admin -X PUT -H 'Content-Type: application/json' -d '{\"name\":\"Prometheus\",\"type\":\"prometheus\",\"access\":\"proxy\",\"url\":\"http://localhost:9090\",\"isDefault\":true}' localhost:3000/api/datasources/uid/prom"
+      - "curl -s -u admin:admin localhost:3000/api/dashboards/uid/shop-red | jq '{dashboard: (.dashboard | .panels[1].datasource.uid = \"prom\"), overwrite: true}' > fixed.json"
+      - "curl -s -u admin:admin -H 'Content-Type: application/json' -d @fixed.json localhost:3000/api/dashboards/db"
+    explain: |
+      Two different faults behind one symptom. The data source used `http://prometheus:9090`, a name
+      that only resolves inside the compose network: Grafana's server reported
+      `dial tcp: lookup prometheus ... no such host`. And the stat panel pointed at a data source uid
+      (`compose-prometheus`) that doesn't exist here: *Datasource compose-prometheus was not found*.
+      Read the panel's red **!** first; it names the layer that's broken.
+
+  - id: grafana-quiz
+    title: "Knowledge check: Grafana"
+    type: quiz
+    prompt: Data sources, panels and running Grafana.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: A Prometheus data source URL works in your laptop's browser but *Save & test* fails. Why might that be?
+        options:
+          - The Grafana server sends the queries, and the address isn't reachable from it
+          - Save & test always fails until the dashboard is saved
+          - Grafana needs Prometheus on port 3000
+          - The browser cache is stale
+        answer: 0
+      - kind: single
+        prompt: You changed `admin_password` in grafana.ini and restarted Grafana, but the old password still works. What now?
+        options:
+          - Delete grafana.ini
+          - That setting only applies on the first start; use `grafana cli admin reset-admin-password`
+          - Restart twice
+          - Set `[auth.anonymous] enabled = true`
+        answer: 1
+      - kind: single
+        prompt: The UI says a data source "was added by config and cannot be modified using the UI". How do you change its URL?
+        options:
+          - Log in as a different admin
+          - Delete it in the UI and add it again
+          - Edit its file under /etc/grafana/provisioning/datasources and restart Grafana
+          - It can never be changed
+        answer: 2
+      - kind: single
+        prompt: Which query uses a multi-value `$service` variable correctly?
+        options:
+          - 'sum(rate(http_requests_total{service="$service"}[5m]))'
+          - 'sum(rate(http_requests_total{service=~"$service"}[5m]))'
+          - 'sum(rate(http_requests_total[$service]))'
+          - 'sum(rate($service[5m]))'
+        answer: 1
+      - kind: single
+        prompt: A stat panel shows `0.0316`. What's the best fix?
+        options:
+          - Round it to 0
+          - Multiply the query by 1000
+          - Set the panel's unit (e.g. Percent (0.0-1.0)) so it reads 3.16%
+          - Switch to a table
+        answer: 2
+
+  - id: boss-grafana-locked-out
+    title: "Boss: locked out of Grafana"
+    type: boss
+    prompt: |
+      03:10. The on-call dashboard `On-call` is full of errors, and the only person who knew Grafana's
+      admin password left last month. `admin` / `admin` doesn't work.
+
+      **Get admin access back with a password you know, and make every panel of `On-call` show data.**
+      Grafana must be running when you're done.
+    initialState:
+      observability:
+        series: *shop
+      grafana:
+        adminPassword: "Tr0ub4dor&3"
+        files:
+          /etc/grafana/provisioning/datasources/prometheus.yaml: |
+            apiVersion: 1
+            datasources:
+              - name: Prometheus
+                uid: prom
+                type: prometheus
+                access: proxy
+                url: http://localhost:9091
+                isDefault: true
+          /etc/grafana/provisioning/dashboards/oncall.yaml: |
+            apiVersion: 1
+            providers:
+              - name: oncall
+                folder: On-call
+                options:
+                  path: /var/lib/grafana/dashboards
+          /var/lib/grafana/dashboards/oncall.json: |
+            {"uid":"oncall","title":"On-call","time":{"from":"now-1h","to":"now"},"panels":[
+              {"id":1,"type":"stat","title":"Targets up","gridPos":{"x":0,"y":0,"w":6,"h":4},"targets":[{"refId":"A","expr":"sum(up)"}]},
+              {"id":2,"type":"timeseries","title":"5xx per service","gridPos":{"x":6,"y":0,"w":18,"h":8},"fieldConfig":{"defaults":{"unit":"reqps"}},"targets":[{"refId":"A","expr":"sum by (service) (rate(http_requests_total{status=~\"5..\"}[5m]))","legendFormat":"{{service}}"}]}
+            ]}
+    hints: []
+    validator:
+      checks:
+        - type: grafanaPassword
+          login: admin
+          not: "Tr0ub4dor&3"
+        - type: grafanaDatasource
+          name: Prometheus
+          healthy: true
+        - type: grafanaDashboard
+          title: On-call
+          healthy: true
+        - type: serviceActive
+          unit: grafana-server
+    xp: 150
+    par: 7
+    solution:
+      - sudo grafana cli admin reset-admin-password N3w-Admin-Pass
+      - curl -s -u admin:N3w-Admin-Pass localhost:3000/api/datasources/name/Prometheus/health || true
+      - sudo sed -i 's#localhost:9091#localhost:9090#' /etc/grafana/provisioning/datasources/prometheus.yaml
+      - sudo systemctl restart grafana-server
+      - curl -s -u admin:N3w-Admin-Pass localhost:3000/api/datasources/name/Prometheus/health
+    explain: |
+      `grafana cli admin reset-admin-password` writes straight into Grafana's database, so it needs
+      root (the database belongs to the service) but not the old password; editing `admin_password` in
+      grafana.ini would not have worked after the first start. The data source was **provisioned**, so the
+      UI showed it read-only: the fix lives in `/etc/grafana/provisioning/datasources/`, and data source
+      provisioning is only read when Grafana starts, hence the restart. Prometheus was on 9090 all along.

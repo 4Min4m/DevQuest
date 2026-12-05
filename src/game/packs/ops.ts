@@ -12,8 +12,14 @@ import { installCrossplane, installPlatformBasics, PROVIDER_CONFIG } from '../..
 import { SEED_KEYS } from '../packTable';
 import { describeOps, evaluateOps, OpsCheck } from '../opsChecks';
 import { registerChecks } from '../validators';
+import { describeGrafana, evaluateGrafana, type GrafanaCheck } from '../grafanaChecks';
+import { seedGrafana } from '../../sim/grafana/seed';
 
-registerChecks('ops', { describe: (c) => describeOps(c as OpsCheck), evaluate: (c, state) => evaluateOps(c as OpsCheck, state) });
+const isGrafana = (c: { type: string }) => c.type.startsWith('grafana');
+registerChecks('ops', {
+  describe: (c) => (isGrafana(c) ? describeGrafana(c as GrafanaCheck) : describeOps(c as OpsCheck)),
+  evaluate: (c, state) => (isGrafana(c) ? evaluateGrafana(c as GrafanaCheck, state) : evaluateOps(c as OpsCheck, state)),
+});
 
 registerSeeder('ops', {
   keys: SEED_KEYS.ops,
@@ -49,5 +55,6 @@ registerSeeder('ops', {
       state.obs!.predLog = {};
       if (spec.observability.firingSince !== undefined) backdateRules(state, spec.observability.firingSince);
     }
+    if (spec.grafana) seedGrafana(state, spec.grafana);
   },
 });

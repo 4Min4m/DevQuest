@@ -318,7 +318,8 @@ Configuration and Runtime information, just as the real UI shows them. 📊 **Gr
 has the login (with the "Update your password" step), data sources with *Save & test*, dashboards with a time
 picker, variables, time series, stat, gauge, bar gauge, table, logs and text panels, a panel editor, dashboard
 settings (variables, JSON model) and Explore for PromQL and LogQL. A provisioned data source or dashboard is
-read-only in the UI, as in Grafana; `curl -u admin:PASSWORD localhost:3000/api/...` reaches the same API. Any other address shows what the server
+read-only in the UI, as in Grafana; `curl -u admin:PASSWORD localhost:3000/api/...` reaches the same API. The lesson *Dashboards with Grafana* is played in this UI: its checks read Grafana's
+database and run your panels' queries, so whatever you build in the browser (or post to the API) counts. Any other address shows what the server
 sends (an nginx page, JSON, text).
 
 ### MLOps missions

@@ -70,6 +70,8 @@ paths:
       - lesson: aws-fundamentals
       - lesson: terraform-basics
       - lesson: observability
+      - lesson: grafana-dashboards
+        note: The same metrics in Grafana's web UI — data sources, dashboards, variables.
       - lesson: security
       - lesson: incident-response
       - lesson: sre
