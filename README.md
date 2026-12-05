@@ -7,9 +7,9 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 85
-lessons — 62 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 5 Cloud — with 239 hands-on missions, 65 boss
-fights and 91 knowledge checks, plus five capstone projects, six practice exams and three exam
+**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 86
+lessons — 63 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 5 Cloud — with 244 hands-on missions, 66 boss
+fights and 92 knowledge checks, plus five capstone projects, six practice exams and three exam
 simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
 offers learning paths per goal, and every hands-on lesson has a **Learn** section (concept, worked
 example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.md) for the design.
@@ -820,6 +820,15 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   settings (variables, JSON model), data sources with Save & test, Explore (PromQL and LogQL). Grafana queries
   Prometheus (new `/api/v1/query_range`, label values) and Loki (new query/query_range/labels API) over the
   simulated network, so a wrong URL or a stopped service shows Go's error on the panel.
+- **Grafana lesson (step 79):** *Dashboards with Grafana* (DevOps, operations track, after Observability; also in
+  the SRE roadmap's Observability branch and both "Start here" paths). Played in the Grafana web UI: install and
+  change the admin password, connect Prometheus with Save & test, build a RED dashboard (request rate per service
+  in req/s, 5xx percentage stat), turn a hard-coded service into a `$service` variable, a free mission where the
+  dashboard is blank (a compose-only data source URL and a panel pointing at a deleted data source), a quiz and a
+  boss locked out of Grafana (`grafana cli admin reset-admin-password`, a provisioned data source on the wrong
+  port). New checks `grafanaPassword`, `grafanaDatasource` (runs Save & test) and `grafanaDashboard` (panel types,
+  units, variables used in every query, panel data compared with a reference PromQL query, every panel healthy);
+  `initialState.grafana` seeds the package, files, users, data sources and dashboards.
   `grafana cli admin reset-admin-password`; curl gains `-u` and `-b`.
 
 ### Roadmap (from the knowledge vault)

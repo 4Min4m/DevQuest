@@ -214,6 +214,25 @@ export type Check = CheckBase &
     | { type: 'tfNoChanges'; dir: string }
     /** The PromQL query in `file` returns the same series (labels) and values as `reference`. */
     | { type: 'promqlMatches'; file: string; reference: string; tolerance?: number }
+    /** A Grafana data source (by name / type / URL / default); `healthy` runs Grafana's Save & test. */
+    | { type: 'grafanaDatasource'; name?: string; dsType?: string; url?: string; isDefault?: boolean; healthy?: boolean }
+    /**
+     * A Grafana dashboard by title: panels (type, title, unit, a threshold value, and `reference` = the PromQL
+     * the panel's data must equal now), variables, every query using `$useVariable`, `healthy` = every panel
+     * has data and no error. `variableValues` picks variable values (default: the saved ones).
+     */
+    | {
+        type: 'grafanaDashboard';
+        title: string;
+        folder?: string;
+        panels?: { type?: string; title?: string; unit?: string; thresholdAt?: number; reference?: string; tolerance?: number }[];
+        variables?: { name: string; queryContains?: string; multi?: boolean; includeAll?: boolean }[];
+        useVariable?: string;
+        variableValues?: Record<string, string>;
+        healthy?: boolean;
+      }
+    /** A Grafana user's password is no longer `not` (or is `is`). */
+    | { type: 'grafanaPassword'; login: string; not?: string; is?: string }
     /** A Prometheus alert's current state (active = pending or firing). */
     | { type: 'alertState'; name: string; state?: 'firing' | 'pending' | 'active' | 'inactive' | 'silenced'; labels?: Record<string, string>; comment?: string }
     /** Prometheus loaded this alerting/recording rule (after a reload). */
@@ -493,6 +512,8 @@ export interface InitialStateSpec {
   registryImages?: string[];
   /** Monitoring stack (Prometheus, Alertmanager, Loki) with metric and log models; `firingSince` backdates rule evaluation (hours). */
   observability?: import('../sim/obs/install').StackSpec & { firingSince?: number };
+  /** Grafana installed (apt package grafana) and started: grafana.ini, provisioning files, an existing database (admin password, data sources, dashboards). */
+  grafana?: import('../sim/grafana/seed').GrafanaSpec;
   /** An internal CA (optionally trusted) and certificates issued by it: path → {cn, sans, daysLeft, key}. */
   pki?: { ca?: string; caCert?: string; caKey?: string; trusted?: boolean; certs?: Record<string, { cn: string; sans?: string[]; daysLeft: number; validDays?: number; key: string; selfSigned?: boolean }> };
   /** Servers on the network for ssh / Ansible (added to /etc/hosts unless hosts: false). */
