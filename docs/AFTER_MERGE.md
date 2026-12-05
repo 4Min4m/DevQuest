@@ -1,8 +1,17 @@
-# After merging `claude/determined-hopper-k9q2ld` — your to-do list
+# After merging `claude/adoring-cray-kwebc6` — your to-do list
 
-This branch holds plan steps 44–65 on top of `main`. It lists everything **you** have to do or decide; you don't need to have
-read the chat. Work top to bottom; the first block takes about 20 minutes.
+This branch holds plan steps 67–75 on top of `main` (steps 44–66 came from `claude/determined-hopper-k9q2ld`,
+already merged). It lists everything **you** have to do or decide; you don't need to have read the chat. Work
+top to bottom; the first block takes about 20 minutes.
 
+**New on this branch (steps 67–75).** CI no longer fails with every test green ("Timeout calling
+onTaskUpdate"). **Cloud part 2**: the mock AWS account gained application load balancers and Auto Scaling,
+RDS for PostgreSQL, CloudWatch metrics/alarms/logs, SNS email, Lambda (Python handlers) and EventBridge
+schedules — in the `aws` CLI and in Terraform — and the Cloud roadmap gained three lessons (*Load balancing
+and Auto Scaling*, *Managed databases with RDS*, *Alarms and automation*) and a second project, **Ship a
+three-tier app on AWS**. The Cloud roadmap now has 25 lessons (20 shared + 5 of its own).
+
+**What the earlier branch added (steps 44–66), for reference.**
 **What the branch adds, in one paragraph.** The app is **launch-ready**: it no longer refers to your
 private notes (every lesson has public **📚 Further reading** links to free official docs instead);
 there is a **⚑ Report a problem** link under every mission that opens a pre-filled GitHub issue
@@ -24,14 +33,14 @@ whose IAM and VPC networking now decide like AWS.
 ## 1. Merge and deploy (do this first)
 
 - [ ] **Merge the branch into `main`.** No pull request was opened (your rule). On GitHub: *Pull
-      requests → New → base `main`, compare `claude/determined-hopper-k9q2ld`* → merge. Or locally:
+      requests → New → base `main`, compare `claude/adoring-cray-kwebc6`* → merge. Or locally:
 
   ```bash
   git checkout main && git pull
   ```
 
   ```bash
-  git merge --no-ff origin/claude/determined-hopper-k9q2ld
+  git merge --no-ff origin/claude/adoring-cray-kwebc6
   ```
 
   ```bash
@@ -48,8 +57,8 @@ whose IAM and VPC networking now decide like AWS.
 - [ ] **Netlify deploy previews:** docs-only changes no longer build (step 66). To stop previews for pull
       requests altogether: *Site configuration → Build & deploy → Branches and deploy contexts* → Deploy
       Previews: *None*, Branch deploys: *Deploy only the production branch*.
-- [ ] **Watch CI on `main`** (Actions tab): typecheck, about 1800 tests (with Pyodide), build and the
-      first-load budget (270 kB of 300 kB).
+- [ ] **Watch CI on `main`** (Actions tab): typecheck, about 1980 tests (with Pyodide), build and the
+      first-load budget (274 kB of 300 kB). Step 67 fixed the run that failed with every test green.
 - [ ] **Optional, once the repository is public:** set `REPO_PUBLIC = true` in `src/brand.ts` (reports then
       open a pre-filled GitHub issue) and create the label `learner-report` (*Issues → Labels → New label*).
 
@@ -75,6 +84,10 @@ whose IAM and VPC networking now decide like AWS.
       *AWS fundamentals*; **Projects** shows *Build a landing zone* (5 stages, all Terraform — stage 2's apply
       takes a moment: the NAT gateway). Try the two bosses ("the app that could do anything", "the server that
       can't patch").
+- [ ] Still in **Cloud Engineer**, the three new lessons after *VPC design*: *Load balancing and Auto Scaling*
+      (boss: the flapping fleet), *Managed databases with RDS* (boss: the database on the internet) and *Alarms
+      and automation* (boss: the weekend bill). Then **Projects → Ship a three-tier app on AWS**: five stages;
+      stage 5 is a game day — something breaks and you only learn it from the alarm email in `/var/mail`.
 
 ## 3. Decide (each is a one-line change if you disagree)
 
@@ -104,13 +117,15 @@ whose IAM and VPC networking now decide like AWS.
 
 | What | Where | Note |
 |---|---|---|
-| Further reading links (275 lesson links + 62 in the guides) | the `reading:` blocks | Written from memory. **Run `npm run check:links` on your machine** (it needs internet, which my container doesn't have): it lists every link that doesn't answer, with the file it's in. |
+| Further reading links (about 200 distinct: 192 in lessons, 52 in the guides) | the `reading:` blocks | Written from memory. **Run `npm run check:links` on your machine** (it needs internet, which my container doesn't have): it lists every link that doesn't answer, with the file it's in. |
 | Reworded quiz prompts | lessons 10–14, 18, 20 | "What do your notes say…" became neutral questions; the answers didn't change. |
 | About page | `src/content/about.md` | The honesty and trademark statements. |
 | SRE roadmap | `src/game/roadmaps.ts` (`SRE`), `src/content/sre/` | Which DevOps lessons it borrows and in what order; the theory and boss fights of the SLO and on-call lessons; the SRE "Start here" path. |
 | Platform roadmap | `src/game/roadmaps.ts` (`PLATFORM`), `src/content/platform/` | The borrowed lessons and their order; the tenancy and golden-path lessons (their bosses especially). |
 | Cloud lessons and project | `src/content/cloud/` | *IAM least privilege*, *VPC design* and the landing-zone capstone: theory, explanations and boss stories. Prices quoted (NAT gateway ~$33/month) are us-east-1 list prices as I know them. |
 | IAM and VPC behaviour | `src/sim/aws/iam.ts`, `vpc.ts` | Evaluation order and reachability follow AWS's documented rules; resource policies (bucket policies) are not part of IAM decisions yet. |
+| Cloud part 2 lessons and project | `src/content/cloud/03-elb-asg.yaml`, `04-rds.yaml`, `05-monitoring.yaml`, `capstones/three-tier.yaml` | Theory, explanations and boss stories (written by me, replayed by tests). Timings follow AWS's documented behaviour roughly (an ALB provisions in about 2 minutes, an RDS instance in 5, alarms evaluate at period boundaries). |
+| Lambda's Python | `src/sim/aws/py/` | A subset: functions, dicts, lists, exceptions, `json`/`os`/`time`/`logging`/`datetime`, `boto3` clients for the simulated services. Anything else says "not simulated". |
 | Metric history | `src/sim/obs/metrics.ts` | Models now keep 31 days (for 30-day SLO windows); long ranges are sampled coarsely. All existing missions still pass. |
 
 ## 5. Before posting on LinkedIn (checkpoint §3, still open)

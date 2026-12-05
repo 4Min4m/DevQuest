@@ -7,9 +7,9 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 84
-lessons — 62 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 4 Cloud — with 234 hands-on missions, 64 boss
-fights and 90 knowledge checks, plus four capstone projects, six practice exams and three exam
+**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 85
+lessons — 62 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 5 Cloud — with 239 hands-on missions, 65 boss
+fights and 91 knowledge checks, plus five capstone projects, six practice exams and three exam
 simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
 offers learning paths per goal, and every hands-on lesson has a **Learn** section (concept, worked
 example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.md) for the design.
@@ -787,6 +787,10 @@ new working session.
   nightly snapshots on an EventBridge schedule (zipped by `archive_file`); and a game day where a hand-changed
   health check path fires the alarm and `terraform plan` finds the drift. Fixed: `aws_lb_listener` kept a
   `tags_all` diff under `default_tags`.
+- **Checkpoint 7 and handover (step 75):** the Cloud "Start here" intro and reading list cover the five Cloud
+  lessons and both projects (load balancing, Auto Scaling, RDS, CloudWatch and Lambda guides added); Checkpoint 7
+  in `docs/CHECKPOINT.md`; `docs/ROADMAP.md`, `docs/AFTER_MERGE.md` (merge `claude/adoring-cray-kwebc6`) and
+  `docs/NEXT_SESSION_PROMPT.md` (steps from 76) updated; tutorial tables list the new AWS services.
 
 ### Roadmap (from the knowledge vault)
 
