@@ -779,6 +779,14 @@ new working session.
   bill" boss (disabled rule, missing permission, role without `ec2:StopInstances`, plus an `Errors` alarm).
   `aws cloudwatch wait alarm-exists` now polls with the `describe-alarms` filters (`--state-value`);
   `aws s3 cp s3://bucket/key -` streams to stdout; `awsCan` treats a principal that doesn't exist as allowed nothing.
+- **Capstone: Ship a three-tier app on AWS (step 74):** the Cloud roadmap's second capstone, all in Terraform on
+  a network that is already applied: security groups as tiers and a private Multi-AZ PostgreSQL database; an ALB
+  in front of an Auto Scaling group in the private subnets whose user data installs packages through the NAT
+  gateway and checks the database with `psql` (`/db.txt` says `db ok` through the load balancer); an SNS topic
+  with a confirmed email subscriber and alarms on `UnHealthyHostCount` and RDS CPU; a Lambda function that takes
+  nightly snapshots on an EventBridge schedule (zipped by `archive_file`); and a game day where a hand-changed
+  health check path fires the alarm and `terraform plan` finds the drift. Fixed: `aws_lb_listener` kept a
+  `tags_all` diff under `default_tags`.
 
 ### Roadmap (from the knowledge vault)
 

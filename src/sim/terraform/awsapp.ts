@@ -176,17 +176,20 @@ const listener: ResourceType = {
   create(p, cfg) {
     const c = p.aws();
     const l = awsCall('creating ELBv2 Listener', 'Elastic Load Balancing v2', 'CreateListener', () => elb.createListener(c, String(cfg.load_balancer_arn), String(cfg.protocol ?? 'HTTP'), Number(cfg.port), actionsOf(cfg, 'default_action')));
-    return { ...this.read(p, { arn: l.arn })!, tags: cfg.tags ?? null };
+    return { ...this.read(p, { arn: l.arn, tags: cfg.tags })!, tags: cfg.tags ?? null };
   },
   read(p, prior) {
     const l = elb.elbOf(p.aws().aws).listeners.find((x) => x.arn === prior.arn || x.arn === prior.id);
     if (!l) return null;
-    return { load_balancer_arn: l.lbArn, port: l.port, protocol: l.protocol, default_action: actionAttrs(l.defaultActions), arn: l.arn, id: l.arn, tags: null, tags_all: {} };
+    // Listener tags aren't kept by the ELB model: tags_all is the provider's default tags plus its own.
+    const defaults = ((p.config.default_tags as Attrs[] | undefined)?.[0]?.tags as Record<string, string>) ?? {};
+    const own = (prior.tags as Record<string, string> | null | undefined) ?? {};
+    return { load_balancer_arn: l.lbArn, port: l.port, protocol: l.protocol, default_action: actionAttrs(l.defaultActions), arn: l.arn, id: l.arn, tags: prior.tags ?? null, tags_all: { ...defaults, ...own } };
   },
   update(p, prior, cfg) {
     const c = p.aws();
     awsCall(`modifying ELBv2 Listener (${prior.arn})`, 'Elastic Load Balancing v2', 'ModifyListener', () => elb.modifyListener(c, String(prior.arn), actionsOf(cfg, 'default_action'), Number(cfg.port)));
-    return { ...this.read(p, prior)!, tags: cfg.tags ?? null };
+    return { ...this.read(p, { ...prior, tags: cfg.tags })!, tags: cfg.tags ?? null };
   },
   delete(p, prior) {
     try {

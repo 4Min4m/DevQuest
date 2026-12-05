@@ -67,6 +67,8 @@ paths:
       - lesson: terraform-patterns
       - capstone: landing-zone
         note: VPC, IAM roles, remote state and a budget — a whole account foundation in Terraform.
+      - capstone: three-tier
+        note: A real shop on AWS in Terraform — RDS, ALB and Auto Scaling, alarms, nightly snapshots, and a game day.
       - exam: terraform
       - lesson: packer
       - lesson: ansible

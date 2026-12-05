@@ -121,10 +121,11 @@ output "url" {
 }
 `;
 
-function applied(version = 'v1') {
+function applied(version = 'v1', provider?: string) {
   const t = cloud();
   t.setup('mkdir -p /home/student/app');
-  t.vfs().writeFile('/home/student/app/main.tf', TF.replace('VERSION', version));
+  const tf = TF.replace('VERSION', version);
+  t.vfs().writeFile('/home/student/app/main.tf', provider ? tf.replace('provider "aws" {\n  region = "us-east-1"\n}', provider) : tf);
   t.setup('cd /home/student/app', 'terraform init');
   const r = t.run('terraform apply -auto-approve');
   if (r.code) throw new Error(r.out + r.err);
@@ -146,6 +147,12 @@ describe('Terraform: load balancer + Auto Scaling group', () => {
     expect(evaluateInfra({ type: 'awsLbHttp', name: 'web', contains: 'v1' }, t.state)).toBe(true);
     expect(evaluateInfra({ type: 'tfState', dir: '/home/student/app', address: 'aws_autoscaling_group.web', attr: 'health_check_type', equals: 'ELB' }, t.state)).toBe(true);
     expect(evaluateInfra({ type: 'awsResource', kind: 'autoScalingGroup', where: { name: 'web', inService: 2, policies: 'cpu50' } }, t.state)).toBe(true);
+  });
+
+  it('default_tags leave no diff behind (listeners carry tags_all too)', () => {
+    const { t } = applied('v1', 'provider "aws" {\n  region = "us-east-1"\n  default_tags {\n    tags = { Project = "shop" }\n  }\n}');
+    expect(t.run('terraform plan -detailed-exitcode').code).toBe(0);
+    expect(evaluateInfra({ type: 'tfState', dir: '/home/student/app', address: 'aws_lb_listener.http', attr: 'tags_all.Project', equals: 'shop' }, t.state)).toBe(true);
   });
 
   it('a new launch template version rolls out through an instance refresh', () => {
