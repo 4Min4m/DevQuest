@@ -56,6 +56,17 @@ describe('cloudwatch: alarms', () => {
     expect(state()).toMatch(/^OK\t/);
   });
 
+  it('wait alarm-exists polls with the describe-alarms filters', () => {
+    const t = cloud();
+    t.setup('aws cloudwatch put-metric-alarm --alarm-name a --namespace Shop --metric-name Orders --statistic Sum --period 60 --evaluation-periods 1 --threshold 10 --comparison-operator GreaterThanThreshold', 'aws cloudwatch put-metric-data --namespace Shop --metric-name Orders --value 20');
+    const before = t.state.clock;
+    expect(t.run('aws cloudwatch wait alarm-exists --alarm-names a --state-value ALARM').code).toBe(0);
+    expect(t.state.clock - before).toBeGreaterThan(5_000);
+    expect(t.state.clock - before).toBeLessThanOrEqual(70_000);
+    const r = t.run('aws cloudwatch wait alarm-exists --alarm-names nope');
+    expect([r.err, r.code]).toEqual(['\nWaiter AlarmExists failed: Max attempts exceeded\n', 255]);
+  });
+
   it('can be forced with set-alarm-state, and fails on bad input', () => {
     const t = cloud();
     expect(err(t, 'aws cloudwatch put-metric-alarm --alarm-name bad --namespace Shop --metric-name Orders --statistic Sum --period 61 --evaluation-periods 1 --threshold 1 --comparison-operator GreaterThanThreshold')).toBe('An error occurred (ValidationError) when calling the PutMetricAlarm operation: The parameter Period must be a multiple of 60 for metrics that are not high resolution.');

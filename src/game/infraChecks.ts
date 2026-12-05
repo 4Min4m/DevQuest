@@ -193,7 +193,8 @@ export function evaluateInfra(check: InfraCheck, state: SimState): boolean {
       if (!state.aws) return false;
       const [kind, name] = check.principal.split('/');
       if ((kind !== 'user' && kind !== 'role') || !name) return false;
-      if (kind === 'user' ? !state.aws.users[name] : !iamOf(state.aws).roles[name]) return false;
+      // A principal that doesn't exist (yet) can do nothing.
+      if (kind === 'user' ? !state.aws.users[name] : !iamOf(state.aws).roles[name]) return !check.allowed;
       return (decide(state.aws, { kind, name }, check.action, check.resource ?? '*') === 'allowed') === check.allowed;
     }
     case 'awsReach': {

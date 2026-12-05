@@ -571,7 +571,16 @@ export function monCli(svc: string, x: MonCtx): unknown {
 /** `aws cloudwatch wait alarm-exists`. */
 export function cloudwatchWait(x: MonCtx, waiter: string): string | null {
   if (waiter !== 'alarm-exists' && waiter !== 'composite-alarm-exists') throw x.usage(`\naws: error: argument wait_name: Invalid choice: '${waiter}', valid choices are:\n\nalarm-exists                             | composite-alarm-exists\n`);
+  // Polls describe-alarms (with its filters, --state-value included) every 5 s, 40 times.
   const names = x.many('alarm-names');
-  const have = cwOf(x.c.aws).alarms.filter((a) => a.region === x.c.region && (!names.length || names.includes(a.name)));
-  return have.length ? null : 'Waiter AlarmExists failed: Max attempts exceeded';
+  const prefix = x.one('alarm-name-prefix');
+  const state = x.one('state-value');
+  const found = () => cwOf(x.c.aws).alarms.some((a) => a.region === x.c.region && (!names.length || names.includes(a.name)) && (!prefix || a.name.startsWith(prefix)) && (!state || a.state === state));
+  for (let attempt = 1; attempt <= 40; attempt++) {
+    if (found()) return null;
+    if (attempt === 40) break;
+    x.c.state.clock += 5_000;
+    catchUp(x.c.state, x.c.aws);
+  }
+  return 'Waiter AlarmExists failed: Max attempts exceeded';
 }

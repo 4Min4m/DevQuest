@@ -56,6 +56,8 @@ paths:
         note: A load balancer in front of a self-healing Auto Scaling group; scale on CPU, roll out with instance refresh.
       - lesson: cl-rds
         note: A private PostgreSQL database on RDS — reach it from the app tier, restore a snapshot, fail over.
+      - lesson: cl-monitoring
+        note: CloudWatch alarms that page someone, and Lambda functions that do the night shift on a schedule.
       - lesson: finops
         note: Every resource has a price — find what costs money and stop it.
       - lesson: storage-databases

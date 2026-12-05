@@ -771,6 +771,14 @@ new working session.
   `aws_cloudwatch_event_rule`, `aws_cloudwatch_event_target` and the `archive_file` data source (hashicorp/archive).
   Checks: `awsResource` kinds `alarm`, `snsTopic`, `snsSubscription`, `lambdaFunction`, `logGroup`, `eventRule`. The AWS
   view has a Monitoring section. Known gap: Lambda globals are not kept between warm invocations.
+- **Lesson: Alarms and automation with CloudWatch and Lambda (step 73):** the Cloud roadmap's `cl-monitoring`
+  lesson (after IAM): a CPU alarm that emails a confirmed SNS subscriber, the page nobody got (an alarm publishing
+  to a deleted topic and an unconfirmed subscriber; `set-alarm-state` to prove the fix), a Lambda function that
+  stops the dev servers under a least-privilege role, an EventBridge weekday schedule (with `add-permission`),
+  debugging a function by its logs (missing environment variable, then a timeout), a quiz, and the "weekend
+  bill" boss (disabled rule, missing permission, role without `ec2:StopInstances`, plus an `Errors` alarm).
+  `aws cloudwatch wait alarm-exists` now polls with the `describe-alarms` filters (`--state-value`);
+  `aws s3 cp s3://bucket/key -` streams to stdout; `awsCan` treats a principal that doesn't exist as allowed nothing.
 
 ### Roadmap (from the knowledge vault)
 

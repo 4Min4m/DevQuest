@@ -1,0 +1,588 @@
+id: cl-monitoring
+title: Alarms and automation with CloudWatch and Lambda
+branch: cl-monitoring
+prerequisites: [cl-iam]
+reading:
+  - title: Using Amazon CloudWatch alarms
+    url: https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/AlarmThatSendsEmail.html
+  - title: Configuring how CloudWatch alarms treat missing data
+    url: https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html
+  - title: Creating an Amazon SNS topic and email subscription
+    url: https://docs.aws.amazon.com/sns/latest/dg/sns-email-notifications.html
+  - title: What is AWS Lambda?
+    url: https://docs.aws.amazon.com/lambda/latest/dg/welcome.html
+  - title: Defining Lambda function permissions with an execution role
+    url: https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html
+  - title: Creating a rule that runs on a schedule in Amazon EventBridge
+    url: https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-create-rule-schedule.html
+theory: |
+  Servers don't page you on their own. On AWS, four services do that work, and the same four do small jobs on
+  a schedule, so nobody has to remember them:
+
+  | Service | What it does |
+  |---|---|
+  | **CloudWatch metrics** | numbers over time. EC2 sends `CPUUtilization` every 5 minutes, load balancers send request counts, Lambda sends `Invocations`, `Errors` and `Duration`. Your own code can add more with `put-metric-data` |
+  | **CloudWatch alarms** | watch one metric and change state: `OK`, `ALARM` or `INSUFFICIENT_DATA` |
+  | **SNS topics** | a mailing list for machines. An alarm publishes to a topic; the topic delivers to its subscribers (email, SMS, Lambda, HTTPS) |
+  | **Lambda** | runs a function (here Python) when something calls it, with no server to manage. You pay per request and per millisecond |
+  | **EventBridge rules** | call a target on a schedule: `rate(5 minutes)` or `cron(0 19 ? * MON-FRI *)` (UTC) |
+
+  **An alarm, in one sentence:** "if the `Average` of `CPUUtilization` for instance `i-0abc` over a `300`-second
+  period is `GreaterThanThreshold` `80` for `2` of the last `2` periods, go to `ALARM` and publish to `ops`."
+  It runs its actions **only when its state changes**. An alarm that is already in `ALARM` doesn't send
+  another email every five minutes. To test the path end to end, push it to `OK` with `set-alarm-state` and let
+  the next evaluation flip it back.
+
+  **Missing data.** With no datapoints at all an alarm is `INSUFFICIENT_DATA`. `--treat-missing-data` decides
+  what a gap means: `missing` (the default: keep the last state for a short while, then `INSUFFICIENT_DATA`),
+  `notBreaching` (a gap is good news), `breaching` (a gap is bad news: a heartbeat that stops), or `ignore`.
+
+  **Email subscriptions must be confirmed.** `sns subscribe --protocol email` sends a confirmation mail and
+  the subscription stays `PendingConfirmation` until someone follows the link (or you pass its token to
+  `confirm-subscription`). Messages published before that are lost. In DevQuest, mail to any address lands in
+  your mailbox, `/var/mail/student`.
+
+  **A Lambda function** is a zip of code, a **handler** (`file.function`, e.g. `stop_dev.handler`), a runtime
+  (`python3.12`), a timeout (3 seconds by default) and an **execution role**. The role is the function's
+  identity: its trust policy must let `lambda.amazonaws.com` assume it, and its permissions decide what the code
+  may call. Without `logs:CreateLogStream`/`logs:PutLogEvents` (the managed
+  `AWSLambdaBasicExecutionRole`) the function runs, but you see none of its output.
+
+  **Who may call it** is a separate question, answered by the function's **resource-based policy**: a CLI user
+  with `lambda:InvokeFunction` can always invoke it, but SNS and EventBridge need `lambda add-permission` for
+  their service principal and source ARN. Forget it and the rule fires every night into a wall, quietly.
+
+  | Cost (us-east-1) | |
+  |---|---|
+  | Lambda | $0.20 per million requests + about $0.0000167 per GB-second (1 million requests and 400 000 GB-s free each month) |
+  | Alarm (standard, 5-minute) | $0.10 a month |
+  | Custom metric | $0.30 a month |
+  | SNS email | 1 000 free a month, then $2 per 100 000 |
+  | CloudWatch Logs | $0.50 per GB ingested, $0.03 per GB-month stored (set a retention!) |
+learn:
+  concept: |
+    Monitoring is a chain: **metric → alarm → topic → subscriber**. When "nobody got paged", one link is
+    broken, and each link leaves evidence.
+
+    - **The alarm's history** (`describe-alarm-history`) shows every state change and every action it tried:
+      `Successfully executed action ...` or `Failed to execute action ...` with the reason.
+    - **The topic's subscriptions** (`list-subscriptions-by-topic`) show who would get the message. A
+      `PendingConfirmation` subscription gets nothing.
+    - **Actions run on a state change only.** After a fix, `set-alarm-state --state-value OK` makes the next
+      evaluation send the alarm again: the safe way to prove the whole chain works.
+
+    Lambda follows the same idea. A function that "doesn't work" leaves its story in its log group,
+    `/aws/lambda/<name>`, as long as its role may write there. `aws logs tail` shows the traceback.
+  example:
+    intro: |
+      `web-1` has been at 92% CPU for an hour and the alarm `web-1-high-cpu` is in `ALARM`, but the on-call
+      inbox is empty. Follow the chain.
+    from: mon-silent-alarm
+    steps:
+      - cmd: aws cloudwatch describe-alarms --alarm-names web-1-high-cpu --query 'MetricAlarms[0].[StateValue,AlarmActions[0]]' --output text
+        output: |-
+          ALARM	arn:aws:sns:us-east-1:123456789012:ops-old
+      - cmd: aws cloudwatch describe-alarm-history --alarm-name web-1-high-cpu --history-item-type Action --query 'AlarmHistoryItems[].HistorySummary' --output text
+        output: |-
+          Failed to execute action arn:aws:sns:us-east-1:123456789012:ops-old. Received error: "Topic arn:aws:sns:us-east-1:123456789012:ops-old does not exist"
+        note: The alarm fired, but into a topic that was deleted.
+      - cmd: aws sns list-subscriptions-by-topic --topic-arn arn:aws:sns:us-east-1:123456789012:ops --query 'Subscriptions[].[Protocol,Endpoint,SubscriptionArn]' --output text
+        output: |-
+          email	oncall@example.com	PendingConfirmation
+        note: And the topic it should use has a subscriber who never confirmed. Two broken links.
+  cheatsheet:
+    - cmd: aws sns create-topic --name ops
+      does: a topic (returns its ARN)
+    - cmd: aws sns subscribe --topic-arn ARN --protocol email --notification-endpoint you@example.com
+      does: subscribe an address; it must confirm
+    - cmd: aws sns confirm-subscription --topic-arn ARN --token TOKEN
+      does: confirm with the token from the confirmation mail
+    - cmd: aws cloudwatch put-metric-alarm --alarm-name NAME --namespace AWS/EC2 --metric-name CPUUtilization --dimensions Name=InstanceId,Value=ID --statistic Average --period 300 --evaluation-periods 2 --threshold 80 --comparison-operator GreaterThanThreshold --alarm-actions TOPIC_ARN
+      does: create or replace an alarm (every setting, every time)
+    - cmd: aws cloudwatch describe-alarm-history --alarm-name NAME
+      does: state changes and the actions it ran (or failed to run)
+    - cmd: aws cloudwatch set-alarm-state --alarm-name NAME --state-value OK --state-reason test
+      does: reset it, so the next evaluation fires the actions again
+    - cmd: aws lambda create-function --function-name F --runtime python3.12 --role ROLE_ARN --handler file.handler --zip-file fileb://f.zip
+      does: a function from a zip (Pending for a few seconds)
+    - cmd: aws lambda invoke --function-name F --cli-binary-format raw-in-base64-out --payload '{"k":"v"}' out.json
+      does: run it; the result is in out.json, FunctionError if it failed
+    - cmd: aws logs tail /aws/lambda/F --since 10m
+      does: the function's output and tracebacks
+    - cmd: aws lambda update-function-configuration --function-name F --timeout 30 --environment "Variables={K=V}"
+      does: change settings without new code (then wait function-updated-v2)
+    - cmd: aws events put-rule --name R --schedule-expression "cron(0 19 ? * MON-FRI *)"
+      does: a schedule (UTC); add targets with put-targets
+    - cmd: aws lambda add-permission --function-name F --statement-id events --action lambda:InvokeFunction --principal events.amazonaws.com --source-arn RULE_ARN
+      does: let the rule call the function
+  mistakes:
+    - mistake: Subscribing an email address and assuming it works.
+      fix: It's `PendingConfirmation` until confirmed, and messages sent before that are lost. Check `list-subscriptions-by-topic`.
+    - mistake: Changing one setting with `put-metric-alarm` and passing only that setting.
+      fix: It replaces the whole alarm. Pass every setting again (or manage alarms with Terraform).
+    - mistake: Waiting for an alarm that is already in `ALARM` to send the email you just fixed.
+      fix: Actions run only on a state change. Use `set-alarm-state --state-value OK` to test the chain.
+    - mistake: A Lambda role without CloudWatch Logs permissions.
+      fix: Attach `service-role/AWSLambdaBasicExecutionRole`, or the function fails silently with no logs to read.
+    - mistake: Giving the function's role `AdministratorAccess` to make the error go away.
+      fix: Read the error. It names the exact action (`ec2:StopInstances`); allow that, nothing more.
+    - mistake: An EventBridge target without `lambda add-permission`.
+      fix: The rule fires, the invocation is refused, and nothing tells you. Add the permission for `events.amazonaws.com` with the rule's ARN.
+missions:
+  - id: mon-cpu-alarm
+    title: Page me when the server runs hot
+    type: guided
+    prompt: |
+      `web-1` serves the shop. When its CPU stays high, the on-call engineer should get an email.
+
+      **Create an SNS topic `ops`** and subscribe `oncall@example.com` to it by email. Confirm the subscription
+      (the confirmation mail arrives in `/var/mail/student`). Then **create an alarm `web-1-high-cpu`**: average
+      `CPUUtilization` of `web-1` above **80%** for **2 periods of 5 minutes**, notifying `ops`. Wait until it
+      fires, and read the email.
+    initialState:
+      aws:
+        demand: { web-1: 92 }
+      setup:
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web-1}]'"
+    hints:
+      - text: "`aws sns create-topic --name ops`, then `aws sns subscribe --topic-arn arn:aws:sns:us-east-1:123456789012:ops --protocol email --notification-endpoint oncall@example.com`."
+        cost: 5
+      - text: "The token is in the confirmation link: `grep -o 'Token=[0-9a-f]*' /var/mail/student`. Pass it to `aws sns confirm-subscription --topic-arn ... --token ...`. Confirm before you create the alarm, or you'll miss its email."
+        cost: 10
+      - text: "`aws cloudwatch put-metric-alarm --alarm-name web-1-high-cpu --namespace AWS/EC2 --metric-name CPUUtilization --dimensions Name=InstanceId,Value=$ID --statistic Average --period 300 --evaluation-periods 2 --threshold 80 --comparison-operator GreaterThanThreshold --alarm-actions TOPIC_ARN`, then `aws cloudwatch wait alarm-exists --alarm-names web-1-high-cpu --state-value ALARM`."
+        cost: 10
+    validator:
+      checks:
+        - { type: awsResource, kind: snsSubscription, where: { topic: ops, protocol: email, endpoint: oncall@example.com, confirmed: true }, message: "`oncall@example.com` should be a confirmed email subscriber of `ops`." }
+        - { type: awsResource, kind: alarm, where: { name: web-1-high-cpu, metric: CPUUtilization, statistic: Average, period: 300, evaluationPeriods: 2, threshold: 80, comparison: GreaterThanThreshold, alarmActions: 'arn:aws:sns:us-east-1:123456789012:ops' }, message: "An alarm `web-1-high-cpu`: Average CPUUtilization > 80 for 2 periods of 300 seconds, notifying `ops`." }
+        - { type: fileContains, path: /var/mail/student, regex: 'Subject: ALARM: "web-1-high-cpu"', message: "The alarm's email should reach the mailbox." }
+      guards: []
+    xp: 70
+    par: 8
+    solution:
+      - TOPIC=$(aws sns create-topic --name ops --query TopicArn --output text)
+      - aws sns subscribe --topic-arn $TOPIC --protocol email --notification-endpoint oncall@example.com --query SubscriptionArn --output text
+      - aws sns confirm-subscription --topic-arn $TOPIC --token $(grep -o 'Token=[0-9a-f]*' /var/mail/student | cut -d= -f2) --query SubscriptionArn --output text
+      - ID=$(aws ec2 describe-instances --filters Name=tag:Name,Values=web-1 --query 'Reservations[0].Instances[0].InstanceId' --output text)
+      - aws cloudwatch put-metric-alarm --alarm-name web-1-high-cpu --namespace AWS/EC2 --metric-name CPUUtilization --dimensions Name=InstanceId,Value=$ID --statistic Average --period 300 --evaluation-periods 2 --threshold 80 --comparison-operator GreaterThanThreshold --alarm-actions $TOPIC
+      - aws cloudwatch wait alarm-exists --alarm-names web-1-high-cpu --state-value ALARM
+      - "grep -A3 'Subject: ALARM' /var/mail/student"
+    explain: |
+      The chain is complete: EC2 sends the metric, the alarm compares the last two 5-minute averages with 80,
+      and on the change to `ALARM` it publishes to `ops`, which mails the confirmed subscriber. "2 out of 2
+      periods" means one short spike doesn't wake anyone; ten minutes of heat does. The email names the metric,
+      the threshold and the datapoints, so whoever opens it at 3 a.m. knows what crossed which line.
+
+  - id: mon-silent-alarm
+    title: The page nobody got
+    type: guided
+    prompt: |
+      `web-1` has been at 92% CPU for an hour. The alarm `web-1-high-cpu` is in `ALARM`, but the on-call inbox
+      (`oncall@example.com`, delivered to `/var/mail/student`) has no alarm email.
+
+      **Find out why, fix it, and prove it works**: the alarm email must reach the inbox. Keep the alarm's
+      threshold and periods as they are.
+    initialState:
+      aws:
+        demand: { web-1: 92 }
+      setup:
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web-1}]'"
+        - aws sns create-topic --name ops-old
+        - aws sns delete-topic --topic-arn arn:aws:sns:us-east-1:123456789012:ops-old
+        - aws sns create-topic --name ops
+        - aws sns subscribe --topic-arn arn:aws:sns:us-east-1:123456789012:ops --protocol email --notification-endpoint oncall@example.com
+        - aws cloudwatch put-metric-alarm --alarm-name web-1-high-cpu --namespace AWS/EC2 --metric-name CPUUtilization --dimensions Name=InstanceId,Value=$(aws ec2 describe-instances --filters Name=tag:Name,Values=web-1 --query 'Reservations[0].Instances[0].InstanceId' --output text) --statistic Average --period 300 --evaluation-periods 2 --threshold 80 --comparison-operator GreaterThanThreshold --alarm-actions arn:aws:sns:us-east-1:123456789012:ops-old
+        - sleep 300
+    hints:
+      - text: "`aws cloudwatch describe-alarm-history --alarm-name web-1-high-cpu` lists the actions the alarm tried."
+        cost: 5
+      - text: "`aws sns list-subscriptions-by-topic --topic-arn arn:aws:sns:us-east-1:123456789012:ops`: a `PendingConfirmation` subscriber gets nothing. The token is in the mailbox."
+        cost: 10
+      - text: "Re-run `put-metric-alarm` with every setting and `--alarm-actions` pointing at `ops`. The alarm is already in `ALARM`, so nothing is sent until it changes state: `aws cloudwatch set-alarm-state --alarm-name web-1-high-cpu --state-value OK --state-reason 'testing the page'`, then wait for the next evaluation (`sleep 300`)."
+        cost: 10
+    validator:
+      checks:
+        - { type: awsResource, kind: alarm, where: { name: web-1-high-cpu, alarmActions: 'arn:aws:sns:us-east-1:123456789012:ops' }, message: "The alarm should notify the `ops` topic." }
+        - { type: awsResource, kind: snsSubscription, where: { topic: ops, endpoint: oncall@example.com, confirmed: true }, message: "`oncall@example.com` should be confirmed." }
+        - { type: fileContains, path: /var/mail/student, regex: 'Subject: ALARM: "web-1-high-cpu"', message: "The alarm email should reach the inbox." }
+      guards:
+        - { type: awsResource, kind: alarm, where: { name: web-1-high-cpu, threshold: 80, period: 300, evaluationPeriods: 2 }, message: "Keep the alarm's threshold (80) and periods (2 × 300 s)." }
+    xp: 70
+    par: 9
+    solution:
+      - aws cloudwatch describe-alarm-history --alarm-name web-1-high-cpu --history-item-type Action --query 'AlarmHistoryItems[].HistorySummary' --output text
+      - aws sns list-subscriptions-by-topic --topic-arn arn:aws:sns:us-east-1:123456789012:ops --query 'Subscriptions[].[Endpoint,SubscriptionArn]' --output text
+      - aws sns confirm-subscription --topic-arn arn:aws:sns:us-east-1:123456789012:ops --token $(grep -o 'Token=[0-9a-f]*' /var/mail/student | cut -d= -f2) --query SubscriptionArn --output text
+      - ID=$(aws ec2 describe-instances --filters Name=tag:Name,Values=web-1 --query 'Reservations[0].Instances[0].InstanceId' --output text)
+      - aws cloudwatch put-metric-alarm --alarm-name web-1-high-cpu --namespace AWS/EC2 --metric-name CPUUtilization --dimensions Name=InstanceId,Value=$ID --statistic Average --period 300 --evaluation-periods 2 --threshold 80 --comparison-operator GreaterThanThreshold --alarm-actions arn:aws:sns:us-east-1:123456789012:ops
+      - aws cloudwatch set-alarm-state --alarm-name web-1-high-cpu --state-value OK --state-reason 'testing the page'
+      - sleep 300
+      - "grep 'Subject: ALARM' /var/mail/student"
+    explain: |
+      Two links were broken. The alarm published to `ops-old`, a topic someone deleted, and the history said
+      so in plain words. And the `ops` subscriber had never confirmed, so even a correct alarm would have
+      reached no one. After fixing both, nothing happens on its own: the alarm was already in `ALARM`, and
+      actions run on state changes only. `set-alarm-state OK` let the next evaluation flip it back and send
+      the page. Do the same drill after every change to an alarm or a topic, and on a schedule: an untested
+      page is a guess.
+
+  - id: mon-lambda-first
+    title: A function that stops dev servers
+    type: guided
+    prompt: |
+      Dev servers (tag `Env=dev`) run all night for nobody. `stop_dev.py` in your home directory stops every
+      running dev instance. `trust.json` lets Lambda assume a role, and `stop-policy.json` allows the two EC2
+      calls the code makes.
+
+      **Deploy it as a Lambda function `stop-dev`** (Python 3.12, handler `stop_dev.handler`) with its own
+      role `stop-dev` that can write logs and stop instances, nothing more. Invoke it once: both dev servers
+      should stop and `web-1` (prod) keep running.
+    initialState:
+      aws: {}
+      files:
+        /home/student/stop_dev.py: |
+          import boto3
+
+          ec2 = boto3.client("ec2")
+
+
+          def handler(event, context):
+              resp = ec2.describe_instances(
+                  Filters=[
+                      {"Name": "tag:Env", "Values": ["dev"]},
+                      {"Name": "instance-state-name", "Values": ["running"]},
+                  ]
+              )
+              ids = [i["InstanceId"] for r in resp["Reservations"] for i in r["Instances"]]
+              if ids:
+                  ec2.stop_instances(InstanceIds=ids)
+              print(f"stopped {len(ids)} instance(s): {ids}")
+              return {"stopped": ids}
+        /home/student/trust.json: |
+          {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}
+        /home/student/stop-policy.json: |
+          {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["ec2:DescribeInstances","ec2:StopInstances"],"Resource":"*"}]}
+      setup:
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web-1},{Key=Env,Value=prod}]'"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=dev-1},{Key=Env,Value=dev}]'"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=dev-2},{Key=Env,Value=dev}]'"
+    hints:
+      - text: "`aws iam create-role --role-name stop-dev --assume-role-policy-document file://trust.json`, then `attach-role-policy` with `arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole` and `put-role-policy --policy-name stop-dev --policy-document file://stop-policy.json`."
+        cost: 10
+      - text: "`zip stop-dev.zip stop_dev.py`, then `aws lambda create-function --function-name stop-dev --runtime python3.12 --role arn:aws:iam::123456789012:role/stop-dev --handler stop_dev.handler --zip-file fileb://stop-dev.zip`."
+        cost: 10
+      - text: "`aws lambda wait function-active-v2 --function-name stop-dev`, then `aws lambda invoke --function-name stop-dev out.json` and `cat out.json`."
+        cost: 5
+    validator:
+      checks:
+        - { type: awsResource, kind: lambdaFunction, where: { name: stop-dev, runtime: python3.12, handler: stop_dev.handler, roleName: stop-dev, lastStatus: Success }, message: "A Python 3.12 function `stop-dev` (handler `stop_dev.handler`, role `stop-dev`) that ran successfully." }
+        - { type: awsResource, kind: instance, where: { tags.Env: dev, state: stopped }, count: 2, message: "Both dev servers should be stopped." }
+        - { type: awsResource, kind: logGroup, where: { name: /aws/lambda/stop-dev }, message: "The function's logs should reach `/aws/lambda/stop-dev`." }
+      guards:
+        - { type: awsResource, kind: instance, where: { tags.Name: web-1, state: running }, message: "`web-1` is production: keep it running." }
+        - { type: awsCan, principal: role/stop-dev, action: 'ec2:TerminateInstances', allowed: false, message: "The role may stop instances, not terminate them. Keep it to the two actions the code needs." }
+    xp: 80
+    par: 10
+    solution:
+      - aws iam create-role --role-name stop-dev --assume-role-policy-document file://trust.json --query Role.Arn --output text
+      - aws iam attach-role-policy --role-name stop-dev --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      - aws iam put-role-policy --role-name stop-dev --policy-name stop-dev --policy-document file://stop-policy.json
+      - zip stop-dev.zip stop_dev.py
+      - aws lambda create-function --function-name stop-dev --runtime python3.12 --role arn:aws:iam::123456789012:role/stop-dev --handler stop_dev.handler --zip-file fileb://stop-dev.zip --query State --output text
+      - aws lambda wait function-active-v2 --function-name stop-dev
+      - aws lambda invoke --function-name stop-dev out.json --query StatusCode
+      - cat out.json
+      - aws logs tail /aws/lambda/stop-dev
+    explain: |
+      The function has two policies, and both mattered. The **trust policy** let Lambda assume the role at all
+      (without it, `create-function` says "The role defined for the function cannot be assumed by Lambda").
+      The **permissions** decided what the code could do: describe and stop instances, plus write its logs.
+      `boto3` inside the function used the role's temporary credentials automatically; there's no key in the
+      code. The code itself chose the targets by tag, so a new dev server is covered the day it's launched.
+
+  - id: mon-lambda-schedule
+    title: Every weekday at 19:00
+    type: free
+    prompt: |
+      `stop-dev` works when you invoke it by hand. Nobody will remember to.
+
+      **Run it every weekday at 19:00 UTC** with an EventBridge rule `stop-dev-nightly`
+      (`cron(0 19 ? * MON-FRI *)`). Then fast-forward the clock until it has run once on its own, and check
+      that the dev servers are stopped. It's Tuesday, 09:00 UTC.
+    initialState:
+      aws: {}
+      files:
+        /home/student/stop_dev.py: |
+          import boto3
+
+          ec2 = boto3.client("ec2")
+
+
+          def handler(event, context):
+              resp = ec2.describe_instances(
+                  Filters=[
+                      {"Name": "tag:Env", "Values": ["dev"]},
+                      {"Name": "instance-state-name", "Values": ["running"]},
+                  ]
+              )
+              ids = [i["InstanceId"] for r in resp["Reservations"] for i in r["Instances"]]
+              if ids:
+                  ec2.stop_instances(InstanceIds=ids)
+              print(f"stopped {len(ids)} instance(s): {ids}")
+              return {"stopped": ids}
+        /home/student/trust.json: |
+          {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}
+        /home/student/stop-policy.json: |
+          {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["ec2:DescribeInstances","ec2:StopInstances"],"Resource":"*"}]}
+      setup:
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web-1},{Key=Env,Value=prod}]'"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=dev-1},{Key=Env,Value=dev}]'"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=dev-2},{Key=Env,Value=dev}]'"
+        - aws iam create-role --role-name stop-dev --assume-role-policy-document file://trust.json
+        - aws iam attach-role-policy --role-name stop-dev --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        - aws iam put-role-policy --role-name stop-dev --policy-name stop-dev --policy-document file://stop-policy.json
+        - zip -q stop-dev.zip stop_dev.py
+        - aws lambda create-function --function-name stop-dev --runtime python3.12 --role arn:aws:iam::123456789012:role/stop-dev --handler stop_dev.handler --zip-file fileb://stop-dev.zip
+        - aws lambda wait function-active-v2 --function-name stop-dev
+    hints: []
+    validator:
+      checks:
+        - { type: awsResource, kind: eventRule, where: { name: stop-dev-nightly, schedule: 'cron(0 19 ? * MON-FRI *)', state: ENABLED, targetArns: 'arn:aws:lambda:us-east-1:123456789012:function:stop-dev' }, message: "An enabled rule `stop-dev-nightly` on `cron(0 19 ? * MON-FRI *)` targeting `stop-dev`." }
+        - { type: awsResource, kind: lambdaFunction, where: { name: stop-dev, lastSource: events, lastStatus: Success }, message: "The schedule should have run `stop-dev` successfully (fast-forward with `sleep`)." }
+        - { type: awsResource, kind: instance, where: { tags.Env: dev, state: stopped }, count: 2, message: "Both dev servers should be stopped." }
+      guards:
+        - { type: awsResource, kind: instance, where: { tags.Name: web-1, state: running }, message: "`web-1` is production: keep it running." }
+    xp: 70
+    par: 6
+    solution:
+      - RULE=$(aws events put-rule --name stop-dev-nightly --schedule-expression "cron(0 19 ? * MON-FRI *)" --query RuleArn --output text)
+      - aws events put-targets --rule stop-dev-nightly --targets Id=stop-dev,Arn=arn:aws:lambda:us-east-1:123456789012:function:stop-dev --query FailedEntryCount
+      - aws lambda add-permission --function-name stop-dev --statement-id stop-dev-nightly --action lambda:InvokeFunction --principal events.amazonaws.com --source-arn $RULE --query Statement --output text
+      - sleep 36000
+      - aws logs tail /aws/lambda/stop-dev --since 1h
+      - aws ec2 describe-instances --filters Name=tag:Env,Values=dev --query 'Reservations[].Instances[].State.Name' --output text
+    explain: |
+      Three pieces make a schedule: the **rule** (when), the **target** (what), and the function's
+      **resource-based policy** (whether EventBridge may call it at all). The third is the one people forget,
+      because nothing fails where you can see it: the rule fires, the invocation is refused, and the only
+      trace is the rule's `FailedInvocations` metric. EventBridge cron has six fields and runs in UTC: `0 19 ?
+      * MON-FRI *` is minute 0, hour 19, any day of the month (`?`), every month, Monday to Friday, every
+      year. A team in Berlin would want 18:00 UTC in winter and 17:00 in summer.
+
+  - id: mon-lambda-debug
+    title: The report that never arrives
+    type: guided
+    prompt: |
+      The function `daily-report` should write the day's sales to `s3://shop-reports-7f3a/daily/report.json`.
+      The bucket stays empty.
+
+      **Make it work without changing its code**: invoke it, read its logs, and fix its configuration until
+      the report is in the bucket. The role `daily-report` may already write logs and put objects in that
+      bucket.
+    initialState:
+      aws: {}
+      files:
+        /home/student/report.py: |
+          import json
+          import os
+          import time
+
+          import boto3
+
+          s3 = boto3.client("s3")
+
+
+          def handler(event, context):
+              bucket = os.environ["BUCKET"]
+              orders = [{"id": 1, "total": 19.99}, {"id": 2, "total": 5.0}, {"id": 3, "total": 42.5}]
+              time.sleep(5)  # the real job queries the database
+              report = {"orders": len(orders), "revenue": round(sum(o["total"] for o in orders), 2)}
+              s3.put_object(Bucket=bucket, Key="daily/report.json", Body=json.dumps(report))
+              print(f"wrote s3://{bucket}/daily/report.json: {report}")
+              return report
+        /home/student/trust.json: |
+          {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}
+        /home/student/s3-policy.json: |
+          {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"s3:PutObject","Resource":"arn:aws:s3:::shop-reports-7f3a/*"}]}
+      setup:
+        - aws s3 mb s3://shop-reports-7f3a
+        - aws iam create-role --role-name daily-report --assume-role-policy-document file://trust.json
+        - aws iam attach-role-policy --role-name daily-report --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        - aws iam put-role-policy --role-name daily-report --policy-name s3 --policy-document file://s3-policy.json
+        - zip -q report.zip report.py
+        - aws lambda create-function --function-name daily-report --runtime python3.12 --role arn:aws:iam::123456789012:role/daily-report --handler report.handler --zip-file fileb://report.zip
+        - aws lambda wait function-active-v2 --function-name daily-report
+        - rm report.zip s3-policy.json
+    hints:
+      - text: "`aws lambda invoke --function-name daily-report out.json; cat out.json`, and the full story in `aws logs tail /aws/lambda/daily-report --since 10m`."
+        cost: 5
+      - text: "`KeyError: 'BUCKET'`: the code reads an environment variable nobody set. `aws lambda update-function-configuration --function-name daily-report --environment \"Variables={BUCKET=shop-reports-7f3a}\"`, then `aws lambda wait function-updated-v2 --function-name daily-report`."
+        cost: 10
+      - text: "`Task timed out after 3.00 seconds`: the default timeout is 3 s and the job takes about 5. `update-function-configuration --timeout 30`."
+        cost: 10
+    validator:
+      checks:
+        - { type: awsResource, kind: object, where: { bucket: shop-reports-7f3a, key: daily/report.json }, message: "The report should be in `s3://shop-reports-7f3a/daily/report.json`." }
+        - { type: awsResource, kind: lambdaFunction, where: { name: daily-report, env.BUCKET: shop-reports-7f3a, lastStatus: Success }, message: "`daily-report` should run successfully, with `BUCKET` set." }
+      guards:
+        - { type: awsResource, kind: lambdaFunction, where: { name: daily-report, files: report.py }, message: "Fix the configuration, not the code." }
+        - { type: awsResource, kind: lambdaFunction, where: { name: daily-report, roleName: daily-report }, message: "Keep the function's role `daily-report`." }
+    xp: 70
+    par: 10
+    solution:
+      - aws lambda invoke --function-name daily-report out.json --query FunctionError --output text
+      - aws logs tail /aws/lambda/daily-report --since 10m
+      - aws lambda update-function-configuration --function-name daily-report --environment "Variables={BUCKET=shop-reports-7f3a}" --query LastUpdateStatus --output text
+      - aws lambda wait function-updated-v2 --function-name daily-report
+      - aws lambda invoke --function-name daily-report out.json --query FunctionError --output text
+      - cat out.json
+      - aws lambda update-function-configuration --function-name daily-report --timeout 30 --query Timeout --output text
+      - aws lambda wait function-updated-v2 --function-name daily-report
+      - aws lambda invoke --function-name daily-report out.json --query StatusCode
+      - aws s3 cp s3://shop-reports-7f3a/daily/report.json -
+    explain: |
+      Two configuration bugs, each with its own error. `KeyError: 'BUCKET'` was a missing **environment
+      variable**: the same code runs in dev and prod with a different bucket, so the name lives in the
+      configuration. Then `Task timed out after 3.00 seconds`: the default timeout is 3 seconds, and a job that
+      queries a database needs more (the maximum is 15 minutes). Note `--query FunctionError`: `invoke` itself
+      succeeds (`StatusCode` 200) even when your code fails. The failure is in the payload and in the logs,
+      which is why a function without log permissions is so hard to debug.
+
+  - id: mon-quiz
+    title: "Knowledge check: alarms and Lambda"
+    type: quiz
+    prompt: Six questions on alarms, SNS, Lambda and schedules.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: An alarm has been in `ALARM` for an hour. You fix its SNS topic. When is the next email sent?
+        options:
+          - At the next evaluation, five minutes from now
+          - Every five minutes while it stays in `ALARM`
+          - Only when the alarm changes state again; use `set-alarm-state` to test it
+          - Immediately, when you save the alarm
+        answer: 2
+      - kind: single
+        prompt: You subscribe an email address to a topic and publish a message. Nothing arrives. Why?
+        options:
+          - SNS delivers email only once an hour
+          - The subscription is `PendingConfirmation` until the address confirms it
+          - Email subscriptions need a Lambda function in between
+          - The topic needs a policy for email
+        answer: 1
+      - kind: single
+        prompt: What does a Lambda function's execution role control?
+        options:
+          - Who may invoke the function
+          - What the function's code may do in AWS (and whether it can write logs)
+          - Which VPC the function runs in
+          - How much memory the function gets
+        answer: 1
+      - kind: single
+        prompt: An EventBridge rule targets a function, but the function never runs. The rule is enabled. What is missing most often?
+        options:
+          - A resource-based policy on the function allowing `events.amazonaws.com` (`lambda add-permission`)
+          - A trust policy on the rule
+          - An SNS topic between the rule and the function
+          - The `lambda:InvokeFunction` permission on your own IAM user
+        answer: 0
+      - kind: single
+        prompt: "`aws lambda invoke` returns `StatusCode: 200` and `FunctionError: Unhandled`. What happened?"
+        options:
+          - The function ran and returned normally
+          - Lambda couldn't start the function
+          - The function's code raised an exception; the details are in the output file and the logs
+          - The invoke request was throttled
+        answer: 2
+      - kind: single
+        prompt: A heartbeat metric is sent every minute by a cron job. Which `--treat-missing-data` makes its alarm fire when the job stops?
+        options:
+          - missing
+          - notBreaching
+          - ignore
+          - breaching
+        answer: 3
+
+  - id: boss-mon-weekend-bill
+    title: "Boss: the weekend bill"
+    type: boss
+    prompt: |
+      The dev servers ran all weekend, again. The nightly `stop-dev` function and its rule `stop-dev-nightly`
+      (`cron(0 19 ? * MON-FRI *)`) were set up weeks ago and have never stopped anything, and nobody noticed.
+
+      **Make tonight's 19:00 UTC run stop the dev servers on its own** (it's Tuesday, 09:00 UTC; fast-forward
+      with `sleep`), and **make sure someone hears about it next time it fails**: an alarm on the function's
+      `Errors` (Sum over 5 minutes, at least 1) that notifies the confirmed `ops` topic. Keep the schedule,
+      keep `web-1` running, and don't give the role more than the code needs.
+    initialState:
+      aws: {}
+      files:
+        /home/student/stop_dev.py: |
+          import boto3
+
+          ec2 = boto3.client("ec2")
+
+
+          def handler(event, context):
+              resp = ec2.describe_instances(
+                  Filters=[
+                      {"Name": "tag:Env", "Values": ["dev"]},
+                      {"Name": "instance-state-name", "Values": ["running"]},
+                  ]
+              )
+              ids = [i["InstanceId"] for r in resp["Reservations"] for i in r["Instances"]]
+              if ids:
+                  ec2.stop_instances(InstanceIds=ids)
+              print(f"stopped {len(ids)} instance(s): {ids}")
+              return {"stopped": ids}
+        /home/student/trust.json: |
+          {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}
+        /home/student/describe-policy.json: |
+          {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"ec2:DescribeInstances","Resource":"*"}]}
+      setup:
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web-1},{Key=Env,Value=prod}]'"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=dev-1},{Key=Env,Value=dev}]'"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=dev-2},{Key=Env,Value=dev}]'"
+        - aws sns create-topic --name ops
+        - aws sns subscribe --topic-arn arn:aws:sns:us-east-1:123456789012:ops --protocol email --notification-endpoint oncall@example.com
+        - aws sns confirm-subscription --topic-arn arn:aws:sns:us-east-1:123456789012:ops --token $(grep -o 'Token=[0-9a-f]*' /var/mail/student | cut -d= -f2)
+        - aws iam create-role --role-name stop-dev --assume-role-policy-document file://trust.json
+        - aws iam attach-role-policy --role-name stop-dev --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        - aws iam put-role-policy --role-name stop-dev --policy-name stop-dev --policy-document file://describe-policy.json
+        - zip -q stop-dev.zip stop_dev.py
+        - aws lambda create-function --function-name stop-dev --runtime python3.12 --role arn:aws:iam::123456789012:role/stop-dev --handler stop_dev.handler --zip-file fileb://stop-dev.zip
+        - aws lambda wait function-active-v2 --function-name stop-dev
+        - aws events put-rule --name stop-dev-nightly --schedule-expression "cron(0 19 ? * MON-FRI *)" --state DISABLED
+        - aws events put-targets --rule stop-dev-nightly --targets Id=stop-dev,Arn=arn:aws:lambda:us-east-1:123456789012:function:stop-dev
+        - rm describe-policy.json
+    hints: []
+    validator:
+      checks:
+        - { type: awsResource, kind: lambdaFunction, where: { name: stop-dev, lastSource: events, lastStatus: Success }, message: "The 19:00 schedule should run `stop-dev` successfully." }
+        - { type: awsResource, kind: instance, where: { tags.Env: dev, state: stopped }, count: 2, message: "Both dev servers should be stopped." }
+        - { type: awsResource, kind: alarm, where: { metric: Errors, dims.FunctionName: stop-dev, statistic: Sum, period: 300, alarmActions: 'arn:aws:sns:us-east-1:123456789012:ops' }, message: "An alarm on `stop-dev`'s `Errors` (Sum, 300 s) that notifies `ops`." }
+        - { type: awsResource, kind: alarm, where: { metric: Errors, threshold: 1, comparison: GreaterThanOrEqualToThreshold }, message: "The alarm should fire on at least 1 error (GreaterThanOrEqualToThreshold 1)." }
+      guards:
+        - { type: awsResource, kind: instance, where: { tags.Name: web-1, state: running }, message: "`web-1` is production: keep it running." }
+        - { type: awsResource, kind: eventRule, where: { name: stop-dev-nightly, schedule: 'cron(0 19 ? * MON-FRI *)' }, message: "Keep the rule `stop-dev-nightly` and its schedule." }
+        - { type: awsCan, principal: role/stop-dev, action: 'ec2:TerminateInstances', allowed: false, message: "The role may stop instances, not terminate them." }
+    xp: 150
+    par: 10
+    solution:
+      - aws events describe-rule --name stop-dev-nightly --query '[State,ScheduleExpression]' --output text
+      - aws lambda get-policy --function-name stop-dev || true
+      - aws lambda invoke --function-name stop-dev out.json --query FunctionError --output text
+      - aws iam put-role-policy --role-name stop-dev --policy-name stop-dev --policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["ec2:DescribeInstances","ec2:StopInstances"],"Resource":"*"}]}'
+      - aws lambda add-permission --function-name stop-dev --statement-id stop-dev-nightly --action lambda:InvokeFunction --principal events.amazonaws.com --source-arn arn:aws:events:us-east-1:123456789012:rule/stop-dev-nightly --query Statement --output text
+      - aws events enable-rule --name stop-dev-nightly
+      - aws cloudwatch put-metric-alarm --alarm-name stop-dev-errors --namespace AWS/Lambda --metric-name Errors --dimensions Name=FunctionName,Value=stop-dev --statistic Sum --period 300 --evaluation-periods 1 --threshold 1 --comparison-operator GreaterThanOrEqualToThreshold --treat-missing-data notBreaching --alarm-actions arn:aws:sns:us-east-1:123456789012:ops
+      - sleep 36000
+      - aws ec2 describe-instances --filters Name=tag:Env,Values=dev --query 'Reservations[].Instances[].State.Name' --output text
+    explain: |
+      Three links were broken, and each hid the next. The rule was **disabled**, so it never fired. Enabled,
+      it would have hit the missing **resource-based policy** (EventBridge may not call the function). With
+      that fixed, the code would have failed on `ec2:StopInstances`, which the role didn't allow: your manual
+      invoke showed `UnauthorizedOperation` naming the exact action. The alarm closes the loop: an error at
+      19:00 now becomes an email at 19:05 instead of a bill on Monday. `--treat-missing-data notBreaching`
+      matters here: the function runs once a day, so most periods have no `Errors` datapoint at all, and that's
+      good news, not "insufficient data".

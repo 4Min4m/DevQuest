@@ -253,6 +253,7 @@ const CLOUD: Roadmap = {
     { id: 'cl-vpc', title: 'VPC Design', icon: '🌐', track: 'cl-aws', lessons: ['cl-vpc'] },
     { id: 'cl-elb', title: 'Load Balancing & Auto Scaling', icon: '⚖️', track: 'cl-aws', lessons: ['cl-elb'] },
     { id: 'cl-rds', title: 'Managed Databases (RDS)', icon: '🛢️', track: 'cl-aws', lessons: ['cl-rds'] },
+    { id: 'cl-monitoring', title: 'Alarms & Automation', icon: '🚨', track: 'cl-aws', lessons: ['cl-monitoring'] },
     { id: 'cl-finops', title: 'Cost (FinOps)', icon: '💰', track: 'cl-aws', lessons: ['finops'] },
     { id: 'cl-terraform', title: 'Terraform', icon: '🏗️', track: 'cl-iac', lessons: ['terraform-basics', 'terraform-patterns'] },
     { id: 'cl-images', title: 'Images & Configuration', icon: '📦', track: 'cl-iac', lessons: ['packer', 'ansible'] },

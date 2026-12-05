@@ -897,6 +897,11 @@ function s3(x: Ctx, pos: string[]): number {
             ctx.err(`fatal error: An error occurred (404) when calling the HeadObject operation: Key "${k}" does not exist\n`);
             return 1;
           }
+          if (dst === '-' && x.op === 'cp' && !x.args.recursive) {
+            // `aws s3 cp s3://bucket/key -` streams the object to stdout.
+            ctx.out(o.body);
+            continue;
+          }
           const rel = keys.length > 1 || x.args.recursive ? k.slice(s.key.length).replace(/^\//, '') : k.split('/').pop()!;
           let target = ctx.resolve(dst);
           if (keys.length > 1 || x.args.recursive || x.op === 'sync') target = joinPath(target, rel);
