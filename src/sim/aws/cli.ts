@@ -1071,7 +1071,7 @@ function configure(ctx: CommandContext, pos: string[], g: Globals): number {
 
 // ------------------------------------------------------------------ entry
 
-const SERVICES = new Set(['s3', 's3api', 'ec2', 'elbv2', 'autoscaling', 'rds', 'cloudwatch', 'logs', 'sns', 'lambda', 'events', 'sts', 'iam', 'ce', 'budgets', 'resourcegroupstaggingapi', 'configure']);
+export const AWS_CLI_SERVICES = new Set(['s3', 's3api', 'ec2', 'elbv2', 'autoscaling', 'rds', 'cloudwatch', 'logs', 'sns', 'lambda', 'events', 'sts', 'iam', 'ce', 'budgets', 'resourcegroupstaggingapi', 'configure']);
 const NEEDS_REGION = new Set(['ec2', 'elbv2', 'autoscaling', 'rds', 'cloudwatch', 'logs', 'sns', 'lambda', 'events']);
 
 export function callerFor(ctx: CommandContext, g: Globals, svc: string, opName: string): Caller {
@@ -1136,8 +1136,8 @@ export const awsCommand: CommandDef = {
       ctx.err('\nusage: aws [options] <command> <subcommand> [<subcommand> ...] [parameters]\nTo see help text, you can run:\n\n  aws help\n  aws <command> help\n  aws <command> <subcommand> help\n\naws: error: the following arguments are required: command\n');
       return 252;
     }
-    if (!SERVICES.has(svc)) {
-      ctx.err(`\nusage: aws [options] <command> <subcommand> [<subcommand> ...] [parameters]\n\naws: error: argument command: Invalid choice, valid choices are:\n\n${[...SERVICES].join(' | ')}\n\n(devquest simulates these services)\n`);
+    if (!AWS_CLI_SERVICES.has(svc)) {
+      ctx.err(`\nusage: aws [options] <command> <subcommand> [<subcommand> ...] [parameters]\n\naws: error: argument command: Invalid choice, valid choices are:\n\n${[...AWS_CLI_SERVICES].join(' | ')}\n\n(devquest simulates these services)\n`);
       return 252;
     }
     try {

@@ -150,7 +150,8 @@ Kubernetes pods: `kubectl exec -it POD -- sh`. Containers: `docker exec -it NAME
 | Cloud Engineer (roadmap) | the Linux, AWS and infrastructure-as-code lessons of the DevOps roadmap (shared progress), plus five lessons of its own (IAM least privilege, VPC design, load balancing and Auto Scaling, RDS, CloudWatch alarms and Lambda) and two Terraform projects: a landing zone (state, network, IAM, budget, drift) and a three-tier shop (RDS, ALB + Auto Scaling, alarms, nightly snapshots, a game day) |
 | ML Engineer (roadmap) | Python notebooks (Pyodide), training scripts, MLflow tracking and registry, DVC, model serving and drift monitoring |
 
-The output is modelled on the real tools (messages, tables, exit codes), so what you learn transfers.
+The full list — every command, AWS service, Terraform resource, Kubernetes kind and package — is in
+[CATALOG.md](CATALOG.md). The output is modelled on the real tools (messages, tables, exit codes), so what you learn transfers.
 Credentials and keys in missions are fake.
 
 ## 7. Your progress and data

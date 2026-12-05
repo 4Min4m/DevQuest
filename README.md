@@ -14,11 +14,18 @@ simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here**
 offers learning paths per goal, and every hands-on lesson has a **Learn** section (concept, worked
 example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.md) for the design.
 
-**Continuing the project?** [docs/CHECKPOINT.md](docs/CHECKPOINT.md) is the journey so far with the known
-gaps, must-haves and direction; [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
-the last merge; [docs/ROADMAP.md](docs/ROADMAP.md) shows where the project stands and the must-have /
-could-have / nice-to-have next steps; [docs/NEXT_SESSION_PROMPT.md](docs/NEXT_SESSION_PROMPT.md) starts a
-new working session.
+**The docs, one job each:**
+
+| Doc | For | What it holds |
+|---|---|---|
+| [docs/TUTORIAL.md](docs/TUTORIAL.md) | learners and lesson authors | how to use the app, the game rules, how to write lessons |
+| [docs/CATALOG.md](docs/CATALOG.md) | anyone | **everything the app contains and simulates**, generated from the code (`npm run catalog`; a test keeps it current) |
+| [CLAUDE.md](CLAUDE.md) | developers | architecture, content format, rules enforced by tests, working rules |
+| [docs/CHECKPOINT.md](docs/CHECKPOINT.md) | the owner | the journey, one checkpoint per body of work: what exists, gaps, must-haves, direction |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | the owner | open gaps and the recommended next work |
+| [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) | the owner | the to-do list after merging the current branch |
+| [docs/NEXT_SESSION_PROMPT.md](docs/NEXT_SESSION_PROMPT.md) | the owner | the prompt that starts a new working session |
+| this README | anyone | the front page and the step-by-step history (Status) |
 
 ## Status
 
@@ -791,6 +798,13 @@ new working session.
   lessons and both projects (load balancing, Auto Scaling, RDS, CloudWatch and Lambda guides added); Checkpoint 7
   in `docs/CHECKPOINT.md`; `docs/ROADMAP.md`, `docs/AFTER_MERGE.md` (merge `claude/adoring-cray-kwebc6`) and
   `docs/NEXT_SESSION_PROMPT.md` (steps from 76) updated; tutorial tables list the new AWS services.
+- **Catalog of capabilities (step 76):** `docs/CATALOG.md` lists everything the app contains and simulates —
+  roadmaps with every lesson and its missions, projects, practice exams and exam simulators, all 233 commands
+  with what they do (core and per pack), AWS CLI services, Terraform resources and data sources per provider,
+  Kubernetes kinds, apt packages, the visual views, and the check types and `initialState` fields per pack. It is
+  generated from the code (`npm run catalog`, `scripts/lib/catalog.ts`) and `src/catalog.test.ts` fails when it
+  is stale. The README's out-of-date command list is replaced by a pointer, the README gains a table of the docs
+  and what each is for, and ROADMAP §1 shrinks to a short summary that links to the catalog and the checkpoint.
 
 ### Roadmap (from the knowledge vault)
 
@@ -858,6 +872,7 @@ src/game/                   mission engine: initial-state builder, validators, M
                             store.ts (Zustand store persisted to localStorage)
 src/content/<roadmap>/*.yaml  lesson content (theory, missions, hints, checks, reference solutions)
 docs/TUTORIAL.md            how to use the app and write lessons
+docs/CATALOG.md             everything the app contains and simulates (generated)
 docs/ROADMAP.md             state of the project, gaps and next steps
 docs/AFTER_MERGE.md         the owner's to-do list after merging
 src/ui/terminal/            line editor (history, Ctrl keys, Tab) + xterm.js pane
@@ -868,34 +883,9 @@ scripts/sim-cli.ts          run the simulator in a real terminal
 
 ## Simulated commands
 
-`ls cd pwd cat echo touch mkdir rm cp mv head tail grep find wc sort uniq sed tee chmod chown
-ps kill whoami id env export unset df du curl help history clear true false sudo`
-
-Services and diagnostics: `systemctl` (status, start, stop, restart, reload, enable, disable,
-is-active, is-enabled, is-failed, cat, daemon-reload, list-units, reset-failed), `journalctl`
-(`-u`, `-n`, `-p`, `-xeu`), `dig`, `nslookup`, `host`, `ping`, `traceroute`, `ss`, `netstat`, `ip`,
-`hostname`, `top`, `free`, `uptime`, `vmstat`, `nproc`, `pgrep`, `lsof`, `ulimit`.
-
-`git`: `init clone config status add rm mv commit restore reset log show diff reflog tag clean
-branch switch checkout merge rebase cherry-pick revert stash remote fetch pull push cat-file
-hash-object rev-parse ls-files`, plus `git -C DIR` and `git -c key=value`. Remotes are simulated
-(hosted URLs such as `https://github.com/acme/shop.git`, or local bare repos from `git init --bare`).
-`git rebase -i` and the commit-message editor are not simulated (use `-m`).
-
-`kubectl`: `get describe logs exec run create apply delete edit expose scale set (image|env|resources)
-rollout (status|history|undo|restart|pause|resume) label annotate top port-forward config version
-cluster-info api-resources`. Pods run real images from the offline catalog (nginx serves its html
-directory, postgres needs `POSTGRES_PASSWORD`, busybox runs your command) or mission-defined apps.
-Cluster time advances one second per command; `sleep N` or `kubectl rollout status` wait longer.
-
-`docker`: `run create ps start stop restart kill rm logs exec port inspect images pull rmi`,
-`volume create|ls|rm|inspect|prune`, `network create|ls|rm|inspect|connect|disconnect`,
-`build`, `compose up|down|ps|logs|exec|build|start|stop|restart|config`, `container …` / `image …`
-aliases. Offline images: nginx, httpd, redis, postgres, mysql, alpine, busybox, ubuntu, node, python,
-hello-world, curlimages/curl. `nano FILE` (also `vi`/`vim`) opens a simple editor in the browser.
-
-Run `<command> --help` to see which options the simulator supports. Real commands that
-aren't simulated yet (e.g. `awk`, `tcpdump`, `strace`) say so explicitly instead of failing silently.
+Every command (with what it does), AWS service, Terraform resource, Kubernetes kind and installable package is
+listed in [docs/CATALOG.md](docs/CATALOG.md), generated from the code by `npm run catalog`. Run
+`<command> --help` in the terminal for the options a command supports; anything not simulated says so.
 
 ## Deploy
 

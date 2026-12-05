@@ -4,78 +4,15 @@ A one-page view to continue from, in a new chat or on your own. For the to-do li
 merge see `docs/AFTER_MERGE.md`; for how the code is organised see `CLAUDE.md`; for the history of each
 step see `README.md`.
 
-## 1. Where the project stands (December 2026, after step 75)
+## 1. Where the project stands (December 2026, after step 76)
 
-**What it is.** A free, fully client-side learning platform: you practise DevOps and platform
-engineering in a simulated terminal with Duolingo-style progression. No backend, no account, no
-runtime API cost; static hosting on Netlify, works offline once loaded. Launch-ready since step 45:
-public "Further reading" on every lesson, "Report a problem" (a pre-filled email while the repository is
-private, a GitHub issue once it is public), an About page with disclaimers, MIT (code) + CC BY-NC-SA 4.0
-(content); named **DevQuest**, with an anonymous GoatCounter visitor counter (step 57).
+A free, fully client-side learning platform: DevOps, SRE, Platform, Cloud and ML Engineer roadmaps on one
+shared library of lessons, practised in simulated tools with Duolingo-style progression. No backend, no
+account, no runtime API cost; static hosting on Netlify. Launch-ready since step 45.
 
-Five roadmaps draw on **one library of 85 lessons** with one progress profile: 239 guided/free
-missions, 65 boss fights, 91 knowledge checks, 5 capstones, 6 practice exams, 3 exam simulators.
-
-**Content**
-- **DevOps Engineer roadmap:** 62 lessons in 8 tracks (theory, linux, containers, git, kubernetes,
-  delivery, cloud, operations): 199 guided/free missions, 56 boss fights, 72 knowledge checks. Lessons
-  50–53 have placeholder theory; 54–62 were written for DevQuest.
-- **Site Reliability Engineer roadmap (steps 48–49):** 26 lessons — 24 borrowed from the DevOps
-  library (progress shared) plus *SLOs and error budgets in Prometheus* and *On call — from page to
-  postmortem*; its own "Start here" path.
-- **Platform Engineer roadmap (steps 51–53):** 33 lessons — 31 borrowed from the DevOps library plus
-  *Multi-tenancy — onboard a team onto a shared cluster* and *Golden paths and guardrails*; the
-  Kubernetes-platform and ship-the-shop capstones, CKA and Terraform practice exams, the CKA simulator;
-  its own "Start here" path. (SRE also borrows capstones and exams since step 50.)
-- **Cloud Engineer roadmap (steps 59–75):** 25 lessons — 20 borrowed (Linux and networking, Docker
-  basics, AWS fundamentals, FinOps, Terraform, Packer, Ansible, theory) plus *IAM least privilege*, *VPC
-  design*, *Load balancing and Auto Scaling*, *Managed databases with RDS* and *Alarms and automation*
-  (CloudWatch, SNS, Lambda, EventBridge); two capstones of its own in Terraform — the **landing zone**
-  (remote state, two-AZ VPC with NAT, IAM roles, a budget, drift) and the **three-tier app** (RDS, ALB +
-  Auto Scaling in private subnets, alarms that page, a nightly snapshot Lambda, a game day) — plus the
-  build-a-server capstone, AWS/Terraform/LFCS practice exams and its own "Start here" path.
-- **ML Engineer roadmap:** 14 lessons — 4 hands-on (Python notebooks, MLflow, DVC, model monitoring)
-  and 10 theory lessons with knowledge checks (NumPy → LLM basics), written from general knowledge; a
-  "Start here" page with three paths (first model, MLOps, LLM apps).
-- **Extras:** 5 capstone projects, 6 practice exams (LFCS, CKA, CKAD, CKS, Terraform, AWS style) with
-  score history, **3 exam simulators** (CKA 18 tasks, CKAD 17, CKS 14 — killer.sh-style, on kubeadm
-  clusters whose nodes you `ssh` to), Interview Mode, a daily mission, spaced-repetition recall
-  challenges, recommendations from your weak areas, and a **walkthrough** for stuck learners (missions,
-  notebook missions and capstone stages).
-- **Learning support (steps 34–41):** a **"Start here"** page with six learning paths (first DevOps job,
-  LFCS, CKA, CKAD, CKS, cloud) that track your progress, and a **"📖 Learn the topic"** section on all 57
-  hands-on lessons (concept, worked example with real simulator output, cheat-sheet, common mistakes).
-
-**Simulators** (TypeScript, about 1980 tests including every lesson's reference solution and every Learn example)
-- **Linux:** a bash subset (scripts, control flow, functions, arrays, here-docs, background jobs,
-  `awk`, GNU `sed`, `jq`, `xargs`...), systemd, users/sudo, cron, logrotate, apt, ssh/scp, nginx
-  (proxy, load balancing, TLS), iptables/ufw, BIND DNS, routed networks (`ip`, `sysctl`, `netplan`),
-  **disks** (partitions, ext4/xfs, mount/fstab, LVM, swap).
-- **Containers and delivery:** Docker + Compose, Git (real SHA-1 objects), GitHub Actions / GitLab CI,
-  a registry, Argo CD.
-- **Kubernetes:** several clusters (kubeconfig contexts), a kind-style cluster and kubeadm clusters with
-  real node machines (kubelet, static pods, etcd backup/restore, kubeadm upgrade, crictl); workloads,
-  storage, HPA, Ingress (+TLS, cert-manager), Gateway API, NetworkPolicies, RBAC, Helm, Kustomize,
-  PDBs/drain, Chaos Mesh, Istio, Pod Security Admission, audit logs, encryption at rest, AppArmor,
-  ValidatingAdmissionPolicy (CEL), RuntimeClass/gVisor, Falco, ResourceQuota/LimitRange.
-- **Cloud:** a mock AWS account (S3, EC2/VPC, billing, Cost Explorer, Budgets) whose **IAM decides
-  like AWS** (explicit Deny > Allow > implicit deny, managed/inline policies, roles and trust policies,
-  `sts assume-role`, role profiles, `simulate-principal-policy`) and whose **VPC decides reachability like
-  AWS** (internet gateway or NAT gateway routes, security groups by CIDR or group, `ssh -J` through a
-  bastion, apt timing out without a way out); **application load balancers and Auto Scaling** (health
-  from real probes, path rules, target tracking, instance refresh); **RDS for PostgreSQL** (subnet groups,
-  snapshots, Multi-AZ failover); **CloudWatch** metrics, alarms and logs, **SNS**, **Lambda** (Python
-  handlers on a small interpreter, `boto3` over the mock account) and **EventBridge** schedules; Terraform
-  for all of it, Ansible, Packer, Crossplane.
-- **Operations and security:** Prometheus/PromQL, Alertmanager, Loki, trivy, gitleaks, openssl/TLS,
-  syft SBOMs, cosign signatures.
-- **Platform services:** Vault, PostgreSQL, Kafka. **ML:** Pyodide notebooks, training scripts,
-  MLflow, DVC, model serving with drift metrics.
-
-**Architecture.** First load about 274 kB (budget 300 kB). Simulators live in 8 lazily loaded packs.
-All content is YAML. Lessons form **one shared library**: a roadmap's branch can list lessons from any
-content folder, and progress is **one profile for every roadmap** (save format v4, older saves merged).
-An authoring-time script drafts lessons from your notes with Claude and verifies them.
+- **Everything it contains and simulates** — roadmaps and lessons, projects and exams, every command, AWS
+  service, Terraform resource, Kubernetes kind and package: [CATALOG.md](CATALOG.md) (generated from the code).
+- **How it got here and what is missing:** the newest checkpoint in [CHECKPOINT.md](CHECKPOINT.md).
 
 ## 2. Is the content enough? (assessment after step 42)
 
@@ -128,7 +65,7 @@ What is thinner, in order of impact:
 
 ## 5. Recommended next job
 
-Steps 44–75 are done: launch-ready, DevQuest name and counter, the shared library, four role roadmaps on
+Steps 44–76 are done: launch-ready, DevQuest name and counter, the shared library, four role roadmaps on
 top of DevOps (SRE, Platform, Cloud, ML), and Cloud part 2 (the application tier and the three-tier
 capstone). **Recommended next: launch** — merge, check Netlify, CI and the counter, run
 `npm run check:links`, play one "Start here" path per role (Cloud especially: five new lessons and two

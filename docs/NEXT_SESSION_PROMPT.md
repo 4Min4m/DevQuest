@@ -7,8 +7,8 @@ end first.
 
 Read `CLAUDE.md` fully, then `docs/CHECKPOINT.md` (Checkpoint 8 is the latest; Checkpoint 7 has the full state: what exists, known
 gaps, must-haves before going public, direction), `docs/ROADMAP.md` (open gaps and options) and
-`docs/AFTER_MERGE.md` (my open to-do items). Skim `README.md` for the history of each step and
-`docs/TUTORIAL.md` for the user's view.
+`docs/AFTER_MERGE.md` (my open to-do items). Skim `README.md` for the history of each step,
+`docs/CATALOG.md` for everything the app contains and simulates, and `docs/TUTORIAL.md` for the user's view.
 
 This is **DevQuest**, a free, fully client-side, gamified learning platform with simulated tools
 (no backend, no runtime AI; the only runtime network call is the anonymous GoatCounter counter). Plan
