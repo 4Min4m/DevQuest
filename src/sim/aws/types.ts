@@ -95,6 +95,18 @@ export interface AwsState {
   elb?: import('./elb').ElbState;
   /** RDS: DB subnet groups, DB instances (PostgreSQL machines) and snapshots. */
   rds?: import('./rds').RdsState;
+  /** CloudWatch metrics and alarms. */
+  cw?: import('./metrics').CwState;
+  /** SNS topics and subscriptions. */
+  sns?: import('./sns').SnsState;
+  /** CloudWatch Logs log groups. */
+  logs?: import('./logs').LogsState;
+  /** Lambda functions. */
+  lambda?: import('./lambda').LambdaState;
+  /** EventBridge rules. */
+  events?: import('./events').EventsState;
+  /** Counter for request/message ids (see ids.ts). */
+  uidSeq?: number;
   /** EC2 launch templates (`asg.ts`). */
   launchTemplates?: import('./asg').LaunchTemplate[];
   /** Auto Scaling groups (`asg.ts`). */

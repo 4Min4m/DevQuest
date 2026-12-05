@@ -9,6 +9,7 @@ import { albRequest } from './elb';
 import { reconcileAsgs } from './asg';
 import { registerTick } from '../registry';
 import { asInstance, dbUp, tidyRds } from './rds';
+import './monitor';
 
 export { awsCommand } from './cli';
 export { createAwsState } from './api';
@@ -71,7 +72,7 @@ registerHttpProvider((state, req, opts): HttpResult | undefined => {
 // The Auto Scaling service keeps working between commands (instances come and go as time passes).
 registerTick((state) => {
   const world = state.aws ? state : worldOf(state);
-  if (world?.aws?.asgs?.length) reconcileAsgs(world);
+  if (world?.aws) reconcileAsgs(world);
 });
 
 registerHttpProvider((state, req): HttpResult | undefined => {

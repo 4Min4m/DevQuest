@@ -6,6 +6,7 @@
  * applies target-tracking policies on the simulated CPU demand (`aws.demand`); and rolls instance
  * refreshes. Every change is recorded as a scaling activity with AWS's wording.
  */
+import { awsStepsActive, runAwsSteps } from './steps';
 import type { SimState } from '../state';
 import { AwsError, authorize, type Caller, newId, runInstances, setInstanceState, settle, subnetOf } from './api';
 import { deregisterTargets, elbOf, registerTargets, targetHealth } from './elb';
@@ -633,18 +634,24 @@ export function reconcileAsgs(world: SimState, bootLater = deferBoot): void {
   const now = world.clock;
   const last = aws.asgClock ?? now;
   aws.asgClock = now;
-  if (!aws.asgs?.length) return;
+  const groups = !!aws.asgs?.length;
+  if (!groups && !awsStepsActive(aws)) return;
   busy = true;
+  const once = () => {
+    if (groups) reconcileOnce(world, aws, bootLater);
+    runAwsSteps(world, aws);
+  };
   try {
-    // Replay the time since the last look, so health checks, replacements and scaling happen when they would have.
+    // Replay the time since the last look, so health checks, replacements, scaling, metrics and alarms
+    // happen when they would have.
     if (now - last > STEP_MS && now - last <= STEP_MS * MAX_STEPS) {
       for (let t = last + STEP_MS; t < now; t += STEP_MS) {
         world.clock = t;
-        reconcileOnce(world, aws, bootLater);
+        once();
       }
       world.clock = now;
     }
-    reconcileOnce(world, aws, bootLater);
+    once();
   } finally {
     world.clock = now;
     busy = false;

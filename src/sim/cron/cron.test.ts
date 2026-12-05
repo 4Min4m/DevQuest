@@ -143,6 +143,18 @@ describe('date', () => {
     expect(t.run('date -d nonsense').err).toBe('date: invalid date ‘nonsense’\n');
     expect(t.run('date -q').code).toBe(1);
   });
+
+  it('understands relative times (GNU date)', () => {
+    const t = makeShell();
+    const at = (ms: number) => new Date(ms).toISOString().slice(0, 19) + 'Z\n';
+    const date = (expr: string, delta: number) => {
+      const before = t.state.clock;
+      expect(t.run(`date -u -d "${expr}" +%Y-%m-%dT%H:%M:%SZ`).out).toBe(at(before + 1000 + delta));
+    };
+    date('-1 hour', -3_600_000);
+    date('10 minutes ago', -600_000);
+    date('+2 days', 172_800_000);
+  });
 });
 
 describe('logrotate', () => {

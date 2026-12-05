@@ -753,6 +753,24 @@ new working session.
   migration, making a database production-ready (Multi-AZ, 7-day backups, deletion protection, applied now), a
   forced failover, a quiz, and the "database on the internet" boss. `pgConnect`'s `from` may name an EC2
   instance by its Name tag; apt knows `postgresql-client`.
+- **CloudWatch, SNS, Lambda and EventBridge (step 72):** CloudWatch metrics sampled every simulated minute
+  (`AWS/EC2` CPU from the instances' load, `AWS/ApplicationELB`, `AWS/RDS`, plus custom `put-metric-data`),
+  `get-metric-statistics`/`get-metric-data`, and metric alarms (statistic, period, "M out of N" datapoints, the four
+  `treat-missing-data` modes, CloudWatch's state reasons and history, `set-alarm-state`, alarm/OK/insufficient actions).
+  SNS topics with email subscriptions (pending until confirmed with the token mailed to `/var/mail/<user>`, alarm
+  notifications in AWS's email format) and Lambda subscriptions. CloudWatch Logs: groups, retention, streams,
+  `put/get/filter-log-events`, `aws logs tail`. Lambda runs real Python handlers through a small Python interpreter
+  (`src/sim/aws/py/`: functions, classes, exceptions with tracebacks, comprehensions, f-strings, `json`/`os`/`time`/
+  `logging`/`datetime`, and `boto3` clients that call the mock account under the function's role): Pending → Active,
+  the role must trust `lambda.amazonaws.com`, logs need `logs:*` (`AWSLambdaBasicExecutionRole`), resource policies via
+  `add-permission` for SNS and EventBridge, `invoke` with AWS CLI v2's `--cli-binary-format` rule, `--log-type Tail`,
+  `FunctionError`, timeouts, and Invocations/Errors/Duration metrics. EventBridge scheduled rules (`rate(...)`,
+  `cron(...)`) fire Lambda and SNS targets as time passes. New `zip`/`unzip` commands; `date -d` understands relative
+  times ("-1 hour", "10 minutes ago"). Terraform: `aws_sns_topic`, `aws_sns_topic_subscription`,
+  `aws_cloudwatch_metric_alarm`, `aws_cloudwatch_log_group`, `aws_lambda_function`, `aws_lambda_permission`,
+  `aws_cloudwatch_event_rule`, `aws_cloudwatch_event_target` and the `archive_file` data source (hashicorp/archive).
+  Checks: `awsResource` kinds `alarm`, `snsTopic`, `snsSubscription`, `lambdaFunction`, `logGroup`, `eventRule`. The AWS
+  view has a Monitoring section. Known gap: Lambda globals are not kept between warm invocations.
 
 ### Roadmap (from the knowledge vault)
 

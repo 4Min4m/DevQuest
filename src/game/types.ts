@@ -170,8 +170,14 @@ export type Check = CheckBase &
     | { type: 'packageInstalled'; package: string; installed?: boolean }
     /** The latest ansible-playbook run (of `playbook`): no failed/unreachable hosts; `changed: 0` = idempotent rerun. */
     | { type: 'ansibleRun'; playbook?: string; check?: boolean; changed?: number; minChanged?: number; minRuns?: number; hosts?: string[] }
-    /** Objects in the mock AWS account matching `where` (dotted paths, tags.Name...): exists / count / min. */
-    | { type: 'awsResource'; kind: 'bucket' | 'object' | 'instance' | 'volume' | 'address' | 'securityGroup' | 'vpc' | 'subnet' | 'keyPair' | 'igw' | 'routeTable' | 'natGateway' | 'loadBalancer' | 'targetGroup' | 'target' | 'listener' | 'launchTemplate' | 'autoScalingGroup' | 'dbInstance' | 'dbSubnetGroup' | 'dbSnapshot'; where?: Record<string, string | number | boolean>; count?: number; min?: number; exists?: boolean }
+    /**
+     * Objects in the mock AWS account matching `where` (dotted paths, tags.Name...): exists / count / min.
+     * Monitoring kinds: alarm (name, state, metric, ns, dims.X, threshold, alarmActions), snsTopic (name,
+     * subscriptions, confirmed), snsSubscription (topic, protocol, endpoint, confirmed), lambdaFunction (name,
+     * runtime, state, roleName, timeout, env.X, invocations, lastStatus, lastError, lastSource, principals),
+     * logGroup (name, retentionDays, events), eventRule (name, schedule, state, targetArns, fired).
+     */
+    | { type: 'awsResource'; kind: 'bucket' | 'object' | 'instance' | 'volume' | 'address' | 'securityGroup' | 'vpc' | 'subnet' | 'keyPair' | 'igw' | 'routeTable' | 'natGateway' | 'loadBalancer' | 'targetGroup' | 'target' | 'listener' | 'launchTemplate' | 'autoScalingGroup' | 'dbInstance' | 'dbSubnetGroup' | 'dbSnapshot' | 'alarm' | 'snsTopic' | 'snsSubscription' | 'lambdaFunction' | 'logGroup' | 'eventRule'; where?: Record<string, string | number | boolean>; count?: number; min?: number; exists?: boolean }
     /** The account's monthly cost at its current hourly run rate (USD) is at most `max` (and at least `min`). */
     | { type: 'awsRunRate'; max: number; min?: number }
     /** An AWS budget named `name` exists (with exactly `limit`, or at most `maxLimit` USD). */

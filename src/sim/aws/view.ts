@@ -4,6 +4,7 @@ import { publicRead, routeTableFor } from './api';
 import type { AwsState, Instance, Vpc } from './types';
 import { describeHealth, elbOf, lbsOfTg, lbState } from './elb';
 import { dbStatus, snapshotStatus } from './rds';
+import { fnState } from './lambda';
 
 const nameOf = (tags: Record<string, string>, fallback: string) => tags.Name ?? fallback;
 
@@ -105,6 +106,46 @@ function dbSection(state: SimState, aws: AwsState): TopoSection | null {
   return section('Databases (RDS)', ['Subnet groups', 'DB instances', 'Snapshots'], nodes, edges);
 }
 
+/** Monitoring: alarms and schedules → SNS topics → subscribers (email, functions), and Lambda functions. */
+function monSection(state: SimState, aws: AwsState): TopoSection | null {
+  const alarms = aws.cw?.alarms ?? [];
+  const rules = aws.events?.rules ?? [];
+  const topics = aws.sns?.topics ?? [];
+  const fns = aws.lambda?.functions ?? [];
+  if (!alarms.length && !rules.length && !topics.length && !fns.length) return null;
+  const nodes: TopoNode[] = [];
+  const edges: TopoEdge[] = [];
+  const fnId = (arn: string) => `fn:${arn.split(':function:')[1]?.split(':')[0]}`;
+  for (const a of alarms) {
+    const dims = Object.values(a.dims).join(', ');
+    nodes.push({ id: `alarm:${a.name}`, kind: 'alarm', label: a.name, layer: 0, status: a.state === 'OK' ? 'ok' : a.state === 'ALARM' ? 'bad' : 'warn', detail: `${a.state} · ${a.metric}${dims ? ' (' + dims + ')' : ''} ${a.comparison.replace('ThanOrEqualToThreshold', '=').replace('GreaterThanThreshold', '>').replace('LessThanThreshold', '<').replace('Greater', '>').replace('Less', '<')} ${a.threshold}` });
+    for (const arn of a.alarmActions) edges.push({ from: `alarm:${a.name}`, to: arn.startsWith('arn:aws:lambda:') ? fnId(arn) : arn.startsWith('arn:aws:sns:') ? `topic:${arn}` : `alarm:${a.name}`, dashed: !a.actionsEnabled });
+  }
+  for (const r of rules) {
+    nodes.push({ id: `rule:${r.name}`, kind: 'schedule', label: r.name, layer: 0, status: r.state === 'ENABLED' ? 'ok' : 'off', detail: `${r.schedule} · fired ${r.fired}×${r.failed ? ' · ' + r.failed + ' failed' : ''}` });
+    for (const t of r.targets) edges.push({ from: `rule:${r.name}`, to: t.arn.startsWith('arn:aws:lambda:') ? fnId(t.arn) : `topic:${t.arn}`, dashed: r.state !== 'ENABLED' });
+  }
+  for (const t of topics) {
+    nodes.push({ id: `topic:${t.arn}`, kind: 'SNS topic', label: t.name, layer: 1, detail: `${t.subs.length} subscription${t.subs.length === 1 ? '' : 's'} · ${t.published} published` });
+    for (const sub of t.subs) {
+      if (sub.protocol === 'lambda') {
+        edges.push({ from: `topic:${t.arn}`, to: fnId(sub.endpoint) });
+        continue;
+      }
+      const id = `sub:${sub.arn}`;
+      nodes.push({ id, kind: sub.protocol, label: sub.endpoint, layer: 2, status: sub.confirmed ? 'ok' : 'warn', detail: sub.confirmed ? 'confirmed' : 'pending confirmation' });
+      edges.push({ from: `topic:${t.arn}`, to: id, dashed: !sub.confirmed });
+    }
+  }
+  for (const f of fns) {
+    const last = f.invocations[f.invocations.length - 1];
+    const st = fnState(f, state.clock);
+    nodes.push({ id: `fn:${f.name}`, kind: `function · ${f.runtime}`, label: f.name, layer: 2, status: st === 'Pending' ? 'warn' : !last ? undefined : last.status === 'Success' ? 'ok' : 'bad', detail: `${st} · ${f.invocations.length} invocation${f.invocations.length === 1 ? '' : 's'}${last ? ' · last ' + (last.status === 'Success' ? 'ok' : last.errorType) : ''}` });
+  }
+  const known = new Set(nodes.map((n) => n.id));
+  return section('Monitoring', ['Alarms & schedules', 'Topics', 'Subscribers & functions'], nodes, edges.filter((e) => known.has(e.to) && e.to !== e.from));
+}
+
 /** Per VPC: internet → gateway → subnets → instances; load balancing; plus the S3 buckets. */
 export const awsView: TopologyView = {
   kind: 'topology',
@@ -120,6 +161,8 @@ export const awsView: TopologyView = {
     if (lbs) sections.push(lbs);
     const dbs = dbSection(state, aws);
     if (dbs) sections.push(dbs);
+    const mon = monSection(state, aws);
+    if (mon) sections.push(mon);
     const buckets = Object.values(aws.buckets);
     if (buckets.length) {
       const nodes: TopoNode[] = buckets.map((b) => {

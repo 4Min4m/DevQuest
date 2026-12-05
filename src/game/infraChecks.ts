@@ -8,6 +8,8 @@ import { egressPath, natsOf, natState, privatePath } from '../sim/aws/vpc';
 import { albRequest, describeHealth, elbOf, lbsOfTg, lbState } from '../sim/aws/elb';
 import { asgsOf, lifecycle, templatesOf } from '../sim/aws/asg';
 import { dbStatus, endpointOf, rdsOf, snapshotStatus, tidyRds } from '../sim/aws/rds';
+import { fnState, lambdaOf, roleOfFn } from '../sim/aws/lambda';
+import { snsOf } from '../sim/aws/sns';
 import { isInstalled } from '../sim/machines/apt';
 import { reach } from '../sim/machines';
 import type { SimState } from '../sim/state';
@@ -82,6 +84,21 @@ function awsObjects(state: SimState, kind: string): Record<string, unknown>[] {
     case 'dbSnapshot':
       tidyRds(state, aws);
       return rdsOf(aws).snapshots.map((s) => ({ ...s, data: undefined, status: snapshotStatus(s, state.clock) }));
+    case 'alarm':
+      return (aws.cw?.alarms ?? []).map((a) => ({ ...a, alarmActions: a.alarmActions, okActions: a.okActions, actionCount: a.alarmActions.length }));
+    case 'snsTopic':
+      return snsOf(aws).topics.map((t) => ({ ...t, subscriptions: t.subs.length, confirmed: t.subs.filter((x) => x.confirmed).length, protocols: t.subs.map((x) => x.protocol) }));
+    case 'snsSubscription':
+      return snsOf(aws).topics.flatMap((t) => t.subs.map((x) => ({ topic: t.name, topicArn: t.arn, protocol: x.protocol, endpoint: x.endpoint, confirmed: x.confirmed })));
+    case 'lambdaFunction':
+      return lambdaOf(aws).functions.map((f) => {
+        const last = f.invocations[f.invocations.length - 1];
+        return { ...f, files: Object.keys(f.files), state: fnState(f, state.clock), roleName: f.role.split('/').pop(), roleUsable: !!roleOfFn(aws, f), invocations: f.invocations.length, successes: f.invocations.filter((i) => i.status === 'Success').length, lastStatus: last?.status ?? null, lastError: last?.errorType ?? null, lastSource: last?.source ?? null, lastResult: last?.result ?? null, principals: f.policy.map((p) => p.principal) };
+      });
+    case 'logGroup':
+      return (aws.logs?.groups ?? []).map((g) => ({ ...g, retentionDays: g.retentionDays ?? 0, streams: g.streams.length, events: g.streams.reduce((n, x) => n + x.events.length, 0) }));
+    case 'eventRule':
+      return (aws.events?.rules ?? []).map((r) => ({ ...r, targetArns: r.targets.map((t) => t.arn), targetCount: r.targets.length }));
   }
   return [];
 }

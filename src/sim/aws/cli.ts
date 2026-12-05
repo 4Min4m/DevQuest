@@ -11,6 +11,8 @@ import * as vpc from './vpc';
 import { assumeRole, iamExtra, sessionCaller } from './iamcli';
 import { autoscaling, elbv2, elbv2Wait, launchTemplates, LT_OPS, type AppCtx } from './appcli';
 import { rdsCli, rdsWait } from './rdscli';
+import { cloudwatchWait, lambdaWait, MON_SERVICES, monCli, type MonCtx } from './moncli';
+import { boto3Hooks } from './lambdart';
 import { reconcileAsgs } from './asg';
 import { AwsError, Caller } from './api';
 import { jmes, JmesError } from './jmes';
@@ -113,10 +115,10 @@ export interface Globals {
 
 type Args = Record<string, string[] | true>;
 
-const BOOL_FLAGS = new Set(['dry-run', 'no-dry-run', 'recursive', 'force', 'delete', 'map-public-ip-on-launch', 'no-map-public-ip-on-launch', 'associate-public-ip-address', 'no-associate-public-ip-address', 'no-cli-pager', 'human-readable', 'summarize', 'debug', 'include-all-instances', 'enable-dns-hostnames', 'no-paginate', 'health-check-enabled', 'no-health-check-enabled', 'force-delete', 'should-decrement-desired-capacity', 'no-should-decrement-desired-capacity', 'honor-cooldown', 'no-honor-cooldown', 'publicly-accessible', 'no-publicly-accessible', 'multi-az', 'no-multi-az', 'skip-final-snapshot', 'no-skip-final-snapshot', 'apply-immediately', 'no-apply-immediately', 'deletion-protection', 'no-deletion-protection', 'storage-encrypted', 'no-storage-encrypted', 'force-failover', 'no-force-failover']);
+const BOOL_FLAGS = new Set(['dry-run', 'no-dry-run', 'recursive', 'force', 'delete', 'map-public-ip-on-launch', 'no-map-public-ip-on-launch', 'associate-public-ip-address', 'no-associate-public-ip-address', 'no-cli-pager', 'human-readable', 'summarize', 'debug', 'include-all-instances', 'enable-dns-hostnames', 'no-paginate', 'health-check-enabled', 'no-health-check-enabled', 'force-delete', 'should-decrement-desired-capacity', 'no-should-decrement-desired-capacity', 'honor-cooldown', 'no-honor-cooldown', 'publicly-accessible', 'no-publicly-accessible', 'multi-az', 'no-multi-az', 'skip-final-snapshot', 'no-skip-final-snapshot', 'apply-immediately', 'no-apply-immediately', 'deletion-protection', 'no-deletion-protection', 'storage-encrypted', 'no-storage-encrypted', 'force-failover', 'no-force-failover', 'actions-enabled', 'no-actions-enabled', 'start-from-head', 'no-start-from-head', 'descending', 'follow', 'publish', 'no-publish']);
 
 /** Options that take several values (`--instance-ids i-1 i-2`). */
-const LIST_OPTS = new Set(['vpc-security-group-ids', 'names', 'load-balancer-arns', 'target-group-arns', 'targets', 'subnets', 'listener-arns', 'conditions', 'actions', 'default-actions', 'auto-scaling-group-names', 'policy-names', 'versions', 'launch-template-names', 'launch-template-ids', 'nat-gateway-ids', 'action-names', 'resource-arns', 'metrics', 'group-by', 'tag-filters', 'resource-type-filters', 'instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners']);
+const LIST_OPTS = new Set(['vpc-security-group-ids', 'names', 'load-balancer-arns', 'target-group-arns', 'targets', 'subnets', 'listener-arns', 'conditions', 'actions', 'default-actions', 'auto-scaling-group-names', 'policy-names', 'versions', 'launch-template-names', 'launch-template-ids', 'nat-gateway-ids', 'action-names', 'resource-arns', 'metrics', 'group-by', 'tag-filters', 'resource-type-filters', 'instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners', 'alarm-names', 'statistics', 'extended-statistics', 'alarm-actions', 'ok-actions', 'insufficient-data-actions', 'dimensions', 'metric-data', 'log-events', 'ids', 'log-stream-names', 'tag-keys']);
 
 function parseArgs(raw: string[]): { pos: string[]; args: Args; g: Globals } {
   const pos: string[] = [];
@@ -1064,8 +1066,8 @@ function configure(ctx: CommandContext, pos: string[], g: Globals): number {
 
 // ------------------------------------------------------------------ entry
 
-const SERVICES = new Set(['s3', 's3api', 'ec2', 'elbv2', 'autoscaling', 'rds', 'sts', 'iam', 'ce', 'budgets', 'resourcegroupstaggingapi', 'configure']);
-const NEEDS_REGION = new Set(['ec2', 'elbv2', 'autoscaling', 'rds']);
+const SERVICES = new Set(['s3', 's3api', 'ec2', 'elbv2', 'autoscaling', 'rds', 'cloudwatch', 'logs', 'sns', 'lambda', 'events', 'sts', 'iam', 'ce', 'budgets', 'resourcegroupstaggingapi', 'configure']);
+const NEEDS_REGION = new Set(['ec2', 'elbv2', 'autoscaling', 'rds', 'cloudwatch', 'logs', 'sns', 'lambda', 'events']);
 
 export function callerFor(ctx: CommandContext, g: Globals, svc: string, opName: string): Caller {
   const st = ctx.state;
@@ -1107,7 +1109,7 @@ const S3_OPS: Record<string, string> = { ls: 'ListObjectsV2', mb: 'CreateBucket'
 
 export const awsCommand: CommandDef = {
   name: 'aws',
-  summary: 'the AWS command line interface (mock AWS account: sts, s3, s3api, ec2, elbv2, autoscaling, rds, iam, ce, budgets)',
+  summary: 'the AWS command line interface (mock AWS account: sts, s3, s3api, ec2, elbv2, autoscaling, rds, cloudwatch, logs, sns, lambda, events, iam, ce, budgets)',
   run(ctx) {
     let parsed;
     try {
@@ -1166,6 +1168,34 @@ export const awsCommand: CommandDef = {
         }
         return 0;
       }
+      if (MON_SERVICES.has(svc)) {
+        const conf = readIni(ctx, `${ctx.state.vars.HOME}/.aws/config`)[g.profile ?? ctx.env.AWS_PROFILE ?? 'default'] ?? {};
+        const mon: MonCtx = {
+          ...app,
+          pos: rest,
+          raw: (k) => {
+            const v = args[k];
+            return v === true || v === undefined ? undefined : v[0];
+          },
+          rawBinary: conf.cli_binary_format === 'raw-in-base64-out',
+          print: (t) => ctx.out(t),
+          writeFile: (p, t) => ctx.vfs.writeFile(ctx.resolve(p), t),
+        };
+        if (op === 'wait') {
+          if (!rest[0]) throw new CliError('\naws: error: the following arguments are required: wait_name\n', 252);
+          const failed = svc === 'lambda' ? lambdaWait(mon, rest[0]) : svc === 'cloudwatch' ? cloudwatchWait(mon, rest[0]) : null;
+          if (svc !== 'lambda' && svc !== 'cloudwatch') throw unsupported(svc, op);
+          if (failed) {
+            ctx.err(`\n${failed}\n`);
+            return 255;
+          }
+          return 0;
+        }
+        const r = monCli(svc, mon);
+        if (r === null) throw unsupported(svc, op);
+        if (r === undefined) return 0;
+        return printResult(ctx, g, op, r);
+      }
       if (svc === 'ec2' && op === 'wait') {
         if (rest[0] === 'nat-gateway-available') return waitNat(x);
         api.settle(c);
@@ -1176,14 +1206,7 @@ export const awsCommand: CommandDef = {
       if (appResult === null) throw unsupported(svc, op);
       const result = appResult !== undefined || svc === 'rds' || svc === 'elbv2' || svc === 'autoscaling' || (svc === 'ec2' && LT_OPS.has(op)) ? appResult : svc === 'ec2' ? ec2(x) : svc === 's3api' ? s3api(x) : svc === 'sts' ? sts(x) : svc === 'ce' ? ce(fin) : svc === 'budgets' ? budgets(fin, (v) => readArg(ctx, v)) : svc === 'resourcegroupstaggingapi' ? tagging(fin) : iam(x);
       if (result === undefined) return 0;
-      let v: unknown = result;
-      if (g.query) v = jmes(g.query, v);
-      const fmt = g.output ?? readIni(ctx, `${ctx.state.vars.HOME}/.aws/config`)[g.profile ?? 'default']?.output ?? 'json';
-      if (fmt === 'text') ctx.out(textOut(v) + '\n');
-      else if (fmt === 'table') ctx.out(tableOut(opTitle(op), v) + '\n');
-      else if (fmt === 'json' || fmt === 'yaml') ctx.out(JSON.stringify(v, null, 4) + '\n');
-      else throw new CliError(`\naws: error: argument --output: Invalid choice, valid choices are:\n\njson                                     | text\ntable                                    | yaml\nyaml-stream\n`, 252);
-      return 0;
+      return printResult(ctx, g, op, result);
     } catch (e) {
       if (e instanceof CliError) {
         ctx.err(e.message);
@@ -1207,6 +1230,66 @@ export const awsCommand: CommandDef = {
 };
 
 export type { SimState };
+
+function printResult(ctx: CommandContext, g: Globals, op: string, result: unknown): number {
+  let v: unknown = result;
+  if (g.query) v = jmes(g.query, v);
+  const fmt = g.output ?? readIni(ctx, `${ctx.state.vars.HOME}/.aws/config`)[g.profile ?? 'default']?.output ?? 'json';
+  if (fmt === 'text') ctx.out(textOut(v) + '\n');
+  else if (fmt === 'table') ctx.out(tableOut(opTitle(op), v) + '\n');
+  else if (fmt === 'json' || fmt === 'yaml') ctx.out(JSON.stringify(v, null, 4) + '\n');
+  else throw new CliError(`\naws: error: argument --output: Invalid choice, valid choices are:\n\njson                                     | text\ntable                                    | yaml\nyaml-stream\n`, 252);
+  return 0;
+}
+
+// ------------------------------------------------------------------ boto3 (Lambda) → the CLI's code
+
+const kebab = (k: string) => k.replace(/([A-Z]+)([A-Z][a-z])/g, '$1-$2').replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+
+boto3Hooks.call = (c: Caller, svc: string, op: string, params: Record<string, unknown>): unknown => {
+  const T = opTitle(op);
+  if (svc === 's3api' && op === 'put-object') {
+    api.putObject(c, String(params.Bucket), String(params.Key), String(params.Body ?? ''), params.ContentType as string | undefined);
+    return { ETag: `"${c.aws.buckets[String(params.Bucket)].objects[String(params.Key)].etag}"` };
+  }
+  if (svc === 's3api' && op === 'get-object-body') {
+    const o = api.getObject(c, String(params.Bucket), String(params.Key));
+    return { body: o.body, meta: { ContentLength: o.body.length, ContentType: o.contentType ?? 'binary/octet-stream', LastModified: iso(o.modified) } };
+  }
+  const args: Args = {};
+  for (const [k, v] of Object.entries(params)) {
+    const key = kebab(k);
+    if (v === true) args[key] = true;
+    else if (v === false) args[`no-${key}`] = true;
+    else if (Array.isArray(v)) args[key] = v.map((e) => (typeof e === 'string' ? e : JSON.stringify(e)));
+    else if (v !== null && typeof v === 'object') args[key] = [JSON.stringify(v)];
+    else if (v !== null && v !== undefined) args[key] = [String(v)];
+  }
+  const stub = { args: [], state: c.state, env: {}, vfs: { readFile: () => { throw new Error('no files'); } }, resolve: (p: string) => p, out: () => undefined, err: () => undefined } as unknown as CommandContext;
+  const x: Ctx = { ctx: stub, c, args, g: { dryRun: !!args['dry-run'] }, op };
+  const app: AppCtx = { c, op, one: (k) => one(x, k), many: (k) => many(x, k), need: (k) => need(x, k), flag: (k) => x.args[k] === true, usage: (m) => new CliError(m, 252) };
+  try {
+    if (MON_SERVICES.has(svc)) {
+      const mon: MonCtx = { ...app, pos: [], raw: (k) => one(x, k), rawBinary: true, print: () => undefined, writeFile: () => undefined };
+      const r = monCli(svc, mon);
+      if (r === null) throw unsupported(svc, op);
+      return r;
+    }
+    const fin: FinCtx = { c, op, one: (k) => one(x, k), many: (k) => many(x, k), need: (k) => need(x, k), shorthand };
+    const r = svc === 'rds' ? rdsCli(app) : svc === 'elbv2' ? elbv2(app) : svc === 'autoscaling' ? autoscaling(app) : svc === 'ec2' ? ec2(x) : svc === 's3api' ? s3api(x) : svc === 'sts' ? sts(x) : svc === 'iam' ? iam(x) : svc === 'ce' ? ce(fin) : undefined;
+    if (r === null) throw unsupported(svc, op);
+    return r;
+  } catch (e) {
+    if (e instanceof CliError) {
+      const err = new Error(e.message);
+      err.name = /not simulated|Found invalid choice/.test(e.message) ? 'NotSimulated' : 'CliUsage';
+      if (err.name === 'NotSimulated') err.message = `${svc === 's3api' ? 's3' : svc}.${op.replace(/-/g, '_')}() is not simulated`;
+      throw err;
+    }
+    if (e instanceof AwsError && !e.op) e.op = T;
+    throw e;
+  }
+};
 
 /** `aws ec2 wait nat-gateway-available`: polls (the clock jumps) until the NAT gateways are available. */
 function waitNat(x: Ctx): number {

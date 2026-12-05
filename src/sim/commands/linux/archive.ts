@@ -7,6 +7,7 @@ import { basename, joinPath, normalize } from '../../vfs/path';
 import type { FsNode } from '../../vfs/types';
 import { errText, formatMode } from './util';
 import { patternToRegExp } from '../../shell/glob';
+import { isZip } from './zip';
 
 const TAR_MAGIC = '\u0000devquest-tar\u0000\n';
 const GZ_MAGIC = '\u001f\u008bdevquest-gzip\n';
@@ -346,6 +347,7 @@ function describe(content: string): string {
     return `gzip compressed data, was "${u?.name ?? ''}", last modified: Tue Nov  3 09:00:00 2026, from Unix`;
   }
   if (isTar(content)) return 'POSIX tar archive (GNU)';
+  if (isZip(content)) return 'Zip archive data, at least v2.0 to extract, compression method=deflate';
   if (content.startsWith('\u007fELF')) return 'ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, stripped';
   const shebang = /^#!\s*(\S+)(?:\s+(\S+))?/.exec(content);
   if (shebang) {
