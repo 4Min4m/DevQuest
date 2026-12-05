@@ -120,6 +120,7 @@ export const PACKAGES: Record<string, PackageSpec> = {
     units: { 'falco.service': unit('Falco: Container Native Runtime Security with modern ebpf', '/usr/bin/falco -o engine.kind=modern_ebpf', 'Type=simple\nUser=root\n') },
     start: ['falco.service'],
   },
+  'postgresql-client': { version: '16+257build1.1', size: 70, summary: 'front-end programs for PostgreSQL (supported version)' },
   htop: { version: '3.3.0-4build1', size: 171, summary: 'interactive processes viewer' },
   tree: { version: '2.1.1-2ubuntu3', size: 47, summary: 'displays an indented directory tree, in color' },
   git: { version: '1:2.43.0-1ubuntu7.1', size: 3680, summary: 'fast, scalable, distributed revision control system' },

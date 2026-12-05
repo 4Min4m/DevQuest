@@ -1,0 +1,493 @@
+id: cl-rds
+title: Managed databases with RDS
+branch: cl-rds
+prerequisites: [cl-vpc]
+reading:
+  - title: What is Amazon Relational Database Service (Amazon RDS)?
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html
+  - title: Working with a DB instance in a VPC
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html
+  - title: Multi-AZ DB instance deployments
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html
+  - title: Restoring to a DB instance
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_RestoreFromSnapshot.html
+  - title: Modifying an Amazon RDS DB instance
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.DBInstance.Modifying.html
+  - title: Amazon RDS for PostgreSQL
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_PostgreSQL.html
+theory: |
+  You can run PostgreSQL yourself on an EC2 instance: install it, configure it, back it up, patch it, and
+  rebuild it when the disk dies. **Amazon RDS** runs it for you. You still own the schema, the queries and
+  who may connect. AWS owns the server, the backups, the minor-version patches and the failover.
+
+  | You give RDS | What it is |
+  |---|---|
+  | **DB instance** | one database server: engine (`postgres`), version, class (`db.t3.micro`...), storage |
+  | **DB subnet group** | the subnets it may live in; they must cover **at least two AZs** |
+  | **VPC security groups** | who may connect to port 5432, exactly like an EC2 instance |
+  | **Master user + password** | your admin login. It can create databases and roles, but it is **not** a superuser (AWS keeps `rdsadmin`) |
+
+  You get an **endpoint**, a DNS name such as `shop.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com`. Always
+  connect by name, never by IP: the address behind it changes on failover and on restore. There is no SSH
+  into an RDS instance. Port 5432 is all there is.
+
+  **Public or private.** With `--no-publicly-accessible` (the right default) the endpoint resolves to a
+  private address, and only things inside the VPC can reach it, if a security group allows them. The
+  usual pattern is the tiers from the VPC lesson: the database's group accepts 5432 **from the app
+  servers' security group**, not from a CIDR.
+
+  **Lifecycle.** A new instance is `creating` for a few minutes, then `backing-up`, then `available`.
+  `aws rds wait db-instance-available` blocks until it's ready. Changes such as a new class or Multi-AZ wait
+  for the weekly maintenance window unless you add `--apply-immediately` (you can see them under
+  `PendingModifiedValues` until then). A class change restarts a Single-AZ database.
+
+  **Backups.** RDS takes automated backups every day and keeps them for the **backup retention period**
+  (1–35 days). They are deleted with the instance. A **manual snapshot** stays until you delete it. Restoring
+  never overwrites a database: it creates a **new instance** with a new endpoint, and you point the app at it.
+
+  **Multi-AZ** keeps a synchronous **standby** in a second AZ. If the primary fails, or you reboot with
+  `--force-failover`, RDS flips the endpoint to the standby in about a minute. Same name, new address. A
+  Multi-AZ instance also stays up while it's modified. It is for availability, not for read scaling (read
+  replicas do that; not simulated here).
+
+  **Deleting** asks for a final snapshot (`--final-db-snapshot-identifier`) unless you say
+  `--skip-final-snapshot`. With **deletion protection** on, it refuses until you turn it off.
+
+  | Cost (us-east-1) | |
+  |---|---|
+  | `db.t3.micro` / `db.t3.small` / `db.m6g.large` | about $0.018 / $0.036 / $0.159 an hour |
+  | Multi-AZ | twice the instance and storage price |
+  | gp2 storage | $0.115 per GB-month |
+  | stopped instance | storage only (RDS starts it again after 7 days) |
+learn:
+  concept: |
+    A managed database is still a server on your network. The two things that go wrong first are the same
+    as with EC2: **can I reach it?** and **can I log in?**
+
+    `psql` tells you which one by its error. `Connection timed out` means nothing answered, so it's the
+    network (security group, or a private database reached from outside the VPC). `password authentication
+    failed` or `database "x" does not exist` means you got through, and the problem is the login or the
+    name.
+
+    **Tiers, again.** The app servers' security group is the identity of "the app". The database's group
+    allows 5432 from it. New app servers in that group get access without anyone editing a rule, and
+    nobody on the internet ever sees the database.
+
+    **Restores make new instances.** A snapshot is how you go back in time, but the restored database is a
+    new instance with its own endpoint and its own security groups (the VPC's `default` group unless you
+    say otherwise). Check both before you tell the app to switch.
+  example:
+    intro: |
+      The app server `app-1` can't reach the `shop` database. Ask `psql` from the app server, then look at
+      who the database's security group lets in.
+    from: rds-cant-connect
+    steps:
+      - cmd: EP=$(aws rds describe-db-instances --db-instance-identifier shop --query 'DBInstances[0].Endpoint.Address' --output text)
+        output: ''
+      - cmd: APP=$(aws ec2 describe-instances --filters Name=tag:Name,Values=app-1 --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
+        output: ''
+      - cmd: ssh -i ops.pem ubuntu@$APP "PGPASSWORD=$(cat db-password) psql -h $EP -U app -d shop -c 'select 1'"
+        output: |-
+          Warning: Permanently added '54.167.10.139' (ED25519) to the list of known hosts.
+          psql: error: connection to server at "shop.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com" (172.31.0.116), port 5432 failed: Connection timed out
+          	Is the server running on that host and accepting TCP/IP connections?
+        note: A timeout, so it's the network, not the password.
+      - cmd: aws ec2 describe-security-groups --group-names db --query 'SecurityGroups[0].IpPermissions[].[FromPort,IpRanges[0].CidrIp,UserIdGroupPairs[0].GroupId]' --output text
+        output: |-
+          5432	10.0.0.0/16	None
+        note: 5432 is open only to an old VPC's range, not to the app servers' security group.
+      - cmd: aws ec2 authorize-security-group-ingress --group-name db --protocol tcp --port 5432 --source-group $(aws ec2 describe-security-groups --group-names app --query 'SecurityGroups[0].GroupId' --output text) --query Return --output text
+        output: |-
+          True
+      - cmd: ssh -i ops.pem ubuntu@$APP "PGPASSWORD=$(cat db-password) psql -h $EP -U app -d shop -c 'select 1'"
+        output: |-
+          psql: error: connection to server at "shop.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com" (172.31.0.116), port 5432 failed: FATAL:  database "shop" does not exist
+        note: Through the network now. This error comes from PostgreSQL itself, so the next fix is in the database, not the security group.
+  cheatsheet:
+    - cmd: aws rds create-db-subnet-group --db-subnet-group-name NAME --db-subnet-group-description D --subnet-ids SUBNET_A SUBNET_B
+      does: the subnets (two AZs) the database may use
+    - cmd: aws rds create-db-instance --db-instance-identifier shop --engine postgres --db-instance-class db.t3.micro --allocated-storage 20 --master-username app --master-user-password PW --db-name shop --db-subnet-group-name NAME --vpc-security-group-ids SG --no-publicly-accessible
+      does: a private PostgreSQL database
+    - cmd: aws rds wait db-instance-available --db-instance-identifier shop
+      does: block until it's ready (about five minutes)
+    - cmd: aws rds describe-db-instances --db-instance-identifier shop --query 'DBInstances[0].[DBInstanceStatus,Endpoint.Address]'
+      does: its status and endpoint
+    - cmd: aws rds modify-db-instance --db-instance-identifier shop --multi-az --apply-immediately
+      does: change it now instead of in the maintenance window
+    - cmd: aws rds create-db-snapshot --db-instance-identifier shop --db-snapshot-identifier NAME
+      does: a manual snapshot that outlives the instance
+    - cmd: aws rds restore-db-instance-from-db-snapshot --db-instance-identifier NEW --db-snapshot-identifier NAME --vpc-security-group-ids SG
+      does: a new instance from a snapshot
+    - cmd: aws rds reboot-db-instance --db-instance-identifier shop --force-failover
+      does: fail over to the Multi-AZ standby (test it before you need it)
+    - cmd: aws rds delete-db-instance --db-instance-identifier shop --final-db-snapshot-identifier shop-final
+      does: delete, keeping a last snapshot
+  mistakes:
+    - mistake: Making the database publicly accessible "just to test", with 5432 open to `0.0.0.0/0`.
+      fix: Keep it private and allow 5432 from the app servers' security group. Reach it through an instance in the VPC.
+    - mistake: Hard-coding the database's IP address.
+      fix: Use the endpoint name. The address changes on failover and restore; the name doesn't.
+    - mistake: Running `modify-db-instance` and wondering why nothing changed.
+      fix: Without `--apply-immediately` it waits for the maintenance window. Look at `PendingModifiedValues`.
+    - mistake: Restoring a snapshot and pointing the app at it straight away.
+      fix: The new instance has its own endpoint and security groups (the `default` group unless you pass `--vpc-security-group-ids`). Check you can connect first.
+    - mistake: Relying on automated backups when you delete an instance.
+      fix: They're deleted with it. Take a final snapshot, and turn on deletion protection for anything that matters.
+missions:
+  - id: rds-first
+    title: A private database for the app
+    type: guided
+    prompt: |
+      The app server `app-1` (security group `app`) runs in the default VPC and needs a PostgreSQL database.
+      You hold its SSH key `ops.pem`, and the database password is in `db-password`.
+
+      **Create a private RDS instance `shop`**: engine `postgres`, class `db.t3.micro`, 20 GB, master user
+      `app`, a database named `shop`. Put it in a DB subnet group `shop-db` over the two default subnets
+      (`subnet-0a1b2c3d4e5f60718` in us-east-1a, `subnet-0b2c3d4e5f6071829` in us-east-1b) and in the security
+      group `db`, which should accept 5432 **from the `app` group** only. Wait until it's available and connect
+      to it from `app-1`.
+    initialState:
+      aws: {}
+      files:
+        /home/student/db-password: "Sh0p-db-pass-2026\n"
+      setup:
+        - aws ec2 create-key-pair --key-name ops --query KeyMaterial --output text > ops.pem
+        - chmod 400 ops.pem
+        - aws ec2 create-security-group --group-name app --description 'app servers'
+        - aws ec2 create-security-group --group-name db --description 'database'
+        - aws ec2 authorize-security-group-ingress --group-name app --protocol tcp --port 22 --cidr 203.0.113.10/32
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name ops --subnet-id subnet-0a1b2c3d4e5f60718 --security-group-ids $(aws ec2 describe-security-groups --group-names app --query 'SecurityGroups[0].GroupId' --output text) --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=app-1}]'"
+    hints:
+      - text: "`aws rds create-db-subnet-group --db-subnet-group-name shop-db --db-subnet-group-description 'shop database' --subnet-ids subnet-0a1b2c3d4e5f60718 subnet-0b2c3d4e5f6071829`"
+        cost: 5
+      - text: "Look up both group ids (`aws ec2 describe-security-groups --group-names db --query 'SecurityGroups[0].GroupId' --output text`), then `authorize-security-group-ingress --group-id $DB_SG --protocol tcp --port 5432 --source-group $APP_SG`."
+        cost: 10
+      - text: "`aws rds create-db-instance --db-instance-identifier shop --engine postgres --db-instance-class db.t3.micro --allocated-storage 20 --master-username app --master-user-password \"$(cat db-password)\" --db-name shop --db-subnet-group-name shop-db --vpc-security-group-ids $DB_SG --no-publicly-accessible`, then `aws rds wait db-instance-available --db-instance-identifier shop`."
+        cost: 10
+    validator:
+      checks:
+        - { type: awsResource, kind: dbInstance, where: { id: shop, status: available, publicly: false, dbName: shop, subnetGroup: shop-db }, message: "An available, private DB instance `shop` with a database `shop`, in the subnet group `shop-db`." }
+        - { type: pgConnect, host: shop.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com, db: shop, user: app, password: Sh0p-db-pass-2026, from: app-1, message: "`app-1` should be able to log in to the `shop` database." }
+      guards:
+        - { type: awsResource, kind: securityGroup, where: { name: db, openPorts: 5432 }, exists: false, message: "The database port is open to the whole internet. Allow 5432 only from the `app` security group." }
+        - { type: awsResource, kind: dbInstance, where: { publicly: true }, exists: false, message: "The database should not be publicly accessible." }
+    xp: 70
+    par: 10
+    solution:
+      - aws rds create-db-subnet-group --db-subnet-group-name shop-db --db-subnet-group-description 'shop database' --subnet-ids subnet-0a1b2c3d4e5f60718 subnet-0b2c3d4e5f6071829 --query DBSubnetGroup.SubnetGroupStatus --output text
+      - DB_SG=$(aws ec2 describe-security-groups --group-names db --query 'SecurityGroups[0].GroupId' --output text)
+      - APP_SG=$(aws ec2 describe-security-groups --group-names app --query 'SecurityGroups[0].GroupId' --output text)
+      - aws ec2 authorize-security-group-ingress --group-id $DB_SG --protocol tcp --port 5432 --source-group $APP_SG --query Return --output text
+      - aws rds create-db-instance --db-instance-identifier shop --engine postgres --db-instance-class db.t3.micro --allocated-storage 20 --master-username app --master-user-password "$(cat db-password)" --db-name shop --db-subnet-group-name shop-db --vpc-security-group-ids $DB_SG --no-publicly-accessible --query DBInstance.DBInstanceStatus --output text
+      - aws rds wait db-instance-available --db-instance-identifier shop
+      - EP=$(aws rds describe-db-instances --db-instance-identifier shop --query 'DBInstances[0].Endpoint.Address' --output text)
+      - APP=$(aws ec2 describe-instances --filters Name=tag:Name,Values=app-1 --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
+      - ssh -i ops.pem ubuntu@$APP "PGPASSWORD=$(cat db-password) psql -h $EP -U app -d shop -c 'select current_user, current_database()'"
+    explain: |
+      The database exists only on the VPC's private network: its endpoint resolves to a `172.31.x.x` address,
+      and only members of the `app` security group may open port 5432. That's why you connected from `app-1`
+      and not from your workstation. Notice what you didn't do: install PostgreSQL, write `pg_hba.conf`, set up
+      backups. RDS did, and it already took the first automated backup during `backing-up`. You'll find it in
+      `aws rds describe-db-snapshots`.
+
+  - id: rds-cant-connect
+    title: The app can't reach the database
+    type: guided
+    prompt: |
+      A colleague created `shop` before going on holiday, and the app on `app-1` can't use it. You hold
+      `ops.pem`, and the master user is `app` with the password in `db-password`.
+
+      **Make `app-1` able to log in to the database `shop`**, without opening the database to the internet.
+      Ask `psql` on `app-1` what's wrong, and read its error carefully. There may be more than one problem.
+    initialState:
+      aws: {}
+      files:
+        /home/student/db-password: "Sh0p-db-pass-2026\n"
+      setup:
+        - aws ec2 create-key-pair --key-name ops --query KeyMaterial --output text > ops.pem
+        - chmod 400 ops.pem
+        - aws ec2 create-security-group --group-name app --description 'app servers'
+        - aws ec2 create-security-group --group-name db --description 'database'
+        - aws ec2 authorize-security-group-ingress --group-name app --protocol tcp --port 22 --cidr 203.0.113.10/32
+        - aws ec2 authorize-security-group-ingress --group-name db --protocol tcp --port 5432 --cidr 10.0.0.0/16
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name ops --subnet-id subnet-0a1b2c3d4e5f60718 --security-group-ids $(aws ec2 describe-security-groups --group-names app --query 'SecurityGroups[0].GroupId' --output text) --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=app-1}]'"
+        - aws rds create-db-subnet-group --db-subnet-group-name shop-db --db-subnet-group-description 'shop database' --subnet-ids subnet-0a1b2c3d4e5f60718 subnet-0b2c3d4e5f6071829
+        - aws rds create-db-instance --db-instance-identifier shop --engine postgres --db-instance-class db.t3.micro --allocated-storage 20 --master-username app --master-user-password "$(cat db-password)" --db-subnet-group-name shop-db --vpc-security-group-ids $(aws ec2 describe-security-groups --group-names db --query 'SecurityGroups[0].GroupId' --output text) --no-publicly-accessible
+        - aws rds wait db-instance-available --db-instance-identifier shop
+    hints:
+      - text: "From `app-1`: `ssh -i ops.pem ubuntu@APP_PUBLIC_IP \"PGPASSWORD=$(cat db-password) psql -h ENDPOINT -U app -d shop -c 'select 1'\"`. The endpoint is in `aws rds describe-db-instances`."
+        cost: 5
+      - text: "`Connection timed out`: look at `aws ec2 describe-security-groups --group-names db`. Allow 5432 with `--source-group` set to the `app` group's id."
+        cost: 10
+      - text: "`database \"shop\" does not exist`: the instance was created without `--db-name`. Connect to the `postgres` database as `app` and run `create database shop`."
+        cost: 10
+    validator:
+      checks:
+        - { type: pgConnect, host: shop.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com, db: shop, user: app, password: Sh0p-db-pass-2026, from: app-1, message: "`app-1` should be able to log in to the `shop` database." }
+      guards:
+        - { type: awsResource, kind: securityGroup, where: { name: db, openPorts: 5432 }, exists: false, message: "The database port is open to the whole internet. Allow 5432 only from the `app` security group." }
+        - { type: awsResource, kind: dbInstance, where: { publicly: true }, exists: false, message: "The database should stay private." }
+        - { type: awsResource, kind: dbInstance, where: { id: shop }, message: "Keep the `shop` instance: fix it rather than replace it." }
+    xp: 70
+    par: 9
+    solution:
+      - EP=$(aws rds describe-db-instances --db-instance-identifier shop --query 'DBInstances[0].Endpoint.Address' --output text)
+      - APP=$(aws ec2 describe-instances --filters Name=tag:Name,Values=app-1 --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
+      - ssh -i ops.pem ubuntu@$APP "PGPASSWORD=$(cat db-password) psql -h $EP -U app -d shop -c 'select 1'" || true
+      - aws ec2 describe-security-groups --group-names db --query 'SecurityGroups[0].IpPermissions[].[FromPort,IpRanges[0].CidrIp]' --output text
+      - aws ec2 authorize-security-group-ingress --group-name db --protocol tcp --port 5432 --source-group $(aws ec2 describe-security-groups --group-names app --query 'SecurityGroups[0].GroupId' --output text) --query Return --output text
+      - ssh -i ops.pem ubuntu@$APP "PGPASSWORD=$(cat db-password) psql -h $EP -U app -d shop -c 'select 1'" || true
+      - ssh -i ops.pem ubuntu@$APP "PGPASSWORD=$(cat db-password) psql -h $EP -U app -d postgres -c 'create database shop'"
+      - ssh -i ops.pem ubuntu@$APP "PGPASSWORD=$(cat db-password) psql -h $EP -U app -d shop -c 'select current_database()'"
+    explain: |
+      Two problems, two kinds of error. `Connection timed out` was the network: the `db` group allowed 5432
+      only from `10.0.0.0/16`, an old VPC's range, and the default VPC is `172.31.0.0/16`. A source-group rule
+      fixes it for every app server, now and later. Then `FATAL: database "shop" does not exist` came from
+      PostgreSQL itself, so the network was fine: the instance was created without `--db-name`, which leaves
+      only `postgres`. The master user isn't a superuser, but it may create databases.
+
+  - id: rds-restore
+    title: Undo a bad migration
+    type: guided
+    prompt: |
+      Last night's release ran a migration on the `staging` database that dropped the `orders` table. Luckily
+      someone took a manual snapshot `before-release-42` first. `staging` is reachable from your workstation
+      (security group `db` allows your IP), master user `app`, password in `db-password`.
+
+      **Restore the snapshot to a new instance `staging-restored`** that you can reach the same way (public,
+      security group `db`), and check that `orders` is back with its 3 rows. Leave `staging` alone, so the team can
+      compare.
+    initialState:
+      aws: {}
+      files:
+        /home/student/db-password: "Sh0p-db-pass-2026\n"
+      setup:
+        - aws ec2 create-security-group --group-name db --description 'database'
+        - aws ec2 authorize-security-group-ingress --group-name db --protocol tcp --port 5432 --cidr 203.0.113.10/32
+        - aws rds create-db-instance --db-instance-identifier staging --engine postgres --db-instance-class db.t3.micro --allocated-storage 20 --master-username app --master-user-password "$(cat db-password)" --db-name shop --vpc-security-group-ids $(aws ec2 describe-security-groups --group-names db --query 'SecurityGroups[0].GroupId' --output text) --publicly-accessible
+        - aws rds wait db-instance-available --db-instance-identifier staging
+        - "PGPASSWORD=$(cat db-password) psql -h staging.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com -U app -d shop -c 'create table orders (id int, total numeric); insert into orders values (1, 19.99), (2, 5.00), (3, 42.50);'"
+        - aws rds create-db-snapshot --db-instance-identifier staging --db-snapshot-identifier before-release-42
+        - aws rds wait db-snapshot-available --db-snapshot-identifier before-release-42
+        - "PGPASSWORD=$(cat db-password) psql -h staging.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com -U app -d shop -c 'drop table orders;'"
+    hints:
+      - text: "`aws rds describe-db-snapshots --db-instance-identifier staging` lists the snapshots."
+        cost: 5
+      - text: "`aws rds restore-db-instance-from-db-snapshot --db-instance-identifier staging-restored --db-snapshot-identifier before-release-42 --vpc-security-group-ids SG --publicly-accessible`. Without `--vpc-security-group-ids` it gets the VPC's `default` group, and you can't reach it."
+        cost: 10
+      - text: "`aws rds wait db-instance-available --db-instance-identifier staging-restored`, then `psql -h staging-restored.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com ...` with `select count(*) from orders`."
+        cost: 5
+    validator:
+      checks:
+        - { type: awsResource, kind: dbInstance, where: { id: staging-restored, status: available }, message: "A DB instance `staging-restored`, available." }
+        - { type: pgQuery, host: staging-restored.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com, db: shop, sql: select count(*) from orders, expect: "3" }
+        - { type: pgConnect, host: staging-restored.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com, db: shop, user: app, password: Sh0p-db-pass-2026, message: "You should be able to connect to `staging-restored` from your workstation." }
+      guards:
+        - { type: awsResource, kind: dbInstance, where: { id: staging }, message: "Keep `staging`, so the team can compare it with the restore." }
+        - { type: awsResource, kind: dbSnapshot, where: { id: before-release-42 }, message: "Keep the snapshot `before-release-42`." }
+    xp: 70
+    par: 6
+    solution:
+      - aws rds describe-db-snapshots --db-instance-identifier staging --query 'DBSnapshots[].[DBSnapshotIdentifier,SnapshotType,Status]' --output text
+      - aws rds restore-db-instance-from-db-snapshot --db-instance-identifier staging-restored --db-snapshot-identifier before-release-42 --vpc-security-group-ids $(aws ec2 describe-security-groups --group-names db --query 'SecurityGroups[0].GroupId' --output text) --publicly-accessible --query DBInstance.DBInstanceStatus --output text
+      - aws rds wait db-instance-available --db-instance-identifier staging-restored
+      - PGPASSWORD=$(cat db-password) psql -h staging-restored.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com -U app -d shop -c 'select count(*) from orders'
+    explain: |
+      A restore never overwrites anything: it builds a new instance from the snapshot, with its own endpoint.
+      That's a feature. `staging` still shows the broken state for the post-mortem, and you can check the restore
+      before anyone switches to it. The password came back too, because the snapshot holds the whole database,
+      roles included. In production you'd now point the app at the new endpoint (or rename the instances),
+      and you'd want the snapshot taken by the release pipeline, not by luck.
+
+  - id: rds-production
+    title: Ready for production
+    type: free
+    prompt: |
+      `shop` (a private `db.t3.micro`) is about to take real orders. It runs in one AZ, keeps automated backups
+      for 1 day, and anyone with the right IAM permission could delete it in one command.
+
+      **Make it Multi-AZ, keep backups for 7 days and turn on deletion protection, now rather than in the
+      maintenance window.** Keep the instance class.
+    initialState:
+      aws: {}
+      files:
+        /home/student/db-password: "Sh0p-db-pass-2026\n"
+      setup:
+        - aws ec2 create-security-group --group-name db --description 'database'
+        - aws rds create-db-instance --db-instance-identifier shop --engine postgres --db-instance-class db.t3.micro --allocated-storage 20 --master-username app --master-user-password "$(cat db-password)" --db-name shop --vpc-security-group-ids $(aws ec2 describe-security-groups --group-names db --query 'SecurityGroups[0].GroupId' --output text) --no-publicly-accessible
+        - aws rds wait db-instance-available --db-instance-identifier shop
+    hints: []
+    validator:
+      checks:
+        - { type: awsResource, kind: dbInstance, where: { id: shop, multiAz: true }, message: "`shop` should be Multi-AZ (not just pending)." }
+        - { type: awsResource, kind: dbInstance, where: { id: shop, backupRetention: 7 }, message: "Backups should be kept for 7 days." }
+        - { type: awsResource, kind: dbInstance, where: { id: shop, deletionProtection: true }, message: "Deletion protection should be on." }
+        - { type: awsResource, kind: dbInstance, where: { id: shop, status: available }, message: "Wait until the change is done." }
+      guards:
+        - { type: awsResource, kind: dbInstance, where: { id: shop, cls: db.t3.micro }, message: "Keep `shop` as a `db.t3.micro`." }
+    xp: 70
+    par: 4
+    solution:
+      - aws rds modify-db-instance --db-instance-identifier shop --multi-az --backup-retention-period 7 --deletion-protection --apply-immediately --query DBInstance.DBInstanceStatus --output text
+      - aws rds wait db-instance-available --db-instance-identifier shop
+      - aws rds describe-db-instances --db-instance-identifier shop --query 'DBInstances[0].[MultiAZ,AvailabilityZone,SecondaryAvailabilityZone,BackupRetentionPeriod,DeletionProtection]' --output text
+    explain: |
+      Without `--apply-immediately` the Multi-AZ change would sit in `PendingModifiedValues` until the next
+      Sunday maintenance window, and the check would wait with it. Converting to Multi-AZ doesn't take the
+      database down: RDS builds the standby from a snapshot in the second AZ and keeps it in sync. It does
+      double the bill (about $26 instead of $13 a month here, plus storage), which is why dev databases stay
+      Single-AZ. Deletion protection costs nothing and stops the "wrong terminal" accident.
+
+  - id: rds-failover
+    title: Test the failover
+    type: guided
+    prompt: |
+      `shop` is Multi-AZ: primary in us-east-1a, standby in us-east-1b. A failover you've never tested is a hope,
+      not a plan. You hold `ops.pem` for `app-1`; the password is in `db-password`.
+
+      **Force a failover**, wait until `shop` is available again, check that the primary moved to **us-east-1b**,
+      and that `app-1` still connects with the same endpoint.
+    initialState:
+      aws: {}
+      files:
+        /home/student/db-password: "Sh0p-db-pass-2026\n"
+      setup:
+        - aws ec2 create-key-pair --key-name ops --query KeyMaterial --output text > ops.pem
+        - chmod 400 ops.pem
+        - aws ec2 create-security-group --group-name app --description 'app servers'
+        - aws ec2 create-security-group --group-name db --description 'database'
+        - aws ec2 authorize-security-group-ingress --group-name app --protocol tcp --port 22 --cidr 203.0.113.10/32
+        - aws ec2 authorize-security-group-ingress --group-name db --protocol tcp --port 5432 --source-group $(aws ec2 describe-security-groups --group-names app --query 'SecurityGroups[0].GroupId' --output text)
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name ops --subnet-id subnet-0a1b2c3d4e5f60718 --security-group-ids $(aws ec2 describe-security-groups --group-names app --query 'SecurityGroups[0].GroupId' --output text) --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=app-1}]'"
+        - aws rds create-db-instance --db-instance-identifier shop --engine postgres --db-instance-class db.t3.micro --allocated-storage 20 --master-username app --master-user-password "$(cat db-password)" --db-name shop --vpc-security-group-ids $(aws ec2 describe-security-groups --group-names db --query 'SecurityGroups[0].GroupId' --output text) --no-publicly-accessible --multi-az --availability-zone us-east-1a
+        - aws rds wait db-instance-available --db-instance-identifier shop
+    hints:
+      - text: "`aws rds reboot-db-instance --db-instance-identifier shop --force-failover`"
+        cost: 5
+      - text: "`aws rds wait db-instance-available --db-instance-identifier shop`, then `describe-db-instances --query 'DBInstances[0].[AvailabilityZone,SecondaryAvailabilityZone]'`."
+        cost: 5
+    validator:
+      checks:
+        - { type: awsResource, kind: dbInstance, where: { id: shop, az: us-east-1b, status: available }, message: "The primary of `shop` should now be in us-east-1b, and available." }
+        - { type: pgConnect, host: shop.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com, db: shop, user: app, password: Sh0p-db-pass-2026, from: app-1 }
+      guards:
+        - { type: awsResource, kind: dbInstance, where: { id: shop, multiAz: true }, message: "Keep `shop` Multi-AZ." }
+    xp: 60
+    par: 7
+    solution:
+      - aws rds describe-db-instances --db-instance-identifier shop --query 'DBInstances[0].[AvailabilityZone,SecondaryAvailabilityZone]' --output text
+      - aws rds reboot-db-instance --db-instance-identifier shop --force-failover --query DBInstance.DBInstanceStatus --output text
+      - aws rds wait db-instance-available --db-instance-identifier shop
+      - aws rds describe-db-instances --db-instance-identifier shop --query 'DBInstances[0].[AvailabilityZone,SecondaryAvailabilityZone]' --output text
+      - APP=$(aws ec2 describe-instances --filters Name=tag:Name,Values=app-1 --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
+      - ssh -i ops.pem ubuntu@$APP "PGPASSWORD=$(cat db-password) psql -h shop.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com -U app -d shop -c 'select 1'"
+    explain: |
+      The primary and the standby swapped AZs, and the endpoint now points at the standby's address. The app
+      didn't change anything, because it connects by name. During the minute of `rebooting`, connections
+      fail and the app has to retry: that's the part worth testing in a real system (connection pools, timeouts,
+      DNS caching). A Multi-AZ failover is about a minute of downtime instead of hours of restoring from backup.
+
+  - id: rds-quiz
+    title: "Knowledge check: RDS"
+    type: quiz
+    prompt: Six questions on reaching, changing and restoring RDS databases.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: "`psql` from an app server says `Connection timed out` when connecting to a private RDS endpoint. What do you check first?"
+        options:
+          - The master user's password
+          - Whether the database's security group allows 5432 from the app server (or its security group)
+          - Whether the database name exists
+          - The PostgreSQL version
+        answer: 1
+      - kind: single
+        prompt: Why connect to the endpoint name rather than the IP address it resolves to?
+        options:
+          - Names are faster than addresses
+          - The address changes on failover and on restore; the name keeps pointing at the current primary
+          - RDS rejects connections made by IP address
+          - The IP address is only valid from the workstation
+        answer: 1
+      - kind: single
+        prompt: You restore a snapshot. What happens to the original instance?
+        options:
+          - It is overwritten with the snapshot's data
+          - It is stopped until you delete it
+          - Nothing; the restore creates a new instance with its own endpoint
+          - It becomes a read replica of the restored instance
+        answer: 2
+      - kind: single
+        prompt: You run `modify-db-instance --db-instance-class db.t3.small` and `describe-db-instances` still says `db.t3.micro`. Why?
+        options:
+          - The change failed silently
+          - Without `--apply-immediately` it waits for the maintenance window (see PendingModifiedValues)
+          - Class changes need a snapshot and restore
+          - You must stop the instance first
+        answer: 1
+      - kind: single
+        prompt: What does Multi-AZ give you?
+        options:
+          - A standby in another AZ that takes over the endpoint if the primary fails
+          - A second endpoint for read-only queries
+          - Backups stored in another region
+          - Half the cost per AZ
+        answer: 0
+      - kind: single
+        prompt: What happens to automated backups when you delete a DB instance with `--skip-final-snapshot`?
+        options:
+          - They are kept for the retention period
+          - They are converted to manual snapshots
+          - They are deleted with the instance
+          - They move to S3 Glacier
+        answer: 2
+
+  - id: boss-rds-exposed
+    title: "Boss: the database on the internet"
+    type: boss
+    prompt: |
+      A security audit found the production database `shop` **publicly accessible, with 5432 open to
+      `0.0.0.0/0`**, and with no deletion protection. The app on `app-1` (security group `app`) uses it and must
+      keep working. You hold `ops.pem`; the password is in `db-password`.
+
+      **Lock it down**: nothing outside the VPC may reach the database, only the app servers may connect, and
+      nobody can delete it by accident. Don't replace the instance.
+    initialState:
+      aws: {}
+      files:
+        /home/student/db-password: "Sh0p-db-pass-2026\n"
+      setup:
+        - aws ec2 create-key-pair --key-name ops --query KeyMaterial --output text > ops.pem
+        - chmod 400 ops.pem
+        - aws ec2 create-security-group --group-name app --description 'app servers'
+        - aws ec2 create-security-group --group-name db --description 'database'
+        - aws ec2 authorize-security-group-ingress --group-name app --protocol tcp --port 22 --cidr 203.0.113.10/32
+        - aws ec2 authorize-security-group-ingress --group-name db --protocol tcp --port 5432 --cidr 0.0.0.0/0
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name ops --subnet-id subnet-0b2c3d4e5f6071829 --security-group-ids $(aws ec2 describe-security-groups --group-names app --query 'SecurityGroups[0].GroupId' --output text) --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=app-1}]'"
+        - aws rds create-db-instance --db-instance-identifier shop --engine postgres --db-instance-class db.t3.micro --allocated-storage 20 --master-username app --master-user-password "$(cat db-password)" --db-name shop --vpc-security-group-ids $(aws ec2 describe-security-groups --group-names db --query 'SecurityGroups[0].GroupId' --output text) --publicly-accessible
+        - aws rds wait db-instance-available --db-instance-identifier shop
+    hints: []
+    validator:
+      checks:
+        - { type: awsResource, kind: dbInstance, where: { id: shop, publicly: false }, message: "`shop` should not be publicly accessible." }
+        - { type: awsResource, kind: securityGroup, where: { name: db, openPorts: 5432 }, exists: false, message: "The `db` security group still opens 5432 to the whole internet." }
+        - { type: awsResource, kind: dbInstance, where: { id: shop, deletionProtection: true }, message: "Deletion protection should be on." }
+        - { type: pgConnect, host: shop.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com, db: shop, user: app, password: Sh0p-db-pass-2026, from: app-1, message: "`app-1` should still be able to connect." }
+      guards:
+        - { type: awsResource, kind: dbInstance, where: { id: shop }, message: "Keep the `shop` instance: lock it down, don't replace it." }
+    xp: 150
+    par: 8
+    solution:
+      - APP_SG=$(aws ec2 describe-security-groups --group-names app --query 'SecurityGroups[0].GroupId' --output text)
+      - aws ec2 authorize-security-group-ingress --group-name db --protocol tcp --port 5432 --source-group $APP_SG --query Return --output text
+      - aws ec2 revoke-security-group-ingress --group-name db --protocol tcp --port 5432 --cidr 0.0.0.0/0 --query Return --output text
+      - aws rds modify-db-instance --db-instance-identifier shop --no-publicly-accessible --deletion-protection --apply-immediately --query 'DBInstance.[PubliclyAccessible,DeletionProtection]' --output text
+      - APP=$(aws ec2 describe-instances --filters Name=tag:Name,Values=app-1 --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
+      - ssh -i ops.pem ubuntu@$APP "PGPASSWORD=$(cat db-password) psql -h shop.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com -U app -d shop -c 'select 1'"
+    explain: |
+      Two layers, both needed. `--no-publicly-accessible` takes away the public address, so the endpoint now
+      resolves to a private one and nothing outside the VPC has a route to it. The security group decides who
+      inside the VPC may connect: the app servers' group, not "anyone". You added the new rule **before**
+      revoking the old one, so the app never lost its connection. Deletion protection makes `delete-db-instance`
+      fail until someone turns it off on purpose. Next: rotate the password, since it was exposed to the
+      internet for who knows how long.

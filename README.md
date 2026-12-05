@@ -7,9 +7,9 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 82
-lessons — 62 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 2 Cloud — with 223 hands-on missions, 62 boss
-fights and 88 knowledge checks, plus four capstone projects, six practice exams and three exam
+**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 84
+lessons — 62 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 4 Cloud — with 234 hands-on missions, 64 boss
+fights and 90 knowledge checks, plus four capstone projects, six practice exams and three exam
 simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
 offers learning paths per goal, and every hands-on lesson has a **Learn** section (concept, worked
 example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.md) for the design.
@@ -747,6 +747,12 @@ new working session.
   storage. Terraform: `aws_db_subnet_group`, `aws_db_instance` (waits for available; destroy needs
   `skip_final_snapshot`). Checks: `awsResource` kinds `dbInstance`, `dbSubnetGroup`, `dbSnapshot`, plus the existing
   `pgQuery`/`pgConnect` with the endpoint as host. The AWS view has a Databases section.
+- **Lesson: Managed databases with RDS (step 71):** the Cloud roadmap's `cl-rds` lesson (after load balancing): a
+  private PostgreSQL instance reached from the app tier through a source-group rule, debugging an app that can't
+  connect (`Connection timed out`, then `database "shop" does not exist`), restoring a snapshot after a bad
+  migration, making a database production-ready (Multi-AZ, 7-day backups, deletion protection, applied now), a
+  forced failover, a quiz, and the "database on the internet" boss. `pgConnect`'s `from` may name an EC2
+  instance by its Name tag; apt knows `postgresql-client`.
 
 ### Roadmap (from the knowledge vault)
 

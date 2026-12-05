@@ -252,6 +252,7 @@ const CLOUD: Roadmap = {
     { id: 'cl-iam', title: 'IAM & Least Privilege', icon: '🔐', track: 'cl-aws', lessons: ['cl-iam'] },
     { id: 'cl-vpc', title: 'VPC Design', icon: '🌐', track: 'cl-aws', lessons: ['cl-vpc'] },
     { id: 'cl-elb', title: 'Load Balancing & Auto Scaling', icon: '⚖️', track: 'cl-aws', lessons: ['cl-elb'] },
+    { id: 'cl-rds', title: 'Managed Databases (RDS)', icon: '🛢️', track: 'cl-aws', lessons: ['cl-rds'] },
     { id: 'cl-finops', title: 'Cost (FinOps)', icon: '💰', track: 'cl-aws', lessons: ['finops'] },
     { id: 'cl-terraform', title: 'Terraform', icon: '🏗️', track: 'cl-iac', lessons: ['terraform-basics', 'terraform-patterns'] },
     { id: 'cl-images', title: 'Images & Configuration', icon: '📦', track: 'cl-iac', lessons: ['packer', 'ansible'] },

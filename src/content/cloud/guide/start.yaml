@@ -54,6 +54,8 @@ paths:
         note: Public and private subnets, a bastion, NAT gateways and security groups as tiers.
       - lesson: cl-elb
         note: A load balancer in front of a self-healing Auto Scaling group; scale on CPU, roll out with instance refresh.
+      - lesson: cl-rds
+        note: A private PostgreSQL database on RDS — reach it from the app tier, restore a snapshot, fail over.
       - lesson: finops
         note: Every resource has a price — find what costs money and stop it.
       - lesson: storage-databases

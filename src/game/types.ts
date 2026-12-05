@@ -251,7 +251,7 @@ export type Check = CheckBase &
     // ---- PostgreSQL (platform pack)
     /** `sql` run as superuser in database `db` on machine `host` prints `expect` (psql -tA output, trimmed). */
     | { type: 'pgQuery'; host: string; db: string; sql: string; expect: string }
-    /** A client (the workstation, or machine `from`) can (or, with allowed: false, cannot) connect as `user` (with `password`) to `db` on `host`. */
+    /** A client (the workstation, or machine `from`: a host name, an address or an EC2 instance's Name tag) can (or, with allowed: false, cannot) connect as `user` (with `password`) to `db` on `host`. */
     | { type: 'pgConnect'; host: string; db: string; user: string; password?: string; from?: string; allowed?: boolean }
     // ---- Kafka (platform pack)
     /** Topic exists, optionally with this many partitions, replication factor and configs. */
