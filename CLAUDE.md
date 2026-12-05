@@ -79,6 +79,11 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
      seal/unseal) used by the CLI (`cli.ts`, `client.ts`) and curl (`http.ts`); `policy.ts` = ACL engine.
    - **Views:** `views.ts` (registry + plain view models); each simulator has a `view.ts` builder
      (docker, kube, aws topologies; obs PromQL chart) registered by its pack; `src/ui/views/` only draws.
+   - **Browser (web UIs):** `browser/` (core) = `browse(state, url)` through the same HTTP stack as curl (redirects,
+     curl errors → browser error pages), `registerWebApp` (bookmarks of running instances). An app answers a request
+     whose Accept holds `PAGE_TYPE` with a **page model** (JSON data); curl gets HTML. `obs/web.ts` = Prometheus UI
+     (query table/graph, alerts, targets, rules, config, status), wired by the `ops` pack. `src/ui/browser/` draws:
+     `Browser.tsx` + one lazy renderer per app in `apps/`. Web UIs are kept apart from "as code" lessons.
    - **Packs:** `src/sim/core.ts` is the always-loaded core (`createShell`); `registry.ts` lists the packs
      (`git`, `docker`, `kube` = kubectl/istioctl/Helm/Argo CD/CI, `cloud` = AWS/Terraform/Ansible/Packer, `ops` =
      observability/security/Crossplane, `ml` = python3 training/MLflow/DVC, `platform` = Vault, PostgreSQL, Kafka and later platform tools, `storage` = partitions, filesystems, LVM, swap), what they require and their command names; `packs/*.ts` register them.

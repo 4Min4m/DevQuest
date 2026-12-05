@@ -805,6 +805,12 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   generated from the code (`npm run catalog`, `scripts/lib/catalog.ts`) and `src/catalog.test.ts` fails when it
   is stale. The README's out-of-date command list is replaced by a pointer, the README gains a table of the docs
   and what each is for, and ROADMAP §1 shrinks to a short summary that links to the catalog and the checkpoint.
+- **In-app browser and the Prometheus web UI (step 77):** a 🌐 Browser view next to the terminal (address bar,
+  history, bookmarks of running web apps) loads pages through the simulated HTTP stack, so DNS, firewalls and
+  stopped services break pages the way they do in a real browser (Chrome-style error pages). Web apps answer it
+  with page models that lazy-loaded renderers draw; the first is Prometheus 3: query table and graph, Alerts
+  (pending/firing), Target health (scrape errors), Rule health, Configuration and Runtime & build information
+  (failed reloads). curl still gets the HTML and the API. The catalog lists the web interfaces.
 
 ### Roadmap (from the knowledge vault)
 

@@ -13,7 +13,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 3. [Projects and exams](#3-projects-and-exams)
 4. [Commands](#4-commands)
 5. [Simulated systems in detail](#5-simulated-systems-in-detail)
-6. [Visual views](#6-visual-views)
+6. [Visual views and web interfaces](#6-visual-views-and-web-interfaces)
 7. [For lesson authors: checks and starting state](#7-for-lesson-authors-checks-and-starting-state)
 
 ## 1. In numbers
@@ -837,7 +837,7 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | `ufw` | 0.36.2-6 | program for managing a Netfilter firewall |
 | `unzip` | 6.0-28ubuntu4 | De-archiver for .zip files |
 
-## 6. Visual views
+## 6. Visual views and web interfaces
 
 Drawings next to the terminal of what exists right now, refreshed after every command.
 
@@ -847,6 +847,14 @@ Drawings next to the terminal of what exists right now, refreshed after every co
 | ☸ Kubernetes | kube |
 | ☁ AWS | cloud |
 | 📈 Chart | ops |
+
+### Web interfaces (🌐 Browser)
+
+The Browser view opens web UIs over the simulated network: the page only loads while the service runs and is reachable.
+
+| Web app | Id |
+|---|---|
+| 🔥 Prometheus | `prometheus` |
 
 ## 7. For lesson authors: checks and starting state
 

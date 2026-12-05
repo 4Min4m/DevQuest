@@ -11,6 +11,7 @@ import { CORE_CHECK_TYPES, PACK_CHECK_TYPES } from '../../src/game/checkTypes';
 import { SEED_KEYS } from '../../src/game/packTable';
 import { allCommands, PACK_COMMANDS, PACK_IDS, PACK_REQUIRES, type PackId } from '../../src/sim/registry';
 import { allViews } from '../../src/sim/views';
+import { allWebApps } from '../../src/sim/browser';
 import { RESOURCES } from '../../src/sim/kube/cluster';
 import { PROVIDERS } from '../../src/sim/terraform/providers';
 import { PACKAGES } from '../../src/sim/machines/packages';
@@ -85,7 +86,7 @@ export function buildCatalog(): string {
     '3. [Projects and exams](#3-projects-and-exams)',
     '4. [Commands](#4-commands)',
     '5. [Simulated systems in detail](#5-simulated-systems-in-detail)',
-    '6. [Visual views](#6-visual-views)',
+    '6. [Visual views and web interfaces](#6-visual-views-and-web-interfaces)',
     '7. [For lesson authors: checks and starting state](#7-for-lesson-authors-checks-and-starting-state)',
     '',
     '## 1. In numbers',
@@ -154,9 +155,13 @@ export function buildCatalog(): string {
   out.push('', '### Installable packages (`apt-get install`)', '', '| Package | Version | What it is |', '|---|---|---|');
   for (const [name, p] of Object.entries(PACKAGES).sort(([a], [b]) => a.localeCompare(b))) out.push(`| ${code(name)} | ${p.version} | ${cell(p.summary)} |`);
 
-  out.push('', '## 6. Visual views', '', 'Drawings next to the terminal of what exists right now, refreshed after every command.', '',
+  out.push('', '## 6. Visual views and web interfaces', '', 'Drawings next to the terminal of what exists right now, refreshed after every command.', '',
     '| View | Pack |', '|---|---|');
   for (const { pack, view } of allViews()) out.push(`| ${view.icon} ${cell(view.title)} | ${pack} |`);
+  out.push('', '### Web interfaces (🌐 Browser)', '',
+    'The Browser view opens web UIs over the simulated network: the page only loads while the service runs and is reachable.', '',
+    '| Web app | Id |', '|---|---|');
+  for (const a of allWebApps()) out.push(`| ${a.icon} ${cell(a.title)} | ${code(a.id)} |`);
 
   out.push('', '## 7. For lesson authors: checks and starting state', '',
     'A mission\'s validator is a list of checks; its `initialState` builds the starting machine. Field meanings are in',

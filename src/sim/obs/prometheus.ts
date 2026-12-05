@@ -131,7 +131,7 @@ export function loadRules(state: SimState): { msg: string; prio: number }[] {
 }
 
 /** Lazily load rules for a freshly started Prometheus process. */
-function ensureLoaded(state: SimState) {
+export function ensureLoaded(state: SimState) {
   const proc = promProcess(state);
   if (!proc || !state.obs) return;
   if (state.obs.loaded?.pid !== proc.pid) loadRules(state);
@@ -256,7 +256,7 @@ appHandlers.prometheus = (state, req) => {
     const act = activeAlerts(state);
     return json({ status: 'success', data: { groups: (state.obs?.loaded?.groups ?? []).map((g) => ({ name: g.name, rules: g.rules.map((r) => (r.alert ? { name: r.alert, query: r.expr, duration: r.for ? parseDuration(r.for) : 0, labels: r.labels ?? {}, annotations: r.annotations ?? {}, state: act.some((a) => a.name === r.alert && a.state === 'firing') ? 'firing' : act.some((a) => a.name === r.alert) ? 'pending' : 'inactive', type: 'alerting' } : { name: r.record, query: r.expr, type: 'recording' })) })) } });
   }
-  if (p === '' || p === '/graph') return { kind: 'response', res: { status: 302, body: '<a href="/query">Found</a>.\n' } };
+  if (p === '' || p === '/graph') return { kind: 'response', res: { status: 302, body: '<a href="/query">Found</a>.\n', headers: { Location: '/query' } } };
   return { kind: 'response', res: { status: 404, body: '404 page not found\n' } };
 };
 

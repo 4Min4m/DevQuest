@@ -309,6 +309,13 @@ When there is something to look at, a **Views** bar appears above the terminal: 
 details), and 📈 Chart plots a PromQL query in missions that have Prometheus. The views are read-only and
 refresh after each command.
 
+When a web app runs on the machine, a 🌐 **Browser** view appears too: an address bar, back/forward/reload and
+a bookmark for each running web app. Pages travel over the simulated network, so a stopped service shows
+*This site can’t be reached* and a fix shows on the next reload. The first web UI is 🔥 **Prometheus**
+(`http://localhost:9090`): run PromQL as a table or a graph, and see Alerts, Target health, Rule health,
+Configuration and Runtime information, just as the real UI shows them. Any other address shows what the server
+sends (an nginx page, JSON, text).
+
 ### MLOps missions
 
 The MLflow and DVC lessons use the terminal. `python3 train.py` runs the project's training script (the
