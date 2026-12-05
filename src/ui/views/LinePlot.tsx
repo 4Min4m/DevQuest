@@ -4,9 +4,9 @@ import { ago, axis, formatNumber } from './layout';
 
 /** Categorical colours in a fixed order, validated for the dark panel surface (see the dataviz notes in README). */
 export const COLORS = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#0ca30c', '#9085e9', '#e66767'];
-const W = 640;
-const H = 220;
-const PAD = { left: 48, right: 12, top: 10, bottom: 22 };
+/** Canvas size: the full chart, and a smaller one for dashboard panels so its labels stay readable. */
+const FULL = { W: 640, H: 220, PAD: { left: 48, right: 12, top: 10, bottom: 22 } };
+const COMPACT = { W: 400, H: 170, PAD: { left: 64, right: 8, top: 8, bottom: 20 } };
 
 interface Props {
   data: ChartData;
@@ -15,11 +15,16 @@ interface Props {
   range: number;
   /** What the chart shows, for screen readers. */
   label: string;
+  /** How values print on the axis and in the legend (a unit, like Grafana's). */
+  format?: (v: number) => string;
+  /** Inside a dashboard panel: no footnote. */
+  compact?: boolean;
 }
 
 /** Line chart with a crosshair and a legend of the values under it (the Chart view, Prometheus's Graph tab). */
-export function LinePlot({ data, end, range, label }: Props) {
+export function LinePlot({ data, end, range, label, format = formatNumber, compact = false }: Props) {
   const [hover, setHover] = useState<number | null>(null);
+  const { W, H, PAD } = compact ? COMPACT : FULL;
   const values = data.series.flatMap((s) => s.points.map((p) => p[1]));
   const y = axis(Math.min(0, ...values), Math.max(0, ...values));
   const px = (t: number) => PAD.left + ((t - (end - range)) / range) * (W - PAD.left - PAD.right);
@@ -45,7 +50,7 @@ export function LinePlot({ data, end, range, label }: Props) {
           <g key={v}>
             <line x1={PAD.left} x2={W - PAD.right} y1={py(v)} y2={py(v)} className="chart-grid" />
             <text x={PAD.left - 6} y={py(v) + 3} textAnchor="end" className="chart-tick">
-              {formatNumber(v)}
+              {format(v)}
             </text>
           </g>
         ))}
@@ -74,15 +79,17 @@ export function LinePlot({ data, end, range, label }: Props) {
             <li key={s.label}>
               <span className="swatch" style={{ background: COLORS[i] }} aria-hidden />
               <span className="name">{s.label}</span>
-              <span className="value">{v === undefined ? '–' : formatNumber(v)}</span>
+              <span className="value">{v === undefined ? '–' : format(v)}</span>
             </li>
           );
         })}
       </ul>
+      {!compact && (
       <p className="muted chart-note">
         {nearest === null ? 'Latest values' : `Values ${ago(end - nearest)}`}
         {data.hidden > 0 && ` · ${data.hidden} more series not drawn (aggregate with sum by (...) to see fewer lines)`}
       </p>
+      )}
     </>
   );
 }

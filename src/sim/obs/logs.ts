@@ -158,17 +158,19 @@ export interface LogResult {
   vector?: { labels: Labels; value: number }[];
 }
 
-export function runLogQL(state: SimState, src: string, opts: { since: number; limit: number; forward?: boolean }): LogResult {
+/** Run LogQL at `at` (ms, default now): log queries return lines from the last `since` seconds, metric queries a vector. */
+export function runLogQL(state: SimState, src: string, opts: { since: number; limit: number; forward?: boolean; at?: number }): LogResult {
   const p = parseLogQL(src);
-  const lines = allLines(state);
+  const at = opts.at ?? state.clock;
+  const lines = allLines(state).filter((l) => l.t <= at);
   if (p.log) {
-    const from = state.clock - opts.since * 1000;
+    const from = at - opts.since * 1000;
     const hits = lines.filter((l) => l.t >= from).map((l) => ({ l, r: apply(p.log!, l) })).filter((x) => x.r).map((x) => ({ labels: x.r!.labels, t: x.l.t, line: x.r!.line }));
     const ordered = opts.forward ? hits : hits.reverse();
     return { streams: ordered.slice(0, opts.limit) };
   }
   const m = p.metric!;
-  const from = state.clock - m.range * 1000;
+  const from = at - m.range * 1000;
   const groups = new Map<string, { labels: Labels; n: number; bytes: number }>();
   for (const l of lines) {
     if (l.t < from) continue;
@@ -188,9 +190,71 @@ export function runLogQL(state: SimState, src: string, opts: { since: number; li
 
 const lokiUp = (state: SimState) => state.processes.some((p) => /loki/.test(p.command.split(/\s+/)[0]) && p.ports?.includes(3100));
 
-appHandlers.loki = (_state, req) => {
-  const p = new URL(req.key.replace(/^https?:\/\/[^/]+/, 'http://x')).pathname;
+const lokiJson = (o: unknown, status = 200) => ({ kind: 'response' as const, res: { status, body: JSON.stringify(o) + '\n', headers: { 'Content-Type': 'application/json; charset=UTF-8' } } });
+/** Loki's time parameters: RFC3339, or Unix time in s, ms or ns. */
+function lokiTime(v: string | null, dflt: number): number {
+  if (!v) return dflt;
+  if (/^\d+(\.\d+)?$/.test(v)) {
+    const n = Number(v);
+    return n > 1e17 ? n / 1e6 : n > 1e14 ? n / 1e3 : n > 1e11 ? n : n * 1000;
+  }
+  const t = Date.parse(v);
+  return Number.isNaN(t) ? dflt : t;
+}
+const ns = (ms: number) => `${Math.round(ms)}000000`;
+
+appHandlers.loki = (state, req) => {
+  const url = new URL(req.key.replace(/^https?:\/\/[^/]+/, 'http://x'));
+  const params = new URLSearchParams(url.search);
+  if (req.body) for (const [k, v] of new URLSearchParams(req.body)) params.set(k, v);
+  const p = url.pathname.replace(/\/$/, '');
   if (p === '/ready') return { kind: 'response', res: { status: 200, body: 'ready\n' } };
+  if (p === '/loki/api/v1/labels') {
+    const names = new Set<string>();
+    for (const l of allLines(state)) for (const k of Object.keys(l.labels)) names.add(k);
+    return lokiJson({ status: 'success', data: [...names].sort() });
+  }
+  const lv = /^\/loki\/api\/v1\/label\/([^/]+)\/values$/.exec(p);
+  if (lv) return lokiJson({ status: 'success', data: [...new Set(allLines(state).map((l) => l.labels[lv[1]]).filter((v): v is string => v !== undefined))].sort() });
+  if (p === '/loki/api/v1/query' || p === '/loki/api/v1/query_range') {
+    const q = params.get('query');
+    if (!q) return { kind: 'response', res: { status: 400, body: 'parse error : syntax error: unexpected $end\n' } };
+    const limit = Number(params.get('limit') ?? 100);
+    const forward = (params.get('direction') ?? 'backward').toLowerCase() === 'forward';
+    const end = lokiTime(params.get('end') ?? params.get('time'), state.clock);
+    const start = lokiTime(params.get('start'), end - 3600_000);
+    let parsed;
+    try {
+      parsed = parseLogQL(q);
+    } catch (e) {
+      return { kind: 'response', res: { status: 400, body: `${(e as Error).message}\n` } };
+    }
+    if (parsed.log) {
+      const r = runLogQL(state, q, { since: (end - start) / 1000, limit, forward, at: end });
+      const streams = new Map<string, { stream: Labels; values: [string, string][] }>();
+      for (const l of r.streams ?? []) {
+        const k = JSON.stringify(Object.entries(l.labels).sort());
+        if (!streams.has(k)) streams.set(k, { stream: l.labels, values: [] });
+        streams.get(k)!.values.push([ns(l.t), l.line]);
+      }
+      return lokiJson({ status: 'success', data: { resultType: 'streams', result: [...streams.values()] } });
+    }
+    if (p === '/loki/api/v1/query') {
+      const r = runLogQL(state, q, { since: 0, limit, at: end });
+      return lokiJson({ status: 'success', data: { resultType: 'vector', result: (r.vector ?? []).map((v) => ({ metric: v.labels, value: [end / 1000, String(v.value)] })) } });
+    }
+    const stepRaw = params.get('step');
+    const step = stepRaw ? (/^\d+(\.\d+)?$/.test(stepRaw) ? Number(stepRaw) : parseDuration(stepRaw)) : Math.max(1, Math.ceil((end - start) / 1000 / 250));
+    const series = new Map<string, { metric: Labels; values: [number, string][] }>();
+    for (let t = start; t <= end; t += step * 1000) {
+      for (const v of runLogQL(state, q, { since: 0, limit, at: t }).vector ?? []) {
+        const k = JSON.stringify(Object.entries(v.labels).sort());
+        if (!series.has(k)) series.set(k, { metric: v.labels, values: [] });
+        series.get(k)!.values.push([Math.round(t / 1000), String(v.value)]);
+      }
+    }
+    return lokiJson({ status: 'success', data: { resultType: 'matrix', result: [...series.values()] } });
+  }
   return { kind: 'response', res: { status: 404, body: '404 page not found\n' } };
 };
 

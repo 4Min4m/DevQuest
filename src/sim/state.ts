@@ -87,6 +87,10 @@ export interface SimState {
   apparmor?: string[];
   /** Observability: metric/log models, Prometheus rules and Alertmanager silences. */
   obs?: import('./obs/types').ObsState;
+  /** The in-app browser's cookies (logged-in web UIs). */
+  browser?: import('./browser').BrowserState;
+  /** Grafana's database on this machine (users, data sources, dashboards), created at its first start. */
+  grafana?: import('./grafana/types').GrafanaState;
   /** The mock AWS account (aws CLI, Terraform's aws provider). */
   aws?: import('./aws/types').AwsState;
   /** Ansible runs from this workstation (newest last), for validators. */

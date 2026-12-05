@@ -29,10 +29,10 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Capstone projects | 5 (28 stages) |
 | Practice exams | 6 |
 | Exam simulators | 3 (49 tasks) |
-| Terminal commands | 233 |
+| Terminal commands | 236 |
 | Kubernetes kinds | 57 |
 | Terraform resource types | 52 |
-| Installable packages (apt) | 19 |
+| Installable packages (apt) | 20 |
 
 ## 2. Roadmaps and lessons
 
@@ -611,6 +611,9 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `cosign` | sign and verify container images and attestations (key pairs: generate-key-pair, sign, verify, attest) |
 | `crossplane` | the Crossplane CLI (beta trace) |
 | `gitleaks` | detect secrets in git history (gitleaks git / detect) or files (gitleaks dir) |
+| `grafana` | Grafana server binary: grafana cli admin reset-admin-password, plugins ls, -v (the server runs as grafana-server) |
+| `grafana-cli` | deprecated wrapper for 'grafana cli' |
+| `grafana-server` | deprecated wrapper for 'grafana server' (runs as the grafana-server service) |
 | `logcli` | query Loki logs with LogQL (logcli query '{app="api"} \|= "error"') |
 | `openssl` | TLS toolkit: x509, req, genrsa, verify, s_client (simulated keys and certificates) |
 | `promtool` | Prometheus tooling: check config / rules, query instant / range |
@@ -824,6 +827,7 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | `fail2ban` | 1.0.2-3ubuntu0.1 | ban hosts that cause multiple authentication errors |
 | `falco` | 0.39.2 | Falco - Cloud Native Runtime Security |
 | `git` | 1:2.43.0-1ubuntu7.1 | fast, scalable, distributed revision control system |
+| `grafana` | 11.3.0 | Grafana (from the Grafana APT repository): dashboards and Explore for Prometheus, Loki and more |
 | `htop` | 3.3.0-4build1 | interactive processes viewer |
 | `jq` | 1.7.1-3build1 | lightweight and flexible command-line JSON processor |
 | `nginx` | 1.24.0-2ubuntu7.1 | small, powerful, scalable web/proxy server |
@@ -855,6 +859,7 @@ The Browser view opens web UIs over the simulated network: the page only loads w
 | Web app | Id |
 |---|---|
 | 🔥 Prometheus | `prometheus` |
+| 📊 Grafana | `grafana` |
 
 ## 7. For lesson authors: checks and starting state
 

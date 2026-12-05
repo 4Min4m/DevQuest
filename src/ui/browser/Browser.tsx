@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from 'react';
-import { bookmarks, browse, normaliseUrl, type BrowseResult, type WebPage } from '../../sim/browser';
+import { apiCall, bookmarks, browse, normaliseUrl, type ApiResult, type BrowseResult, type WebPage } from '../../sim/browser';
 import type { SimState } from '../../sim/state';
 
 /** What an app's page renderer receives. */
@@ -8,21 +8,26 @@ export interface AppPageProps {
   url: string;
   /** Open another address; relative ones resolve against the current page. */
   navigate: (to: string) => void;
+  /** Call the app's HTTP API with the browser's cookies (JSON body). Anything but GET changes the machine, unless `read`. */
+  api: (method: string, path: string, body?: unknown, opts?: { read?: boolean }) => ApiResult;
 }
 
 /** Renderers by app id, loaded the first time one of their pages is shown. */
 const RENDERERS: Record<string, ComponentType<AppPageProps>> = {
   prometheus: lazy(() => import('./apps/Prometheus')),
+  grafana: lazy(() => import('./apps/grafana')),
 };
 
 interface Props {
   state: SimState;
   /** Changes after every command: the page is fetched again, like a reload. */
   tick: number;
+  /** Called after the page changed the machine (saved something): missions re-check. */
+  onChange?: () => void;
 }
 
 /** A small web browser on the simulated network: address bar, history, bookmarks of running web apps. */
-export default function Browser({ state, tick }: Props) {
+export default function Browser({ state, tick, onChange }: Props) {
   const marks = bookmarks(state);
   const [history, setHistory] = useState<string[]>(() => [marks[0]?.url ?? 'http://localhost/']);
   const [index, setIndex] = useState(0);
@@ -46,6 +51,15 @@ export default function Browser({ state, tick }: Props) {
     }
     setHistory([...history.slice(0, index + 1), next]);
     setIndex(index + 1);
+  };
+
+  const api = (method: string, path: string, body?: unknown, opts: { read?: boolean } = {}): ApiResult => {
+    const r = apiCall(state, result.url, method, path, body);
+    if (method.toUpperCase() !== 'GET' && !opts.read) {
+      state.clock += 1000; // like a command: the click takes a second of simulated time
+      onChange?.();
+    }
+    return r;
   };
 
   return (
@@ -81,13 +95,13 @@ export default function Browser({ state, tick }: Props) {
         </nav>
       )}
       <div className="browser-page">
-        <Content result={result} navigate={navigate} />
+        <Content result={result} navigate={navigate} api={api} />
       </div>
     </div>
   );
 }
 
-function Content({ result, navigate }: { result: BrowseResult; navigate: (to: string) => void }) {
+function Content({ result, navigate, api }: { result: BrowseResult; navigate: (to: string) => void; api: AppPageProps['api'] }) {
   switch (result.kind) {
     case 'error':
       return (
@@ -112,7 +126,7 @@ function Content({ result, navigate }: { result: BrowseResult; navigate: (to: st
       if (!Renderer) return <pre className="browser-text">{JSON.stringify(result.page, null, 2)}</pre>;
       return (
         <Suspense fallback={<p className="muted">Loading…</p>}>
-          <Renderer page={result.page} url={result.url} navigate={navigate} />
+          <Renderer page={result.page} url={result.url} navigate={navigate} api={api} />
         </Suspense>
       );
     }

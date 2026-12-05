@@ -811,6 +811,16 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   with page models that lazy-loaded renderers draw; the first is Prometheus 3: query table and graph, Alerts
   (pending/firing), Target health (scrape errors), Rule health, Configuration and Runtime & build information
   (failed reloads). curl still gets the HTML and the API. The catalog lists the web interfaces.
+- **Grafana web UI (step 78):** `apt-get install grafana` (Grafana 11.3, not started on install) and
+  `grafana-server` with `grafana.ini` (port, first-start admin password, anonymous access), data source and
+  dashboard provisioning (read-only in the UI; two defaults stop the start; dashboard files re-read live),
+  login with sessions, the REST API (also for curl with `-u`), and a web UI in the 🌐 Browser: Home, Dashboards,
+  dashboard view (time picker, query/custom variables, time series/stat/gauge/bar gauge/table/logs/text
+  panels, grid layout that stacks on phones), panel editor with live preview, save with version conflicts,
+  settings (variables, JSON model), data sources with Save & test, Explore (PromQL and LogQL). Grafana queries
+  Prometheus (new `/api/v1/query_range`, label values) and Loki (new query/query_range/labels API) over the
+  simulated network, so a wrong URL or a stopped service shows Go's error on the panel.
+  `grafana cli admin reset-admin-password`; curl gains `-u` and `-b`.
 
 ### Roadmap (from the knowledge vault)
 

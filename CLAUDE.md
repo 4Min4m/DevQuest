@@ -84,6 +84,16 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
      whose Accept holds `PAGE_TYPE` with a **page model** (JSON data); curl gets HTML. `obs/web.ts` = Prometheus UI
      (query table/graph, alerts, targets, rules, config, status), wired by the `ops` pack. `src/ui/browser/` draws:
      `Browser.tsx` + one lazy renderer per app in `apps/`. Web UIs are kept apart from "as code" lessons.
+     A page saves through its app's own HTTP API (`apiCall`, cookies in `state.browser`); a non-read call
+     advances the clock 1 s and re-checks the mission (TerminalPane's `onFileSaved` path).
+   - `grafana/` Grafana 11 (ops pack): apt package `grafana` (not started on install), `grafana-server` reads
+     `grafana.ini` at start (`config.ts`: port, `[security]` admin only on the first start, anonymous auth,
+     data source provisioning (a bad file fails the start), dashboard providers re-read on each request),
+     `state.grafana` = grafana.db; `api.ts` = login/sessions + REST API (datasources, health, `/api/ds/query`,
+     dashboards, folders, search, user password; Basic auth for curl); `query.ts` = data sources, variables,
+     macros, queries to Prometheus `query_range` / Loki over the simulated network (Go error texts);
+     `pages.ts` = page models; `units.ts` = units/reducers/thresholds shared with the UI; `cli.ts` =
+     `grafana cli admin reset-admin-password`. UI: `src/ui/browser/apps/grafana/`.
    - **Packs:** `src/sim/core.ts` is the always-loaded core (`createShell`); `registry.ts` lists the packs
      (`git`, `docker`, `kube` = kubectl/istioctl/Helm/Argo CD/CI, `cloud` = AWS/Terraform/Ansible/Packer, `ops` =
      observability/security/Crossplane, `ml` = python3 training/MLflow/DVC, `platform` = Vault, PostgreSQL, Kafka and later platform tools, `storage` = partitions, filesystems, LVM, swap), what they require and their command names; `packs/*.ts` register them.

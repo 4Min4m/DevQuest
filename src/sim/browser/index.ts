@@ -5,7 +5,7 @@
  * a page model: plain JSON data under `PAGE_TYPE` that the UI draws (`src/ui/browser/`). Everything else
  * (an nginx index.html, JSON, text) is shown as the server sent it.
  */
-import { httpRequest, parseUrl } from '../net';
+import { httpRequest, parseUrl, type HttpResult, type Request } from '../net';
 import type { SimState } from '../state';
 
 /** Content type of a page model; only the browser asks for it (in its Accept header). */
@@ -68,6 +68,42 @@ export function normaliseUrl(raw: string): string {
 
 const MAX_REDIRECTS = 5;
 
+/** The browser's cookie jar lives in the machine's state (plain data), keyed by host:port. */
+export interface BrowserState {
+  cookies: Record<string, Record<string, string>>;
+}
+
+const origin = (req: Request) => `${req.host}:${req.port}`;
+
+/** One request with the browser's headers and cookies; Set-Cookie answers go into the jar. */
+function send(state: SimState, req: Request, accept: string, body?: string, type?: string): HttpResult {
+  const jar = state.browser?.cookies[origin(req)] ?? {};
+  req.headers = {
+    accept,
+    'user-agent': 'DevQuest-Browser/1.0',
+    host: req.port === 80 || req.port === 443 ? req.host : `${req.host}:${req.port}`,
+    ...(Object.keys(jar).length ? { cookie: Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ') } : {}),
+    ...(type ? { 'content-type': type } : {}),
+  };
+  if (body !== undefined) req.body = body;
+  const r = httpRequest(state, req, { silent: true });
+  if (r.kind === 'response') {
+    const set = Object.entries(r.res.headers ?? {}).filter(([k]) => k.toLowerCase() === 'set-cookie').flatMap(([, v]) => v.split(/\n/));
+    for (const c of set) {
+      const [pair, ...attrs] = c.split(';');
+      const eq = pair.indexOf('=');
+      if (eq < 1) continue;
+      const name = pair.slice(0, eq).trim();
+      const value = pair.slice(eq + 1).trim();
+      state.browser ??= { cookies: {} };
+      const mine = (state.browser.cookies[origin(req)] ??= {});
+      if (!value || attrs.some((x) => /max-age=0|expires=thu, 01 jan 1970/i.test(x.trim()))) delete mine[name];
+      else mine[name] = value;
+    }
+  }
+  return r;
+}
+
 /** Load a URL the way a browser would: follow redirects, then hand back a page, a document or an error page. */
 export function browse(state: SimState, raw: string): BrowseResult {
   let url = normaliseUrl(raw);
@@ -75,8 +111,7 @@ export function browse(state: SimState, raw: string): BrowseResult {
     if (!/^https?:\/\//i.test(url)) return failure(url, 'ERR_UNKNOWN_URL_SCHEME', 'This address can’t be opened', 'The simulated browser opens http:// and https:// addresses.');
     const req = parseUrl(url);
     if (!req) return failure(url, 'ERR_INVALID_URL', 'This address is not valid', `“${raw}” is not a web address.`);
-    req.headers = { accept: `${PAGE_TYPE}, text/html;q=0.9, */*;q=0.8`, 'user-agent': 'DevQuest-Browser/1.0', host: req.port === 80 || req.port === 443 ? req.host : `${req.host}:${req.port}` };
-    const r = httpRequest(state, req, { silent: true });
+    const r = send(state, req, `${PAGE_TYPE}, text/html;q=0.9, */*;q=0.8`);
     if (r.kind === 'error') return networkError(url, req.host, r.code, r.message);
     const { status, body = '', headers = {} } = r.res;
     const header = (name: string) => Object.entries(headers).find(([k]) => k.toLowerCase() === name)?.[1];
@@ -106,6 +141,30 @@ export function browse(state: SimState, raw: string): BrowseResult {
     return { kind: 'text', url, status, text: body };
   }
   return failure(url, 'ERR_TOO_MANY_REDIRECTS', 'This page isn’t working', 'The server redirected too many times.');
+}
+
+/** What a web app's script gets back from its own HTTP API (`fetch` in the real front end). */
+export type ApiResult = { ok: true; status: number; data: unknown } | { ok: false; status: number; data: unknown; error: string };
+
+/**
+ * A call a page makes to its server's API (JSON in, JSON out), with the browser's cookies: how a web UI
+ * saves things. Relative URLs resolve against the page's address.
+ */
+export function apiCall(state: SimState, pageUrl: string, method: string, to: string, body?: unknown): ApiResult {
+  const req = parseUrl(new URL(to, pageUrl).toString(), method.toUpperCase());
+  if (!req) return { ok: false, status: 0, data: null, error: 'invalid URL' };
+  const r = send(state, req, 'application/json, text/plain, */*', body === undefined ? undefined : JSON.stringify(body), body === undefined ? undefined : 'application/json');
+  if (r.kind === 'error') return { ok: false, status: 0, data: null, error: r.message };
+  let data: unknown = r.res.body ?? '';
+  try {
+    data = JSON.parse(r.res.body ?? '');
+  } catch {
+    /* not JSON */
+  }
+  const status = r.res.status;
+  if (status >= 200 && status < 300) return { ok: true, status, data };
+  const message = data && typeof data === 'object' && 'message' in data ? String((data as { message: unknown }).message) : `${status}`;
+  return { ok: false, status, data, error: message };
 }
 
 const failure = (url: string, code: string, title: string, detail: string): BrowseResult => ({ kind: 'error', url, code, title, detail });

@@ -11,10 +11,12 @@ interface Props {
   state: SimState;
   /** Changes after every command: the views are recomputed from the state. */
   tick: number;
+  /** A web page changed the machine (the browser saved something). */
+  onChange?: () => void;
 }
 
 /** Buttons for the views this machine has something to show for, and the open view above the terminal. */
-export function ViewsPanel({ state, tick }: Props) {
+export function ViewsPanel({ state, tick, onChange }: Props) {
   const [open, setOpen] = useState<string | null>(null);
   const views = viewsFor(state);
   // The browser is offered once something on this machine serves a web UI (Prometheus, ...), and stays
@@ -46,7 +48,7 @@ export function ViewsPanel({ state, tick }: Props) {
       {browsing && (
         <div className="views-body">
           <Suspense fallback={<p className="muted">Loading the browser…</p>}>
-            <Browser state={state} tick={tick} />
+            <Browser state={state} tick={tick} onChange={onChange} />
           </Suspense>
         </div>
       )}
