@@ -5,7 +5,7 @@ end first.
 
 ---
 
-Read `CLAUDE.md` fully, then `docs/CHECKPOINT.md` (Checkpoint 7 is the latest: what exists, known
+Read `CLAUDE.md` fully, then `docs/CHECKPOINT.md` (Checkpoint 8 is the latest; Checkpoint 7 has the full state: what exists, known
 gaps, must-haves before going public, direction), `docs/ROADMAP.md` (open gaps and options) and
 `docs/AFTER_MERGE.md` (my open to-do items). Skim `README.md` for the history of each step and
 `docs/TUTORIAL.md` for the user's view.
@@ -31,8 +31,8 @@ What I want now (edit this list before pasting):
 1. What the GoatCounter dashboard shows after launch: <visitors, top pages, roles picked, first-mission events>.
 2. My playtest findings, if any: <commands that should have worked, with mission ids, or reports I received>.
 3. Next body of work (choose): **optional accounts with cloud sync** (recommended if the counter shows
-   returning visitors; I've done sign-up + GDPR in my project WatchClock — reuse that approach, never
-   required to play), or **SRE and Platform depth** (an "incident week" capstone, a practice exam drawn from
+   returning visitors; never required to play — Checkpoint 8 §4 has the recommended shape, built from what
+   my project WatchClock (`4Min4m/watchclock`, attach it to the session) already does for sign-in and GDPR), or **SRE and Platform depth** (an "incident week" capstone, a practice exam drawn from
    their lessons), or **Cloud part 3** (Route 53 + HTTPS with ACM, KMS, VPC endpoints).
 
 Start with a short plan for this session (steps, what each builds, risks), then begin step 1 (number

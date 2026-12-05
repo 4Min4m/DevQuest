@@ -134,9 +134,10 @@ capstone). **Recommended next: launch** — merge, check Netlify, CI and the cou
 `npm run check:links`, play one "Start here" path per role (Cloud especially: five new lessons and two
 projects) and post on LinkedIn: "one app, five career paths".
 
-**After that, let the counter decide.** If people come back on other devices: **optional accounts with
-cloud sync** (never required to play; reuse your WatchClock sign-up and GDPR approach, or a no-server
-option such as a GitHub Gist file). Otherwise: **SRE and Platform depth** — an "incident week" capstone and
+**After that, let the counter decide.** If people come back on other devices: **optional cloud save**
+(never required to play): sign in with GitHub or Google through Supabase, one `progress` row per learner
+holding the existing save, the Supabase client loaded only on demand, export and account deletion copied
+from WatchClock — the full shape is in `docs/CHECKPOINT.md`, Checkpoint 8 §4. Otherwise: **SRE and Platform depth** — an "incident week" capstone and
 a practice exam drawn from their lessons. Cloud part 3 (Route 53 + HTTPS with ACM, KMS, VPC endpoints) after
 that.
 

@@ -9,6 +9,68 @@ merge: `docs/AFTER_MERGE.md`.
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
 
+## Checkpoint 8 — 2026-12-05, after step 75 (branch `claude/adoring-cray-kwebc6`, accounts groundwork)
+
+No code changed since Checkpoint 7. The owner added the **WatchClock** repository (`4Min4m/watchclock`, a TV/movie
+tracker with sign-in and GDPR handling already in production) to this session, so the accounts question can be
+decided from what was really built there. This checkpoint records that review.
+
+### The journey so far
+
+| Phase | Steps | What it built |
+|---|---|---|
+| Foundations → Cloud part 2 | 1–75 | See Checkpoints 1–7 |
+| Accounts groundwork | — | Review of WatchClock's sign-in, data export, account deletion, consent and privacy policy (below); no code |
+
+### 1. What exists
+
+- **DevQuest:** everything in Checkpoint 7 (five roadmaps, 85 lessons, 5 capstones, about 1980 tests, first load
+  274 of 300 kB). Progress is **one JSON document** per learner already (save format v4, `{ active, shared }`) with
+  export/import and a merge for older saves (`src/game/merge.ts`); capstone machines live separately in IndexedDB.
+- **What WatchClock already has, ready to copy** (Supabase + Vercel):
+
+  | Piece | Where in WatchClock | Reuse for DevQuest |
+  |---|---|---|
+  | Sign-in: email + password (confirmation on), Google OAuth, password reset, Turnstile CAPTCHA when a site key is set, the "already registered" check (empty `identities`) | `src/lib/auth.tsx`, `src/routes/login.tsx`, `auth.callback.tsx`, `auth.reset-password.tsx` | The OAuth part as is; see §4 for skipping passwords |
+  | Row-level security, `(select auth.uid())` in policies, explicit grants, `revoke … from public, anon` | `supabase/sql/2026-11-30_*.sql`, `supabase/tests/05_security.sql` | One table, one policy |
+  | **Right of access / portability:** `export_my_data()` returns everything as one JSON value; Settings → "Download my data" | `supabase/sql/2026-12-01_export_my_data.sql`, `src/routes/_app/settings.tsx` | DevQuest's Profile → Export already is this |
+  | **Right to erasure:** `delete-account` edge function takes the user from the JWT (never from the body), deletes with the service role, rows cascade from `auth.users` | `supabase/functions/delete-account/index.ts` | Copy almost verbatim |
+  | Opt-in analytics consent (banner, stored choice, nothing sent before "Allow") | `src/lib/consent.ts`, `AnalyticsConsentBanner.tsx` | Not needed: GoatCounter is anonymous and cookieless |
+  | Privacy policy (controller, what is collected, legal basis per purpose, processors, EU/US processing, backups, rights, contact) and Terms (Dutch law), sign-up line "16+, terms, policy" | `src/routes/privacy.tsx`, `terms.tsx` | The structure and wording, rewritten for DevQuest |
+  | Lessons learned | `docs/audit-2026-11-30.md` | Supabase's built-in email sender is rate-limited (audit H5: needs custom SMTP and a domain); free-plan database size (H8) |
+
+### 2. Known gaps
+
+- Everything in Checkpoint 7 §2 still applies (launch to-dos, AWS services not simulated, no prose review).
+- **Accounts would break three of DevQuest's own rules**: "no backend", "no runtime network calls beyond the
+  counter" and "no recurring cost" (Supabase's free plan is free but pauses a project after a week without
+  activity, and has size limits). Relaxing them is the owner's decision; the About page ("no account, no server")
+  and the privacy section would change with it.
+- Capstone machines (IndexedDB) are not part of the progress export, so they wouldn't sync either.
+
+### 3. Must-haves before going public
+
+Unchanged from Checkpoint 7 §3: merge, check Netlify/CI and GoatCounter, `npm run check:links`, play the Cloud path.
+Accounts are **not** a launch must-have.
+
+### 4. Direction
+
+1. **Launch first** (Checkpoint 7 §4); let the counter show whether people return on other devices.
+2. **If accounts, recommended shape — "optional cloud save", not accounts in the app's core:**
+   - **Sign in with GitHub or Google only** (Supabase OAuth): no passwords, no confirmation or reset emails, so no
+     SMTP or domain (WatchClock's H5) and no CAPTCHA. GitHub suits the audience.
+   - **One table** `progress (user_id uuid primary key references auth.users on delete cascade, data jsonb,
+     version int, updated_at timestamptz)` with an RLS policy `user_id = (select auth.uid())`; the document is the
+     existing v4 save. Conflicts between devices go through the existing `merge.ts` (XP adds up, better records win).
+   - **The Supabase client loads only when someone opens "Cloud save"**, in its own chunk: no network call and no
+     bundle cost for everyone else; the first-load budget stays as it is.
+   - **GDPR from WatchClock:** export = the existing Profile → Export; delete = the `delete-account` function
+     (cascade removes the row); a privacy policy and a sign-up line built from WatchClock's; the About page updated.
+   - Netlify stays the host; the only new runtime calls are to the Supabase project, and only for signed-in users.
+3. Otherwise **SRE and Platform depth** (an "incident week" capstone, a practice exam from their lessons).
+
+---
+
 ## Checkpoint 7 — 2026-12-05, after step 75 (branch `claude/adoring-cray-kwebc6`, Cloud part 2)
 
 ### The journey so far
@@ -49,7 +111,8 @@ instead of deleting them.
 - **RDS** is PostgreSQL only; the SQL engine is single-table `SELECT` (no JOIN, GROUP BY).
 - **Cloud lessons have no prose review** (examples and solutions are replayed by tests; explanations are not).
   Prices quoted are us-east-1 list prices as I know them.
-- No accounts (progress lives in the browser, export/import). Still undecided.
+- No accounts (progress lives in the browser, export/import). Still undecided. → *WatchClock reviewed and a
+  recommended shape written down in Checkpoint 8; the decision is still the owner's.*
 
 ### 3. Must-haves before going public
 
