@@ -15,7 +15,8 @@
     "fetch:python": "node scripts/fetch-pyodide.mjs",
     "learn:output": "vite-node scripts/learn-output.ts --",
     "draft:lesson": "vite-node scripts/draft-lesson.ts --",
-    "check:links": "node scripts/check-links.mjs"
+    "check:links": "node scripts/check-links.mjs",
+    "catalog": "vite-node scripts/catalog.ts"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",

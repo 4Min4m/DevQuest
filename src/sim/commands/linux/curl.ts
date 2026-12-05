@@ -53,7 +53,7 @@ export const curl: CommandDef = {
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       if (a === '--help' || a === '-h') {
-        ctx.out('Usage: curl [options...] <url>\n -f, --fail        Fail fast with no output on HTTP errors\n -i, --include     Include response headers in output\n -I, --head        Show document info only\n -o, --output <file> Write to file instead of stdout\n -s, --silent      Silent mode\n -S, --show-error  Show error even when -s is used\n');
+        ctx.out('Usage: curl [options...] <url>\n -f, --fail        Fail fast with no output on HTTP errors\n -i, --include     Include response headers in output\n -I, --head        Show document info only\n -o, --output <file> Write to file instead of stdout\n -s, --silent      Silent mode\n -S, --show-error  Show error even when -s is used\n -u, --user <user:password> Server user and password\n -b, --cookie <data> Send cookies (name=value)\n');
         return 0;
       }
       if (a === '-s' || a === '--silent') silent = true;
@@ -76,6 +76,12 @@ export const curl: CommandDef = {
         const h = args[++i] ?? '';
         const colon = h.indexOf(':');
         if (colon > 0) reqHeaders[h.slice(0, colon).trim().toLowerCase()] = h.slice(colon + 1).trim();
+      } else if (a === '-u' || a === '--user') {
+        const up = args[++i] ?? '';
+        reqHeaders.authorization = 'Basic ' + btoa(up.includes(':') ? up : up + ':');
+      } else if (a === '-b' || a === '--cookie') {
+        const c = args[++i] ?? '';
+        if (c.includes('=')) reqHeaders.cookie = reqHeaders.cookie ? `${reqHeaders.cookie}; ${c}` : c;
       } else if (a === '-X' || a === '--request') method = (args[++i] ?? 'GET').toUpperCase();
       else if (a === '-d' || a === '--data' || a === '--data-raw' || a === '--data-urlencode' || a === '--data-binary') {
         let d = args[++i] ?? '';

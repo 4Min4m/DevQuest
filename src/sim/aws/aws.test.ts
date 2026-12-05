@@ -75,6 +75,12 @@ describe('aws s3', () => {
     expect(t.run(`curl -s ${url}`).out).toBe('hello\n');
     expect(t.run('curl -s https://dq-site.s3.amazonaws.com/index.html').out).toBe('hello\n');
   });
+  it('cp to - streams the object to stdout', () => {
+    const t = cloud();
+    t.setup('aws s3 mb s3://dq-out', 'echo hello > a.txt', 'aws s3 cp a.txt s3://dq-out/dir/a.txt');
+    expect(t.run('aws s3 cp s3://dq-out/dir/a.txt -').out).toBe('hello\n');
+    expect(t.vfs().exists('/home/student/-')).toBe(false);
+  });
 });
 
 describe('aws ec2', () => {

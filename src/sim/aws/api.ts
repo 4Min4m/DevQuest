@@ -444,7 +444,9 @@ export function deleteSecurityGroup(c: Caller, id: string) {
   authorize(c, 'ec2:DeleteSecurityGroup', op);
   const g = sgOf(c, id, op);
   if (g.name === 'default') throw new AwsError('CannotDelete', `the specified group: "${g.id}" name: "default" cannot be deleted by a user`, op);
-  if (c.aws.instances.some((i) => i.state !== 'terminated' && i.sgIds.includes(g.id))) throw new AwsError('DependencyViolation', `resource ${g.id} has a dependent object`, op);
+  if (c.aws.instances.some((i) => i.state !== 'terminated' && i.state !== 'shutting-down' && i.sgIds.includes(g.id))) throw new AwsError('DependencyViolation', `resource ${g.id} has a dependent object`, op);
+  // A load balancer's network interfaces use its security groups.
+  if (c.aws.elb?.lbs.some((l) => l.sgIds.includes(g.id))) throw new AwsError('DependencyViolation', `resource ${g.id} has a dependent object`, op);
   c.aws.securityGroups = c.aws.securityGroups.filter((x) => x !== g);
 }
 
@@ -471,9 +473,10 @@ export function revokeIngress(c: Caller, sgId: string, rule: SgRule, egress = fa
   authorize(c, `ec2:${op}`, op);
   const g = sgOf(c, sgId, op);
   const list = egress ? g.egress : g.ingress;
-  const existing = list.find((r) => sameRule(r, rule) && rule.cidrs.every((x) => r.cidrs.includes(x)));
+  const existing = list.find((r) => sameRule(r, rule) && rule.cidrs.every((x) => r.cidrs.includes(x)) && rule.groups.every((x) => r.groups.includes(x)));
   if (!existing) throw new AwsError('InvalidPermission.NotFound', 'The specified rule does not exist in this security group.', op);
   existing.cidrs = existing.cidrs.filter((x) => !rule.cidrs.includes(x));
+  existing.groups = existing.groups.filter((x) => !rule.groups.includes(x));
   if (!existing.cidrs.length && !existing.groups.length) {
     if (egress) g.egress = g.egress.filter((r) => r !== existing);
     else g.ingress = g.ingress.filter((r) => r !== existing);
@@ -502,7 +505,7 @@ export function deleteKeyPair(c: Caller, name: string) {
 
 // ------------------------------------------------------------------ instances
 
-function publicIp(aws: AwsState): string {
+export function publicIp(aws: AwsState): string {
   aws.seq++;
   const n = aws.seq;
   return `54.${160 + (n % 60)}.${(n * 37) % 250 + 1}.${(n * 91) % 250 + 2}`;
@@ -572,6 +575,7 @@ export function runInstances(c: Caller, o: RunOptions): Instance[] {
   const out: Instance[] = [];
   for (let n = 0; n < (o.count ?? 1); n++) {
     const used = new Set(c.aws.instances.filter((i) => i.subnetId === subnet.id && i.state !== 'terminated').map((i) => i.privateIp));
+    for (const d of c.aws.rds?.instances ?? []) for (const p of [d.primary, d.standby]) if (p?.subnetId === subnet.id) used.add(p.ip);
     const base = ipToNum(subnet.cidr.split('/')[0]);
     let k = 4 + ((c.aws.seq * 13) % 200);
     while (used.has(numToIp(base + k))) k++;
@@ -630,7 +634,8 @@ export function settle(c: Caller) {
   for (const i of c.aws.instances) {
     if (i.state === 'pending' && c.state.clock > i.launched) {
       i.state = 'running';
-      i.since = c.state.clock;
+      // It was running a second after launch, whenever someone looks.
+      i.since = Math.min(c.state.clock, i.launched + 1000);
     }
     if (i.state === 'stopping') {
       i.state = 'stopped';

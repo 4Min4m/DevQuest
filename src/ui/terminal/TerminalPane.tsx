@@ -39,7 +39,7 @@ interface Props {
   execute?: (line: string) => RunResult;
   /** Called after every executed line. May return extra text to print before the next prompt. */
   onCommand?: (line: string, result: RunResult) => string | void;
-  /** Called after the editor saved a file. May return extra text to print. */
+  /** Called after the editor saved a file or a web page in the browser changed the machine. May return extra text to print. */
   onFileSaved?: () => string | void;
 }
 
@@ -157,7 +157,15 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
 
   return (
     <div className="terminal-wrap">
-      <ViewsPanel state={shell.state} tick={tick} />
+      <ViewsPanel
+        state={shell.state}
+        tick={tick}
+        onChange={() => {
+          const extra = callbacks.current.onFileSaved?.();
+          if (extra && live.current) live.current.term.write('\r\x1b[J' + toTerminal(extra) + live.current.editor.render(true));
+          setTick((t) => t + 1);
+        }}
+      />
       <div ref={host} className="terminal-host" />
       {!edit && (
         <div className="extra-keys" role="toolbar" aria-label="Extra keys">

@@ -5,6 +5,11 @@ import { registerEgressGate, registerMachineGate, worldOf } from '../machines';
 import { egressPath, instanceByIp, privatePath } from './vpc';
 import { publicRead, WORKSTATION_PUBLIC_IP } from './api';
 import { internetPath } from './shapes';
+import { albRequest } from './elb';
+import { reconcileAsgs } from './asg';
+import { registerTick } from '../registry';
+import { asInstance, dbUp, tidyRds } from './rds';
+import './monitor';
 
 export { awsCommand } from './cli';
 export { createAwsState } from './api';
@@ -28,6 +33,23 @@ registerMachineGate((state, m, port, via, from) => {
   return internetPath(state.aws, inst, port, WORKSTATION_PUBLIC_IP) ? 'timeout' : null;
 });
 
+// An RDS DB instance: up only in some statuses, then reached like an instance in its subnet (security
+// groups; from the internet only when publicly accessible, through the VPC's internet gateway).
+registerMachineGate((state, m, port, via, from) => {
+  const id = m.machine?.rds;
+  if (!id || !state.aws) return null;
+  tidyRds(state, state.aws);
+  const db = state.aws.rds?.instances.find((d) => d.id === id && d.machine && state.machines?.[d.machine] === m);
+  // Only the database port is exposed (no SSH into a managed database).
+  if (!db || !dbUp(db, state.clock) || port !== 5432) return 'timeout';
+  const inst = asInstance(state, db);
+  const src = instanceByIp(state.aws, from);
+  // Inside the VPC the endpoint resolves to the private address (split-horizon DNS), even when public.
+  if (src && src.vpcId === db.vpcId) return privatePath(state.aws, src, inst, port) ? 'timeout' : null;
+  if (via === 'private') return 'timeout';
+  return internetPath(state.aws, inst, port, src ? src.publicIp ?? '' : WORKSTATION_PUBLIC_IP) ? 'timeout' : null;
+});
+
 // An instance reaches the internet (package mirrors) through a public IP + internet gateway, or a NAT gateway.
 registerEgressGate((m) => {
   const id = m.machine?.ec2;
@@ -35,6 +57,22 @@ registerEgressGate((m) => {
   const inst = id && world?.aws ? world.aws.instances.find((i) => i.id === id) : undefined;
   if (!inst || !world?.aws) return null;
   return egressPath(world.aws, inst, Math.max(world.clock, m.clock), 80);
+});
+
+// Requests to an Application Load Balancer's DNS name (from the workstation, or from an instance).
+registerHttpProvider((state, req, opts): HttpResult | undefined => {
+  if (state.context || !req.host.toLowerCase().endsWith('.elb.amazonaws.com')) return undefined;
+  const world = state.aws ? state : worldOf(state);
+  if (!world?.aws) return { kind: 'error', code: 6, message: `Could not resolve host: ${req.host}` };
+  const id = state.machine?.ec2;
+  const from = id ? world.aws.instances.find((i) => i.id === id) : undefined;
+  return albRequest(world, req, !!opts.silent, from);
+}, 3);
+
+// The Auto Scaling service keeps working between commands (instances come and go as time passes).
+registerTick((state) => {
+  const world = state.aws ? state : worldOf(state);
+  if (world?.aws) reconcileAsgs(world);
 });
 
 registerHttpProvider((state, req): HttpResult | undefined => {

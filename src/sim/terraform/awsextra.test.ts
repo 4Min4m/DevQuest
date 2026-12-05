@@ -57,8 +57,8 @@ describe('terraform: NAT gateways and NAT routes', () => {
     const before = t.state.clock;
     const r = t.run('terraform apply -auto-approve');
     expect(r.code).toBe(0);
-    expect(r.out).toContain('aws_nat_gateway.main: Still creating... [90s elapsed]');
-    expect(r.out).toMatch(/aws_nat_gateway\.main: Creation complete after 95s \[id=nat-/);
+    expect(r.out).toContain('aws_nat_gateway.main: Still creating... [1m30s elapsed]');
+    expect(r.out).toMatch(/aws_nat_gateway\.main: Creation complete after 1m35s \[id=nat-/);
     expect(t.state.clock - before).toBeGreaterThan(95_000);
     const nat = natsOf(t.state.aws!)[0];
     expect(natState(nat, t.state.clock)).toBe('available');

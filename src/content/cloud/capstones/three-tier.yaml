@@ -1,0 +1,681 @@
+id: three-tier
+title: Ship a three-tier app on AWS
+summary: >-
+  Put a real shop on AWS with Terraform: a private PostgreSQL database, app servers behind a load balancer
+  in private subnets, alarms that page someone, nightly snapshots from a Lambda function — and the night
+  someone changes the health check by hand.
+intro: |
+  The platform team built the shop's network last week (`~/shop/network.tf`, already applied): a VPC
+  `10.30.0.0/16` with two public and two private subnets, an internet gateway and a NAT gateway. Now the
+  shop itself has to move in, and it has to survive real life: unhealthy servers, a busy database, a bad
+  night that needs last night's snapshot, a well-meaning change at 2 a.m.
+
+  The classic shape is **three tiers**: a load balancer in the public subnets, app servers in the private
+  subnets, and the database in the private subnets behind them. Each tier only talks to its neighbour.
+
+  Everything happens in **one AWS account that keeps its state**: the database from stage 1 is what the app
+  servers connect to in stage 2, the load balancer from stage 2 is what the alarm in stage 3 watches, and
+  that alarm is what pages you in stage 5. You can leave and come back; the project is saved in this browser.
+
+  - Work in **`~/shop`**: `versions.tf` (provider, default tags), `variables.tf` (the database password,
+    set in `terraform.tfvars`), `network.tf` and `snapshot.py` are there. Add your own files next to them.
+  - `terraform apply -auto-approve` saves typing; read the plan first anyway.
+  - Mail to any address lands in your mailbox, `/var/mail/student`.
+initialState:
+  aws: {}
+  cwd: /home/student/shop
+  files:
+    /home/student/shop/README.md: |
+      # shop on AWS
+
+      Terraform for the shop: network (platform team), then the database, the app tier, monitoring and backups.
+    /home/student/shop/versions.tf: |
+      terraform {
+        required_providers {
+          aws = {
+            source  = "hashicorp/aws"
+            version = "~> 5.0"
+          }
+        }
+      }
+
+      provider "aws" {
+        region = "us-east-1"
+        default_tags {
+          tags = {
+            Project   = "shop"
+            ManagedBy = "terraform"
+          }
+        }
+      }
+    /home/student/shop/variables.tf: |
+      variable "db_password" {
+        type      = string
+        sensitive = true
+      }
+    /home/student/shop/terraform.tfvars: |
+      db_password = "Sh0p-db-pass-2026"
+    /home/student/shop/network.tf: |
+      data "aws_availability_zones" "available" {}
+
+      resource "aws_vpc" "main" {
+        cidr_block = "10.30.0.0/16"
+        tags       = { Name = "shop" }
+      }
+
+      resource "aws_subnet" "public" {
+        count                   = 2
+        vpc_id                  = aws_vpc.main.id
+        cidr_block              = cidrsubnet(aws_vpc.main.cidr_block, 8, count.index)
+        availability_zone       = data.aws_availability_zones.available.names[count.index]
+        map_public_ip_on_launch = true
+        tags                    = { Name = "shop-public-${count.index}", Tier = "public" }
+      }
+
+      resource "aws_subnet" "private" {
+        count             = 2
+        vpc_id            = aws_vpc.main.id
+        cidr_block        = cidrsubnet(aws_vpc.main.cidr_block, 8, count.index + 10)
+        availability_zone = data.aws_availability_zones.available.names[count.index]
+        tags              = { Name = "shop-private-${count.index}", Tier = "private" }
+      }
+
+      resource "aws_internet_gateway" "main" {
+        vpc_id = aws_vpc.main.id
+        tags   = { Name = "shop-igw" }
+      }
+
+      resource "aws_eip" "nat" {
+        domain = "vpc"
+        tags   = { Name = "shop-nat" }
+      }
+
+      resource "aws_nat_gateway" "main" {
+        allocation_id = aws_eip.nat.id
+        subnet_id     = aws_subnet.public[0].id
+        tags          = { Name = "shop-nat" }
+      }
+
+      resource "aws_route_table" "public" {
+        vpc_id = aws_vpc.main.id
+        route {
+          cidr_block = "0.0.0.0/0"
+          gateway_id = aws_internet_gateway.main.id
+        }
+        tags = { Name = "shop-public" }
+      }
+
+      resource "aws_route_table" "private" {
+        vpc_id = aws_vpc.main.id
+        route {
+          cidr_block     = "0.0.0.0/0"
+          nat_gateway_id = aws_nat_gateway.main.id
+        }
+        tags = { Name = "shop-private" }
+      }
+
+      resource "aws_route_table_association" "public" {
+        count          = 2
+        subnet_id      = aws_subnet.public[count.index].id
+        route_table_id = aws_route_table.public.id
+      }
+
+      resource "aws_route_table_association" "private" {
+        count          = 2
+        subnet_id      = aws_subnet.private[count.index].id
+        route_table_id = aws_route_table.private.id
+      }
+    /home/student/shop/snapshot.py: |
+      import datetime
+      import os
+
+      import boto3
+
+      rds = boto3.client("rds")
+
+
+      def handler(event, context):
+          db = os.environ["DB_INSTANCE"]
+          stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d-%H%M")
+          snapshot_id = f"{db}-nightly-{stamp}"
+          rds.create_db_snapshot(DBInstanceIdentifier=db, DBSnapshotIdentifier=snapshot_id)
+          print(f"started snapshot {snapshot_id}")
+          return {"snapshot": snapshot_id}
+  setup:
+    - cd /home/student/shop && terraform init -input=false && terraform apply -auto-approve -input=false
+
+stages:
+  - id: data
+    title: Tiers and the database
+    prompt: |
+      Security groups are the tiers. Write them first, then put the database behind them.
+
+      **In `~/shop`, add three security groups in the shop VPC**: `shop-alb` (port 80 from anywhere),
+      `shop-app` (port 80 **from `shop-alb` only**) and `shop-db` (port 5432 **from `shop-app` only**); the
+      first two may send traffic anywhere. **Then a PostgreSQL database `shop`**: a DB subnet group `shop` over
+      the **private** subnets, `db.t3.micro`, 20 GB, database `shop`, master user `app` with
+      `var.db_password`, in `shop-db`, **Multi-AZ** with **7 days** of backups, not publicly accessible
+      (`skip_final_snapshot = true` keeps `terraform destroy` simple). Output its address as `db_endpoint`, and
+      apply.
+    hints:
+      - "`security_groups = [aws_security_group.alb.id]` in an `ingress` block allows traffic from another group. Without an `egress` block, Terraform's `aws_security_group` allows no outbound traffic."
+      - "`aws_db_subnet_group` with `subnet_ids = aws_subnet.private[*].id`; `aws_db_instance` with `identifier = \"shop\"`, `engine = \"postgres\"`, `multi_az = true`, `backup_retention_period = 7`."
+      - "Creating the database takes about five minutes: Terraform waits for it to be available."
+    validator:
+      checks:
+        - type: awsResource
+          kind: dbInstance
+          where: { id: shop, status: available, publicly: false, dbName: shop, subnetGroup: shop }
+          message: An available, private DB instance `shop` with a database `shop`, in the subnet group `shop`.
+        - type: awsResource
+          kind: dbInstance
+          where: { id: shop, multiAz: true, backupRetention: 7 }
+          message: "`shop` should be Multi-AZ, with 7 days of backups."
+        - type: awsResource
+          kind: securityGroup
+          where: { name: shop-alb, openPorts: 80 }
+          message: "`shop-alb` should accept port 80 from anywhere."
+        - type: awsResource
+          kind: securityGroup
+          where: { name: shop-app }
+          message: There should be a security group `shop-app`.
+        - type: tfState
+          dir: /home/student/shop
+          address: aws_db_instance.shop
+        - type: tfState
+          dir: /home/student/shop
+          output: db_endpoint
+          equals: shop.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com
+          message: "Output the database's address as `db_endpoint`."
+      guards:
+        - type: awsResource
+          kind: securityGroup
+          where: { name: shop-db, openPorts: 5432 }
+          exists: false
+          message: The database port is open to the whole internet. Allow 5432 only from `shop-app`.
+        - type: awsResource
+          kind: securityGroup
+          where: { name: shop-app, openPorts: 80 }
+          exists: false
+          message: The app servers should take traffic from the load balancer only, not from the internet.
+    xp: 100
+    solution:
+      - |
+        cat > tiers.tf <<'EOF'
+        resource "aws_security_group" "alb" {
+          name        = "shop-alb"
+          description = "shop load balancer"
+          vpc_id      = aws_vpc.main.id
+          ingress {
+            from_port   = 80
+            to_port     = 80
+            protocol    = "tcp"
+            cidr_blocks = ["0.0.0.0/0"]
+          }
+          egress {
+            from_port   = 0
+            to_port     = 0
+            protocol    = "-1"
+            cidr_blocks = ["0.0.0.0/0"]
+          }
+        }
+
+        resource "aws_security_group" "app" {
+          name        = "shop-app"
+          description = "shop app servers"
+          vpc_id      = aws_vpc.main.id
+          ingress {
+            from_port       = 80
+            to_port         = 80
+            protocol        = "tcp"
+            security_groups = [aws_security_group.alb.id]
+          }
+          egress {
+            from_port   = 0
+            to_port     = 0
+            protocol    = "-1"
+            cidr_blocks = ["0.0.0.0/0"]
+          }
+        }
+
+        resource "aws_security_group" "db" {
+          name        = "shop-db"
+          description = "shop database"
+          vpc_id      = aws_vpc.main.id
+          ingress {
+            from_port       = 5432
+            to_port         = 5432
+            protocol        = "tcp"
+            security_groups = [aws_security_group.app.id]
+          }
+        }
+        EOF
+      - |
+        cat > database.tf <<'EOF'
+        resource "aws_db_subnet_group" "shop" {
+          name       = "shop"
+          subnet_ids = aws_subnet.private[*].id
+        }
+
+        resource "aws_db_instance" "shop" {
+          identifier              = "shop"
+          engine                  = "postgres"
+          instance_class          = "db.t3.micro"
+          allocated_storage       = 20
+          db_name                 = "shop"
+          username                = "app"
+          password                = var.db_password
+          db_subnet_group_name    = aws_db_subnet_group.shop.name
+          vpc_security_group_ids  = [aws_security_group.db.id]
+          multi_az                = true
+          backup_retention_period = 7
+          skip_final_snapshot     = true
+        }
+
+        output "db_endpoint" {
+          value = aws_db_instance.shop.address
+        }
+        EOF
+      - terraform apply -auto-approve -compact-warnings | tail -3
+    explain: |
+      The three groups are a chain: the internet may reach `shop-alb`, only `shop-alb` may reach `shop-app`,
+      only `shop-app` may reach `shop-db`. Nobody types an IP address, so a new app server is allowed in the
+      moment it joins `shop-app`. The database lives in the private subnets with no public address: even a
+      wrong security group rule couldn't expose it to the internet. Multi-AZ gives it a standby in the second
+      AZ, and the automated backups let you restore to any second of the last week.
+
+  - id: app
+    title: The app tier
+    prompt: |
+      The shop runs on plain Ubuntu servers set up at boot by user data. They live in the **private**
+      subnets, and the load balancer in the public subnets is the only way in.
+
+      **Add an Application Load Balancer `shop`** (public subnets, `shop-alb`) with a listener on port 80
+      forwarding to a **target group `shop`** (HTTP 80, health check on **`/health`**). **Add a launch template
+      `shop-app`** (`ami-04b70fa74e45c3917`, `t3.micro`, `shop-app`) whose user data installs `nginx` and
+      `postgresql-client`, writes the hostname to `/var/www/html/index.html`, `ok` to `/var/www/html/health`,
+      and the result of `psql -h <db_endpoint> -U app -d shop -tAc "select 'db ok'"` to
+      `/var/www/html/db.txt`. **Add an Auto Scaling group `shop-app`** (2 to 4 servers, private subnets, ELB
+      health checks, attached to the target group). Output the URL as `url`, apply, and check that
+      `/db.txt` says `db ok` through the load balancer.
+    hints:
+      - "`base64encode(<<-EOT ... EOT)` for the user data. Inside it, `${var.db_password}` and `${aws_db_instance.shop.address}` are filled in by Terraform; `$(hostname)` is left for bash."
+      - "`vpc_zone_identifier = aws_subnet.private[*].id`, `target_group_arns = [aws_lb_target_group.shop.arn]`, `health_check_type = \"ELB\"`, and a `launch_template` block with `id` and `version = aws_launch_template.app.latest_version`."
+      - "The servers boot after the apply: `aws elbv2 wait target-in-service --target-group-arn ...`, then `curl -s $(terraform output -raw url)/db.txt`."
+    validator:
+      checks:
+        - type: awsLbHttp
+          name: shop
+          path: /db.txt
+          contains: db ok
+          message: "`/db.txt` through the load balancer should say `db ok`: the app servers must reach the database."
+        - type: awsResource
+          kind: autoScalingGroup
+          where: { name: shop-app, inService: 2 }
+          message: The Auto Scaling group `shop-app` should have 2 servers in service.
+        - type: awsResource
+          kind: targetGroup
+          where: { name: shop, healthPath: /health, healthy: 2 }
+          message: The target group `shop` should check `/health` and see 2 healthy servers.
+        - type: awsResource
+          kind: instance
+          where: { state: running, publicIp: null }
+          min: 2
+          message: The app servers belong in the private subnets, without public IP addresses.
+        - type: tfNoChanges
+          dir: /home/student/shop
+      guards: []
+    xp: 120
+    solution:
+      - |
+        cat > app.tf <<'EOF'
+        resource "aws_lb" "shop" {
+          name            = "shop"
+          subnets         = aws_subnet.public[*].id
+          security_groups = [aws_security_group.alb.id]
+        }
+
+        resource "aws_lb_target_group" "shop" {
+          name     = "shop"
+          port     = 80
+          protocol = "HTTP"
+          vpc_id   = aws_vpc.main.id
+          health_check {
+            path = "/health"
+          }
+        }
+
+        resource "aws_lb_listener" "http" {
+          load_balancer_arn = aws_lb.shop.arn
+          port              = 80
+          default_action {
+            type             = "forward"
+            target_group_arn = aws_lb_target_group.shop.arn
+          }
+        }
+
+        resource "aws_launch_template" "app" {
+          name                   = "shop-app"
+          image_id               = "ami-04b70fa74e45c3917"
+          instance_type          = "t3.micro"
+          vpc_security_group_ids = [aws_security_group.app.id]
+          user_data = base64encode(<<-EOT
+            #!/bin/bash
+            apt-get update
+            apt-get install -y nginx postgresql-client
+            echo "shop on $(hostname)" > /var/www/html/index.html
+            echo ok > /var/www/html/health
+            PGPASSWORD='${var.db_password}' psql -h ${aws_db_instance.shop.address} -U app -d shop -tAc "select 'db ok'" > /var/www/html/db.txt
+          EOT
+          )
+        }
+
+        resource "aws_autoscaling_group" "app" {
+          name                = "shop-app"
+          min_size            = 2
+          max_size            = 4
+          vpc_zone_identifier = aws_subnet.private[*].id
+          target_group_arns   = [aws_lb_target_group.shop.arn]
+          health_check_type   = "ELB"
+          launch_template {
+            id      = aws_launch_template.app.id
+            version = aws_launch_template.app.latest_version
+          }
+        }
+
+        output "url" {
+          value = "http://${aws_lb.shop.dns_name}"
+        }
+        EOF
+      - terraform apply -auto-approve -compact-warnings | tail -3
+      - aws elbv2 wait target-in-service --target-group-arn $(aws elbv2 describe-target-groups --names shop --query 'TargetGroups[0].TargetGroupArn' --output text)
+      - curl -s $(terraform output -raw url)/db.txt
+    explain: |
+      That `db ok` crossed all three tiers: your request went to the load balancer in a public subnet, to an
+      app server in a private subnet (allowed by `shop-alb` → `shop-app`), which had asked the database in
+      another private subnet at boot (allowed by `shop-app` → `shop-db`). The servers installed their packages
+      through the NAT gateway, since they have no public address. In a real shop the password would come
+      from Secrets Manager or SSM Parameter Store at boot rather than sit in user data, where anyone with
+      `ec2:DescribeLaunchTemplateVersions` can read it.
+
+  - id: alarms
+    title: Someone gets paged
+    prompt: |
+      If a server goes bad at 3 a.m., someone should know before the customers do.
+
+      **In Terraform, add an SNS topic `shop-ops`** with an email subscription for `oncall@example.com`, and
+      confirm it (the mail is in `/var/mail/student`). **Add two alarms that notify it**:
+      - `shop-unhealthy-hosts`: the `Maximum` of the load balancer's `UnHealthyHostCount` for the target group
+        `shop`, above 0 for 2 periods of 1 minute; it should also mail when it's back to OK.
+      - `shop-db-cpu`: the database's average `CPUUtilization` above 80% for 3 periods of 5 minutes.
+    hints:
+      - "The ALB metric's dimensions are `LoadBalancer = aws_lb.shop.arn_suffix` and `TargetGroup = aws_lb_target_group.shop.arn_suffix`. The RDS one is `DBInstanceIdentifier`."
+      - "`alarm_actions = [aws_sns_topic.ops.arn]` and `ok_actions = [aws_sns_topic.ops.arn]`."
+      - "Terraform can't click the confirmation link: `aws sns confirm-subscription --topic-arn ARN --token $(grep -o 'Token=[0-9a-f]*' /var/mail/student | cut -d= -f2)`."
+    validator:
+      checks:
+        - type: awsResource
+          kind: snsSubscription
+          where: { topic: shop-ops, protocol: email, endpoint: oncall@example.com, confirmed: true }
+          message: "`oncall@example.com` should be a confirmed email subscriber of `shop-ops`."
+        - type: tfState
+          dir: /home/student/shop
+          address: aws_sns_topic_subscription.oncall
+          message: The subscription should be managed by Terraform (`aws_sns_topic_subscription`).
+        - type: awsResource
+          kind: alarm
+          where: { name: shop-unhealthy-hosts, metric: UnHealthyHostCount, statistic: Maximum, period: 60, evaluationPeriods: 2, threshold: 0, comparison: GreaterThanThreshold, alarmActions: 'arn:aws:sns:us-east-1:123456789012:shop-ops', okActions: 'arn:aws:sns:us-east-1:123456789012:shop-ops' }
+          message: "`shop-unhealthy-hosts`: Maximum UnHealthyHostCount > 0 for 2 × 60 s, alarm and OK actions to `shop-ops`."
+        - type: awsResource
+          kind: alarm
+          where: { name: shop-unhealthy-hosts, state: OK }
+          message: "`shop-unhealthy-hosts` should be `OK` after a minute or two. If it stays `INSUFFICIENT_DATA`, its dimensions (LoadBalancer and TargetGroup) don't match the load balancer's metric."
+        - type: awsResource
+          kind: alarm
+          where: { name: shop-db-cpu, metric: CPUUtilization, dims.DBInstanceIdentifier: shop, statistic: Average, period: 300, evaluationPeriods: 3, threshold: 80, alarmActions: 'arn:aws:sns:us-east-1:123456789012:shop-ops' }
+          message: "`shop-db-cpu`: the database's Average CPUUtilization > 80 for 3 × 300 s, notifying `shop-ops`."
+      guards: []
+    xp: 80
+    solution:
+      - |
+        cat > monitoring.tf <<'EOF'
+        resource "aws_sns_topic" "ops" {
+          name = "shop-ops"
+        }
+
+        resource "aws_sns_topic_subscription" "oncall" {
+          topic_arn = aws_sns_topic.ops.arn
+          protocol  = "email"
+          endpoint  = "oncall@example.com"
+        }
+
+        resource "aws_cloudwatch_metric_alarm" "unhealthy_hosts" {
+          alarm_name          = "shop-unhealthy-hosts"
+          namespace           = "AWS/ApplicationELB"
+          metric_name         = "UnHealthyHostCount"
+          statistic           = "Maximum"
+          period              = 60
+          evaluation_periods  = 2
+          threshold           = 0
+          comparison_operator = "GreaterThanThreshold"
+          dimensions = {
+            LoadBalancer = aws_lb.shop.arn_suffix
+            TargetGroup  = aws_lb_target_group.shop.arn_suffix
+          }
+          alarm_actions = [aws_sns_topic.ops.arn]
+          ok_actions    = [aws_sns_topic.ops.arn]
+        }
+
+        resource "aws_cloudwatch_metric_alarm" "db_cpu" {
+          alarm_name          = "shop-db-cpu"
+          namespace           = "AWS/RDS"
+          metric_name         = "CPUUtilization"
+          statistic           = "Average"
+          period              = 300
+          evaluation_periods  = 3
+          threshold           = 80
+          comparison_operator = "GreaterThanThreshold"
+          dimensions = {
+            DBInstanceIdentifier = aws_db_instance.shop.identifier
+          }
+          alarm_actions = [aws_sns_topic.ops.arn]
+        }
+        EOF
+      - terraform apply -auto-approve -compact-warnings | tail -3
+      - aws sns confirm-subscription --topic-arn arn:aws:sns:us-east-1:123456789012:shop-ops --token $(grep -o 'Token=[0-9a-f]*' /var/mail/student | cut -d= -f2) --query SubscriptionArn --output text
+      - sleep 120
+      - aws cloudwatch describe-alarms --query 'MetricAlarms[].[AlarmName,StateValue]' --output text
+    explain: |
+      Two alarms for two kinds of trouble. `UnHealthyHostCount` catches a server the load balancer has given
+      up on (the Auto Scaling group will replace it, but you want to know why it happened, and a group that
+      keeps replacing servers is a fire). `shop-db-cpu` catches the database slowly drowning, where 15
+      minutes of sustained load matters more than one spike. The OK action closes the loop: the person who got
+      paged learns the problem is over without logging in. Terraform created the subscription, but only the
+      inbox owner can confirm it; that's on purpose, so nobody can subscribe your address to their spam.
+
+  - id: backup
+    title: Nightly snapshots
+    prompt: |
+      Automated backups vanish with the instance. The shop wants its own **manual snapshots every night**,
+      kept independently.
+
+      `snapshot.py` is ready: it reads the instance name from `DB_INSTANCE` and calls `create_db_snapshot`.
+      **In Terraform, deploy it as a Lambda function `shop-db-snapshot`** (Python 3.12, handler
+      `snapshot.handler`, `DB_INSTANCE = shop`, zipped with the `archive_file` data source) with a role
+      `shop-db-snapshot` that may write logs and create DB snapshots, nothing else. **Run it every night at
+      03:00 UTC** with an EventBridge rule `shop-db-snapshot-nightly` (don't forget the permission). Invoke it
+      once by hand and check that a snapshot is being created.
+    hints:
+      - "`data \"archive_file\" \"snapshot\" { type = \"zip\" source_file = \"${path.module}/snapshot.py\" output_path = \"${path.module}/snapshot.zip\" }`, then `filename` and `source_code_hash = data.archive_file.snapshot.output_base64sha256` on the function. The archive provider needs `terraform init -upgrade`."
+      - "`aws_iam_role` with a `jsonencode` trust policy for `lambda.amazonaws.com`; attach `service-role/AWSLambdaBasicExecutionRole` and an `aws_iam_policy` allowing `rds:CreateDBSnapshot`."
+      - "`aws_cloudwatch_event_rule` (`cron(0 3 * * ? *)`), `aws_cloudwatch_event_target`, and `aws_lambda_permission` for `events.amazonaws.com` with `source_arn` set to the rule's ARN."
+    validator:
+      checks:
+        - type: awsResource
+          kind: lambdaFunction
+          where: { name: shop-db-snapshot, runtime: python3.12, handler: snapshot.handler, env.DB_INSTANCE: shop, roleName: shop-db-snapshot, lastStatus: Success }
+          message: A Python 3.12 function `shop-db-snapshot` (handler `snapshot.handler`, `DB_INSTANCE = shop`, role `shop-db-snapshot`) that ran successfully.
+        - type: awsResource
+          kind: dbSnapshot
+          where: { instance: shop, type: manual }
+          message: The function should have started a manual snapshot of `shop`.
+        - type: awsResource
+          kind: eventRule
+          where: { name: shop-db-snapshot-nightly, schedule: 'cron(0 3 * * ? *)', state: ENABLED, targetArns: 'arn:aws:lambda:us-east-1:123456789012:function:shop-db-snapshot' }
+          message: "An enabled rule `shop-db-snapshot-nightly` on `cron(0 3 * * ? *)` targeting the function."
+        - type: awsResource
+          kind: lambdaFunction
+          where: { name: shop-db-snapshot, principals: events.amazonaws.com }
+          message: EventBridge should be allowed to invoke the function (`aws_lambda_permission`).
+        - type: tfState
+          dir: /home/student/shop
+          address: aws_lambda_function.snapshot
+          message: The function should be managed by Terraform.
+      guards:
+        - type: awsCan
+          principal: role/shop-db-snapshot
+          action: 'rds:DeleteDBInstance'
+          allowed: false
+          message: The snapshot role must not be able to delete databases. Allow only what the code needs.
+    xp: 100
+    solution:
+      - |
+        cat > backup.tf <<'EOF'
+        data "archive_file" "snapshot" {
+          type        = "zip"
+          source_file = "${path.module}/snapshot.py"
+          output_path = "${path.module}/snapshot.zip"
+        }
+
+        resource "aws_iam_role" "snapshot" {
+          name = "shop-db-snapshot"
+          assume_role_policy = jsonencode({
+            Version = "2012-10-17"
+            Statement = [{
+              Effect    = "Allow"
+              Principal = { Service = "lambda.amazonaws.com" }
+              Action    = "sts:AssumeRole"
+            }]
+          })
+        }
+
+        resource "aws_iam_role_policy_attachment" "logs" {
+          role       = aws_iam_role.snapshot.name
+          policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+        }
+
+        resource "aws_iam_policy" "snapshot" {
+          name = "shop-db-snapshot"
+          policy = jsonencode({
+            Version = "2012-10-17"
+            Statement = [{
+              Effect   = "Allow"
+              Action   = ["rds:CreateDBSnapshot"]
+              Resource = "*"
+            }]
+          })
+        }
+
+        resource "aws_iam_role_policy_attachment" "snapshot" {
+          role       = aws_iam_role.snapshot.name
+          policy_arn = aws_iam_policy.snapshot.arn
+        }
+
+        resource "aws_lambda_function" "snapshot" {
+          function_name    = "shop-db-snapshot"
+          runtime          = "python3.12"
+          handler          = "snapshot.handler"
+          role             = aws_iam_role.snapshot.arn
+          filename         = data.archive_file.snapshot.output_path
+          source_code_hash = data.archive_file.snapshot.output_base64sha256
+          timeout          = 30
+          environment {
+            variables = {
+              DB_INSTANCE = aws_db_instance.shop.identifier
+            }
+          }
+        }
+
+        resource "aws_cloudwatch_event_rule" "nightly" {
+          name                = "shop-db-snapshot-nightly"
+          schedule_expression = "cron(0 3 * * ? *)"
+        }
+
+        resource "aws_cloudwatch_event_target" "snapshot" {
+          rule = aws_cloudwatch_event_rule.nightly.name
+          arn  = aws_lambda_function.snapshot.arn
+        }
+
+        resource "aws_lambda_permission" "events" {
+          statement_id  = "AllowEventBridge"
+          action        = "lambda:InvokeFunction"
+          function_name = aws_lambda_function.snapshot.function_name
+          principal     = "events.amazonaws.com"
+          source_arn    = aws_cloudwatch_event_rule.nightly.arn
+        }
+        EOF
+      - terraform init -upgrade -input=false | grep archive
+      - terraform apply -auto-approve -compact-warnings | tail -3
+      - aws lambda invoke --function-name shop-db-snapshot out.json --query StatusCode
+      - cat out.json
+      - aws rds describe-db-snapshots --db-instance-identifier shop --snapshot-type manual --query 'DBSnapshots[].[DBSnapshotIdentifier,Status]' --output text
+    explain: |
+      Terraform built the zip from `snapshot.py`, and `source_code_hash` means the next change to the file
+      shows up in the plan as a function update. The role can create snapshots and nothing else, so a bug
+      or a leaked credential can't delete the database. The schedule needed three pieces: the rule, the target
+      and the permission. Next steps in a real shop: a second function (or AWS Backup) that deletes snapshots
+      older than 30 days, and an alarm on the function's `Errors` so a failed night doesn't go unnoticed.
+
+  - id: gameday
+    title: Game day
+    prompt: |
+      Two days later, during the night, your phone buzzes. Check your mail.
+
+      **Find out what happened, fix it the way the team works (Terraform is the source of truth), and wait
+      until the all-clear arrives in your inbox.** The shop should serve `db ok` again, and Terraform should
+      have nothing left to change.
+    setup:
+      - aws elbv2 modify-target-group --target-group-arn $(aws elbv2 describe-target-groups --names shop --query 'TargetGroups[0].TargetGroupArn' --output text) --health-check-path /healthz
+      - sleep 300
+    hints:
+      - "`grep -A12 'Subject: ALARM' /var/mail/student`, then `aws elbv2 describe-target-health --target-group-arn ...`: what do the health checks get back?"
+      - "`terraform plan` compares the real target group with your code. What changed, and who changed it?"
+      - "`terraform apply`, then wait for the next evaluations (`sleep 180`) and look for `Subject: OK` in the mailbox."
+    validator:
+      checks:
+        - type: fileContains
+          path: /var/mail/student
+          regex: 'Subject: ALARM: "shop-unhealthy-hosts"[\s\S]*Subject: OK: "shop-unhealthy-hosts"'
+          message: The all-clear (`OK`) for `shop-unhealthy-hosts` should arrive after the alarm.
+        - type: awsResource
+          kind: targetGroup
+          where: { name: shop, healthPath: /health }
+          message: The target group should check `/health` again.
+        - type: awsLbHttp
+          name: shop
+          path: /db.txt
+          contains: db ok
+        - type: tfNoChanges
+          dir: /home/student/shop
+      guards:
+        - type: awsResource
+          kind: alarm
+          where: { name: shop-unhealthy-hosts, threshold: 0 }
+          message: Keep the alarm as it is; fix the cause, not the pager.
+    xp: 120
+    solution:
+      - "grep -A12 'Subject: ALARM' /var/mail/student | tail -6"
+      - aws elbv2 describe-target-health --target-group-arn $(aws elbv2 describe-target-groups --names shop --query 'TargetGroups[0].TargetGroupArn' --output text) --query 'TargetHealthDescriptions[].[Target.Id,TargetHealth.State,TargetHealth.Description]' --output text
+      - aws autoscaling describe-scaling-activities --auto-scaling-group-name shop-app --max-items 2 --query 'Activities[].Cause' --output text
+      - terraform plan -compact-warnings | grep -A2 'health_check {'
+      - terraform apply -auto-approve -compact-warnings | tail -3
+      - sleep 300
+      - "grep 'Subject:' /var/mail/student"
+      - curl -s $(terraform output -raw url)/db.txt
+    explain: |
+      Someone "fixed" the health check path by hand to `/healthz`, a path the servers don't serve. Every
+      check got a 404, the load balancer marked both servers unhealthy and stopped sending them traffic, and
+      the Auto Scaling group, trusting the ELB health checks, replaced them again and again, each new server
+      failing the same check. The alarm caught it within two minutes. `terraform plan` named the drift
+      exactly, and `apply` put the code's value back. The follow-up belongs in the postmortem: why could a
+      person change production by hand, and should that role lose `elasticloadbalancing:ModifyTargetGroup`?

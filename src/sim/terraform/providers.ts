@@ -7,6 +7,9 @@ import { Vfs } from '../vfs/vfs';
 import { awsCall, b, block, diffTags, ProviderError, TAGS, tagsOf } from './kit';
 import type { Attrs, AttrSchema, DataType, ProviderCtx, ResourceType } from './kit';
 import { AWS_EXTRA } from './awsextra';
+import { AWS_APP } from './awsapp';
+import { AWS_RDS } from './awsrds';
+import { ARCHIVE_DATA, AWS_MON } from './awsmon';
 
 export { ProviderError } from './kit';
 export type { Attrs, AttrSchema, DataType, ProviderCtx, ResourceType } from './kit';
@@ -923,12 +926,16 @@ export const PROVIDERS: Record<string, Provider> = {
       aws_eip: eip,
       aws_ebs_volume: ebs,
       ...AWS_EXTRA,
+      ...AWS_APP,
+      ...AWS_RDS,
+      ...AWS_MON,
     },
     data: awsData,
   },
   random: { source: 'hashicorp/random', version: '3.6.3', resources: randomTypes, data: {} },
   local: { source: 'hashicorp/local', version: '2.5.2', resources: { local_file: localFile }, data: localData },
   null: { source: 'hashicorp/null', version: '3.2.3', resources: { null_resource: nullResource }, data: {} },
+  archive: { source: 'hashicorp/archive', version: '2.6.0', resources: {}, data: ARCHIVE_DATA },
   terraform: { source: 'terraform.io/builtin/terraform', version: '', resources: { terraform_data: terraformData }, data: {} },
 };
 

@@ -1,5 +1,6 @@
 /** The packages `apt install` knows (Ubuntu 24.04 names and versions) and what installing them does. */
 import type { BinarySpec } from '../systemd/types';
+import { GRAFANA_FILES, GRAFANA_POSTINST, GRAFANA_UNIT } from '../grafana/package';
 import { FALCO_LOCAL, FALCO_RULES, FALCO_VERSION, FALCO_YAML } from '../falco/defaults';
 
 export interface PackageSpec {
@@ -15,6 +16,8 @@ export interface PackageSpec {
   start?: string[];
   /** System accounts the package creates (adduser --system in postinst). */
   users?: import('../users/db').NewUser[];
+  /** Lines the package's postinst prints after "Setting up". */
+  postinst?: string[];
   summary: string;
 }
 
@@ -120,6 +123,21 @@ export const PACKAGES: Record<string, PackageSpec> = {
     units: { 'falco.service': unit('Falco: Container Native Runtime Security with modern ebpf', '/usr/bin/falco -o engine.kind=modern_ebpf', 'Type=simple\nUser=root\n') },
     start: ['falco.service'],
   },
+  grafana: {
+    version: '11.3.0',
+    size: 412300,
+    summary: 'Grafana (from the Grafana APT repository): dashboards and Explore for Prometheus, Loki and more',
+    files: GRAFANA_FILES,
+    binaries: {
+      '/usr/sbin/grafana-server': { name: 'grafana', listen: 3000, app: 'grafana', memKb: 180_000, startLog: [] },
+      '/usr/sbin/grafana': { name: 'grafana' },
+      '/usr/sbin/grafana-cli': { name: 'grafana-cli' },
+    },
+    units: { 'grafana-server.service': GRAFANA_UNIT },
+    users: [{ name: 'grafana', system: true, home: '/usr/share/grafana', shell: '/bin/false', comment: '' }],
+    postinst: GRAFANA_POSTINST,
+  },
+  'postgresql-client': { version: '16+257build1.1', size: 70, summary: 'front-end programs for PostgreSQL (supported version)' },
   htop: { version: '3.3.0-4build1', size: 171, summary: 'interactive processes viewer' },
   tree: { version: '2.1.1-2ubuntu3', size: 47, summary: 'displays an indented directory tree, in color' },
   git: { version: '1:2.43.0-1ubuntu7.1', size: 3680, summary: 'fast, scalable, distributed revision control system' },

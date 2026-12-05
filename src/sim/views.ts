@@ -78,6 +78,11 @@ export function registerView(pack: PackId, view: View): void {
   if (!views.some((v) => v.view.id === view.id)) views.push({ pack, view });
 }
 
+/** Every registered view and the pack that drew it (the catalog lists them). */
+export function allViews(): { pack: PackId; view: View }[] {
+  return [...views];
+}
+
 /** The views that have something to show for this state. */
 export function viewsFor(state: SimState): View[] {
   return views.filter((v) => isPackLoaded(v.pack) && v.view.available(state)).map((v) => v.view);

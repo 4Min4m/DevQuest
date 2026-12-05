@@ -141,16 +141,17 @@ Kubernetes pods: `kubectl exec -it POD -- sh`. Containers: `docker exec -it NAME
 | Git | the full local workflow, branches, merges and conflicts, rebase, stash, remotes with push/pull/PRs |
 | Kubernetes | a 3-node cluster: Deployments, Services, ConfigMaps/Secrets, probes, storage, StatefulSets, Jobs, HPA, Ingress, NetworkPolicies, RBAC, Helm, PodDisruptionBudgets and `kubectl drain`, Chaos Mesh experiments, an Istio service mesh (`istioctl`, VirtualServices, DestinationRules, mTLS), TLS at the Ingress and cert-manager with a simulated Let's Encrypt (`cmctl`, `kubectl wait`), the Gateway API (Envoy Gateway: Gateways, HTTPRoutes, ReferenceGrants), Kustomize (`kubectl apply -k`), ResourceQuota/LimitRange; kubeadm clusters with nodes you `ssh` to (kubelet, static pods, etcd backup/restore, `kubeadm upgrade`, `crictl`); security: Pod Security Admission, audit logs, encryption at rest, AppArmor, ValidatingAdmissionPolicy, RuntimeClass/gVisor, Falco |
 | Delivery | GitHub Actions and GitLab CI pipelines (`gh`, `glab`), a container registry, deployment strategies, Argo CD |
-| Cloud & IaC | a mock AWS account (`aws` CLI: IAM users, policies and roles with real policy evaluation and `sts assume-role`, S3, EC2/VPC, Cost Explorer, Budgets, tagging) that bills every resource, Terraform (init/plan/apply, modules, remote state), Ansible (inventories, playbooks, roles), Packer golden images, Crossplane (providers, XRDs, Compositions, claims — an internal developer platform) |
+| Cloud & IaC | a mock AWS account (`aws` CLI: IAM users, policies and roles with real policy evaluation and `sts assume-role`, S3, EC2/VPC with NAT gateways, load balancers and Auto Scaling, RDS for PostgreSQL, CloudWatch metrics/alarms/logs, SNS, Lambda (Python handlers), EventBridge schedules, Cost Explorer, Budgets, tagging) that bills every resource, Terraform (init/plan/apply, modules, remote state), Ansible (inventories, playbooks, roles), Packer golden images, Crossplane (providers, XRDs, Compositions, claims — an internal developer platform) |
 | Observability | Prometheus/PromQL (`promtool`), alert and recording rules, Alertmanager (`amtool`), Loki logs (`logcli`); 31 days of metric history for 30-day SLO windows |
 | Security | `trivy` (images, IaC, secrets, SBOMs), `gitleaks`, `syft` SBOMs, `cosign` signatures and attestations, `openssl` and TLS, `ufw`, `sshd`, key rotation, HashiCorp Vault (KV, policies, AppRole, seal/unseal) |
 | Data & streaming | PostgreSQL operations, Kafka (topics, partitions, consumer groups, brokers) |
 | Site Reliability Engineer (roadmap) | the operations lessons of the DevOps roadmap (shared, with shared progress) plus SLOs and error budgets (SLI queries, recording rules, multi-window burn-rate alerts, budget left) and on call (triage, rollback, postmortem) |
 | Platform Engineer (roadmap) | the Kubernetes, delivery and infrastructure lessons of the DevOps roadmap (shared, with shared progress), its capstones and exams; multi-tenancy (namespaces, quotas, group RBAC, network fences), golden paths (Kustomize) and guardrails (ValidatingAdmissionPolicy) |
-| Cloud Engineer (roadmap) | the Linux, AWS and infrastructure-as-code lessons of the DevOps roadmap (shared progress), plus its own IAM least privilege and VPC design lessons and a Terraform landing-zone project (state, network, IAM, budget, drift) |
+| Cloud Engineer (roadmap) | the Linux, AWS and infrastructure-as-code lessons of the DevOps roadmap (shared progress), plus five lessons of its own (IAM least privilege, VPC design, load balancing and Auto Scaling, RDS, CloudWatch alarms and Lambda) and two Terraform projects: a landing zone (state, network, IAM, budget, drift) and a three-tier shop (RDS, ALB + Auto Scaling, alarms, nightly snapshots, a game day) |
 | ML Engineer (roadmap) | Python notebooks (Pyodide), training scripts, MLflow tracking and registry, DVC, model serving and drift monitoring |
 
-The output is modelled on the real tools (messages, tables, exit codes), so what you learn transfers.
+The full list — every command, AWS service, Terraform resource, Kubernetes kind and package — is in
+[CATALOG.md](CATALOG.md). The output is modelled on the real tools (messages, tables, exit codes), so what you learn transfers.
 Credentials and keys in missions are fake.
 
 ## 7. Your progress and data
@@ -307,6 +308,18 @@ When there is something to look at, a **Views** bar appears above the terminal: 
 ☁ AWS draw what exists right now (boxes are marked ● healthy, ▲ starting, ✕ failing, ○ stopped; hover for
 details), and 📈 Chart plots a PromQL query in missions that have Prometheus. The views are read-only and
 refresh after each command.
+
+When a web app runs on the machine, a 🌐 **Browser** view appears too: an address bar, back/forward/reload and
+a bookmark for each running web app. Pages travel over the simulated network, so a stopped service shows
+*This site can’t be reached* and a fix shows on the next reload. The first web UI is 🔥 **Prometheus**
+(`http://localhost:9090`): run PromQL as a table or a graph, and see Alerts, Target health, Rule health,
+Configuration and Runtime information, just as the real UI shows them. 📊 **Grafana**
+(`sudo apt-get install grafana`, then `sudo systemctl start grafana-server`, `http://localhost:3000`, admin/admin)
+has the login (with the "Update your password" step), data sources with *Save & test*, dashboards with a time
+picker, variables, time series, stat, gauge, bar gauge, table, logs and text panels, a panel editor, dashboard
+settings (variables, JSON model) and Explore for PromQL and LogQL. A provisioned data source or dashboard is
+read-only in the UI, as in Grafana; `curl -u admin:PASSWORD localhost:3000/api/...` reaches the same API. Any other address shows what the server
+sends (an nginx page, JSON, text).
 
 ### MLOps missions
 

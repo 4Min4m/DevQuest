@@ -4,7 +4,7 @@ import type { CommandContext, CommandDef } from '../shell/types';
 import type { SimState } from '../state';
 import { appHandlers, reloadHooks } from '../systemd/hooks';
 import { Vfs } from '../vfs/vfs';
-import { Labels, observe } from './metrics';
+import { Labels, observe, samplesAt } from './metrics';
 import { evaluate, formatLabels, formatValue, parse, parseDuration, PromQLError, query, Value } from './promql';
 import type { RuleSpec } from './types';
 
@@ -131,7 +131,7 @@ export function loadRules(state: SimState): { msg: string; prio: number }[] {
 }
 
 /** Lazily load rules for a freshly started Prometheus process. */
-function ensureLoaded(state: SimState) {
+export function ensureLoaded(state: SimState) {
   const proc = promProcess(state);
   if (!proc || !state.obs) return;
   if (state.obs.loaded?.pid !== proc.pid) loadRules(state);
@@ -250,13 +250,61 @@ appHandlers.prometheus = (state, req) => {
       return json({ status: 'error', errorType: 'bad_data', error: `invalid parameter "query": ${(e as Error).message}` }, 400);
     }
   }
+  if (p === '/api/v1/query_range') {
+    const form = new URLSearchParams(url.search);
+    if (req.body) for (const [k, v] of new URLSearchParams(req.body)) form.set(k, v);
+    const q = form.get('query');
+    const time = (k: string) => {
+      const v = form.get(k);
+      if (v === null) return NaN;
+      return /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : Date.parse(v) / 1000;
+    };
+    const start = time('start');
+    const end = time('end');
+    const stepRaw = form.get('step') ?? '';
+    const step = /^\d+(\.\d+)?$/.test(stepRaw) ? Number(stepRaw) : stepRaw ? parseDuration(stepRaw) : NaN;
+    const bad = (error: string) => json({ status: 'error', errorType: 'bad_data', error }, 400);
+    if (!q) return bad('invalid parameter "query": unknown position: parse error: no expression found in input');
+    if (Number.isNaN(start)) return bad('invalid parameter "start": cannot parse "" to a valid timestamp');
+    if (Number.isNaN(end)) return bad('invalid parameter "end": cannot parse "" to a valid timestamp');
+    if (end < start) return bad('invalid parameter "end": end timestamp must not be before start time');
+    if (!(step > 0)) return bad('invalid parameter "step": zero or negative query resolution step widths are not accepted. Try a positive integer');
+    if ((end - start) / step > 11000) return bad('exceeded maximum resolution of 11,000 points per timeseries. Try decreasing the query resolution (?step=XX)');
+    try {
+      const series = new Map<string, { metric: Record<string, string>; values: [number, string][] }>();
+      for (let t = start; t <= end; t += step) {
+        const v = promQuery(state, q, Math.round(t));
+        const samples = v.type === 'vector' ? v.v : v.type === 'scalar' ? [{ labels: {}, value: v.v }] : null;
+        if (!samples) return bad(`invalid parameter "query": invalid expression type "range vector" for range query, must be Scalar or instant Vector`);
+        for (const s of samples) {
+          if (Number.isNaN(s.value)) continue;
+          const k = JSON.stringify(Object.entries(s.labels).sort());
+          if (!series.has(k)) series.set(k, { metric: s.labels, values: [] });
+          series.get(k)!.values.push([Math.round(t * 1000) / 1000, String(s.value)]);
+        }
+      }
+      return json({ status: 'success', data: { resultType: 'matrix', result: [...series.values()] } });
+    } catch (e) {
+      return bad(`invalid parameter "query": ${(e as Error).message}`);
+    }
+  }
+  if (p === '/api/v1/labels' || /^\/api\/v1\/label\/[^/]+\/values$/.test(p)) {
+    const at = samplesAt(state, state.clock);
+    const name = /^\/api\/v1\/label\/([^/]+)\/values$/.exec(p)?.[1];
+    const match = url.searchParams.get('match[]');
+    const metric = match ? /^([a-zA-Z_:][\w:]*)/.exec(match)?.[1] : undefined;
+    const pool = metric ? at.filter((s) => s.labels.__name__ === metric) : at;
+    const values = name ? pool.map((s) => s.labels[name]).filter((v): v is string => v !== undefined) : pool.flatMap((s) => Object.keys(s.labels));
+    return json({ status: 'success', data: [...new Set(values)].sort() });
+  }
+  if (p === '/api/v1/status/buildinfo') return json({ status: 'success', data: { version: '3.0.1', revision: 'f2b2c5b0a4b6e7e2', branch: 'HEAD', buildUser: 'root@devquest', buildDate: '20241119-14:27:43', goVersion: 'go1.23.3' } });
   if (p === '/api/v1/alerts') return json({ status: 'success', data: { alerts: activeAlerts(state).map((a) => ({ labels: a.labels, annotations: a.annotations, state: a.state, activeAt: iso(a.activeAt), value: String(a.value) })) } });
   if (p === '/api/v1/rules') {
     ensureLoaded(state);
     const act = activeAlerts(state);
     return json({ status: 'success', data: { groups: (state.obs?.loaded?.groups ?? []).map((g) => ({ name: g.name, rules: g.rules.map((r) => (r.alert ? { name: r.alert, query: r.expr, duration: r.for ? parseDuration(r.for) : 0, labels: r.labels ?? {}, annotations: r.annotations ?? {}, state: act.some((a) => a.name === r.alert && a.state === 'firing') ? 'firing' : act.some((a) => a.name === r.alert) ? 'pending' : 'inactive', type: 'alerting' } : { name: r.record, query: r.expr, type: 'recording' })) })) } });
   }
-  if (p === '' || p === '/graph') return { kind: 'response', res: { status: 302, body: '<a href="/query">Found</a>.\n' } };
+  if (p === '' || p === '/graph') return { kind: 'response', res: { status: 302, body: '<a href="/query">Found</a>.\n', headers: { Location: '/query' } } };
   return { kind: 'response', res: { status: 404, body: '404 page not found\n' } };
 };
 

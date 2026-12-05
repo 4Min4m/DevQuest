@@ -140,6 +140,16 @@ export function strftime(format: string, d: Date): string {
   return format.replace(/%([A-Za-z%])/g, (whole, c: string) => (conv[c] ? conv[c]() : whole));
 }
 
+const UNIT_MS: Record<string, number> = { second: 1000, sec: 1000, minute: 60_000, min: 60_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000 };
+
+/** GNU date's relative items: "-1 hour", "+30 minutes", "10 minutes ago", "2 days" (from now). */
+function relative(value: string, now: number): number | undefined {
+  const m = /^\s*([+-]?\d+)\s*(second|sec|minute|min|hour|day|week)s?(\s+ago)?\s*$/i.exec(value);
+  if (!m) return undefined;
+  const n = Number(m[1]) * UNIT_MS[m[2].toLowerCase()] * (m[3] ? -1 : 1);
+  return now + n;
+}
+
 export const date: CommandDef = {
   name: 'date',
   summary: 'print the (simulated) date and time: date, date +%F, date -u, date -d @SECONDS',
@@ -152,7 +162,7 @@ export const date: CommandDef = {
       if (a === '-d' || a === '--date' || a.startsWith('--date=')) {
         const value = a.startsWith('--date=') ? a.slice(7) : ctx.args[++i] ?? '';
         const epoch = /^@(-?\d+)$/.exec(value);
-        const parsed = epoch ? Number(epoch[1]) * 1000 : value === 'now' ? ctx.state.clock : value === 'yesterday' ? ctx.state.clock - 86400000 : value === 'tomorrow' ? ctx.state.clock + 86400000 : Date.parse(/\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value);
+        const parsed = epoch ? Number(epoch[1]) * 1000 : relative(value, ctx.state.clock) ?? (value === 'now' ? ctx.state.clock : value === 'yesterday' ? ctx.state.clock - 86400000 : value === 'tomorrow' ? ctx.state.clock + 86400000 : Date.parse(/\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value));
         if (Number.isNaN(parsed)) {
           ctx.err(`date: invalid date ‘${value}’\n`);
           return 1;

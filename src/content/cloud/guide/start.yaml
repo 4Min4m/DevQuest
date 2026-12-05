@@ -3,8 +3,10 @@ intro: |
   Cloud engineers build and run the accounts other teams deploy into: who may do what (IAM), how traffic
   flows (VPCs, subnets, gateways), everything as code (Terraform, golden images), and what it all costs.
   This roadmap takes the Linux, AWS and infrastructure-as-code lessons of the DevOps roadmap in a cloud
-  order, and adds cloud lessons of its own — IAM least privilege and VPC design — on a mock AWS account
-  that evaluates IAM policies and routes traffic like the real one.
+  order, and adds five cloud lessons of its own — IAM least privilege, VPC design, load balancing and Auto
+  Scaling, managed databases (RDS), and alarms and automation (CloudWatch, Lambda) — on a mock AWS account
+  that evaluates IAM policies, routes traffic and bills like the real one. Two projects put it all
+  together in Terraform: a landing zone, then a three-tier shop on top of it.
 
   **Progress is shared** between roadmaps: every lesson you finished elsewhere is already done here. The
   AWS account is simulated: nothing you create costs real money, and the bill you see is still realistic.
@@ -52,6 +54,12 @@ paths:
         note: Policies scoped to the job, roles instead of keys, Deny guardrails.
       - lesson: cl-vpc
         note: Public and private subnets, a bastion, NAT gateways and security groups as tiers.
+      - lesson: cl-elb
+        note: A load balancer in front of a self-healing Auto Scaling group; scale on CPU, roll out with instance refresh.
+      - lesson: cl-rds
+        note: A private PostgreSQL database on RDS — reach it from the app tier, restore a snapshot, fail over.
+      - lesson: cl-monitoring
+        note: CloudWatch alarms that page someone, and Lambda functions that do the night shift on a schedule.
       - lesson: finops
         note: Every resource has a price — find what costs money and stop it.
       - lesson: storage-databases
@@ -61,6 +69,8 @@ paths:
       - lesson: terraform-patterns
       - capstone: landing-zone
         note: VPC, IAM roles, remote state and a budget — a whole account foundation in Terraform.
+      - capstone: three-tier
+        note: A real shop on AWS in Terraform — RDS, ALB and Auto Scaling, alarms, nightly snapshots, and a game day.
       - exam: terraform
       - lesson: packer
       - lesson: ansible
@@ -86,7 +96,9 @@ reading:
   - track: cl-aws
     before: |
       An AWS account is identities (IAM), networks (VPC) and resources that bill by the hour. Least privilege
-      for the first, private by default for the second, tags and budgets for the third.
+      for the first, private by default for the second, tags and budgets for the third. On top sits the
+      application: a load balancer in front of servers that heal themselves, a managed database, and alarms
+      that page a human — or a Lambda function — before customers notice.
     links:
       - title: AWS CLI user guide
         url: https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-welcome.html
@@ -94,6 +106,16 @@ reading:
         url: https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html
       - title: Amazon VPC user guide
         url: https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html
+      - title: Elastic Load Balancing — Application Load Balancers
+        url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html
+      - title: Amazon EC2 Auto Scaling user guide
+        url: https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html
+      - title: Amazon RDS user guide
+        url: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html
+      - title: Amazon CloudWatch alarms
+        url: https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/AlarmThatSendsEmail.html
+      - title: AWS Lambda developer guide
+        url: https://docs.aws.amazon.com/lambda/latest/dg/welcome.html
   - track: cl-iac
     before: |
       Click-ops doesn't scale or survive audits. Describe the account in Terraform, bake images with

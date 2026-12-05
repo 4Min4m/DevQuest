@@ -5,6 +5,11 @@ import { publicRead, WORKSTATION_PUBLIC_IP } from '../sim/aws/api';
 import { internetPath } from '../sim/aws/shapes';
 import { decide, iamOf } from '../sim/aws/iam';
 import { egressPath, natsOf, natState, privatePath } from '../sim/aws/vpc';
+import { albRequest, describeHealth, elbOf, lbsOfTg, lbState } from '../sim/aws/elb';
+import { asgsOf, lifecycle, templatesOf } from '../sim/aws/asg';
+import { dbStatus, endpointOf, rdsOf, snapshotStatus, tidyRds } from '../sim/aws/rds';
+import { fnState, lambdaOf, roleOfFn } from '../sim/aws/lambda';
+import { snsOf } from '../sim/aws/sns';
 import { isInstalled } from '../sim/machines/apt';
 import { reach } from '../sim/machines';
 import type { SimState } from '../sim/state';
@@ -15,7 +20,7 @@ import { INFRA_CHECK_TYPES } from './checkTypes';
 
 export { INFRA_CHECK_TYPES };
 
-export type InfraCheck = Extract<Check, { type: 'packageInstalled' | 'ansibleRun' | 'awsResource' | 'awsHttp' | 'tfState' | 'tfNoChanges' | 'awsRunRate' | 'awsBudget' | 'awsTagged' | 'awsImage' | 'awsCan' | 'awsReach' }>;
+export type InfraCheck = Extract<Check, { type: 'packageInstalled' | 'ansibleRun' | 'awsResource' | 'awsHttp' | 'tfState' | 'tfNoChanges' | 'awsRunRate' | 'awsBudget' | 'awsTagged' | 'awsImage' | 'awsCan' | 'awsReach' | 'awsLbHttp' }>;
 
 
 function get(o: unknown, path: string): unknown {
@@ -52,6 +57,48 @@ function awsObjects(state: SimState, kind: string): Record<string, unknown>[] {
       return aws.routeTables.map((r) => ({ ...r, internet: r.routes.some((x) => x.dest === '0.0.0.0/0' && x.target.startsWith('igw-')) }));
     case 'natGateway':
       return natsOf(aws).map((n) => ({ ...n, state: natState(n, state.clock) }));
+    case 'loadBalancer': {
+      const e = elbOf(aws);
+      return e.lbs.map((l) => ({ ...l, state: lbState(l, state.clock), listenerPorts: e.listeners.filter((x) => x.lbArn === l.arn).map((x) => x.port) }));
+    }
+    case 'listener': {
+      const e = elbOf(aws);
+      return e.listeners.map((l) => ({ ...l, loadBalancer: e.lbs.find((x) => x.arn === l.lbArn)?.name, rules: l.rules.length, forwardsTo: [...l.defaultActions, ...l.rules.flatMap((r) => r.actions)].map((a) => e.tgs.find((t) => t.arn === a.targetGroupArn)?.name).filter(Boolean) }));
+    }
+    case 'targetGroup':
+      return elbOf(aws).tgs.map((t) => {
+        const h = describeHealth(state, t);
+        return { ...t, healthPath: t.health.path, matcher: t.health.matcher, targets: h.length, healthy: h.filter((x) => x.h.state === 'healthy').length, unhealthy: h.filter((x) => x.h.state === 'unhealthy').length, loadBalancers: lbsOfTg(aws, t.arn).map((l) => l.name) };
+      });
+    case 'target':
+      return elbOf(aws).tgs.flatMap((t) => describeHealth(state, t).map(({ t: x, h }) => ({ targetGroup: t.name, id: x.id, port: x.port, state: h.state, reason: h.reason ?? null, name: aws.instances.find((i) => i.id === x.id)?.tags.Name ?? null })));
+    case 'launchTemplate':
+      return templatesOf(aws).map((t) => ({ ...t, latestVersion: Math.max(...t.versions.map((v) => v.number)) }));
+    case 'autoScalingGroup':
+      return asgsOf(aws).map((g) => ({ ...g, instances: g.instances.length, inService: g.instances.filter((m) => lifecycle(aws, m) === 'InService').length, launchTemplate: g.lt.name, version: g.lt.version, targetGroupCount: g.targetGroups.length, policies: g.policies.map((p) => p.name), refresh: g.refreshes[0]?.status ?? null }));
+    case 'dbInstance':
+      tidyRds(state, aws);
+      return rdsOf(aws).instances.map((d) => ({ ...d, status: dbStatus(d, state.clock), endpoint: endpointOf(d), az: d.primary.az, standbyAz: d.standby?.az ?? null, pendingClass: d.pending.cls ?? null }));
+    case 'dbSubnetGroup':
+      return rdsOf(aws).subnetGroups.map((g) => ({ ...g, azs: [...new Set(g.subnetIds.map((id) => aws.subnets.find((s) => s.id === id)?.az))] }));
+    case 'dbSnapshot':
+      tidyRds(state, aws);
+      return rdsOf(aws).snapshots.map((s) => ({ ...s, data: undefined, status: snapshotStatus(s, state.clock) }));
+    case 'alarm':
+      return (aws.cw?.alarms ?? []).map((a) => ({ ...a, alarmActions: a.alarmActions, okActions: a.okActions, actionCount: a.alarmActions.length }));
+    case 'snsTopic':
+      return snsOf(aws).topics.map((t) => ({ ...t, subscriptions: t.subs.length, confirmed: t.subs.filter((x) => x.confirmed).length, protocols: t.subs.map((x) => x.protocol) }));
+    case 'snsSubscription':
+      return snsOf(aws).topics.flatMap((t) => t.subs.map((x) => ({ topic: t.name, topicArn: t.arn, protocol: x.protocol, endpoint: x.endpoint, confirmed: x.confirmed })));
+    case 'lambdaFunction':
+      return lambdaOf(aws).functions.map((f) => {
+        const last = f.invocations[f.invocations.length - 1];
+        return { ...f, files: Object.keys(f.files), state: fnState(f, state.clock), roleName: f.role.split('/').pop(), roleUsable: !!roleOfFn(aws, f), invocations: f.invocations.length, successes: f.invocations.filter((i) => i.status === 'Success').length, lastStatus: last?.status ?? null, lastError: last?.errorType ?? null, lastSource: last?.source ?? null, lastResult: last?.result ?? null, principals: f.policy.map((p) => p.principal) };
+      });
+    case 'logGroup':
+      return (aws.logs?.groups ?? []).map((g) => ({ ...g, retentionDays: g.retentionDays ?? 0, streams: g.streams.length, events: g.streams.reduce((n, x) => n + x.events.length, 0) }));
+    case 'eventRule':
+      return (aws.events?.rules ?? []).map((r) => ({ ...r, targetArns: r.targets.map((t) => t.arn), targetCount: r.targets.length }));
   }
   return [];
 }
@@ -146,7 +193,8 @@ export function evaluateInfra(check: InfraCheck, state: SimState): boolean {
       if (!state.aws) return false;
       const [kind, name] = check.principal.split('/');
       if ((kind !== 'user' && kind !== 'role') || !name) return false;
-      if (kind === 'user' ? !state.aws.users[name] : !iamOf(state.aws).roles[name]) return false;
+      // A principal that doesn't exist (yet) can do nothing.
+      if (kind === 'user' ? !state.aws.users[name] : !iamOf(state.aws).roles[name]) return !check.allowed;
       return (decide(state.aws, { kind, name }, check.action, check.resource ?? '*') === 'allowed') === check.allowed;
     }
     case 'awsReach': {
@@ -170,6 +218,16 @@ export function evaluateInfra(check: InfraCheck, state: SimState): boolean {
       if (!m || reach(state, m, inst.publicIp, check.port ?? 80) !== 'ok') return false;
       const r = answerOnMachine(m, check.port ?? 80, check.path ?? '/');
       return !!r && r.kind === 'response' && r.res.status < 400 && (!check.contains || r.res.body.includes(check.contains));
+    }
+    case 'awsLbHttp': {
+      const lb = state.aws ? elbOf(state.aws).lbs.find((l) => l.name === check.name) : undefined;
+      if (!lb) return false;
+      const port = check.port ?? 80;
+      const path = check.path ?? '/';
+      const r = albRequest(state, { key: `http://${lb.dnsName}${port === 80 ? '' : ':' + port}${path}`, host: lb.dnsName, port, path, method: 'GET' }, true);
+      if (r?.kind !== 'response') return false;
+      const okStatus = check.status !== undefined ? r.res.status === check.status : r.res.status < 400;
+      return okStatus && (!check.contains || r.res.body.includes(check.contains));
     }
     case 'tfState': {
       const st = readState(state, check.dir);
@@ -225,6 +283,8 @@ export function describeInfra(check: InfraCheck): string {
       return `\`${check.from}\` should ${check.allowed ? '' : 'NOT '}reach \`${check.to}\`${check.port ? ` on tcp/${check.port}` : ''}`;
     case 'awsHttp':
       return `the instance \`${check.name}\` should answer on port ${check.port ?? 80} from the internet${check.contains ? ` with \`${check.contains}\`` : ''}`;
+    case 'awsLbHttp':
+      return `the load balancer \`${check.name}\` should answer${check.path && check.path !== '/' ? ` on ${check.path}` : ''} from the internet${check.status !== undefined ? ` with HTTP ${check.status}` : ''}${check.contains ? ` with \`${check.contains}\`` : ''}`;
     case 'tfState':
       if (check.output) return `Terraform output \`${check.output}\`${check.equals !== undefined ? ` should be \`${check.equals}\`` : ' should exist'}`;
       if (check.count !== undefined) return `Terraform state in \`${check.dir}\` should hold ${check.count} resources`;

@@ -7,18 +7,25 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 82
-lessons — 62 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 2 Cloud — with 223 hands-on missions, 62 boss
-fights and 88 knowledge checks, plus four capstone projects, six practice exams and three exam
+**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 85
+lessons — 62 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 5 Cloud — with 239 hands-on missions, 65 boss
+fights and 91 knowledge checks, plus five capstone projects, six practice exams and three exam
 simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
 offers learning paths per goal, and every hands-on lesson has a **Learn** section (concept, worked
 example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.md) for the design.
 
-**Continuing the project?** [docs/CHECKPOINT.md](docs/CHECKPOINT.md) is the journey so far with the known
-gaps, must-haves and direction; [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) is the owner's to-do list after
-the last merge; [docs/ROADMAP.md](docs/ROADMAP.md) shows where the project stands and the must-have /
-could-have / nice-to-have next steps; [docs/NEXT_SESSION_PROMPT.md](docs/NEXT_SESSION_PROMPT.md) starts a
-new working session.
+**The docs, one job each:**
+
+| Doc | For | What it holds |
+|---|---|---|
+| [docs/TUTORIAL.md](docs/TUTORIAL.md) | learners and lesson authors | how to use the app, the game rules, how to write lessons |
+| [docs/CATALOG.md](docs/CATALOG.md) | anyone | **everything the app contains and simulates**, generated from the code (`npm run catalog`; a test keeps it current) |
+| [CLAUDE.md](CLAUDE.md) | developers | architecture, content format, rules enforced by tests, working rules |
+| [docs/CHECKPOINT.md](docs/CHECKPOINT.md) | the owner | the journey, one checkpoint per body of work: what exists, gaps, must-haves, direction |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | the owner | open gaps and the recommended next work |
+| [docs/AFTER_MERGE.md](docs/AFTER_MERGE.md) | the owner | the to-do list after merging the current branch |
+| [docs/NEXT_SESSION_PROMPT.md](docs/NEXT_SESSION_PROMPT.md) | the owner | the prompt that starts a new working session |
+| this README | anyone | the front page and the step-by-step history (Status) |
 
 ## Status
 
@@ -719,6 +726,101 @@ new working session.
 - **Author page and quieter deploys (step 66):** the "About the author" page is live (`AUTHOR` in `src/brand.ts`,
   text in `src/content/author.md`). Netlify skips the build when only docs, notes, tests or CI files changed
   (`ignore` in `netlify.toml`), and CI skips documentation-only pushes and pull requests (`paths-ignore`).
+- **CI no longer fails with every test green (step 67):** `Timeout calling "onTaskUpdate"` came from
+  `content.test.ts` running ~60 s of synchronous tests without letting its worker read Vitest's replies;
+  `src/testSetup.ts` yields one event-loop turn after each test.
+- **Load balancers and Auto Scaling (step 68):** `aws elbv2` (application load balancers that provision for 2 min,
+  target groups with real health checks through security groups and the instances' own web servers, listeners,
+  path/host rules, fixed responses, draining, an internal scheme, `wait`; 502/503/504 from `awselb/2.0`; billed
+  hourly), `aws ec2 *-launch-template*`, and `aws autoscaling` (AZ-balanced groups, EC2 and ELB health replacement,
+  target tracking on a modelled CPU demand, instance refresh with min healthy % and warm-up, scaling activities).
+  Terraform has the same resources (`aws_lb*`, `aws_launch_template`, `aws_autoscaling_*`). Checks: `awsLbHttp` and the
+  `awsResource` kinds `loadBalancer`, `targetGroup`, `target`, `listener`, `launchTemplate`, `autoScalingGroup`.
+  The AWS view has a Load balancing diagram.
+- **Lesson: Load balancing and Auto Scaling (step 69):** the Cloud roadmap's `cl-elb` lesson (after VPC design): an ALB
+  in front of two servers, debugging unhealthy targets (`Target.Timeout`, then `[404]`), path rules and a fixed 403,
+  an Auto Scaling group with ELB health checks, target tracking on CPU, an instance refresh to v2, a quiz, and the
+  "flapping fleet" boss (a wrong health-check path churns a one-server group). Missions seed CPU load with
+  `initialState.aws.demand`. The Auto Scaling controller now replays a long `sleep` in 15-second steps, so
+  replacements and scaling happen at the times they would have.
+- **Amazon RDS for PostgreSQL (step 70):** each DB instance is a hidden managed machine running the PostgreSQL
+  simulator, so `psql` to its endpoint (`<id>.c8xk2p4hq9vz.<region>.rds.amazonaws.com`) is a real connection: security
+  groups by CIDR or source group, public only with an internet gateway, split-horizon DNS inside the VPC, port 5432 only.
+  `aws rds` covers DB subnet groups (two AZs), `create/describe/modify/reboot/stop/start/delete-db-instance` (status
+  timeline: creating → backing-up → available in 5 minutes; changes now with `--apply-immediately` or pending; Multi-AZ
+  standby and `--force-failover`; deletion protection; final snapshot or `--skip-final-snapshot`), manual and automated
+  snapshots that keep the data, `restore-db-instance-from-db-snapshot`, and `aws rds wait`. The master user can create
+  databases and roles but is not a superuser (`rdsadmin` is). Billed by class (×2 Multi-AZ, nothing while stopped) and
+  storage. Terraform: `aws_db_subnet_group`, `aws_db_instance` (waits for available; destroy needs
+  `skip_final_snapshot`). Checks: `awsResource` kinds `dbInstance`, `dbSubnetGroup`, `dbSnapshot`, plus the existing
+  `pgQuery`/`pgConnect` with the endpoint as host. The AWS view has a Databases section.
+- **Lesson: Managed databases with RDS (step 71):** the Cloud roadmap's `cl-rds` lesson (after load balancing): a
+  private PostgreSQL instance reached from the app tier through a source-group rule, debugging an app that can't
+  connect (`Connection timed out`, then `database "shop" does not exist`), restoring a snapshot after a bad
+  migration, making a database production-ready (Multi-AZ, 7-day backups, deletion protection, applied now), a
+  forced failover, a quiz, and the "database on the internet" boss. `pgConnect`'s `from` may name an EC2
+  instance by its Name tag; apt knows `postgresql-client`.
+- **CloudWatch, SNS, Lambda and EventBridge (step 72):** CloudWatch metrics sampled every simulated minute
+  (`AWS/EC2` CPU from the instances' load, `AWS/ApplicationELB`, `AWS/RDS`, plus custom `put-metric-data`),
+  `get-metric-statistics`/`get-metric-data`, and metric alarms (statistic, period, "M out of N" datapoints, the four
+  `treat-missing-data` modes, CloudWatch's state reasons and history, `set-alarm-state`, alarm/OK/insufficient actions).
+  SNS topics with email subscriptions (pending until confirmed with the token mailed to `/var/mail/<user>`, alarm
+  notifications in AWS's email format) and Lambda subscriptions. CloudWatch Logs: groups, retention, streams,
+  `put/get/filter-log-events`, `aws logs tail`. Lambda runs real Python handlers through a small Python interpreter
+  (`src/sim/aws/py/`: functions, classes, exceptions with tracebacks, comprehensions, f-strings, `json`/`os`/`time`/
+  `logging`/`datetime`, and `boto3` clients that call the mock account under the function's role): Pending → Active,
+  the role must trust `lambda.amazonaws.com`, logs need `logs:*` (`AWSLambdaBasicExecutionRole`), resource policies via
+  `add-permission` for SNS and EventBridge, `invoke` with AWS CLI v2's `--cli-binary-format` rule, `--log-type Tail`,
+  `FunctionError`, timeouts, and Invocations/Errors/Duration metrics. EventBridge scheduled rules (`rate(...)`,
+  `cron(...)`) fire Lambda and SNS targets as time passes. New `zip`/`unzip` commands; `date -d` understands relative
+  times ("-1 hour", "10 minutes ago"). Terraform: `aws_sns_topic`, `aws_sns_topic_subscription`,
+  `aws_cloudwatch_metric_alarm`, `aws_cloudwatch_log_group`, `aws_lambda_function`, `aws_lambda_permission`,
+  `aws_cloudwatch_event_rule`, `aws_cloudwatch_event_target` and the `archive_file` data source (hashicorp/archive).
+  Checks: `awsResource` kinds `alarm`, `snsTopic`, `snsSubscription`, `lambdaFunction`, `logGroup`, `eventRule`. The AWS
+  view has a Monitoring section. Known gap: Lambda globals are not kept between warm invocations.
+- **Lesson: Alarms and automation with CloudWatch and Lambda (step 73):** the Cloud roadmap's `cl-monitoring`
+  lesson (after IAM): a CPU alarm that emails a confirmed SNS subscriber, the page nobody got (an alarm publishing
+  to a deleted topic and an unconfirmed subscriber; `set-alarm-state` to prove the fix), a Lambda function that
+  stops the dev servers under a least-privilege role, an EventBridge weekday schedule (with `add-permission`),
+  debugging a function by its logs (missing environment variable, then a timeout), a quiz, and the "weekend
+  bill" boss (disabled rule, missing permission, role without `ec2:StopInstances`, plus an `Errors` alarm).
+  `aws cloudwatch wait alarm-exists` now polls with the `describe-alarms` filters (`--state-value`);
+  `aws s3 cp s3://bucket/key -` streams to stdout; `awsCan` treats a principal that doesn't exist as allowed nothing.
+- **Capstone: Ship a three-tier app on AWS (step 74):** the Cloud roadmap's second capstone, all in Terraform on
+  a network that is already applied: security groups as tiers and a private Multi-AZ PostgreSQL database; an ALB
+  in front of an Auto Scaling group in the private subnets whose user data installs packages through the NAT
+  gateway and checks the database with `psql` (`/db.txt` says `db ok` through the load balancer); an SNS topic
+  with a confirmed email subscriber and alarms on `UnHealthyHostCount` and RDS CPU; a Lambda function that takes
+  nightly snapshots on an EventBridge schedule (zipped by `archive_file`); and a game day where a hand-changed
+  health check path fires the alarm and `terraform plan` finds the drift. Fixed: `aws_lb_listener` kept a
+  `tags_all` diff under `default_tags`.
+- **Checkpoint 7 and handover (step 75):** the Cloud "Start here" intro and reading list cover the five Cloud
+  lessons and both projects (load balancing, Auto Scaling, RDS, CloudWatch and Lambda guides added); Checkpoint 7
+  in `docs/CHECKPOINT.md`; `docs/ROADMAP.md`, `docs/AFTER_MERGE.md` (merge `claude/adoring-cray-kwebc6`) and
+  `docs/NEXT_SESSION_PROMPT.md` (steps from 76) updated; tutorial tables list the new AWS services.
+- **Catalog of capabilities (step 76):** `docs/CATALOG.md` lists everything the app contains and simulates —
+  roadmaps with every lesson and its missions, projects, practice exams and exam simulators, all 233 commands
+  with what they do (core and per pack), AWS CLI services, Terraform resources and data sources per provider,
+  Kubernetes kinds, apt packages, the visual views, and the check types and `initialState` fields per pack. It is
+  generated from the code (`npm run catalog`, `scripts/lib/catalog.ts`) and `src/catalog.test.ts` fails when it
+  is stale. The README's out-of-date command list is replaced by a pointer, the README gains a table of the docs
+  and what each is for, and ROADMAP §1 shrinks to a short summary that links to the catalog and the checkpoint.
+- **In-app browser and the Prometheus web UI (step 77):** a 🌐 Browser view next to the terminal (address bar,
+  history, bookmarks of running web apps) loads pages through the simulated HTTP stack, so DNS, firewalls and
+  stopped services break pages the way they do in a real browser (Chrome-style error pages). Web apps answer it
+  with page models that lazy-loaded renderers draw; the first is Prometheus 3: query table and graph, Alerts
+  (pending/firing), Target health (scrape errors), Rule health, Configuration and Runtime & build information
+  (failed reloads). curl still gets the HTML and the API. The catalog lists the web interfaces.
+- **Grafana web UI (step 78):** `apt-get install grafana` (Grafana 11.3, not started on install) and
+  `grafana-server` with `grafana.ini` (port, first-start admin password, anonymous access), data source and
+  dashboard provisioning (read-only in the UI; two defaults stop the start; dashboard files re-read live),
+  login with sessions, the REST API (also for curl with `-u`), and a web UI in the 🌐 Browser: Home, Dashboards,
+  dashboard view (time picker, query/custom variables, time series/stat/gauge/bar gauge/table/logs/text
+  panels, grid layout that stacks on phones), panel editor with live preview, save with version conflicts,
+  settings (variables, JSON model), data sources with Save & test, Explore (PromQL and LogQL). Grafana queries
+  Prometheus (new `/api/v1/query_range`, label values) and Loki (new query/query_range/labels API) over the
+  simulated network, so a wrong URL or a stopped service shows Go's error on the panel.
+  `grafana cli admin reset-admin-password`; curl gains `-u` and `-b`.
 
 ### Roadmap (from the knowledge vault)
 
@@ -786,6 +888,7 @@ src/game/                   mission engine: initial-state builder, validators, M
                             store.ts (Zustand store persisted to localStorage)
 src/content/<roadmap>/*.yaml  lesson content (theory, missions, hints, checks, reference solutions)
 docs/TUTORIAL.md            how to use the app and write lessons
+docs/CATALOG.md             everything the app contains and simulates (generated)
 docs/ROADMAP.md             state of the project, gaps and next steps
 docs/AFTER_MERGE.md         the owner's to-do list after merging
 src/ui/terminal/            line editor (history, Ctrl keys, Tab) + xterm.js pane
@@ -796,34 +899,9 @@ scripts/sim-cli.ts          run the simulator in a real terminal
 
 ## Simulated commands
 
-`ls cd pwd cat echo touch mkdir rm cp mv head tail grep find wc sort uniq sed tee chmod chown
-ps kill whoami id env export unset df du curl help history clear true false sudo`
-
-Services and diagnostics: `systemctl` (status, start, stop, restart, reload, enable, disable,
-is-active, is-enabled, is-failed, cat, daemon-reload, list-units, reset-failed), `journalctl`
-(`-u`, `-n`, `-p`, `-xeu`), `dig`, `nslookup`, `host`, `ping`, `traceroute`, `ss`, `netstat`, `ip`,
-`hostname`, `top`, `free`, `uptime`, `vmstat`, `nproc`, `pgrep`, `lsof`, `ulimit`.
-
-`git`: `init clone config status add rm mv commit restore reset log show diff reflog tag clean
-branch switch checkout merge rebase cherry-pick revert stash remote fetch pull push cat-file
-hash-object rev-parse ls-files`, plus `git -C DIR` and `git -c key=value`. Remotes are simulated
-(hosted URLs such as `https://github.com/acme/shop.git`, or local bare repos from `git init --bare`).
-`git rebase -i` and the commit-message editor are not simulated (use `-m`).
-
-`kubectl`: `get describe logs exec run create apply delete edit expose scale set (image|env|resources)
-rollout (status|history|undo|restart|pause|resume) label annotate top port-forward config version
-cluster-info api-resources`. Pods run real images from the offline catalog (nginx serves its html
-directory, postgres needs `POSTGRES_PASSWORD`, busybox runs your command) or mission-defined apps.
-Cluster time advances one second per command; `sleep N` or `kubectl rollout status` wait longer.
-
-`docker`: `run create ps start stop restart kill rm logs exec port inspect images pull rmi`,
-`volume create|ls|rm|inspect|prune`, `network create|ls|rm|inspect|connect|disconnect`,
-`build`, `compose up|down|ps|logs|exec|build|start|stop|restart|config`, `container …` / `image …`
-aliases. Offline images: nginx, httpd, redis, postgres, mysql, alpine, busybox, ubuntu, node, python,
-hello-world, curlimages/curl. `nano FILE` (also `vi`/`vim`) opens a simple editor in the browser.
-
-Run `<command> --help` to see which options the simulator supports. Real commands that
-aren't simulated yet (e.g. `awk`, `tcpdump`, `strace`) say so explicitly instead of failing silently.
+Every command (with what it does), AWS service, Terraform resource, Kubernetes kind and installable package is
+listed in [docs/CATALOG.md](docs/CATALOG.md), generated from the code by `npm run catalog`. Run
+`<command> --help` in the terminal for the options a command supports; anything not simulated says so.
 
 ## Deploy
 

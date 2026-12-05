@@ -91,6 +91,33 @@ export interface AwsState {
   natGateways?: import('./vpc').NatGateway[];
   /** IAM policies, roles and role sessions (`iam.ts`; created on first use). */
   iam?: import('./iam').IamState;
+  /** Elastic Load Balancing v2: load balancers, target groups, listeners (`elb.ts`). */
+  elb?: import('./elb').ElbState;
+  /** RDS: DB subnet groups, DB instances (PostgreSQL machines) and snapshots. */
+  rds?: import('./rds').RdsState;
+  /** CloudWatch metrics and alarms. */
+  cw?: import('./metrics').CwState;
+  /** SNS topics and subscriptions. */
+  sns?: import('./sns').SnsState;
+  /** CloudWatch Logs log groups. */
+  logs?: import('./logs').LogsState;
+  /** Lambda functions. */
+  lambda?: import('./lambda').LambdaState;
+  /** EventBridge rules. */
+  events?: import('./events').EventsState;
+  /** Counter for request/message ids (see ids.ts). */
+  uidSeq?: number;
+  /** EC2 launch templates (`asg.ts`). */
+  launchTemplates?: import('./asg').LaunchTemplate[];
+  /** Auto Scaling groups (`asg.ts`). */
+  asgs?: import('./asg').AutoScalingGroup[];
+  /**
+   * Simulated CPU demand per Auto Scaling group (its name → percent of one instance, e.g. 260 = 2.6
+   * instances busy). Spread over the group's InService instances; drives target-tracking policies.
+   */
+  demand?: Record<string, number>;
+  /** When the Auto Scaling controller last looked (it replays the time since in steps). */
+  asgClock?: number;
   /** Counter for deterministic ids. */
   seq: number;
   /** API calls made (service:Operation), for validators. */

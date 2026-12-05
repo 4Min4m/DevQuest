@@ -87,6 +87,10 @@ export interface SimState {
   apparmor?: string[];
   /** Observability: metric/log models, Prometheus rules and Alertmanager silences. */
   obs?: import('./obs/types').ObsState;
+  /** The in-app browser's cookies (logged-in web UIs). */
+  browser?: import('./browser').BrowserState;
+  /** Grafana's database on this machine (users, data sources, dashboards), created at its first start. */
+  grafana?: import('./grafana/types').GrafanaState;
   /** The mock AWS account (aws CLI, Terraform's aws provider). */
   aws?: import('./aws/types').AwsState;
   /** Ansible runs from this workstation (newest last), for validators. */
@@ -102,7 +106,7 @@ export interface SimState {
   /** HashiCorp Vault servers on the network (the vault CLI and curl talk to them). */
   vault?: import('./vault/types').VaultState;
   /** Set on a managed machine: what reaches it and how. */
-  machine?: { ip: string; publicIp?: string; up: boolean; sshUsers: string[]; ec2?: string; keyFile?: string; kubeletVersion?: string };
+  machine?: { ip: string; publicIp?: string; up: boolean; sshUsers: string[]; ec2?: string; rds?: string; keyFile?: string; kubeletVersion?: string };
   /** Falco's loaded rules and outputs while the falco service runs (cluster nodes). */
   falco?: import('./falco/engine').FalcoRuntime;
   /** Runtime handlers containerd loaded from /etc/containerd/config.toml when it last started (cluster nodes). */

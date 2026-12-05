@@ -48,6 +48,7 @@ function unpack(state: SimState, name: string, log: string[]): void {
   }
   for (const [unit, text] of Object.entries(spec.units ?? {})) write(`/lib/systemd/system/${unit}`, text);
   installed(state)[name] = spec.version;
+  log.push(...(spec.postinst ?? []));
   if (!state.systemd) return;
   const sd = new Systemd(state);
   sd.daemonReload();

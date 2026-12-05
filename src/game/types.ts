@@ -170,8 +170,14 @@ export type Check = CheckBase &
     | { type: 'packageInstalled'; package: string; installed?: boolean }
     /** The latest ansible-playbook run (of `playbook`): no failed/unreachable hosts; `changed: 0` = idempotent rerun. */
     | { type: 'ansibleRun'; playbook?: string; check?: boolean; changed?: number; minChanged?: number; minRuns?: number; hosts?: string[] }
-    /** Objects in the mock AWS account matching `where` (dotted paths, tags.Name...): exists / count / min. */
-    | { type: 'awsResource'; kind: 'bucket' | 'object' | 'instance' | 'volume' | 'address' | 'securityGroup' | 'vpc' | 'subnet' | 'keyPair' | 'igw' | 'routeTable' | 'natGateway'; where?: Record<string, string | number | boolean>; count?: number; min?: number; exists?: boolean }
+    /**
+     * Objects in the mock AWS account matching `where` (dotted paths, tags.Name...): exists / count / min.
+     * Monitoring kinds: alarm (name, state, metric, ns, dims.X, threshold, alarmActions), snsTopic (name,
+     * subscriptions, confirmed), snsSubscription (topic, protocol, endpoint, confirmed), lambdaFunction (name,
+     * runtime, state, roleName, timeout, env.X, invocations, lastStatus, lastError, lastSource, principals),
+     * logGroup (name, retentionDays, events), eventRule (name, schedule, state, targetArns, fired).
+     */
+    | { type: 'awsResource'; kind: 'bucket' | 'object' | 'instance' | 'volume' | 'address' | 'securityGroup' | 'vpc' | 'subnet' | 'keyPair' | 'igw' | 'routeTable' | 'natGateway' | 'loadBalancer' | 'targetGroup' | 'target' | 'listener' | 'launchTemplate' | 'autoScalingGroup' | 'dbInstance' | 'dbSubnetGroup' | 'dbSnapshot' | 'alarm' | 'snsTopic' | 'snsSubscription' | 'lambdaFunction' | 'logGroup' | 'eventRule'; where?: Record<string, string | number | boolean>; count?: number; min?: number; exists?: boolean }
     /** The account's monthly cost at its current hourly run rate (USD) is at most `max` (and at least `min`). */
     | { type: 'awsRunRate'; max: number; min?: number }
     /** An AWS budget named `name` exists (with exactly `limit`, or at most `maxLimit` USD). */
@@ -197,6 +203,11 @@ export type Check = CheckBase &
      * default); instance → instance: by private IP inside the VPC, security group by CIDR or group (port 22).
      */
     | { type: 'awsReach'; from: string; to: string; port?: number; allowed: boolean }
+    /**
+     * A request from the workstation to the Application Load Balancer `name` (its DNS name, the listener on
+     * `port`, default 80) answers with a status below 400 (or exactly `status`) and a body containing `contains`.
+     */
+    | { type: 'awsLbHttp'; name: string; port?: number; path?: string; contains?: string; status?: number }
     /** Terraform state in `dir`: a resource address (and attribute), an output value, or a resource count. */
     | { type: 'tfState'; dir: string; address?: string; attr?: string; equals?: unknown; output?: string; count?: number; exists?: boolean }
     /** `terraform plan` in `dir` reports no changes (config and real infrastructure agree). */
@@ -246,7 +257,7 @@ export type Check = CheckBase &
     // ---- PostgreSQL (platform pack)
     /** `sql` run as superuser in database `db` on machine `host` prints `expect` (psql -tA output, trimmed). */
     | { type: 'pgQuery'; host: string; db: string; sql: string; expect: string }
-    /** A client (the workstation, or machine `from`) can (or, with allowed: false, cannot) connect as `user` (with `password`) to `db` on `host`. */
+    /** A client (the workstation, or machine `from`: a host name, an address or an EC2 instance's Name tag) can (or, with allowed: false, cannot) connect as `user` (with `password`) to `db` on `host`. */
     | { type: 'pgConnect'; host: string; db: string; user: string; password?: string; from?: string; allowed?: boolean }
     // ---- Kafka (platform pack)
     /** Topic exists, optionally with this many partitions, replication factor and configs. */
@@ -531,6 +542,11 @@ export interface InitialStateSpec {
     volumes?: { size: number; type?: string; daysAgo: number; tags?: Record<string, string> }[];
     /** Elastic IPs allocated `daysAgo` days ago, optionally associated with an instance (by name). */
     addresses?: { daysAgo: number; tags?: Record<string, string>; attachTo?: string }[];
+    /**
+     * Simulated CPU demand per Auto Scaling group (group name → percent of one instance; 180 = almost two
+     * instances' worth). Target tracking scales on it; the group's average CPU = demand / running instances.
+     */
+    demand?: Record<string, number>;
   };
   /** Install Argo CD into the cluster (namespace argocd, Application CRDs). */
   argocd?: boolean;

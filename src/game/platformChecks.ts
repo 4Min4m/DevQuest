@@ -1,6 +1,6 @@
 /** Validator checks for platform tools (HashiCorp Vault). */
 import { capabilitiesOf, allowed } from '../sim/vault/policy';
-import { findMachine } from '../sim/machines';
+import { attachWorld, findMachine } from '../sim/machines';
 import { connect } from '../sim/pg/server';
 import { superSql } from '../sim/pg/seed';
 import { applyRetention, brokerUp, endOffset, isr, leader } from '../sim/kafka/cluster';
@@ -20,6 +20,14 @@ function read(state: SimState, path: string): string | null {
   }
 }
 
+/** An EC2 instance's machine by its Name tag (pgConnect `from: app-1`). */
+function instanceNamed(state: SimState, name: string): SimState | undefined {
+  const i = state.aws?.instances.find((x) => x.tags.Name === name && x.state !== 'terminated');
+  const m = i ? state.machines?.[i.machine] : undefined;
+  if (m) attachWorld(state);
+  return m;
+}
+
 export function evaluatePlatform(check: PlatformCheck, state: SimState): boolean {
   if (check.type === 'pgQuery') {
     const m = findMachine(state, check.host);
@@ -28,7 +36,7 @@ export function evaluatePlatform(check: PlatformCheck, state: SimState): boolean
     return r !== null && r.trim() === check.expect.trim();
   }
   if (check.type === 'pgConnect') {
-    const client = check.from ? findMachine(state, check.from) : state;
+    const client = check.from ? findMachine(state, check.from) ?? instanceNamed(state, check.from) : state;
     if (!client) return false;
     const r = connect(client, { host: check.host, user: check.user, db: check.db, password: check.password, osUser: client.user });
     return r.ok === (check.allowed ?? true);

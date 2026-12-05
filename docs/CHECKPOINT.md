@@ -9,6 +9,128 @@ merge: `docs/AFTER_MERGE.md`.
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
 
+## Checkpoint 8 — 2026-12-05, after step 75 (branch `claude/adoring-cray-kwebc6`, accounts groundwork)
+
+No code changed since Checkpoint 7. The owner added the **WatchClock** repository (`4Min4m/watchclock`, a TV/movie
+tracker with sign-in and GDPR handling already in production) to this session, so the accounts question can be
+decided from what was really built there. This checkpoint records that review.
+
+### The journey so far
+
+| Phase | Steps | What it built |
+|---|---|---|
+| Foundations → Cloud part 2 | 1–75 | See Checkpoints 1–7 |
+| Accounts groundwork | — | Review of WatchClock's sign-in, data export, account deletion, consent and privacy policy (below); no code |
+
+### 1. What exists
+
+- **DevQuest:** everything in Checkpoint 7 (five roadmaps, 85 lessons, 5 capstones, about 1980 tests, first load
+  274 of 300 kB). Progress is **one JSON document** per learner already (save format v4, `{ active, shared }`) with
+  export/import and a merge for older saves (`src/game/merge.ts`); capstone machines live separately in IndexedDB.
+- **What WatchClock already has, ready to copy** (Supabase + Vercel):
+
+  | Piece | Where in WatchClock | Reuse for DevQuest |
+  |---|---|---|
+  | Sign-in: email + password (confirmation on), Google OAuth, password reset, Turnstile CAPTCHA when a site key is set, the "already registered" check (empty `identities`) | `src/lib/auth.tsx`, `src/routes/login.tsx`, `auth.callback.tsx`, `auth.reset-password.tsx` | The OAuth part as is; see §4 for skipping passwords |
+  | Row-level security, `(select auth.uid())` in policies, explicit grants, `revoke … from public, anon` | `supabase/sql/2026-11-30_*.sql`, `supabase/tests/05_security.sql` | One table, one policy |
+  | **Right of access / portability:** `export_my_data()` returns everything as one JSON value; Settings → "Download my data" | `supabase/sql/2026-12-01_export_my_data.sql`, `src/routes/_app/settings.tsx` | DevQuest's Profile → Export already is this |
+  | **Right to erasure:** `delete-account` edge function takes the user from the JWT (never from the body), deletes with the service role, rows cascade from `auth.users` | `supabase/functions/delete-account/index.ts` | Copy almost verbatim |
+  | Opt-in analytics consent (banner, stored choice, nothing sent before "Allow") | `src/lib/consent.ts`, `AnalyticsConsentBanner.tsx` | Not needed: GoatCounter is anonymous and cookieless |
+  | Privacy policy (controller, what is collected, legal basis per purpose, processors, EU/US processing, backups, rights, contact) and Terms (Dutch law), sign-up line "16+, terms, policy" | `src/routes/privacy.tsx`, `terms.tsx` | The structure and wording, rewritten for DevQuest |
+  | Lessons learned | `docs/audit-2026-11-30.md` | Supabase's built-in email sender is rate-limited (audit H5: needs custom SMTP and a domain); free-plan database size (H8) |
+
+### 2. Known gaps
+
+- Everything in Checkpoint 7 §2 still applies (launch to-dos, AWS services not simulated, no prose review).
+- **Accounts would break three of DevQuest's own rules**: "no backend", "no runtime network calls beyond the
+  counter" and "no recurring cost" (Supabase's free plan is free but pauses a project after a week without
+  activity, and has size limits). Relaxing them is the owner's decision; the About page ("no account, no server")
+  and the privacy section would change with it.
+- Capstone machines (IndexedDB) are not part of the progress export, so they wouldn't sync either.
+
+### 3. Must-haves before going public
+
+Unchanged from Checkpoint 7 §3: merge, check Netlify/CI and GoatCounter, `npm run check:links`, play the Cloud path.
+Accounts are **not** a launch must-have.
+
+### 4. Direction
+
+1. **Launch first** (Checkpoint 7 §4); let the counter show whether people return on other devices.
+2. **If accounts, recommended shape — "optional cloud save", not accounts in the app's core:**
+   - **Sign in with GitHub or Google only** (Supabase OAuth): no passwords, no confirmation or reset emails, so no
+     SMTP or domain (WatchClock's H5) and no CAPTCHA. GitHub suits the audience.
+   - **One table** `progress (user_id uuid primary key references auth.users on delete cascade, data jsonb,
+     version int, updated_at timestamptz)` with an RLS policy `user_id = (select auth.uid())`; the document is the
+     existing v4 save. Conflicts between devices go through the existing `merge.ts` (XP adds up, better records win).
+   - **The Supabase client loads only when someone opens "Cloud save"**, in its own chunk: no network call and no
+     bundle cost for everyone else; the first-load budget stays as it is.
+   - **GDPR from WatchClock:** export = the existing Profile → Export; delete = the `delete-account` function
+     (cascade removes the row); a privacy policy and a sign-up line built from WatchClock's; the About page updated.
+   - Netlify stays the host; the only new runtime calls are to the Supabase project, and only for signed-in users.
+3. Otherwise **SRE and Platform depth** (an "incident week" capstone, a practice exam from their lessons).
+
+---
+
+## Checkpoint 7 — 2026-12-05, after step 75 (branch `claude/adoring-cray-kwebc6`, Cloud part 2)
+
+### The journey so far
+
+| Phase | Steps | What it built |
+|---|---|---|
+| Foundations → Cloud Engineer | 1–65 | See Checkpoints 1–6 |
+| Author page, CI fix | 66–67 | "About the author" from the owner's résumé; docs-only changes skip Netlify and CI; tests yield to the event loop (CI's "Timeout calling onTaskUpdate" with every test green) |
+| Load balancers and Auto Scaling | 68–69 | ALBs (target groups, health from real probes, listeners and path rules), launch templates, Auto Scaling groups (ELB health, target tracking on simulated demand, instance refresh) in the CLI and Terraform; lesson *Load balancing and Auto Scaling* |
+| Managed databases | 70–71 | RDS for PostgreSQL on the PostgreSQL simulator (hidden managed machines, endpoints, subnet groups, security groups, snapshots, Multi-AZ failover, billing); lesson *Managed databases with RDS* |
+| Monitoring and automation | 72–73 | CloudWatch metrics sampled every simulated minute, alarms (M of N, missing data, actions), SNS email confirmed by token, CloudWatch Logs, Lambda running Python handlers (a Python subset with `boto3` over the mock account), EventBridge schedules; lesson *Alarms and automation* |
+| Three-tier capstone | 74 | *Ship a three-tier app on AWS*: five Terraform stages on the landing zone's shape — tiers + RDS, ALB + ASG in private subnets, alarms that page, a nightly snapshot Lambda, a game day |
+| Handover | 75 | Cloud "Start here" text and reading list, this checkpoint, ROADMAP, AFTER_MERGE, NEXT_SESSION_PROMPT |
+
+### 1. What exists
+
+- **Five roadmaps on one library of 85 lessons:** DevOps Engineer (62), Site Reliability Engineer (26: 24 shared +
+  2 own), Platform Engineer (33: 31 + 2), **Cloud Engineer (25: 20 + 5)**, ML Engineer (14). One progress profile.
+- **Content totals:** 239 guided/free missions, 65 boss fights, 91 knowledge checks; **5 capstones** (Linux server,
+  Kubernetes platform, ship the shop, landing zone, **three-tier app on AWS**), 6 practice exams, 3 exam simulators;
+  a "Start here" path per roadmap that covers everything the role shows.
+- **The Cloud roadmap now stands on its own:** identity (IAM), network (VPC, NAT), application tier (ALB, Auto
+  Scaling), data (RDS), operations (CloudWatch, SNS, Lambda, EventBridge), cost (FinOps), all as code (Terraform,
+  Packer, Ansible), and two projects that chain them.
+- **Mock AWS account:** one API module per service used by both the `aws` CLI and Terraform; every resource bills
+  hourly; background time (health checks, scaling, alarms, schedules) advances with the simulated clock, so `sleep`
+  shows what happens overnight. A small **Python interpreter** (`src/sim/aws/py/`) runs Lambda handlers.
+- **Engineering:** about 1980 tests (every reference solution, Learn example and capstone stage); first load 274 of
+  300 kB. The AWS pack stays lazily loaded.
+
+### 2. Known gaps
+
+- The **owner's launch to-dos are still open** (Checkpoint 5 §3): merge, Netlify/CI, GoatCounter check,
+  `npm run check:links` (about 200 distinct links: 192 in lessons, 52 in guides).
+- **AWS still not simulated:** Route 53, ACM/HTTPS listeners, KMS, Organizations/SCPs, VPC endpoints, NLBs, ECS/EKS,
+  DynamoDB, SQS, Step Functions; IAM resource policies don't take part in IAM decisions (Lambda resource policies are
+  checked when SNS, EventBridge or an alarm invoke a function); the Lambda Python subset has no class definitions (except exceptions), no `with`, no sets and no third-party packages.
+- **RDS** is PostgreSQL only; the SQL engine is single-table `SELECT` (no JOIN, GROUP BY).
+- **Cloud lessons have no prose review** (examples and solutions are replayed by tests; explanations are not).
+  Prices quoted are us-east-1 list prices as I know them.
+- No accounts (progress lives in the browser, export/import). Still undecided. → *WatchClock reviewed and a
+  recommended shape written down in Checkpoint 8; the decision is still the owner's.*
+
+### 3. Must-haves before going public
+
+1. Everything in Checkpoint 5 §3 (merge, check Netlify/CI and GoatCounter, run `npm run check:links`).
+2. Play the Cloud "Start here" path once from *AWS fundamentals* on — at least one boss of each new lesson and
+   stages 2 and 5 of the three-tier project — and report what felt wrong.
+
+### 4. Direction
+
+1. **Launch** — five career paths, free and private; post on LinkedIn.
+2. Watch the counter for a few weeks (which roles people pick, how many finish a first mission, who comes back).
+3. Then, recommended: **optional accounts with cloud sync** if the counter shows returning visitors (keep it optional;
+   reuse the owner's WatchClock sign-up and GDPR approach), otherwise **SRE and Platform depth** (an "incident week"
+   capstone and a practice exam drawn from their lessons). Cloud part 3 (Route 53 + HTTPS, KMS, VPC endpoints) after
+   that.
+
+---
+
 ## Checkpoint 6 — 2026-12-02, after step 65 (branch `claude/determined-hopper-k9q2ld`, Cloud Engineer)
 
 ### The journey so far
@@ -38,17 +160,18 @@ instead of deleting them.
 
 - The **owner's launch to-dos are still open** (Checkpoint 5 §3): merge, Netlify/CI, GoatCounter check,
   `npm run check:links` (now 275 lesson links + 62 guide links).
-- **Author page:** waiting for the owner's name, short intro and LinkedIn URL.
+- **Author page:** waiting for the owner's name, short intro and LinkedIn URL. ✅ *Written from the résumé, step 66.*
 - **Cloud roadmap depth:** still mostly borrowed. Not simulated: RDS, Lambda, load balancers (ALB/NLB), Route 53,
   CloudWatch, KMS, Organizations/SCPs, VPC endpoints, IAM resource policies (bucket policies don't take part in
-  IAM decisions), condition keys beyond region/username/principal tags.
+  IAM decisions), condition keys beyond region/username/principal tags. ✅ *RDS, Lambda, ALB + Auto Scaling and
+  CloudWatch done in steps 68–73, with a lesson each (Checkpoint 7); the rest is still open.*
 - **Cloud lessons have no Learn-prose review** (examples are replayed by tests; explanations are not).
 - No accounts (progress lives in the browser, export/import).
 
 ### 3. Must-haves before going public
 
 1. Everything in Checkpoint 5 §3 (merge, check Netlify/CI and GoatCounter, run `npm run check:links`).
-2. Fill in the author page, or leave it hidden.
+2. Fill in the author page, or leave it hidden. ✅ *Done in step 66.*
 3. Play the Cloud "Start here" path once (at least *IAM least privilege*, *VPC design* and stage 2 of the landing
    zone) and report what felt wrong.
 
@@ -59,7 +182,7 @@ instead of deleting them.
 3. Then, recommended: **Cloud part 2** (an application tier: load balancer + Auto Scaling, RDS on the PostgreSQL
    simulator, Lambda, CloudWatch alarms — one simulator step and one lesson each, then a "three-tier app"
    capstone). Alternative: **optional accounts with cloud sync**, if the counter shows people coming back on
-   other devices.
+   other devices. ✅ *Owner chose Cloud part 2 (steps 68–74, Checkpoint 7).*
 
 ---
 

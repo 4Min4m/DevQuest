@@ -30,6 +30,7 @@ registerSeeder('cloud', {
       }
       seedIam(state, spec.aws);
       seedAwsResources(state, spec.aws);
+      if (spec.aws.demand) state.aws.demand = { ...spec.aws.demand };
     }
   },
 });

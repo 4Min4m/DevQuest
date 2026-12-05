@@ -1,0 +1,616 @@
+id: cl-elb
+title: Load balancing and Auto Scaling
+branch: cl-elb
+prerequisites: [cl-vpc]
+reading:
+  - title: What is an Application Load Balancer?
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html
+  - title: Health checks for Application Load Balancer target groups
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html
+  - title: Listener rules for your Application Load Balancer
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-rules.html
+  - title: What is Amazon EC2 Auto Scaling?
+    url: https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html
+  - title: Target tracking scaling policies
+    url: https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html
+  - title: Use an instance refresh to update instances in an Auto Scaling group
+    url: https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-instance-refresh.html
+theory: |
+  One server is one failure away from an outage. The standard AWS answer is three pieces:
+
+  | Piece | What it does | You create it with |
+  |---|---|---|
+  | **Application Load Balancer (ALB)** | one DNS name in front of many servers, spread over at least two AZs | `aws elbv2 create-load-balancer` |
+  | **Target group** | the servers (targets) behind it, and the **health check** that decides which of them get traffic | `create-target-group`, `register-targets` |
+  | **Listener** | a port on the ALB (80, 443) and what to do with requests: forward to a target group, or answer itself | `create-listener`, `create-rule` |
+
+  The ALB sends a request only to **healthy** targets. Every `interval` seconds it asks each target for the
+  health-check path (default `/`) and expects the matcher's status (default `200`):
+
+  | State | Reason | Usually means |
+  |---|---|---|
+  | `initial` | `Elb.InitialHealthChecking` | just registered; give it `healthy threshold × interval` |
+  | `unhealthy` | `Target.Timeout` | a **security group** drops the ALB's request |
+  | `unhealthy` | `Target.FailedHealthChecks` | nothing is listening on the port |
+  | `unhealthy` | `Target.ResponseCodeMismatch` | it answers, but not with 200 (wrong path?) |
+  | `unused` | `Target.NotInUse` | no listener forwards to this target group |
+  | `draining` | `Target.DeregistrationInProgress` | being removed; finishing in-flight requests |
+
+  If every target is unhealthy, the ALB **fails open** and tries them all anyway. With no targets it answers
+  `503`, and when a target doesn't answer it gives `502`/`504`, all with `Server: awselb/2.0`.
+
+  An **Auto Scaling group (ASG)** keeps a number of instances (`desired`, between `min` and `max`) running
+  from a **launch template** (AMI, type, security groups, user data). It spreads them across the subnets'
+  AZs and registers them in its target groups. When one dies, it launches another. With
+  `--health-check-type ELB`, it also replaces instances the load balancer calls unhealthy, once the
+  **grace period** has passed.
+
+  **Target tracking** sets `desired` for you: "keep average CPU at 50%". It scales out after a few minutes
+  above the target and scales in slowly (about 15 minutes below it), so the group doesn't flap.
+  **Instance refresh** rolls out a new launch template version a few instances at a time, keeping
+  `MinHealthyPercentage` of the capacity in service.
+
+  Cost: an ALB is about $0.0225 an hour plus capacity units. The ASG itself is free; you pay for its instances.
+learn:
+  concept: |
+    A load balancer turns "is my server up?" into a question it asks every 30 seconds: the **health check**.
+    Almost every load-balancer problem is a health-check problem, and `describe-target-health` tells you
+    which one in its `Reason` field. Read it before touching anything.
+
+    **Security groups in two tiers.** The ALB's group accepts port 80 from the internet. The servers' group
+    accepts port 80 **from the ALB's group**, not from `0.0.0.0/0`. Then nobody can skip the load balancer,
+    and new servers are covered automatically. If you forget that rule, health checks time out
+    (`Target.Timeout`).
+
+    **Let the Auto Scaling group own the servers.** Instead of registering instances by hand, give the group a
+    launch template and the target group. It launches, registers, replaces and scales them. Use ELB health
+    checks, so an instance that is running but not serving gets replaced too.
+
+    **Change servers by replacing them.** A new release is a new launch template version and an instance
+    refresh. You don't SSH in to patch servers one by one.
+  example:
+    intro: |
+      The `shop` load balancer has two servers in its `web` target group, but the site answers
+      `504 Gateway Time-out`. Start with the target group's own explanation.
+    from: alb-unhealthy
+    steps:
+      - cmd: aws elbv2 describe-target-health --target-group-arn $(aws elbv2 describe-target-groups --names web --query 'TargetGroups[0].TargetGroupArn' --output text) --query 'TargetHealthDescriptions[].[Target.Id,TargetHealth.State,TargetHealth.Reason]' --output text
+        output: |-
+          i-009c71aefb242dc95	unhealthy	Target.Timeout
+          i-00791547878f44f6b	unhealthy	Target.Timeout
+        note: Both time out, so the load balancer can't reach them at all. That's a security group problem, not the application.
+      - cmd: aws ec2 describe-security-groups --group-names web --query 'SecurityGroups[0].IpPermissions[].[FromPort,IpRanges[0].CidrIp]' --output text
+        output: |-
+          80	203.0.113.10/32
+        note: Port 80 is open only to an old office IP, not to the load balancer's security group.
+      - cmd: aws ec2 authorize-security-group-ingress --group-name web --protocol tcp --port 80 --source-group sg-0b764205761d0e205
+        output: |-
+          {
+              "Return": true,
+              "SecurityGroupRules": [
+                  {
+                      "SecurityGroupRuleId": "sgr-04f648c317c1d9e0b",
+                      "GroupId": "sg-00bfcdeda4eb6248b",
+                      "GroupOwnerId": "123456789012",
+                      "IsEgress": false,
+                      "IpProtocol": "tcp",
+                      "FromPort": 80,
+                      "ToPort": 80,
+                      "ReferencedGroupInfo": {
+                          "GroupId": "sg-0b764205761d0e205",
+                          "UserId": "123456789012"
+                      }
+                  }
+              ]
+          }
+      - cmd: sleep 90
+        output: ''
+      - cmd: aws elbv2 describe-target-health --target-group-arn $(aws elbv2 describe-target-groups --names web --query 'TargetGroups[0].TargetGroupArn' --output text) --query 'TargetHealthDescriptions[].[Target.Id,TargetHealth.State,TargetHealth.Description]' --output text
+        output: |-
+          i-009c71aefb242dc95	unhealthy	Health checks failed with these codes: [404]
+          i-00791547878f44f6b	unhealthy	Health checks failed with these codes: [404]
+        note: Now the load balancer reaches them, and the next problem shows. The health check asks for a path the servers don't have.
+  cheatsheet:
+    - cmd: aws elbv2 create-target-group --name web --protocol HTTP --port 80 --vpc-id VPC --health-check-path /
+      does: a target group and its health check
+    - cmd: aws elbv2 create-load-balancer --name shop --subnets SUBNET_A SUBNET_B --security-groups SG
+      does: an internet-facing ALB in two AZs (active after about 2 minutes)
+    - cmd: aws elbv2 create-listener --load-balancer-arn LB --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=TG
+      does: send port 80 to the target group
+    - cmd: aws elbv2 describe-target-health --target-group-arn TG
+      does: each target's state, and the reason when it isn't healthy
+    - cmd: aws elbv2 wait target-in-service --target-group-arn TG
+      does: block until every target is healthy
+    - cmd: aws elbv2 create-rule --listener-arn L --priority 10 --conditions Field=path-pattern,Values='/api/*' --actions Type=forward,TargetGroupArn=TG
+      does: route a path to another target group
+    - cmd: aws autoscaling create-auto-scaling-group --auto-scaling-group-name web --launch-template LaunchTemplateName=web,Version='$Latest' --min-size 2 --max-size 4 --vpc-zone-identifier "SUBNET_A,SUBNET_B" --target-group-arns TG --health-check-type ELB
+      does: a self-healing group registered in the target group
+    - cmd: aws autoscaling describe-scaling-activities --auto-scaling-group-name web
+      does: what the group did and why (launches, replacements, scaling)
+    - cmd: aws autoscaling start-instance-refresh --auto-scaling-group-name web --preferences MinHealthyPercentage=50
+      does: replace every instance with the current launch template version, a few at a time
+  mistakes:
+    - mistake: Opening the web servers' port 80 to `0.0.0.0/0` because health checks time out.
+      fix: Allow port 80 from the load balancer's security group instead. Then the servers are reachable only through it.
+    - mistake: Putting the load balancer and the group in one subnet, or one AZ.
+      fix: An ALB needs subnets in two AZs, and the group should use the same ones so it survives losing an AZ.
+    - mistake: Health-checking a path that needs a database, a login or a slow page.
+      fix: Check a cheap path that proves the server works (`/` or `/healthz`), and match exactly what it returns.
+    - mistake: Using EC2 health checks only.
+      fix: A server whose web service is down is still a "running" instance. `--health-check-type ELB` makes the group replace it.
+    - mistake: A grace period shorter than the boot time.
+      fix: The group then kills instances that are still installing. Make the grace period longer than user data takes to finish.
+missions:
+  - id: alb-first
+    title: One name for two servers
+    type: guided
+    prompt: |
+      Two web servers run in the default VPC (`vpc-0d1e2f3a4b5c6d7e8`): `web-1` (`i-0b52e5b899e262bea`, us-east-1a)
+      and `web-2` (`i-0b2f896f58c0e0ce6`, us-east-1b). Their security group `web` already accepts port 80 from the
+      `alb` security group (`sg-0b764205761d0e205`), which accepts port 80 from anywhere.
+
+      **Put an internet-facing Application Load Balancer named `shop` in front of them.** Use a target group `web`
+      (HTTP, port 80) with both servers, subnets `subnet-0a1b2c3d4e5f60718` and `subnet-0b2c3d4e5f6071829`, and a
+      listener on port 80. Then wait until both servers are healthy and `curl` the load balancer twice.
+    initialState:
+      aws: {}
+      files:
+        /home/student/web.sh: |
+          #!/bin/bash
+          apt-get update
+          apt-get install -y nginx
+          echo "<h1>shop</h1> served by $(hostname)" > /var/www/html/index.html
+      setup:
+        - aws ec2 create-security-group --group-name alb --description 'load balancer'
+        - aws ec2 create-security-group --group-name web --description 'web servers'
+        - aws ec2 authorize-security-group-ingress --group-id sg-0b764205761d0e205 --protocol tcp --port 80 --cidr 0.0.0.0/0
+        - aws ec2 authorize-security-group-ingress --group-id sg-00bfcdeda4eb6248b --protocol tcp --port 80 --source-group sg-0b764205761d0e205
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0a1b2c3d4e5f60718 --security-group-ids sg-00bfcdeda4eb6248b --user-data file://web.sh --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web-1}]'"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0b2c3d4e5f6071829 --security-group-ids sg-00bfcdeda4eb6248b --user-data file://web.sh --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web-2}]'"
+    hints:
+      - text: "Keep the ARNs in variables: `TG=$(aws elbv2 create-target-group --name web --protocol HTTP --port 80 --vpc-id vpc-0d1e2f3a4b5c6d7e8 --query 'TargetGroups[0].TargetGroupArn' --output text)`, then `register-targets --target-group-arn $TG --targets Id=... Id=...`."
+        cost: 10
+      - text: "`LB=$(aws elbv2 create-load-balancer --name shop --subnets subnet-0a1b2c3d4e5f60718 subnet-0b2c3d4e5f6071829 --security-groups sg-0b764205761d0e205 --query 'LoadBalancers[0].LoadBalancerArn' --output text)`, then `create-listener --load-balancer-arn $LB --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=$TG`."
+        cost: 10
+      - text: "`aws elbv2 wait load-balancer-available --load-balancer-arns $LB` and `aws elbv2 wait target-in-service --target-group-arn $TG`. The DNS name is in `describe-load-balancers`."
+        cost: 5
+    validator:
+      checks:
+        - { type: awsResource, kind: targetGroup, where: { name: web, healthy: 2 }, message: "Both servers should be healthy targets of the target group `web`." }
+        - { type: awsLbHttp, name: shop, contains: served by }
+      guards:
+        - { type: awsResource, kind: securityGroup, where: { name: web, openPorts: 80 }, exists: false, message: "The web servers are open to the whole internet now, so anyone can skip the load balancer. Allow port 80 only from the `alb` group." }
+    xp: 60
+    par: 12
+    solution:
+      - TG=$(aws elbv2 create-target-group --name web --protocol HTTP --port 80 --vpc-id vpc-0d1e2f3a4b5c6d7e8 --query 'TargetGroups[0].TargetGroupArn' --output text)
+      - aws elbv2 register-targets --target-group-arn $TG --targets Id=i-0b52e5b899e262bea Id=i-0b2f896f58c0e0ce6
+      - LB=$(aws elbv2 create-load-balancer --name shop --subnets subnet-0a1b2c3d4e5f60718 subnet-0b2c3d4e5f6071829 --security-groups sg-0b764205761d0e205 --query 'LoadBalancers[0].LoadBalancerArn' --output text)
+      - aws elbv2 create-listener --load-balancer-arn $LB --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=$TG --query 'Listeners[0].ListenerArn' --output text
+      - aws elbv2 wait load-balancer-available --load-balancer-arns $LB
+      - aws elbv2 wait target-in-service --target-group-arn $TG
+      - DNS=$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)
+      - curl -s http://$DNS
+      - curl -s http://$DNS
+    explain: |
+      The two answers came from different servers (`ip-172-31-0-43`, then `ip-172-31-16-82`): the ALB spreads
+      requests round robin over the healthy targets. It also lives in both AZs, so losing a whole data centre
+      takes out one server, not the site. Clients only know the DNS name. You can add, replace or remove
+      servers behind it and they never notice. Use a CNAME (or a Route 53 alias) for your own domain.
+
+  - id: alb-unhealthy
+    title: Why is my target unhealthy?
+    type: guided
+    prompt: |
+      Someone else built `shop` this time, and it answers `504 Gateway Time-out`. The target group `web` has both
+      servers, but neither is healthy.
+
+      **Make both targets healthy and the site answer again**, without opening the servers to the internet.
+      `describe-target-health` explains each target. There may be more than one problem.
+    initialState:
+      aws: {}
+      files:
+        /home/student/web.sh: |
+          #!/bin/bash
+          apt-get update
+          apt-get install -y nginx
+          echo "<h1>shop</h1> served by $(hostname)" > /var/www/html/index.html
+      setup:
+        - aws ec2 create-security-group --group-name alb --description 'load balancer'
+        - aws ec2 create-security-group --group-name web --description 'web servers'
+        - aws ec2 authorize-security-group-ingress --group-id sg-0b764205761d0e205 --protocol tcp --port 80 --cidr 0.0.0.0/0
+        - aws ec2 authorize-security-group-ingress --group-id sg-00bfcdeda4eb6248b --protocol tcp --port 80 --cidr 203.0.113.10/32
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0a1b2c3d4e5f60718 --security-group-ids sg-00bfcdeda4eb6248b --user-data file://web.sh --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web-1}]'"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0b2c3d4e5f6071829 --security-group-ids sg-00bfcdeda4eb6248b --user-data file://web.sh --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web-2}]'"
+        - TG=$(aws elbv2 create-target-group --name web --protocol HTTP --port 80 --vpc-id vpc-0d1e2f3a4b5c6d7e8 --health-check-path /healthz --query 'TargetGroups[0].TargetGroupArn' --output text)
+        - aws elbv2 register-targets --target-group-arn $TG --targets $(aws ec2 describe-instances --filters Name=tag:Name,Values=web-1,web-2 --query 'Reservations[].Instances[].InstanceId' --output text | sed 's/\(i-[0-9a-f]*\)/Id=\1/g')
+        - LB=$(aws elbv2 create-load-balancer --name shop --subnets subnet-0a1b2c3d4e5f60718 subnet-0b2c3d4e5f6071829 --security-groups sg-0b764205761d0e205 --query 'LoadBalancers[0].LoadBalancerArn' --output text)
+        - aws elbv2 create-listener --load-balancer-arn $LB --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=$TG > /dev/null
+        - sleep 400
+        - unset TG LB
+    hints:
+      - text: "`aws elbv2 describe-target-health --target-group-arn $(aws elbv2 describe-target-groups --names web --query 'TargetGroups[0].TargetGroupArn' --output text)`. Read `Reason` and `Description`."
+        cost: 5
+      - text: "`Target.Timeout`: the `web` security group doesn't let the load balancer in. Allow port 80 from the `alb` group (`--source-group sg-0b764205761d0e205`)."
+        cost: 10
+      - text: "`Target.ResponseCodeMismatch` with `[404]`: the health check asks for a page the servers don't have. `aws elbv2 modify-target-group --target-group-arn ... --health-check-path /`."
+        cost: 10
+    validator:
+      checks:
+        - { type: awsResource, kind: targetGroup, where: { name: web, healthy: 2 }, message: "Both targets of `web` should be healthy." }
+        - { type: awsLbHttp, name: shop, contains: served by }
+      guards:
+        - { type: awsResource, kind: securityGroup, where: { name: web, openPorts: 80 }, exists: false, message: "The web servers are open to the whole internet now. Allow port 80 only from the `alb` group." }
+    xp: 70
+    par: 9
+    solution:
+      - TG=$(aws elbv2 describe-target-groups --names web --query 'TargetGroups[0].TargetGroupArn' --output text)
+      - aws elbv2 describe-target-health --target-group-arn $TG --query 'TargetHealthDescriptions[].[Target.Id,TargetHealth.State,TargetHealth.Reason]' --output text
+      - aws ec2 authorize-security-group-ingress --group-id sg-00bfcdeda4eb6248b --protocol tcp --port 80 --source-group sg-0b764205761d0e205 --query Return --output text
+      - sleep 90
+      - aws elbv2 describe-target-health --target-group-arn $TG --query 'TargetHealthDescriptions[].[Target.Id,TargetHealth.State,TargetHealth.Description]' --output text
+      - aws elbv2 modify-target-group --target-group-arn $TG --health-check-path / --query 'TargetGroups[0].HealthCheckPath' --output text
+      - aws elbv2 wait target-in-service --target-group-arn $TG
+      - curl -s http://$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)
+    explain: |
+      Two problems hid behind one symptom. First `Target.Timeout`: the request never arrived, because port 80
+      was open only to an old office IP. Once the load balancer could get in, the second problem showed:
+      `Health checks failed with these codes: [404]`, because nothing serves `/healthz` on these servers. Fix
+      problems in the order the reasons show them. While all targets were unhealthy the ALB failed open and
+      tried them anyway, which is why the error was `504` (the target never answered) rather than `503` (no
+      targets at all).
+
+  - id: alb-path-routing
+    title: Route by path
+    type: guided
+    prompt: |
+      `shop` works and sends everything to the target group `web`. A new `api` server
+      (`i-0b0c2d20aef9ac4f0`, port 80) serves the API under `/api/`.
+
+      **Send `/api/*` to a new target group `api` (health check `/api/`) with the `api` server, and answer
+      `/admin*` directly from the load balancer with `403`**, so it never reaches a server. Everything else
+      still goes to `web`.
+    initialState:
+      aws: {}
+      files:
+        /home/student/web.sh: |
+          #!/bin/bash
+          apt-get update
+          apt-get install -y nginx
+          echo "<h1>shop</h1> served by $(hostname)" > /var/www/html/index.html
+        /home/student/api.sh: |
+          #!/bin/bash
+          apt-get update
+          apt-get install -y nginx
+          mkdir -p /var/www/html/api
+          echo '{"service":"api","version":1}' > /var/www/html/api/index.html
+      setup:
+        - aws ec2 create-security-group --group-name alb --description 'load balancer'
+        - aws ec2 create-security-group --group-name web --description 'web servers'
+        - aws ec2 authorize-security-group-ingress --group-id sg-0b764205761d0e205 --protocol tcp --port 80 --cidr 0.0.0.0/0
+        - aws ec2 authorize-security-group-ingress --group-id sg-00bfcdeda4eb6248b --protocol tcp --port 80 --source-group sg-0b764205761d0e205
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0a1b2c3d4e5f60718 --security-group-ids sg-00bfcdeda4eb6248b --user-data file://web.sh --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web-1}]'"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0b2c3d4e5f6071829 --security-group-ids sg-00bfcdeda4eb6248b --user-data file://web.sh --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web-2}]'"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0a1b2c3d4e5f60718 --security-group-ids sg-00bfcdeda4eb6248b --user-data file://api.sh --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=api}]'"
+        - TG=$(aws elbv2 create-target-group --name web --protocol HTTP --port 80 --vpc-id vpc-0d1e2f3a4b5c6d7e8 --query 'TargetGroups[0].TargetGroupArn' --output text)
+        - aws elbv2 register-targets --target-group-arn $TG --targets $(aws ec2 describe-instances --filters Name=tag:Name,Values=web-1,web-2 --query 'Reservations[].Instances[].InstanceId' --output text | sed 's/\(i-[0-9a-f]*\)/Id=\1/g')
+        - LB=$(aws elbv2 create-load-balancer --name shop --subnets subnet-0a1b2c3d4e5f60718 subnet-0b2c3d4e5f6071829 --security-groups sg-0b764205761d0e205 --query 'LoadBalancers[0].LoadBalancerArn' --output text)
+        - aws elbv2 create-listener --load-balancer-arn $LB --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=$TG > /dev/null
+        - sleep 300
+        - unset TG LB
+    hints:
+      - text: "`API=$(aws elbv2 create-target-group --name api --protocol HTTP --port 80 --vpc-id vpc-0d1e2f3a4b5c6d7e8 --health-check-path /api/ --query 'TargetGroups[0].TargetGroupArn' --output text)`, then register the server."
+        cost: 10
+      - text: "The listener: `L=$(aws elbv2 describe-listeners --load-balancer-arn $(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].LoadBalancerArn' --output text) --query 'Listeners[0].ListenerArn' --output text)`."
+        cost: 5
+      - text: "`aws elbv2 create-rule --listener-arn $L --priority 10 --conditions Field=path-pattern,Values='/api/*' --actions Type=forward,TargetGroupArn=$API`, and for admin `--actions 'Type=fixed-response,FixedResponseConfig={StatusCode=403,ContentType=text/plain,MessageBody=Forbidden}'`."
+        cost: 10
+    validator:
+      checks:
+        - { type: awsLbHttp, name: shop, path: /api/, contains: '"service":"api"', message: "`/api/` on `shop` should reach the api server." }
+        - { type: awsLbHttp, name: shop, path: /admin, status: 403, message: "`/admin` should get a 403 from the load balancer itself." }
+        - { type: awsLbHttp, name: shop, path: /, contains: served by, message: "`/` should still reach the web servers." }
+    xp: 60
+    par: 10
+    solution:
+      - API=$(aws elbv2 create-target-group --name api --protocol HTTP --port 80 --vpc-id vpc-0d1e2f3a4b5c6d7e8 --health-check-path /api/ --query 'TargetGroups[0].TargetGroupArn' --output text)
+      - aws elbv2 register-targets --target-group-arn $API --targets Id=$(aws ec2 describe-instances --filters Name=tag:Name,Values=api --query 'Reservations[0].Instances[0].InstanceId' --output text)
+      - L=$(aws elbv2 describe-listeners --load-balancer-arn $(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].LoadBalancerArn' --output text) --query 'Listeners[0].ListenerArn' --output text)
+      - aws elbv2 create-rule --listener-arn $L --priority 10 --conditions Field=path-pattern,Values='/api/*' --actions Type=forward,TargetGroupArn=$API --query 'Rules[0].Priority' --output text
+      - "aws elbv2 create-rule --listener-arn $L --priority 20 --conditions Field=path-pattern,Values='/admin*' --actions 'Type=fixed-response,FixedResponseConfig={StatusCode=403,ContentType=text/plain,MessageBody=Forbidden}' --query 'Rules[0].Priority' --output text"
+      - aws elbv2 wait target-in-service --target-group-arn $API
+      - DNS=$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)
+      - curl -s http://$DNS/api/
+      - curl -s -o /dev/null -w '%{http_code}\n' http://$DNS/admin
+    explain: |
+      Rules are checked in priority order (lowest number first); the listener's default action catches
+      whatever no rule matched. The path is passed on unchanged, so the api server must serve `/api/...` itself.
+      An ALB doesn't strip prefixes. A fixed response costs no server at all: good for blocking paths,
+      maintenance pages and simple redirects. Rules can also match `host-header` (`api.example.com`),
+      HTTP headers, methods and query strings.
+
+  - id: asg-create
+    title: Let a group own the servers
+    type: guided
+    prompt: |
+      Hand-registered servers don't come back when they die. `shop` and its target group `web` are ready, and
+      the launch template `web` (Ubuntu, `t3.micro`, security group `web`, user data installing nginx) describes
+      a server, but no servers exist yet.
+
+      **Create an Auto Scaling group `web`** from the launch template (`$Latest`): 2 servers (min 2, max 4) across
+      `subnet-0a1b2c3d4e5f60718` and `subnet-0b2c3d4e5f6071829`, registered in the target group `web`, replaced
+      when the **load balancer** says they're unhealthy (grace period 120 s). Then wait until the site answers.
+    initialState:
+      aws: {}
+      files:
+        /home/student/web.sh: |
+          #!/bin/bash
+          apt-get update
+          apt-get install -y nginx
+          echo "<h1>shop</h1> served by $(hostname)" > /var/www/html/index.html
+      setup:
+        - aws ec2 create-security-group --group-name alb --description 'load balancer'
+        - aws ec2 create-security-group --group-name web --description 'web servers'
+        - aws ec2 authorize-security-group-ingress --group-id sg-0b764205761d0e205 --protocol tcp --port 80 --cidr 0.0.0.0/0
+        - aws ec2 authorize-security-group-ingress --group-id sg-00bfcdeda4eb6248b --protocol tcp --port 80 --source-group sg-0b764205761d0e205
+        - TG=$(aws elbv2 create-target-group --name web --protocol HTTP --port 80 --vpc-id vpc-0d1e2f3a4b5c6d7e8 --query 'TargetGroups[0].TargetGroupArn' --output text)
+        - LB=$(aws elbv2 create-load-balancer --name shop --subnets subnet-0a1b2c3d4e5f60718 subnet-0b2c3d4e5f6071829 --security-groups sg-0b764205761d0e205 --query 'LoadBalancers[0].LoadBalancerArn' --output text)
+        - aws elbv2 create-listener --load-balancer-arn $LB --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=$TG > /dev/null
+        - "aws ec2 create-launch-template --launch-template-name web --launch-template-data '{\"ImageId\":\"ami-04b70fa74e45c3917\",\"InstanceType\":\"t3.micro\",\"SecurityGroupIds\":[\"sg-00bfcdeda4eb6248b\"],\"UserData\":\"'$(base64 -w0 web.sh)'\"}' > /dev/null"
+        - unset TG LB
+    hints:
+      - text: "`TG=$(aws elbv2 describe-target-groups --names web --query 'TargetGroups[0].TargetGroupArn' --output text)`"
+        cost: 5
+      - text: "`aws autoscaling create-auto-scaling-group --auto-scaling-group-name web --launch-template LaunchTemplateName=web,Version='$Latest' --min-size 2 --max-size 4 --desired-capacity 2 --vpc-zone-identifier \"subnet-0a1b2c3d4e5f60718,subnet-0b2c3d4e5f6071829\" --target-group-arns $TG --health-check-type ELB --health-check-grace-period 120`"
+        cost: 15
+      - text: "Launching, booting and passing health checks takes a few minutes: `aws elbv2 wait target-in-service --target-group-arn $TG` once both are registered, or `sleep 300`."
+        cost: 5
+    validator:
+      checks:
+        - { type: awsResource, kind: autoScalingGroup, where: { name: web, healthCheckType: ELB, inService: 2, min: 2 }, message: "The group `web` should have 2 servers in service, min 2, with ELB health checks." }
+        - { type: awsResource, kind: targetGroup, where: { name: web, healthy: 2 }, message: "The group's servers should be healthy targets of `web`." }
+        - { type: awsLbHttp, name: shop, contains: served by }
+    xp: 70
+    par: 7
+    solution:
+      - TG=$(aws elbv2 describe-target-groups --names web --query 'TargetGroups[0].TargetGroupArn' --output text)
+      - aws autoscaling create-auto-scaling-group --auto-scaling-group-name web --launch-template LaunchTemplateName=web,Version='$Latest' --min-size 2 --max-size 4 --desired-capacity 2 --vpc-zone-identifier "subnet-0a1b2c3d4e5f60718,subnet-0b2c3d4e5f6071829" --target-group-arns $TG --health-check-type ELB --health-check-grace-period 120
+      - sleep 60
+      - aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names web --query 'AutoScalingGroups[0].Instances[].[InstanceId,AvailabilityZone,LifecycleState]' --output text
+      - aws elbv2 wait target-in-service --target-group-arn $TG
+      - curl -s http://$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)
+    explain: |
+      The group launched one server per AZ and registered both in `web`, and you never typed an instance ID.
+      Terminate one (`aws ec2 terminate-instances` or `aws autoscaling terminate-instance-in-auto-scaling-group`)
+      and a replacement appears; `describe-scaling-activities` says why. With `ELB` health checks it also
+      replaces servers that run but don't serve. The grace period gives a new server time to boot before it is
+      judged, so make it longer than your user data takes.
+
+  - id: asg-scale-cpu
+    title: Scale with the load
+    type: free
+    prompt: |
+      A sale started. The group `web` runs 2 servers (max 4) and both sit at 100% CPU: the shop needs about
+      2.3 servers' worth of CPU, and you want each server around **50%**.
+
+      **Add a target-tracking policy named `cpu50` that keeps average CPU at 50%, and let the group grow to
+      6 servers.** Then wait until the new servers are in service.
+    initialState:
+      aws:
+        demand: { web: 230 }
+      files:
+        /home/student/web.sh: |
+          #!/bin/bash
+          apt-get update
+          apt-get install -y nginx
+          echo "<h1>shop</h1> served by $(hostname)" > /var/www/html/index.html
+      setup:
+        - aws ec2 create-security-group --group-name alb --description 'load balancer'
+        - aws ec2 create-security-group --group-name web --description 'web servers'
+        - aws ec2 authorize-security-group-ingress --group-id sg-0b764205761d0e205 --protocol tcp --port 80 --cidr 0.0.0.0/0
+        - aws ec2 authorize-security-group-ingress --group-id sg-00bfcdeda4eb6248b --protocol tcp --port 80 --source-group sg-0b764205761d0e205
+        - TG=$(aws elbv2 create-target-group --name web --protocol HTTP --port 80 --vpc-id vpc-0d1e2f3a4b5c6d7e8 --query 'TargetGroups[0].TargetGroupArn' --output text)
+        - LB=$(aws elbv2 create-load-balancer --name shop --subnets subnet-0a1b2c3d4e5f60718 subnet-0b2c3d4e5f6071829 --security-groups sg-0b764205761d0e205 --query 'LoadBalancers[0].LoadBalancerArn' --output text)
+        - aws elbv2 create-listener --load-balancer-arn $LB --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=$TG > /dev/null
+        - "aws ec2 create-launch-template --launch-template-name web --launch-template-data '{\"ImageId\":\"ami-04b70fa74e45c3917\",\"InstanceType\":\"t3.micro\",\"SecurityGroupIds\":[\"sg-00bfcdeda4eb6248b\"],\"UserData\":\"'$(base64 -w0 web.sh)'\"}' > /dev/null"
+        - aws autoscaling create-auto-scaling-group --auto-scaling-group-name web --launch-template LaunchTemplateName=web,Version='$Latest' --min-size 2 --max-size 4 --desired-capacity 2 --vpc-zone-identifier "subnet-0a1b2c3d4e5f60718,subnet-0b2c3d4e5f6071829" --target-group-arns $TG --health-check-type ELB --health-check-grace-period 120
+        - sleep 400
+        - unset TG LB
+    hints: []
+    validator:
+      checks:
+        - { type: awsResource, kind: autoScalingGroup, where: { name: web, policies: cpu50, max: 6 }, message: "The group `web` should have the policy `cpu50` and a max size of 6." }
+        - { type: awsResource, kind: autoScalingGroup, where: { name: web, inService: 5 }, message: "At 50% each, 230% of CPU needs 5 servers in service." }
+        - { type: awsLbHttp, name: shop, contains: served by }
+    xp: 80
+    par: 6
+    solution:
+      - aws autoscaling update-auto-scaling-group --auto-scaling-group-name web --max-size 6
+      - "aws autoscaling put-scaling-policy --auto-scaling-group-name web --policy-name cpu50 --policy-type TargetTrackingScaling --target-tracking-configuration '{\"PredefinedMetricSpecification\":{\"PredefinedMetricType\":\"ASGAverageCPUUtilization\"},\"TargetValue\":50}' --query 'Alarms[].AlarmName' --output text"
+      - sleep 600
+      - aws autoscaling describe-scaling-activities --auto-scaling-group-name web --max-items 1 --query 'Activities[0].Cause' --output text
+      - aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names web --query 'AutoScalingGroups[0].[DesiredCapacity,length(Instances)]' --output text
+    explain: |
+      Target tracking did the arithmetic: 230% at 50% per server needs ⌈230 / 50⌉ = 5 servers. It raised the
+      desired capacity after the alarm had been high for a few minutes, and the group launched three more,
+      spread across both AZs. Without the higher max it would have stopped at 4. When the sale ends, it scales
+      in slowly (about 15 minutes below target), so a short dip doesn't throw away servers you need again a
+      minute later. Real CPU comes from CloudWatch; here it is a simulated load on the group.
+
+  - id: asg-refresh
+    title: Roll out v2 without downtime
+    type: guided
+    prompt: |
+      Version 2 of the shop is ready: `web-v2.sh` is the new user data. The group `web` (2 servers, launch
+      template `web` version `$Latest`) still serves v1.
+
+      **Create launch template version 2 with the new user data, and roll it out with an instance refresh that
+      keeps at least 50% of the servers in service.** When the refresh has finished, every request should get v2.
+    initialState:
+      aws: {}
+      files:
+        /home/student/web.sh: |
+          #!/bin/bash
+          apt-get update
+          apt-get install -y nginx
+          echo "<h1>shop</h1> served by $(hostname)" > /var/www/html/index.html
+        /home/student/web-v2.sh: |
+          #!/bin/bash
+          apt-get update
+          apt-get install -y nginx
+          echo "<h1>shop v2</h1> served by $(hostname)" > /var/www/html/index.html
+      setup:
+        - aws ec2 create-security-group --group-name alb --description 'load balancer'
+        - aws ec2 create-security-group --group-name web --description 'web servers'
+        - aws ec2 authorize-security-group-ingress --group-id sg-0b764205761d0e205 --protocol tcp --port 80 --cidr 0.0.0.0/0
+        - aws ec2 authorize-security-group-ingress --group-id sg-00bfcdeda4eb6248b --protocol tcp --port 80 --source-group sg-0b764205761d0e205
+        - TG=$(aws elbv2 create-target-group --name web --protocol HTTP --port 80 --vpc-id vpc-0d1e2f3a4b5c6d7e8 --query 'TargetGroups[0].TargetGroupArn' --output text)
+        - LB=$(aws elbv2 create-load-balancer --name shop --subnets subnet-0a1b2c3d4e5f60718 subnet-0b2c3d4e5f6071829 --security-groups sg-0b764205761d0e205 --query 'LoadBalancers[0].LoadBalancerArn' --output text)
+        - aws elbv2 create-listener --load-balancer-arn $LB --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=$TG > /dev/null
+        - "aws ec2 create-launch-template --launch-template-name web --launch-template-data '{\"ImageId\":\"ami-04b70fa74e45c3917\",\"InstanceType\":\"t3.micro\",\"SecurityGroupIds\":[\"sg-00bfcdeda4eb6248b\"],\"UserData\":\"'$(base64 -w0 web.sh)'\"}' > /dev/null"
+        - aws autoscaling create-auto-scaling-group --auto-scaling-group-name web --launch-template LaunchTemplateName=web,Version='$Latest' --min-size 2 --max-size 4 --desired-capacity 2 --vpc-zone-identifier "subnet-0a1b2c3d4e5f60718,subnet-0b2c3d4e5f6071829" --target-group-arns $TG --health-check-type ELB --health-check-grace-period 120
+        - sleep 400
+        - unset TG LB
+    hints:
+      - text: "User data in a launch template is base64: `aws ec2 create-launch-template-version --launch-template-name web --source-version 1 --launch-template-data '{\"UserData\":\"'$(base64 -w0 web-v2.sh)'\"}'`"
+        cost: 15
+      - text: "`aws autoscaling start-instance-refresh --auto-scaling-group-name web --preferences MinHealthyPercentage=50`"
+        cost: 10
+      - text: "Follow it with `aws autoscaling describe-instance-refreshes --auto-scaling-group-name web`; it takes several minutes (`sleep 600`)."
+        cost: 5
+    validator:
+      checks:
+        - { type: awsResource, kind: launchTemplate, where: { name: web, latestVersion: 2 }, message: "The launch template `web` should have a version 2." }
+        - { type: awsResource, kind: autoScalingGroup, where: { name: web, refresh: Successful }, message: "An instance refresh of `web` should have finished successfully." }
+        - { type: awsResource, kind: target, where: { targetGroup: web, state: healthy }, count: 2, message: "Two healthy servers should be serving." }
+        - { type: awsLbHttp, name: shop, contains: shop v2 }
+    xp: 80
+    par: 7
+    solution:
+      - "aws ec2 create-launch-template-version --launch-template-name web --source-version 1 --launch-template-data '{\"UserData\":\"'$(base64 -w0 web-v2.sh)'\"}' --query LaunchTemplateVersion.VersionNumber --output text"
+      - aws autoscaling start-instance-refresh --auto-scaling-group-name web --preferences MinHealthyPercentage=50 --query InstanceRefreshId --output text
+      - sleep 300
+      - aws autoscaling describe-instance-refreshes --auto-scaling-group-name web --query 'InstanceRefreshes[0].[Status,PercentageComplete]' --output text
+      - sleep 600
+      - aws autoscaling describe-instance-refreshes --auto-scaling-group-name web --query 'InstanceRefreshes[0].[Status,PercentageComplete]' --output text
+      - curl -s http://$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)
+    explain: |
+      With 2 servers and a 50% minimum, the refresh replaced one server at a time: terminate one, launch a v2,
+      wait for it to pass health checks and warm up, then do the next. One server always kept serving. For a
+      while the site served v1 and v2 side by side, as in any rolling update. Your app has to cope with that,
+      for example by changing the database before the code. Rolling back is the same move: point the group at
+      version 1 and refresh again.
+
+  - id: elb-quiz
+    title: "Knowledge check: load balancers and Auto Scaling"
+    type: quiz
+    prompt: Five questions on load balancers, health checks and Auto Scaling.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: "`describe-target-health` shows `unhealthy` with reason `Target.Timeout` for every target. What do you check first?"
+        options:
+          - The health-check path
+          - The targets' security group, which must allow the port from the load balancer's security group
+          - The listener's port
+          - The instance type
+        answer: 1
+        explain: A timeout means the request never got an answer. Usually a security group drops it. A wrong path would give `ResponseCodeMismatch` (an answer, just not 200).
+      - kind: single
+        prompt: Why should the web servers' security group allow port 80 from the ALB's security group rather than from `0.0.0.0/0`?
+        options:
+          - It is faster
+          - Health checks only work that way
+          - Nobody can bypass the load balancer, and new servers and ALB nodes are covered without knowing their IPs
+          - AWS requires it for target groups
+        answer: 2
+        explain: Group-to-group rules follow the resources, not their addresses, and keep the servers reachable only through the load balancer.
+      - kind: single
+        prompt: A server's nginx crashed but the instance is still running. Which group setting makes Auto Scaling replace it?
+        options:
+          - "`--health-check-type ELB`"
+          - A bigger `--max-size`
+          - "`--health-check-type EC2`"
+          - A target-tracking policy
+        answer: 0
+        explain: EC2 health only looks at the instance (running, status checks). ELB health uses the target group's checks, so a server that doesn't serve is replaced after the grace period.
+      - kind: single
+        prompt: Target tracking at 50% CPU; the group's load equals 3.4 servers at 100%. How many servers does it aim for (max 10)?
+        options:
+          - "4"
+          - "6"
+          - "7"
+          - "10"
+        answer: 2
+        explain: 340% ÷ 50% = 6.8, rounded up to 7.
+      - kind: single
+        prompt: You need to ship a new AMI to an Auto Scaling group of 6 without downtime. What is the usual way?
+        options:
+          - SSH into each server and update it
+          - Delete the group and create a new one
+          - A new launch template version, then an instance refresh with a minimum healthy percentage
+          - Set desired capacity to 0, then back to 6
+        answer: 2
+        explain: The refresh replaces instances in batches and waits for each batch to be healthy, so capacity never drops below the minimum you set.
+
+  - id: boss-asg-flapping
+    title: "Boss: the flapping fleet"
+    type: boss
+    prompt: |
+      🔥 Since last night's change, `shop` drops out for a minute every few minutes. The Auto Scaling group `web`
+      keeps launching servers and terminating them again, and the activity history is full of replacements.
+
+      **Make the fleet stable:** the group's servers must stay healthy behind `shop`, and the shop must survive
+      losing one server, so the group needs **at least 2 servers (min 2) in two AZs**. Keep the load balancer's
+      health checks in charge of replacing broken servers.
+    initialState:
+      aws: {}
+      files:
+        /home/student/web.sh: |
+          #!/bin/bash
+          apt-get update
+          apt-get install -y nginx
+          echo "<h1>shop</h1> served by $(hostname)" > /var/www/html/index.html
+      setup:
+        - aws ec2 create-security-group --group-name alb --description 'load balancer'
+        - aws ec2 create-security-group --group-name web --description 'web servers'
+        - aws ec2 authorize-security-group-ingress --group-id sg-0b764205761d0e205 --protocol tcp --port 80 --cidr 0.0.0.0/0
+        - aws ec2 authorize-security-group-ingress --group-id sg-00bfcdeda4eb6248b --protocol tcp --port 80 --source-group sg-0b764205761d0e205
+        - TG=$(aws elbv2 create-target-group --name web --protocol HTTP --port 80 --vpc-id vpc-0d1e2f3a4b5c6d7e8 --health-check-path /status --query 'TargetGroups[0].TargetGroupArn' --output text)
+        - LB=$(aws elbv2 create-load-balancer --name shop --subnets subnet-0a1b2c3d4e5f60718 subnet-0b2c3d4e5f6071829 --security-groups sg-0b764205761d0e205 --query 'LoadBalancers[0].LoadBalancerArn' --output text)
+        - aws elbv2 create-listener --load-balancer-arn $LB --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=$TG > /dev/null
+        - "aws ec2 create-launch-template --launch-template-name web --launch-template-data '{\"ImageId\":\"ami-04b70fa74e45c3917\",\"InstanceType\":\"t3.micro\",\"SecurityGroupIds\":[\"sg-00bfcdeda4eb6248b\"],\"UserData\":\"'$(base64 -w0 web.sh)'\"}' > /dev/null"
+        - aws autoscaling create-auto-scaling-group --auto-scaling-group-name web --launch-template LaunchTemplateName=web,Version='$Latest' --min-size 1 --max-size 1 --desired-capacity 1 --vpc-zone-identifier "subnet-0a1b2c3d4e5f60718,subnet-0b2c3d4e5f6071829" --target-group-arns $TG --health-check-type ELB --health-check-grace-period 300
+        - sleep 1600
+        - unset TG LB
+    hints: []
+    validator:
+      checks:
+        - { type: awsResource, kind: targetGroup, where: { name: web, healthy: 2 }, message: "Two healthy servers should be serving behind `shop`." }
+        - { type: awsResource, kind: autoScalingGroup, where: { name: web, min: 2, inService: 2 }, message: "The group `web` should keep at least 2 servers in service (min 2)." }
+        - { type: awsLbHttp, name: shop, contains: served by }
+      guards:
+        - { type: awsResource, kind: autoScalingGroup, where: { name: web, healthCheckType: EC2 }, exists: false, message: "Switching to EC2 health checks hides broken servers instead of fixing the cause. Keep ELB health checks." }
+        - { type: awsResource, kind: securityGroup, where: { name: web, openPorts: 80 }, exists: false, message: "The web servers are open to the whole internet now. Allow port 80 only from the `alb` group." }
+    xp: 150
+    par: 9
+    solution:
+      - aws autoscaling describe-scaling-activities --auto-scaling-group-name web --max-items 2 --query 'Activities[].Cause' --output text
+      - TG=$(aws elbv2 describe-target-groups --names web --query 'TargetGroups[0].TargetGroupArn' --output text)
+      - aws elbv2 describe-target-health --target-group-arn $TG --query 'TargetHealthDescriptions[].[TargetHealth.State,TargetHealth.Description]' --output text
+      - aws elbv2 describe-target-groups --names web --query 'TargetGroups[0].HealthCheckPath' --output text
+      - aws elbv2 modify-target-group --target-group-arn $TG --health-check-path / --query 'TargetGroups[0].HealthCheckPath' --output text
+      - aws autoscaling update-auto-scaling-group --auto-scaling-group-name web --min-size 2 --max-size 4 --desired-capacity 2
+      - sleep 300
+      - aws elbv2 wait target-in-service --target-group-arn $TG
+      - curl -s http://$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)
+    explain: |
+      The activity history said *why*: "an instance was taken out of service in response to an ELB system health
+      check failure". The target group said what failed: `Health checks failed with these codes: [404]`. The
+      health check asked for `/status`, which the servers don't serve. So every new server passed its grace
+      period, failed the check and got replaced, forever. With a single server, each replacement was an outage.
+
+      Two fixes, two lessons: a health check must match what the servers really serve, and one server is never
+      highly available. Min 2 across two AZs means a replacement (or a whole AZ) no longer takes the site down.
+      Switching to EC2 health checks would also have stopped the churn, but then a broken server would keep
+      getting traffic.
