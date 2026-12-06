@@ -124,3 +124,22 @@ export function runAdmission(ks: KubeState, req: AdmissionRequest): AdmissionVer
   }
   return warnings.length ? { warnings } : {};
 }
+
+/**
+ * A program in a pod with its own HTTP API (argocd-server): it answers the whole request (method, body,
+ * headers, cookies) instead of the image's static routes. Return undefined to let the pod answer as usual.
+ */
+export type PodWeb = (host: SimState, ks: KubeState, pod: KObj, port: number, req: import('../net').Request, opts: import('../net').RequestOptions) => import('../net').HttpResult | undefined;
+const podWebs: PodWeb[] = [];
+
+export function registerPodWeb(fn: PodWeb): void {
+  if (!podWebs.includes(fn)) podWebs.push(fn);
+}
+
+export function podWeb(host: SimState, ks: KubeState, pod: KObj, port: number, req: import('../net').Request, opts: import('../net').RequestOptions): import('../net').HttpResult | undefined {
+  for (const w of podWebs) {
+    const r = w(host, ks, pod, port, req, opts);
+    if (r) return r;
+  }
+  return undefined;
+}

@@ -11,6 +11,7 @@ import { containerPort, isPodReady, podHttp, reconcile } from './controllers';
 import { isNginxClass } from './extra';
 import { connectionAllowed, dnsAllowed, Source } from './netpol';
 import { netChaos } from './chaos';
+import { podWeb } from './extensions';
 import type { J, KObj, KubeState } from './types';
 import type { SimState } from '../state';
 import { curlTlsMessage, verifyCert } from '../security/tls';
@@ -241,6 +242,8 @@ registerHttpProvider((state, req, opts) => {
           ks.forwards = ks.forwards.filter((f) => f !== fwd);
           return { kind: 'error', code: 52, message: 'Empty reply from server' };
         }
+        const web = podWeb(host, ks, target, fwd.remotePort, req, opts);
+        if (web) return web;
         return answer(podHttp(ks, target, fwd.remotePort, req.path, host.clock, { log: opts.silent ? undefined : '127.0.0.1' }));
       }
       if (req.port === 80 && getObj(ks, 'Deployment', 'ingress-nginx', 'ingress-nginx-controller')) {
@@ -258,6 +261,10 @@ registerHttpProvider((state, req, opts) => {
       reconcile(host);
       const svc = listObjs(ks, 'Service').find((s) => (s.spec.ports ?? []).some((p: { nodePort?: number }) => p.nodePort === req.port));
       if (!svc) return { kind: 'error', code: 7, message: `Failed to connect to ${req.host} port ${req.port} after 0 ms: Couldn't connect to server` };
+      const sp = (svc.spec.ports ?? []).find((p: J) => p.nodePort === req.port);
+      const ep = pickEndpoint(ks, svc, true);
+      const web = ep && connectionAllowed(ks, { ip: req.host }, ep, containerPort(ep, sp.targetPort ?? sp.port) ?? sp.port) ? podWeb(host, ks, ep, containerPort(ep, sp.targetPort ?? sp.port) ?? sp.port, req, opts) : undefined;
+      if (web) return web;
       return viaService(ks, svc, req.port, req.path, host.clock, !!opts.silent, { ip: req.host });
     }
     return undefined;

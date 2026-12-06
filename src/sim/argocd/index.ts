@@ -1,12 +1,12 @@
 /** The `argocd` CLI (v2.13, core mode: it talks to the cluster directly, like `argocd login --core`). */
 import { parse as parseYaml } from 'yaml';
 import type { CommandContext, CommandDef } from '../shell/types';
-import { getObj, iso, listObjs, putObj } from '../kube/cluster';
+import { getObj, iso, listObjs } from '../kube/cluster';
 import { advance, settle } from '../kube/controllers';
-import { argoCache, argoInstalled, refreshApp, renderApp, syncApp, TRACKING_LABEL } from '../kube/argocd';
+import { argoCache, argoInstalled, refreshApp, renderApp, TRACKING_LABEL } from '../kube/argocd';
 import { kctx } from '../kube/cli/common';
-import { admit, AdmissionError } from '../kube/manifest';
 import { kyaml } from '../kube/printers';
+import { ArgoApiError, createApplication, deleteApplication, liveClean, pick, rollbackApplication, syncApplication } from './service';
 import type { J, KObj, KubeState } from '../kube/types';
 
 class ArgoError extends Error {}
@@ -40,6 +40,12 @@ function parse(argv: string[], bool: string[], value: string[], alias: Record<st
     out.args.push(a);
   }
   return out;
+}
+
+/** A server error the way the CLI prints it (a fatal log line). */
+function asFata(e: unknown): Error {
+  if (!(e instanceof ArgoApiError)) return e as Error;
+  return FATA(e.grpc ? `rpc error: code = ${e.grpc} desc = ${e.message}` : e.message);
 }
 
 const short = (sha?: string) => (sha ? sha.slice(0, 7) : '');
@@ -221,23 +227,12 @@ function appCmd(ctx: CommandContext, argv: string[]): number {
         if (!app.spec.source.repoURL) throw FATA('application spec for ' + name + ' is invalid: InvalidSpecError: spec.source.repoURL and either source.path, source.chart, or source.ref are required for source');
         if (!app.spec.destination.server && !app.spec.destination.name) throw FATA(`application spec for ${name} is invalid: InvalidSpecError: Destination server missing from app spec`);
       }
-      const name = app.metadata.name;
-      const ns = app.metadata.namespace ?? 'argocd';
-      // Validate the source like argocd-server does.
-      const probe = renderApp(ctx.state, app, now);
-      if (probe.error && /repository not found|app path does not exist|unable to resolve/.test(probe.error)) {
-        throw FATA(`rpc error: code = InvalidArgument desc = application spec for ${name} is invalid: InvalidSpecError: Unable to generate manifests in ${app.spec.source?.path ?? ''}: ${probe.error.replace(/^Failed to load target state: failed to generate manifest for source 1 of 1: /, '')}`);
-      }
-      const existing = getObj(ks, 'Application', ns, name);
-      if (existing && JSON.stringify(existing.spec) !== JSON.stringify(app.spec) && !p.flags.upsert) throw FATA('rpc error: code = InvalidArgument desc = existing application spec is different, use upsert flag to force update');
       try {
-        const r = admit(ks, { apiVersion: app.apiVersion, kind: 'Application', metadata: { name, namespace: ns, ...(app.metadata.finalizers ? { finalizers: app.metadata.finalizers } : {}) }, spec: app.spec }, now, { source: 'argocd', mode: 'apply' });
-        if (r.action === 'created') putObj(ks, r.obj);
+        const r = createApplication(ctx.state, ks, app, now, !!p.flags.upsert);
+        ctx.out(`application '${app.metadata.name}' ${r.created ? 'created' : 'updated'}\n`);
       } catch (e) {
-        if (e instanceof AdmissionError) throw FATA(e.message);
-        throw e;
+        throw asFata(e);
       }
-      ctx.out(`application '${name}' ${existing ? 'updated' : 'created'}\n`);
       return 0;
     }
     case 'set': {
@@ -250,10 +245,13 @@ function appCmd(ctx: CommandContext, argv: string[]): number {
     case 'sync': {
       const p = parse(rest, ['prune', 'dry-run', 'force', 'async', 'apply-out-of-sync-only', 'replace', 'preview-changes', 'assumeYes'], ['revision', 'timeout', 'resource', 'label', 'l', 'retry-limit']);
       const app = appRef(ks, p.args[0], p);
-      if (app.status?.operationState?.phase === 'Running') throw FATA('rpc error: code = FailedPrecondition desc = another operation is already in progress');
       const before = JSON.parse(JSON.stringify(app.status?.resources ?? []));
-      refreshApp(ctx.state, ks, app, now);
-      const res = syncApp(ctx.state, ks, app, now, { prune: !!p.flags.prune || !!app.spec.syncPolicy?.automated?.prune, revision: p.flags.revision as string | undefined, initiatedBy: 'admin' });
+      let res;
+      try {
+        res = syncApplication(ctx.state, ks, app, now, { prune: !!p.flags.prune, revision: p.flags.revision as string | undefined, initiatedBy: 'admin' });
+      } catch (e) {
+        throw asFata(e);
+      }
       const t = iso(now).replace('Z', '+00:00');
       ctx.out(table([['TIMESTAMP', 'GROUP', 'KIND', 'NAMESPACE', 'NAME', 'STATUS', 'HEALTH', 'HOOK', 'MESSAGE'], ...before.map((r: J) => [t, r.group ?? '', r.kind, r.namespace ?? '', r.name, r.status, r.health?.status ?? '', '', ''])]));
       if (!p.flags.async) advance(ctx.state, 2000);
@@ -314,11 +312,15 @@ function appCmd(ctx: CommandContext, argv: string[]): number {
     case 'rollback': {
       const p = parse(rest, ['prune', 'dry-run'], ['timeout']);
       const app = appRef(ks, p.args[0], p);
-      if (app.spec.syncPolicy?.automated) throw FATA('rpc error: code = FailedPrecondition desc = rollback cannot be initiated when auto-sync is enabled');
-      const h: J[] = app.status?.history ?? [];
-      const want = p.args[1] !== undefined ? h.find((x) => String(x.id) === p.args[1]) : h[h.length - 2];
-      if (!want) throw FATA(`rpc error: code = InvalidArgument desc = application ${app.metadata.name} does not have deployment with id ${p.args[1] ?? ''}`);
-      const res = syncApp(ctx.state, ks, app, now, { prune: !!p.flags.prune, revision: want.revision, initiatedBy: 'admin' });
+      let rb;
+      try {
+        rb = rollbackApplication(ctx.state, ks, app, now, p.args[1] !== undefined ? (Number.isNaN(Number(p.args[1])) ? -1 : Number(p.args[1])) : undefined, !!p.flags.prune, 'admin');
+      } catch (e) {
+        if (e instanceof ArgoApiError && /does not have deployment/.test(e.message)) throw FATA(`rpc error: code = InvalidArgument desc = application ${app.metadata.name} does not have deployment with id ${p.args[1] ?? ''}`);
+        throw asFata(e);
+      }
+      const res = rb.result;
+      const want = { revision: rb.revision };
       advance(ctx.state, 2000);
       const cur = getObj(ks, 'Application', app.metadata.namespace, app.metadata.name)!;
       ctx.out(`${summary(cur)}\nOperation:          Sync\nSync Revision:      ${want.revision}\nPhase:              ${res.ok ? 'Succeeded' : 'Failed'}\nMessage:            ${res.message}\n${resourceTable(cur)}`);
@@ -328,8 +330,8 @@ function appCmd(ctx: CommandContext, argv: string[]): number {
       const p = parse(rest, ['yes', 'y', 'cascade'], ['propagation-policy']);
       const app = appRef(ks, p.args[0], p);
       if (!p.flags.yes && !p.flags.y) throw new ArgoError(`devquest: argocd asks "Are you sure you want to delete '${app.metadata.name}' and all its resources? [y/n]" — confirm with --yes`);
-      if (p.flags.cascade !== 'false') app.metadata.finalizers = ['resources-finalizer.argocd.argoproj.io'];
-      app.metadata.deletionTimestamp = iso(now);
+      if (p.flags.cascade !== 'false') deleteApplication(app, true, now);
+      else app.metadata.deletionTimestamp = iso(now);
       advance(ctx.state, 2000);
       return 0;
     }
@@ -357,24 +359,6 @@ function admitDoc(ctx: CommandContext, path: string): J {
 }
 
 const groupOf = (kind: string) => ({ Deployment: 'apps', StatefulSet: 'apps', DaemonSet: 'apps', Ingress: 'networking.k8s.io', Job: 'batch', CronJob: 'batch' })[kind] ?? '';
-
-function liveClean(o: KObj): J {
-  const { status: _s, ...rest } = JSON.parse(JSON.stringify(o));
-  void _s;
-  return rest;
-}
-
-/** The live object reduced to the fields the desired manifest sets (what `argocd app diff` compares). */
-function pick(live: J, shape: J): J {
-  if (Array.isArray(shape)) return Array.isArray(live) ? shape.map((s, i) => pick(live[i], s)) : live;
-  if (shape && typeof shape === 'object') {
-    if (!live || typeof live !== 'object') return live;
-    const out: J = {};
-    for (const k of Object.keys(shape)) if (k in live) out[k] = k === 'metadata' ? { name: live.metadata?.name, labels: live.metadata?.labels } : pick(live[k], shape[k]);
-    return out;
-  }
-  return live;
-}
 
 function lineDiff(a: string[], b: string[]): string {
   let out = '';

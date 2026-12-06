@@ -94,7 +94,7 @@ spec:
         ports:
         - containerPort: 8082
 `,
-  service('argocd-server', 80, 8080),
+  service('argocd-server', 80, 8080) + '  - name: https\n    port: 443\n    targetPort: 8080\n',
   service('argocd-repo-server', 8081, 8081),
   service('argocd-redis', 6379, 6379),
   'apiVersion: v1\nkind: Secret\nmetadata:\n  name: argocd-initial-admin-secret\n  namespace: argocd\ntype: Opaque\ndata:\n  password: ' + btoa('tW8x3QpZr1eKvB2m') + '\n',
@@ -128,7 +128,7 @@ export interface Desired {
   fetchedAt: number;
 }
 
-function findRemote(host: SimState, url: string): Repo | undefined {
+export function findRemote(host: SimState, url: string): Repo | undefined {
   const remotes = host.git?.remotes ?? {};
   const norm = (u: string) => u.replace(/\.git$/, '').replace(/\/$/, '').toLowerCase();
   const key = Object.keys(remotes).find((k) => norm(k) === norm(url));

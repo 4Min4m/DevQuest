@@ -37,7 +37,7 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
    - `docker/` engine, catalog (offline images), Dockerfile builder, compose · `git/` real SHA-1 objects,
      porcelain · `kube/` time-stepped cluster (controllers, storage, HPA, ingress, netpol, RBAC, Argo CD
      controller; `kustomize.ts` = kustomize build for `kubectl kustomize/apply -k/delete -k` and the `kustomize` CLI; `cel.ts` + `vap.ts` = ValidatingAdmissionPolicy (admission hooks: `registerAdmission` in `extensions.ts`); `runtimeclass.ts` = RuntimeClass/gVisor; `quota.ts` = ResourceQuota + LimitRange (mutating admission hook); `chaos.ts` = PodDisruptionBudgets + Chaos Mesh PodChaos; `mesh.ts` + `istioctl.ts` = Istio sidecars, routing, mTLS; `extensions.ts` = hooks for kinds and controllers from other packs) · `helm/` · `forge/` + `ci/` GitHub Actions & GitLab CI on runner machines, registry,
-     gh/glab/npm · `argocd/`.
+     gh/glab/npm · `argocd/` (CLI; `service.ts` = create/sync/rollback/delete, diffs and the resource tree shared by the CLI and the web server; `web.ts` = argocd-server's REST API + UI page models, reached by `kubectl port-forward svc/argocd-server -n argocd 8080:443` → `https://localhost:8080` (TLS: curl needs `-k`), sessions, admin password in `argocd-secret`; pods with their own HTTP API register through `registerPodWeb` in `kube/extensions.ts`).
    - `machines/` other servers (`state.machines`), `apt` package catalog, `ssh` · `ansible/` (inventory,
      Jinja subset, modules, playbook runner) · `aws/` mock account (`api.ts` is the single API used by
      both the `aws` CLI and Terraform; `prices.ts` + `costs.ts` bill every resource hourly with a ledger,
@@ -85,7 +85,8 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
      (query table/graph, alerts, targets, rules, config, status), wired by the `ops` pack. `src/ui/browser/` draws:
      `Browser.tsx` + one lazy renderer per app in `apps/`. Web UIs are kept apart from "as code" lessons.
      A page saves through its app's own HTTP API (`apiCall`, cookies in `state.browser`); a non-read call
-     advances the clock 1 s and re-checks the mission (TerminalPane's `onFileSaved` path).
+     advances the clock 1 s and re-checks the mission (TerminalPane's `onFileSaved` path). `api(..., {wait: n})` lets n s pass
+     first (a live UI watching a rollout: the Argo CD renderer polls while `progressing`, with a visible Pause).
    - **AWS Console** (`aws/console/`, cloud pack): `console.aws.amazon.com` (+ signin/regional hosts) on the browser.
      `session.ts` = sessions (12 h, cookie, region, recent services, role history), `server.ts` = sign-in as an IAM user
      with a **login profile** (`create-login-profile`... in `iamcli.ts`; the first user gets the lab password

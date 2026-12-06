@@ -8,8 +8,11 @@ export interface AppPageProps {
   url: string;
   /** Open another address; relative ones resolve against the current page. */
   navigate: (to: string) => void;
-  /** Call the app's HTTP API with the browser's cookies (JSON body). Anything but GET changes the machine, unless `read`. */
-  api: (method: string, path: string, body?: unknown, opts?: { read?: boolean }) => ApiResult;
+  /**
+   * Call the app's HTTP API with the browser's cookies (JSON body). Anything but GET changes the machine, unless
+   * `read`. `wait` lets that many seconds of simulated time pass first (a live UI watching a rollout).
+   */
+  api: (method: string, path: string, body?: unknown, opts?: { read?: boolean; wait?: number }) => ApiResult;
 }
 
 /** Renderers by app id, loaded the first time one of their pages is shown. */
@@ -17,6 +20,7 @@ const RENDERERS: Record<string, ComponentType<AppPageProps>> = {
   prometheus: lazy(() => import('./apps/Prometheus')),
   grafana: lazy(() => import('./apps/grafana')),
   'aws-console': lazy(() => import('./apps/aws')),
+  argocd: lazy(() => import('./apps/argocd')),
 };
 
 interface Props {
@@ -54,12 +58,13 @@ export default function Browser({ state, tick, onChange }: Props) {
     setIndex(index + 1);
   };
 
-  const api = (method: string, path: string, body?: unknown, opts: { read?: boolean } = {}): ApiResult => {
+  const api = (method: string, path: string, body?: unknown, opts: { read?: boolean; wait?: number } = {}): ApiResult => {
+    if (opts.wait) state.clock += opts.wait * 1000;
     const r = apiCall(state, result.url, method, path, body);
     if (method.toUpperCase() !== 'GET' && !opts.read) {
       state.clock += 1000; // like a command: the click takes a second of simulated time
       onChange?.();
-    }
+    } else if (opts.wait) onChange?.();
     return r;
   };
 

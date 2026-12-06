@@ -846,6 +846,17 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   Billing: month-to-date by service, forecast, 6-month trend, budgets. New IAM login-profile commands
   (`create/get/update/delete-login-profile`, `change-password`), `s3api get-bucket-location`,
   `put/delete-bucket-website`, `list-objects --delimiter`; `initialState.aws.console`.
+- **Argo CD UI (step 81):** argocd-server answers its REST API and web UI the real way:
+  `kubectl port-forward svc/argocd-server -n argocd 8080:443`, then the 🐙 Argo CD bookmark (`https://localhost:8080`;
+  plain HTTP is redirected, curl needs `-k` for the self-signed certificate). Login as `admin` with the password from
+  `argocd-initial-admin-secret`, password change (stored in `argocd-secret`), sign out. Applications list (tiles/list,
+  search, sync and health filters), + NEW APP (form or YAML), app detail with status boxes, conditions and the
+  resource tree (Deployment → ReplicaSet → Pods, Service → Endpoints) or list, panels for details (sync policy:
+  automated, prune, self heal), sync (revision, prune, dry run), app diff, history and rollback, last operation and
+  delete (cascade or not); a resource panel with summary, live manifest, diff, events, logs, restart and delete. While
+  something is progressing the page watches it, letting simulated time pass, with a Pause. Create, sync, rollback and
+  delete share `argocd/service.ts` with the CLI, so errors match (`rpc error: code = ...` in the CLI, the same message
+  in the UI); `curl -H "Authorization: Bearer TOKEN"` reaches the API.
 
 ### Roadmap (from the knowledge vault)
 
@@ -896,7 +907,8 @@ src/sim/helm/               Helm: Go-template parser + executor, Sprig functions
 src/sim/forge/              GitHub/GitLab around the hosted remotes: settings, CI runs, registry
 src/sim/ci/                 pipeline engines (github.ts, gitlab.ts), runner machines, marketplace
                             actions, expressions, gh / glab / npm commands
-src/sim/argocd/             the argocd CLI (the controller lives in src/sim/kube/argocd.ts)
+src/sim/argocd/             the argocd CLI, service.ts (shared writes), web.ts (argocd-server API + web UI;
+                            the controller lives in src/sim/kube/argocd.ts)
 src/sim/machines/           managed servers (state.machines), apt package catalog, ssh
 src/sim/ansible/            inventory, Jinja2 subset, modules, playbook runner, CLI
 src/sim/aws/                mock AWS account: api.ts (one API for CLI + Terraform), shapes, jmes

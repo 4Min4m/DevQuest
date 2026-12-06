@@ -226,6 +226,8 @@ export interface KubeState {
   meshSeq?: number;
   /** Argo CD's controller cache per Application ("ns/name"). */
   argo?: Record<string, J>;
+  /** argocd-server's login sessions (the web UI and its API). */
+  argoWeb?: { seq: number; sessions: Record<string, { user: string; exp: number }> };
   /** Crossplane providers' last successful sync per managed resource uid: when, and the spec it saw. */
   xpSync?: Record<string, { at: number; spec: string }>;
   /** Connections tried through NetworkChaos loss so far (a deterministic stand-in for random drops). */

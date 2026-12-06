@@ -325,7 +325,12 @@ password are on the sign-in page (*Fill in*) until you change the password. EC2 
 VPC, CloudWatch alarms and Billing work; other services say they are not simulated. Each click is the same API call
 the `aws` CLI makes, with the same permissions and costs, so the terminal sees what the console did and the
 other way round. Downloads (key pairs, credentials, S3 objects) land in `~/Downloads`: `chmod 400 ~/Downloads/key.pem`
-before `ssh -i`. Any other address shows what the server
+before `ssh -i`.
+🐙 **Argo CD** (missions with Argo CD) is reached as on a real cluster: run
+`kubectl port-forward svc/argocd-server -n argocd 8080:443` and the bookmark appears. Sign in as `admin`; the password
+is in the secret (`kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`).
+Create, sync, diff, roll back and delete applications, open any resource for its manifest, events and logs. While a sync
+is running the page watches it and simulated time passes; *Pause* stops that. The `argocd` CLI sees the same apps. Any other address shows what the server
 sends (an nginx page, JSON, text).
 
 ### MLOps missions
