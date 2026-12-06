@@ -860,6 +860,11 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
 - **Handover (step 82, Checkpoint 9):** `docs/CHECKPOINT.md` records the web-interfaces work (steps 76–81), its gaps
   and the direction (lessons played in the web UIs already built, then more web UIs); `docs/ROADMAP.md`,
   `docs/AFTER_MERGE.md` (a web-UI tour to try after the merge) and `docs/NEXT_SESSION_PROMPT.md` are updated.
+- **Sandbox presets (step 83):** the Sandbox's *Start with* picker opens a ready-made machine: plain Linux + Docker,
+  Prometheus + Grafana (Alertmanager and Loki watching a small shop with an alert firing, Grafana with both data
+  sources), an AWS account (CLI, Terraform, the AWS Console) or Kubernetes + Argo CD (a Git repository of manifests to
+  deploy). Each is a starting state built like a mission's (`src/game/sandboxPresets.ts`, tested), with tips in the
+  banner; the web UIs open in the 🌐 Browser view. Links: `#/sandbox/observability`, `/aws`, `/argocd`.
 
 ### Roadmap (from the knowledge vault)
 

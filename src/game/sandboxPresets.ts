@@ -1,0 +1,153 @@
+/**
+ * Sandbox presets: ready-made machines to explore freely, without a mission. Each is a starting state
+ * built the same way as a mission's (`initialState`), plus a few lines telling the learner what to try.
+ */
+import type { InitialStateSpec } from './types';
+
+export interface SandboxPreset {
+  id: string;
+  title: string;
+  icon: string;
+  /** One line under the picker. */
+  summary: string;
+  /** Printed under the terminal banner: what is running and what to try. */
+  tips: string[];
+  spec: InitialStateSpec;
+}
+
+const SHOP_SERIES: NonNullable<InitialStateSpec['observability']>['series'] = [
+  { name: 'up', labels: { job: 'apps', instance: 'checkout:8080' }, type: 'gauge', value: 1 },
+  { name: 'up', labels: { job: 'apps', instance: 'catalog:8080' }, type: 'gauge', value: 1 },
+  { name: 'up', labels: { job: 'apps', instance: 'payments:8080' }, type: 'gauge', value: 1 },
+  { name: 'http_requests_total', labels: { service: 'checkout', status: '200' }, type: 'counter', rate: 40 },
+  { name: 'http_requests_total', labels: { service: 'checkout', status: '500' }, type: 'counter', rate: 2 },
+  { name: 'http_requests_total', labels: { service: 'catalog', status: '200' }, type: 'counter', rate: 120 },
+  { name: 'http_requests_total', labels: { service: 'catalog', status: '404' }, type: 'counter', rate: 6 },
+  { name: 'http_requests_total', labels: { service: 'payments', status: '200' }, type: 'counter', rate: 18 },
+  { name: 'http_requests_total', labels: { service: 'payments', status: '503' }, type: 'counter', rate: 4 },
+  { name: 'http_request_duration_seconds', labels: { service: 'checkout' }, type: 'histogram', rate: 42, latency: { p50: 0.12, p99: 0.9 } },
+];
+
+const ALERT_RULES = `groups:
+  - name: shop
+    rules:
+      - alert: HighErrorRate
+        expr: sum by (service) (rate(http_requests_total{status=~"5.."}[5m])) / sum by (service) (rate(http_requests_total[5m])) > 0.05
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.service }} answers more than 5% errors"
+`;
+
+const SHOP_DEPLOYMENT = `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop
+  labels: { app: shop }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: shop }
+  template:
+    metadata:
+      labels: { app: shop }
+    spec:
+      containers:
+      - name: shop
+        image: ghcr.io/acme/shop:1.0
+        ports:
+        - containerPort: 8080
+`;
+
+const SHOP_SERVICE = `apiVersion: v1
+kind: Service
+metadata:
+  name: shop
+spec:
+  selector: { app: shop }
+  ports:
+  - port: 80
+    targetPort: 8080
+`;
+
+export const SANDBOX_PRESETS: SandboxPreset[] = [
+  {
+    id: 'linux',
+    title: 'Linux + Docker',
+    icon: '🐧',
+    summary: 'A plain workstation. Every tool is there: docker, git, kubectl (a kind cluster), apt, terraform...',
+    tips: ['Try: \x1b[1mdocker run -d --name web -p 8080:80 nginx\x1b[0m then \x1b[1mcurl localhost:8080\x1b[0m.'],
+    spec: {},
+  },
+  {
+    id: 'observability',
+    title: 'Prometheus + Grafana',
+    icon: '🔭',
+    summary: 'Prometheus, Alertmanager and Loki watching a small shop (one alert firing), Grafana with both data sources.',
+    tips: [
+      'Running: prometheus (:9090), alertmanager (:9093), loki (:3100), grafana-server (:3000).',
+      'Open \x1b[1m🌐 Browser\x1b[0m above: 🔥 Prometheus, and 📊 Grafana (user \x1b[1madmin\x1b[0m, password \x1b[1madmin\x1b[0m).',
+      "Try: \x1b[1mpromtool query instant http://localhost:9090 'sum by (service) (rate(http_requests_total[5m]))'\x1b[0m, \x1b[1mamtool alert query\x1b[0m, \x1b[1mlogcli query '{app=\"checkout\"}'\x1b[0m.",
+    ],
+    spec: {
+      observability: {
+        series: SHOP_SERIES,
+        rules: { '/etc/prometheus/rules/shop.yml': ALERT_RULES },
+        firingSince: 1,
+        logs: [
+          {
+            labels: { app: 'checkout', env: 'prod' },
+            repeat: {
+              every: 7,
+              from: -3600,
+              lines: [
+                '{"level":"info","msg":"order placed","order":"A-{n}","ms":118}',
+                '{"level":"error","msg":"payment failed","order":"A-{n}","status":503,"upstream":"payments"}',
+                '{"level":"info","msg":"order placed","order":"A-{n}","ms":97}',
+              ],
+            },
+          },
+          { labels: { app: 'catalog', env: 'prod' }, repeat: { every: 3, from: -3600, lines: ['level=info msg="cache hit" sku=SKU-{n}'] } },
+        ],
+      },
+      grafana: {
+        datasources: [
+          { name: 'Prometheus', uid: 'prom', url: 'http://localhost:9090', isDefault: true },
+          { name: 'Loki', uid: 'loki', type: 'loki', url: 'http://localhost:3100' },
+        ],
+      },
+    },
+  },
+  {
+    id: 'aws',
+    title: 'AWS account',
+    icon: '☁️',
+    summary: 'A mock AWS account (us-east-1) for the aws CLI, Terraform and the AWS Console. Everything is billed, in pretend dollars.',
+    tips: [
+      'The CLI is configured as the IAM user \x1b[1mstudent\x1b[0m: try \x1b[1maws sts get-caller-identity\x1b[0m, \x1b[1maws ec2 describe-images --owners amazon\x1b[0m.',
+      'Open \x1b[1m🌐 Browser\x1b[0m above → ☁️ AWS Console, press \x1b[1mFill in\x1b[0m and sign in. Clicks and commands change the same account.',
+      'Terraform works too: write a main.tf with the aws provider, then \x1b[1mterraform init\x1b[0m and \x1b[1mterraform apply\x1b[0m.',
+    ],
+    spec: { aws: {} },
+  },
+  {
+    id: 'argocd',
+    title: 'Kubernetes + Argo CD',
+    icon: '🐙',
+    summary: 'A kind cluster with Argo CD installed and a Git repository of manifests to deploy.',
+    tips: [
+      'Manifests: \x1b[1mhttps://github.com/acme/gitops.git\x1b[0m (path \x1b[1mapps/shop\x1b[0m). The argocd CLI is logged in.',
+      'For the web UI: \x1b[1mkubectl port-forward svc/argocd-server -n argocd 8080:443\x1b[0m, then \x1b[1m🌐 Browser\x1b[0m → 🐙 Argo CD.',
+      "Log in as \x1b[1madmin\x1b[0m; the password: \x1b[1mkubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d\x1b[0m",
+    ],
+    spec: {
+      argocd: true,
+      gitHosted: [{ url: 'https://github.com/acme/gitops.git', message: 'Add shop manifests', files: { 'apps/shop/deployment.yaml': SHOP_DEPLOYMENT, 'apps/shop/service.yaml': SHOP_SERVICE } }],
+      kubeImages: { 'ghcr.io/acme/shop:*': { listen: [8080], http: { '/': { body: 'shop {tag}\n' } } } },
+      registryImages: ['ghcr.io/acme/shop:1.0', 'ghcr.io/acme/shop:1.1'],
+    },
+  },
+];
+
+export const findPreset = (id: string | undefined): SandboxPreset => SANDBOX_PRESETS.find((p) => p.id === id) ?? SANDBOX_PRESETS[0];

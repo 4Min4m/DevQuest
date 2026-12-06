@@ -49,7 +49,7 @@ export function App() {
   } else if (route.view === 'profile') {
     body = <Profile />;
   } else if (route.view === 'sandbox') {
-    body = <Sandbox />;
+    body = <Sandbox preset={route.preset} />;
   } else if (route.view === 'projects') {
     body = route.projectId ? <CapstoneView key={route.projectId} projectId={route.projectId} /> : <CapstoneList />;
   } else if (route.view === 'exams') {

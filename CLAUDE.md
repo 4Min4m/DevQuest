@@ -123,7 +123,7 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
    `npm run fetch:python` from `scripts/pyodide-packages.json`); `src/game/notebook.ts` = NotebookSession.
    Notebook missions: `notebook {packages, files, setup, cells}`, `pyCheck` checks, solution = cells;
    `notebooks.test.ts` runs them (skipped without `public/pyodide`, required in CI by `REQUIRE_PYODIDE`).
-5. `src/ui/` — skill tree, lesson/mission pane, quiz runner, terminal pane + nano editor, sandbox,
+5. `src/ui/` — skill tree, lesson/mission pane, quiz runner, terminal pane + nano editor, sandbox (presets: `src/game/sandboxPresets.ts`, starting states built like a mission's, `#/sandbox/<preset>`),
    interview, profile. Hash router (works on any static host).
 
 ## Content format (see docs/TUTORIAL.md §10)

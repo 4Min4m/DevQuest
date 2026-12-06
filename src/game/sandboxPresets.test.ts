@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { bookmarks } from '../sim/browser';
+import { createShell } from '../sim/index';
+import { buildInitialState } from './initialState';
+import { findPreset, SANDBOX_PRESETS } from './sandboxPresets';
+
+function machine(id: string) {
+  const state = buildInitialState(findPreset(id).spec);
+  const sh = createShell(state);
+  const run = (line: string) => {
+    const r = sh.run(line);
+    const text = (s: string) => r.output.filter((o) => o.stream === s).map((o) => o.text).join('');
+    return { out: text('stdout'), err: text('stderr'), code: r.exitCode };
+  };
+  return { state, run, apps: () => bookmarks(state).map((b) => b.app) };
+}
+
+describe('sandbox presets', () => {
+  it('have unique ids, a plain default and no stray fields', () => {
+    expect(new Set(SANDBOX_PRESETS.map((p) => p.id)).size).toBe(SANDBOX_PRESETS.length);
+    expect(findPreset(undefined).id).toBe('linux');
+    expect(findPreset('nope').id).toBe('linux');
+    for (const p of SANDBOX_PRESETS) expect(p.tips.length).toBeGreaterThan(0);
+  });
+
+  it('linux: a plain machine with no web UI', () => {
+    const m = machine('linux');
+    expect(m.apps()).toEqual([]);
+    expect(m.run('docker run -d --name web -p 8080:80 nginx').code).toBe(0);
+    expect(m.run('curl -s localhost:8080').out).toContain('nginx');
+  });
+
+  it('observability: Prometheus with a firing alert, Loki logs, Grafana with both data sources', () => {
+    const m = machine('observability');
+    expect(m.apps()).toEqual(expect.arrayContaining(['prometheus', 'grafana']));
+    const q = m.run("promtool query instant http://localhost:9090 'sum by (service) (rate(http_requests_total[5m]))'");
+    expect(q.err).toBe('');
+    expect(q.out).toContain('payments');
+    expect(m.run('amtool alert query').out).toContain('HighErrorRate');
+    expect(m.run("logcli query -q '{app=\"checkout\"}'").out).toContain('order placed');
+    const ds = m.run('curl -s -u admin:admin localhost:3000/api/datasources').out;
+    expect(ds).toContain('"type":"prometheus"');
+    expect(ds).toContain('"type":"loki"');
+    expect(m.run('curl -s -u admin:admin localhost:3000/api/datasources/uid/loki/health').out).toContain('"status":"OK"');
+  });
+
+  it('aws: the CLI is configured and the AWS Console is bookmarked', () => {
+    const m = machine('aws');
+    expect(m.apps()).toContain('aws-console');
+    expect(m.run('aws sts get-caller-identity').out).toContain('user/student');
+  });
+
+  it('argocd: the repo deploys, and the UI appears after a port-forward', () => {
+    const m = machine('argocd');
+    expect(m.apps()).not.toContain('argocd');
+    expect(m.run('argocd app create shop --repo https://github.com/acme/gitops.git --path apps/shop --dest-server https://kubernetes.default.svc --dest-namespace shop --sync-option CreateNamespace=true').code).toBe(0);
+    expect(m.run('argocd app sync shop').code).toBe(0);
+    m.run('sleep 30');
+    expect(m.run('argocd app get shop').out).toMatch(/Health Status: +Healthy/);
+    m.run('kubectl port-forward svc/argocd-server -n argocd 8080:443');
+    expect(m.apps()).toContain('argocd');
+    expect(m.run("kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d").out).toBe('tW8x3QpZr1eKvB2m');
+  });
+});

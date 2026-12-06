@@ -10,7 +10,8 @@ export type Route =
   | { view: 'about' }
   /** About the author (shown once the author's details are filled in). */
   | { view: 'author' }
-  | { view: 'sandbox' }
+  /** The sandbox, optionally starting from a preset machine. */
+  | { view: 'sandbox'; preset?: string }
   | { view: 'interview' }
   /** The list of practice exams, or one exam. */
   | { view: 'exams'; examId?: string }
@@ -27,7 +28,7 @@ export function parseHash(hash: string): Route {
   if (parts[0] === 'profile') return { view: 'profile' };
   if (parts[0] === 'about') return { view: 'about' };
   if (parts[0] === 'author') return { view: 'author' };
-  if (parts[0] === 'sandbox') return { view: 'sandbox' };
+  if (parts[0] === 'sandbox') return parts[1] ? { view: 'sandbox', preset: parts[1] } : { view: 'sandbox' };
   if (parts[0] === 'interview') return { view: 'interview' };
   if (parts[0] === 'projects') return parts[1] ? { view: 'projects', projectId: parts[1] } : { view: 'projects' };
   if (parts[0] === 'exam-sim' && parts[1]) return { view: 'exam-sim', id: parts[1] };
@@ -45,7 +46,7 @@ export function routeHash(r: Route): string {
   if (r.view === 'profile') return '#/profile';
   if (r.view === 'about') return '#/about';
   if (r.view === 'author') return '#/author';
-  if (r.view === 'sandbox') return '#/sandbox';
+  if (r.view === 'sandbox') return r.preset ? `#/sandbox/${encodeURIComponent(r.preset)}` : '#/sandbox';
   if (r.view === 'interview') return '#/interview';
   if (r.view === 'projects') return r.projectId ? `#/projects/${encodeURIComponent(r.projectId)}` : '#/projects';
   if (r.view === 'exam-sim') return `#/exam-sim/${encodeURIComponent(r.id)}`;

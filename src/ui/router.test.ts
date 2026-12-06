@@ -9,6 +9,8 @@ describe('hash router', () => {
     expect(parseHash('#/start')).toEqual({ view: 'start' });
     expect(parseHash('#/about')).toEqual({ view: 'about' });
     expect(parseHash('#/sandbox')).toEqual({ view: 'sandbox' });
+    expect(parseHash('#/sandbox/aws')).toEqual({ view: 'sandbox', preset: 'aws' });
+    expect(routeHash({ view: 'sandbox', preset: 'aws' })).toBe('#/sandbox/aws');
     expect(parseHash('#/interview')).toEqual({ view: 'interview' });
     expect(parseHash('#/review/crashloop')).toEqual({ view: 'review', missionId: 'crashloop' });
     expect(parseHash('#/lesson/processes/2')).toEqual({ view: 'lesson', lessonId: 'processes', mission: 1 });
