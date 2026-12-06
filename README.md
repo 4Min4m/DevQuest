@@ -830,6 +830,36 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   units, variables used in every query, panel data compared with a reference PromQL query, every panel healthy);
   `initialState.grafana` seeds the package, files, users, data sources and dashboards.
   `grafana cli admin reset-admin-password`; curl gains `-u` and `-b`.
+- **AWS Console (step 80):** a web console for the mock AWS account in the 🌐 Browser (`console.aws.amazon.com`,
+  bookmark ☁️ AWS Console in every mission with AWS). Sign in as an IAM user (account ID, user name, password; the
+  lab user's password is shown on the sign-in page until changed; "reset required" leads to Change password),
+  sessions that expire, regions, Services menu with recently visited, switch role (display name and color) and
+  back. Every action is the same API call the CLI makes (`invoke` in `aws/cli.ts`), so IAM denies a read-only user
+  in the console exactly as in the terminal and everything is billed. EC2: dashboard, instances (start/stop/reboot/
+  terminate, connect instructions), the launch wizard (AMI, type, new key pair downloaded to `~/Downloads`,
+  network, a `launch-wizard-N` security group, user data), security groups with an inbound/outbound rule editor,
+  key pairs, volumes, Elastic IPs, load balancers and target health. S3: create bucket (Block Public Access,
+  versioning), folders, upload from the workstation, download, delete, empty, properties (versioning, tags, static
+  website hosting), permissions (Block Public Access, bucket policy). IAM: users with console access and access
+  keys (secret shown once, .csv download), permissions, roles with trust policies, policies with a JSON editor.
+  VPC: VPCs, subnets, route tables, internet and NAT gateways. CloudWatch alarms with a metric graph and history;
+  Billing: month-to-date by service, forecast, 6-month trend, budgets. New IAM login-profile commands
+  (`create/get/update/delete-login-profile`, `change-password`), `s3api get-bucket-location`,
+  `put/delete-bucket-website`, `list-objects --delimiter`; `initialState.aws.console`.
+- **Argo CD UI (step 81):** argocd-server answers its REST API and web UI the real way:
+  `kubectl port-forward svc/argocd-server -n argocd 8080:443`, then the 🐙 Argo CD bookmark (`https://localhost:8080`;
+  plain HTTP is redirected, curl needs `-k` for the self-signed certificate). Login as `admin` with the password from
+  `argocd-initial-admin-secret`, password change (stored in `argocd-secret`), sign out. Applications list (tiles/list,
+  search, sync and health filters), + NEW APP (form or YAML), app detail with status boxes, conditions and the
+  resource tree (Deployment → ReplicaSet → Pods, Service → Endpoints) or list, panels for details (sync policy:
+  automated, prune, self heal), sync (revision, prune, dry run), app diff, history and rollback, last operation and
+  delete (cascade or not); a resource panel with summary, live manifest, diff, events, logs, restart and delete. While
+  something is progressing the page watches it, letting simulated time pass, with a Pause. Create, sync, rollback and
+  delete share `argocd/service.ts` with the CLI, so errors match (`rpc error: code = ...` in the CLI, the same message
+  in the UI); `curl -H "Authorization: Bearer TOKEN"` reaches the API.
+- **Handover (step 82, Checkpoint 9):** `docs/CHECKPOINT.md` records the web-interfaces work (steps 76–81), its gaps
+  and the direction (lessons played in the web UIs already built, then more web UIs); `docs/ROADMAP.md`,
+  `docs/AFTER_MERGE.md` (a web-UI tour to try after the merge) and `docs/NEXT_SESSION_PROMPT.md` are updated.
 
 ### Roadmap (from the knowledge vault)
 
@@ -880,7 +910,8 @@ src/sim/helm/               Helm: Go-template parser + executor, Sprig functions
 src/sim/forge/              GitHub/GitLab around the hosted remotes: settings, CI runs, registry
 src/sim/ci/                 pipeline engines (github.ts, gitlab.ts), runner machines, marketplace
                             actions, expressions, gh / glab / npm commands
-src/sim/argocd/             the argocd CLI (the controller lives in src/sim/kube/argocd.ts)
+src/sim/argocd/             the argocd CLI, service.ts (shared writes), web.ts (argocd-server API + web UI;
+                            the controller lives in src/sim/kube/argocd.ts)
 src/sim/machines/           managed servers (state.machines), apt package catalog, ssh
 src/sim/ansible/            inventory, Jinja2 subset, modules, playbook runner, CLI
 src/sim/aws/                mock AWS account: api.ts (one API for CLI + Terraform), shapes, jmes

@@ -64,7 +64,9 @@ export interface Instance {
 export interface Volume { id: string; size: number; type: string; az: string; state: 'available' | 'in-use'; attachedTo?: string; device?: string; tags: Tags; region: string; created: number; deleteOnTermination?: boolean }
 export interface Address { allocationId: string; publicIp: string; instanceId?: string; associationId?: string; tags: Tags; region: string; /** When it started billing. */ allocated?: number }
 
-export interface IamUser { name: string; id: string; arn: string; created: number; /** Allowed actions, e.g. "s3:*", "ec2:Describe*", "*". */ allow: string[]; policies: string[] }
+export interface IamUser { name: string; id: string; arn: string; created: number; /** Allowed actions, e.g. "s3:*", "ec2:Describe*", "*". */ allow: string[]; policies: string[]; /** Console password (login profile). */ login?: LoginProfile }
+
+export interface LoginProfile { password: string; reset: boolean; created: number }
 
 export interface AwsState {
   account: string;
@@ -118,6 +120,8 @@ export interface AwsState {
   demand?: Record<string, number>;
   /** When the Auto Scaling controller last looked (it replays the time since in steps). */
   asgClock?: number;
+  /** AWS Management Console: sign-in sessions (`console/`). */
+  console?: import('./console/session').ConsoleState;
   /** Counter for deterministic ids. */
   seq: number;
   /** API calls made (service:Operation), for validators. */

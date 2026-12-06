@@ -115,7 +115,7 @@ export interface Globals {
 
 type Args = Record<string, string[] | true>;
 
-const BOOL_FLAGS = new Set(['dry-run', 'no-dry-run', 'recursive', 'force', 'delete', 'map-public-ip-on-launch', 'no-map-public-ip-on-launch', 'associate-public-ip-address', 'no-associate-public-ip-address', 'no-cli-pager', 'human-readable', 'summarize', 'debug', 'include-all-instances', 'enable-dns-hostnames', 'no-paginate', 'health-check-enabled', 'no-health-check-enabled', 'force-delete', 'should-decrement-desired-capacity', 'no-should-decrement-desired-capacity', 'honor-cooldown', 'no-honor-cooldown', 'publicly-accessible', 'no-publicly-accessible', 'multi-az', 'no-multi-az', 'skip-final-snapshot', 'no-skip-final-snapshot', 'apply-immediately', 'no-apply-immediately', 'deletion-protection', 'no-deletion-protection', 'storage-encrypted', 'no-storage-encrypted', 'force-failover', 'no-force-failover', 'actions-enabled', 'no-actions-enabled', 'start-from-head', 'no-start-from-head', 'descending', 'follow', 'publish', 'no-publish']);
+const BOOL_FLAGS = new Set(['dry-run', 'no-dry-run', 'recursive', 'force', 'delete', 'map-public-ip-on-launch', 'no-map-public-ip-on-launch', 'associate-public-ip-address', 'no-associate-public-ip-address', 'no-cli-pager', 'human-readable', 'summarize', 'debug', 'include-all-instances', 'enable-dns-hostnames', 'no-paginate', 'health-check-enabled', 'no-health-check-enabled', 'force-delete', 'should-decrement-desired-capacity', 'no-should-decrement-desired-capacity', 'honor-cooldown', 'no-honor-cooldown', 'publicly-accessible', 'no-publicly-accessible', 'multi-az', 'no-multi-az', 'skip-final-snapshot', 'no-skip-final-snapshot', 'apply-immediately', 'no-apply-immediately', 'deletion-protection', 'no-deletion-protection', 'storage-encrypted', 'no-storage-encrypted', 'force-failover', 'no-force-failover', 'actions-enabled', 'no-actions-enabled', 'start-from-head', 'no-start-from-head', 'descending', 'follow', 'publish', 'no-publish', 'password-reset-required', 'no-password-reset-required']);
 
 /** Options that take several values (`--instance-ids i-1 i-2`). */
 const LIST_OPTS = new Set(['vpc-security-group-ids', 'names', 'load-balancer-arns', 'target-group-arns', 'targets', 'subnets', 'listener-arns', 'conditions', 'actions', 'default-actions', 'auto-scaling-group-names', 'policy-names', 'versions', 'launch-template-names', 'launch-template-ids', 'nat-gateway-ids', 'action-names', 'resource-arns', 'metrics', 'group-by', 'tag-filters', 'resource-type-filters', 'instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners', 'alarm-names', 'statistics', 'extended-statistics', 'alarm-actions', 'ok-actions', 'insufficient-data-actions', 'dimensions', 'metric-data', 'log-events', 'ids', 'log-stream-names', 'tag-keys']);
@@ -717,9 +717,18 @@ function s3api(x: Ctx): unknown {
       api.authorize(c, 's3:ListBucket', T, `arn:aws:s3:::${bucket()}`);
       const b = api.bucketOf(c, bucket(), T);
       const prefix = one(x, 'prefix') ?? '';
-      const keys = Object.keys(b.objects).filter((k) => k.startsWith(prefix)).sort();
+      const delimiter = one(x, 'delimiter');
+      const all = Object.keys(b.objects).filter((k) => k.startsWith(prefix)).sort();
+      const folders = new Set<string>();
+      const keys = all.filter((k) => {
+        const at = delimiter ? k.indexOf(delimiter, prefix.length) : -1;
+        if (at < 0) return true;
+        folders.add(k.slice(0, at + delimiter!.length));
+        return false;
+      });
       const contents = keys.map((k) => ({ Key: k, LastModified: iso(b.objects[k].modified), ETag: `"${b.objects[k].etag}"`, Size: b.objects[k].body.length, StorageClass: 'STANDARD' }));
-      return contents.length ? { Contents: contents, RequestCharged: null, KeyCount: contents.length } : { RequestCharged: null, KeyCount: 0 };
+      const common = folders.size ? { CommonPrefixes: [...folders].map((Prefix) => ({ Prefix })) } : {};
+      return contents.length || folders.size ? { ...(contents.length ? { Contents: contents } : {}), ...common, RequestCharged: null, KeyCount: contents.length + folders.size } : { RequestCharged: null, KeyCount: 0 };
     }
     case 'list-object-versions': {
       api.authorize(c, 's3:ListBucketVersions', T);
@@ -758,6 +767,25 @@ function s3api(x: Ctx): unknown {
     case 'delete-object':
       api.deleteObject(c, bucket(), need(x, 'key'));
       return undefined;
+    case 'get-bucket-location': {
+      api.authorize(c, 's3:GetBucketLocation', T, `arn:aws:s3:::${bucket()}`);
+      const b = api.bucketOf(c, bucket(), T);
+      return { LocationConstraint: b.region === 'us-east-1' ? null : b.region };
+    }
+    case 'put-bucket-website': {
+      api.authorize(c, 's3:PutBucketWebsite', T, `arn:aws:s3:::${bucket()}`);
+      const b = api.bucketOf(c, bucket(), T);
+      const conf = shorthand(need(x, 'website-configuration')) as { IndexDocument?: { Suffix?: string }; ErrorDocument?: { Key?: string } };
+      if (!conf.IndexDocument?.Suffix) throw new AwsError('InvalidArgument', 'A value for IndexDocument Suffix must be provided if RedirectAllRequestsTo is empty', T);
+      if (conf.IndexDocument.Suffix.includes('/')) throw new AwsError('InvalidArgument', 'The IndexDocument Suffix is not well formed', T);
+      b.website = { index: conf.IndexDocument.Suffix, error: conf.ErrorDocument?.Key };
+      return undefined;
+    }
+    case 'delete-bucket-website': {
+      api.authorize(c, 's3:DeleteBucketWebsite', T, `arn:aws:s3:::${bucket()}`);
+      delete api.bucketOf(c, bucket(), T).website;
+      return undefined;
+    }
     case 'get-bucket-website': {
       const b = api.bucketOf(c, bucket(), T);
       if (!b.website) throw new AwsError('NoSuchWebsiteConfiguration', 'The specified bucket does not have a website configuration', T);
@@ -959,7 +987,7 @@ function sts(x: Ctx): unknown {
 function iam(x: Ctx): unknown {
   const { c } = x;
   const T = opTitle(x.op);
-  const extra = iamExtra({ c, op: x.op, T, one: (k) => one(x, k), need: (k) => need(x, k), many: (k) => many(x, k) });
+  const extra = iamExtra({ c, op: x.op, T, one: (k) => one(x, k), need: (k) => need(x, k), many: (k) => many(x, k), flag: (k) => x.args[k] === true });
   if (extra) return extra.result;
   const userOf = (name: string) => {
     const u = c.aws.users[name];
@@ -1110,6 +1138,59 @@ export function callerFor(ctx: CommandContext, g: Globals, svc: string, opName: 
   return { aws: st.aws, user: key.user, region, state: st };
 }
 
+/** The MonCtx for cloudwatch/logs/sns/lambda/events. */
+function monCtx(x: Ctx, app: AppCtx, rest: string[]): MonCtx {
+  const { ctx, g, args } = x;
+  const conf = readIni(ctx, `${ctx.state.vars.HOME}/.aws/config`)[g.profile ?? ctx.env.AWS_PROFILE ?? 'default'] ?? {};
+  return {
+    ...app,
+    pos: rest,
+    raw: (k) => {
+      const v = args[k];
+      return v === true || v === undefined ? undefined : v[0];
+    },
+    rawBinary: conf.cli_binary_format === 'raw-in-base64-out',
+    print: (t) => ctx.out(t),
+    writeFile: (p, t) => ctx.vfs.writeFile(ctx.resolve(p), t),
+  };
+}
+
+/** One API operation (not s3 high-level commands or waiters): the result object, as the service returns it. */
+function apiResult(x: Ctx, svc: string, app: AppCtx, rest: string[]): unknown {
+  const { c, op, ctx } = x;
+  if (MON_SERVICES.has(svc)) {
+    const r = monCli(svc, monCtx(x, app, rest));
+    if (r === null) throw unsupported(svc, op);
+    return r;
+  }
+  const fin: FinCtx = { c, op, one: (k) => one(x, k), many: (k) => many(x, k), need: (k) => need(x, k), shorthand };
+  const appResult = svc === 'rds' ? rdsCli(app) : svc === 'elbv2' ? elbv2(app) : svc === 'autoscaling' ? autoscaling(app) : svc === 'ec2' && LT_OPS.has(op) ? launchTemplates(app, (type) => tagsFrom(many(x, 'tag-specifications'), type)) : undefined;
+  if (appResult === null) throw unsupported(svc, op);
+  return appResult !== undefined || svc === 'rds' || svc === 'elbv2' || svc === 'autoscaling' || (svc === 'ec2' && LT_OPS.has(op)) ? appResult : svc === 'ec2' ? ec2(x) : svc === 's3api' ? s3api(x) : svc === 'sts' ? sts(x) : svc === 'ce' ? ce(fin) : svc === 'budgets' ? budgets(fin, (v) => readArg(ctx, v)) : svc === 'resourcegroupstaggingapi' ? tagging(fin) : iam(x);
+}
+
+/** Services a web console (or any other client with its own caller) may call through `invoke`. */
+export const INVOKE_SERVICES = new Set(['ec2', 's3api', 'sts', 'iam', 'elbv2', 'autoscaling', 'rds', 'ce', 'budgets', 'resourcegroupstaggingapi', ...MON_SERVICES]);
+
+/**
+ * Call one AWS API operation as `c`, with CLI-style options (`{ 'instance-ids': ['i-1'], 'dry-run': true }`):
+ * the same handlers, IAM checks, errors and result shapes as the aws CLI. Throws AwsError (and CliError for a
+ * missing or invalid option). Used by the AWS Management Console.
+ */
+export function invoke(c: Caller, svc: string, op: string, opts: Record<string, string | string[] | boolean | number>, ctx: CommandContext): unknown {
+  if (!INVOKE_SERVICES.has(svc)) throw new AwsError('UnknownOperationException', `devquest: the ${svc} API is not simulated for the console`, opTitle(op));
+  const args: Args = {};
+  for (const [k, v] of Object.entries(opts)) {
+    if (v === false || v === undefined || v === null) continue;
+    args[k] = v === true ? true : Array.isArray(v) ? v.map(String) : [String(v)];
+  }
+  const x: Ctx = { ctx, c, args, g: { dryRun: !!opts['dry-run'] }, op };
+  api.settle(c);
+  reconcileAsgs(c.state);
+  const app: AppCtx = { c, op, one: (k) => one(x, k), many: (k) => many(x, k), need: (k) => need(x, k), flag: (k) => x.args[k] === true, usage: (m) => new CliError(m, 252) };
+  return apiResult(x, svc, app, []);
+}
+
 const S3_OPS: Record<string, string> = { ls: 'ListObjectsV2', mb: 'CreateBucket', rb: 'DeleteBucket', cp: 'PutObject', mv: 'PutObject', sync: 'ListObjectsV2', rm: 'DeleteObject', website: 'PutBucketWebsite' };
 
 export const awsCommand: CommandDef = {
@@ -1173,43 +1254,23 @@ export const awsCommand: CommandDef = {
         }
         return 0;
       }
-      if (MON_SERVICES.has(svc)) {
-        const conf = readIni(ctx, `${ctx.state.vars.HOME}/.aws/config`)[g.profile ?? ctx.env.AWS_PROFILE ?? 'default'] ?? {};
-        const mon: MonCtx = {
-          ...app,
-          pos: rest,
-          raw: (k) => {
-            const v = args[k];
-            return v === true || v === undefined ? undefined : v[0];
-          },
-          rawBinary: conf.cli_binary_format === 'raw-in-base64-out',
-          print: (t) => ctx.out(t),
-          writeFile: (p, t) => ctx.vfs.writeFile(ctx.resolve(p), t),
-        };
-        if (op === 'wait') {
-          if (!rest[0]) throw new CliError('\naws: error: the following arguments are required: wait_name\n', 252);
-          const failed = svc === 'lambda' ? lambdaWait(mon, rest[0]) : svc === 'cloudwatch' ? cloudwatchWait(mon, rest[0]) : null;
-          if (svc !== 'lambda' && svc !== 'cloudwatch') throw unsupported(svc, op);
-          if (failed) {
-            ctx.err(`\n${failed}\n`);
-            return 255;
-          }
-          return 0;
+      if (MON_SERVICES.has(svc) && op === 'wait') {
+        const mon = monCtx(x, app, rest);
+        if (!rest[0]) throw new CliError('\naws: error: the following arguments are required: wait_name\n', 252);
+        const failed = svc === 'lambda' ? lambdaWait(mon, rest[0]) : svc === 'cloudwatch' ? cloudwatchWait(mon, rest[0]) : null;
+        if (svc !== 'lambda' && svc !== 'cloudwatch') throw unsupported(svc, op);
+        if (failed) {
+          ctx.err(`\n${failed}\n`);
+          return 255;
         }
-        const r = monCli(svc, mon);
-        if (r === null) throw unsupported(svc, op);
-        if (r === undefined) return 0;
-        return printResult(ctx, g, op, r);
+        return 0;
       }
       if (svc === 'ec2' && op === 'wait') {
         if (rest[0] === 'nat-gateway-available') return waitNat(x);
         api.settle(c);
         return 0;
       }
-      const fin: FinCtx = { c, op, one: (k) => one(x, k), many: (k) => many(x, k), need: (k) => need(x, k), shorthand };
-      const appResult = svc === 'rds' ? rdsCli(app) : svc === 'elbv2' ? elbv2(app) : svc === 'autoscaling' ? autoscaling(app) : svc === 'ec2' && LT_OPS.has(op) ? launchTemplates(app, (type) => tagsFrom(many(x, 'tag-specifications'), type)) : undefined;
-      if (appResult === null) throw unsupported(svc, op);
-      const result = appResult !== undefined || svc === 'rds' || svc === 'elbv2' || svc === 'autoscaling' || (svc === 'ec2' && LT_OPS.has(op)) ? appResult : svc === 'ec2' ? ec2(x) : svc === 's3api' ? s3api(x) : svc === 'sts' ? sts(x) : svc === 'ce' ? ce(fin) : svc === 'budgets' ? budgets(fin, (v) => readArg(ctx, v)) : svc === 'resourcegroupstaggingapi' ? tagging(fin) : iam(x);
+      const result = apiResult(x, svc, app, rest);
       if (result === undefined) return 0;
       return printResult(ctx, g, op, result);
     } catch (e) {

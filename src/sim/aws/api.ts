@@ -5,6 +5,8 @@ import { Vfs } from '../vfs/vfs';
 import { attachWorld, createMachine, machineShell } from '../machines';
 import type { Address, AwsState, Bucket, Instance, SgRule, Tags } from './types';
 
+import { LAB_PASSWORD } from './console/session';
+
 export const ACCOUNT = '123456789012';
 export const WORKSTATION_PUBLIC_IP = '203.0.113.10';
 export const DEFAULT_KEY = { id: 'AKIAIOSFODNN7EXAMPLE', secret: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY' };
@@ -50,6 +52,11 @@ export function createAwsState(opts: { users?: Record<string, string[]> } = {}):
     aws.users[name] = { name, id: `AIDA${hex(100 + i, 17).toUpperCase()}`, arn: `arn:aws:iam::${ACCOUNT}:user/${name}`, created: Date.UTC(2026, 0, 12), allow, policies: allow.includes('*') ? ['AdministratorAccess'] : [] };
     const key = i === 0 ? DEFAULT_KEY : { id: `AKIA${hex(200 + i, 16).toUpperCase()}`, secret: hex(300 + i, 40) };
     aws.keys[key.id] = { secret: key.secret, user: name };
+    // The lab user can sign in to the console too.
+    if (i === 0) {
+      aws.users[name].login = { password: LAB_PASSWORD, reset: false, created: Date.UTC(2026, 0, 12) };
+      aws.console = { sessions: {}, lab: { user: name, password: LAB_PASSWORD } };
+    }
     i++;
   }
   // The default VPC every account has in us-east-1.

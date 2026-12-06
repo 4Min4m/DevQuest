@@ -319,7 +319,18 @@ has the login (with the "Update your password" step), data sources with *Save & 
 picker, variables, time series, stat, gauge, bar gauge, table, logs and text panels, a panel editor, dashboard
 settings (variables, JSON model) and Explore for PromQL and LogQL. A provisioned data source or dashboard is
 read-only in the UI, as in Grafana; `curl -u admin:PASSWORD localhost:3000/api/...` reaches the same API. The lesson *Dashboards with Grafana* is played in this UI: its checks read Grafana's
-database and run your panels' queries, so whatever you build in the browser (or post to the API) counts. Any other address shows what the server
+database and run your panels' queries, so whatever you build in the browser (or post to the API) counts.
+☁️ **AWS Console** (any mission with AWS) signs you in as an IAM user: the lab user's account ID, user name and
+password are on the sign-in page (*Fill in*) until you change the password. EC2 (with the launch wizard), S3, IAM,
+VPC, CloudWatch alarms and Billing work; other services say they are not simulated. Each click is the same API call
+the `aws` CLI makes, with the same permissions and costs, so the terminal sees what the console did and the
+other way round. Downloads (key pairs, credentials, S3 objects) land in `~/Downloads`: `chmod 400 ~/Downloads/key.pem`
+before `ssh -i`.
+🐙 **Argo CD** (missions with Argo CD) is reached as on a real cluster: run
+`kubectl port-forward svc/argocd-server -n argocd 8080:443` and the bookmark appears. Sign in as `admin`; the password
+is in the secret (`kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`).
+Create, sync, diff, roll back and delete applications, open any resource for its manifest, events and logs. While a sync
+is running the page watches it and simulated time passes; *Pause* stops that. The `argocd` CLI sees the same apps. Any other address shows what the server
 sends (an nginx page, JSON, text).
 
 ### MLOps missions

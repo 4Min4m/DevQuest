@@ -546,6 +546,11 @@ export interface InitialStateSpec {
     region?: string;
     users?: Record<string, string[]>;
     keys?: Record<string, { secret: string; user: string }>;
+    /**
+     * Console passwords (login profiles): user → password, or `{ password, reset }` (must change it at first
+     * sign-in). When given, these replace the lab user's default password and the sign-in page's lab panel.
+     */
+    console?: Record<string, string | { password: string; reset?: boolean }>;
     /** Customer managed policies: name → policy document (object). */
     policies?: Record<string, unknown>;
     /** Managed policies attached to users: user → policy names (AWS managed, e.g. `ReadOnlyAccess`, or customer managed). */

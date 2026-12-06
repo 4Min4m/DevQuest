@@ -4,11 +4,13 @@ A one-page view to continue from, in a new chat or on your own. For the to-do li
 merge see `docs/AFTER_MERGE.md`; for how the code is organised see `CLAUDE.md`; for the history of each
 step see `README.md`.
 
-## 1. Where the project stands (December 2026, after step 76)
+## 1. Where the project stands (December 2026, after step 82)
 
 A free, fully client-side learning platform: DevOps, SRE, Platform, Cloud and ML Engineer roadmaps on one
 shared library of lessons, practised in simulated tools with Duolingo-style progression. No backend, no
-account, no runtime API cost; static hosting on Netlify. Launch-ready since step 45.
+account, no runtime API cost; static hosting on Netlify. Launch-ready since step 45. Since steps 77–81 a
+🌐 Browser view next to the terminal opens real web interfaces on the simulated machines: Prometheus, Grafana,
+the AWS Console and Argo CD, which read and change the same state as the command line.
 
 - **Everything it contains and simulates** — roadmaps and lessons, projects and exams, every command, AWS
   service, Terraform resource, Kubernetes kind and package: [CATALOG.md](CATALOG.md) (generated from the code).
@@ -28,8 +30,8 @@ What is thinner, in order of impact:
    theory should come from your notes).
 3. ~~**No cloud capstone**~~ ✅ the landing zone (step 64) and the three-tier app (step 74). Still no
    "incident week" capstone for SRE, and no practice exam drawn from the SRE or Platform lessons.
-4. **Breadth gaps a job may still ask for** (each one lesson or less): observability depth (dashboards,
-   traces), Azure/GCP (only AWS is simulated), Redis/MongoDB, `kubectl debug`/`explain`, RAID/LUKS/NFS,
+4. **Breadth gaps a job may still ask for** (each one lesson or less): observability depth (traces;
+   ✅ dashboards: Grafana, step 79), Azure/GCP (only AWS is simulated), Redis/MongoDB, `kubectl debug`/`explain`, RAID/LUKS/NFS,
    Kyverno/Gatekeeper, certbot for nginx.
 5. **Learn prose is untested.** The examples are replayed by the tests; the explanations are not.
 
@@ -50,6 +52,10 @@ What is thinner, in order of impact:
   DynamoDB, SQS (✅ RDS, Lambda, ALB + Auto Scaling, CloudWatch in steps 68–73); RDS is PostgreSQL only; the
   Lambda Python subset has no class definitions (except exceptions), `with` or sets; IAM resource policies (bucket policies) don't take part in IAM decisions; IAM conditions only
   know `aws:RequestedRegion`, `aws:username` and `aws:PrincipalTag/*`.
+- **Web UIs (steps 77–81):** AWS Console pages for RDS, Lambda, ELB/ASG, SNS and Logs (other services say
+  "not simulated"), alarm creation in the console; Argo CD Settings (repositories, clusters, projects),
+  ApplicationSets; Grafana alerting, users and teams; Prometheus TSDB status. Playwright checks of the UIs live
+  outside the repository (an e2e suite in CI would catch layout regressions).
 - **TLS:** certbot/ACME for nginx on servers, DNS-01, GRPCRoute/TLSRoute.
 
 ## 4. Larger options (for more users and more roadmaps)
@@ -65,13 +71,20 @@ What is thinner, in order of impact:
 
 ## 5. Recommended next job
 
-Steps 44–76 are done: launch-ready, DevQuest name and counter, the shared library, four role roadmaps on
-top of DevOps (SRE, Platform, Cloud, ML), and Cloud part 2 (the application tier and the three-tier
-capstone). **Recommended next: launch** — merge, check Netlify, CI and the counter, run
-`npm run check:links`, play one "Start here" path per role (Cloud especially: five new lessons and two
-projects) and post on LinkedIn: "one app, five career paths".
+Steps 44–82 are done: launch-ready, DevQuest name and counter, the shared library, four role roadmaps on
+top of DevOps (SRE, Platform, Cloud, ML), Cloud part 2 (the application tier and the three-tier
+capstone), the catalog, and web interfaces (Prometheus, Grafana with its own lesson, the AWS Console, Argo CD).
+**Recommended next: launch** — merge, check Netlify, CI and the counter, run `npm run check:links`, play one
+"Start here" path per role and open each web UI once, then post on LinkedIn: "one app, five career paths — the
+terminal and the console side by side".
 
-**After that, let the counter decide.** If people come back on other devices: **optional cloud save**
+**Next body of work, recommended: lessons played in the web UIs already built**, apart from the "as code"
+lessons, like *Dashboards with Grafana*: the AWS Console (launch and secure a server, find the open security group,
+read the bill), Argo CD (create, sync, spot drift, roll back), the Prometheus UI (explore, alerts, target errors)
+— content and a few checks, no new simulator. Then more web UIs on existing simulators:
+Kubernetes Dashboard/Headlamp, Vault UI, a forge UI for pull requests and Actions runs, log search over Loki.
+
+**Then let the counter decide.** If people come back on other devices: **optional cloud save**
 (never required to play): sign in with GitHub or Google through Supabase, one `progress` row per learner
 holding the existing save, the Supabase client loaded only on demand, export and account deletion copied
 from WatchClock — the full shape is in `docs/CHECKPOINT.md`, Checkpoint 8 §4. Otherwise: **SRE and Platform depth** — an "incident week" capstone and

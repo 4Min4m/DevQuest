@@ -860,6 +860,8 @@ The Browser view opens web UIs over the simulated network: the page only loads w
 
 | Web app | Id |
 |---|---|
+| 🐙 Argo CD | `argocd` |
+| ☁️ AWS Console | `aws-console` |
 | 🔥 Prometheus | `prometheus` |
 | 📊 Grafana | `grafana` |
 

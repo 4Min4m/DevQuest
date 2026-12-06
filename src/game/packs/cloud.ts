@@ -28,6 +28,14 @@ registerSeeder('cloud', {
         learner.writeFile(`${home}/.aws/credentials`, `[default]\naws_access_key_id = ${DEFAULT_KEY.id}\naws_secret_access_key = ${DEFAULT_KEY.secret}\n`);
         learner.writeFile(`${home}/.aws/config`, `[default]\nregion = ${spec.aws.region ?? 'us-east-1'}\noutput = json\n`);
       }
+      if (spec.aws.console) {
+        for (const u of Object.values(state.aws.users)) delete u.login;
+        delete state.aws.console?.lab;
+        for (const [user, v] of Object.entries(spec.aws.console)) {
+          const l = typeof v === 'string' ? { password: v } : v;
+          if (state.aws.users[user]) state.aws.users[user].login = { password: l.password, reset: !!l.reset, created: state.clock - 30 * 86400000 };
+        }
+      }
       seedIam(state, spec.aws);
       seedAwsResources(state, spec.aws);
       if (spec.aws.demand) state.aws.demand = { ...spec.aws.demand };
