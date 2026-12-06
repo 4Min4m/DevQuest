@@ -330,7 +330,7 @@ console password, and the terminal is there if you prefer it.
 🐙 **Argo CD** (missions with Argo CD) is reached as on a real cluster: run
 `kubectl port-forward svc/argocd-server -n argocd 8080:443` and the bookmark appears. Sign in as `admin`; the password
 is in the secret (`kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`).
-Create, sync, diff, roll back and delete applications, open any resource for its manifest, events and logs. While a sync
+The DevOps lesson *Argo CD in the browser* is played here. Create, sync, diff, roll back and delete applications, open any resource for its manifest, events and logs. While a sync
 is running the page watches it and simulated time passes; *Pause* stops that. The `argocd` CLI sees the same apps. Any other address shows what the server
 sends (an nginx page, JSON, text).
 

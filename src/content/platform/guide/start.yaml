@@ -61,6 +61,8 @@ paths:
       - lesson: pipeline-design-gitlab
       - lesson: deployment-strategies
       - lesson: gitops-argocd
+      - lesson: argocd-ui
+        note: The same Argo CD in its web UI — new app, diff, self-heal, rollback, prune.
       - lesson: systemd
       - lesson: network-tools
       - lesson: aws-fundamentals

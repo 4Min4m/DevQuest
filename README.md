@@ -7,9 +7,9 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 86
-lessons — 63 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 6 Cloud — with 249 hands-on missions, 67 boss
-fights and 93 knowledge checks, plus five capstone projects, six practice exams and three exam
+**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 88
+lessons — 64 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 6 Cloud — with 254 hands-on missions, 68 boss
+fights and 94 knowledge checks, plus five capstone projects, six practice exams and three exam
 simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
 offers learning paths per goal, and every hands-on lesson has a **Learn** section (concept, worked
 example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.md) for the design.
@@ -873,6 +873,11 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   call, so the reference solutions are `aws` commands. New: the `awsResource` kind `user` (console password,
   `passwordReset`), `initialState.aws.instances[].region` (other Regions get their default VPC) and `aws.buckets`;
   seeded resources are made as the account, so a read-only learner can start with them.
+- **Lesson "Argo CD in the browser" (step 85, DevOps and Platform roadmaps):** played in the Argo CD web UI: first
+  login and a new admin password, + NEW APP and sync, a hand-made change found with DIFF and stopped with self-heal,
+  a rollback from HISTORY AND ROLLBACK, pruning a resource deleted from Git, a quiz, and a boss at 3 a.m. (disable
+  auto-sync, roll back, leave the other app alone). New: `argocd account update-password` (the UI's *Update
+  password*, same rules and errors) and the check `argoPassword` (`is` / `not`).
 
 ### Roadmap (from the knowledge vault)
 

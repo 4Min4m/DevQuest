@@ -10,6 +10,8 @@ import { underChaos } from '../sim/kube/chaos';
 import { hasSidecar } from '../sim/kube/mesh';
 import { allowed, groupOf, impersonate } from '../sim/kube/rbac';
 import { clean, podStatusText } from '../sim/kube/printers';
+import { argoInstalled } from '../sim/kube/argocd';
+import { passwordOk } from '../sim/argocd/web';
 import type { J } from '../sim/kube/types';
 import type { SimState } from '../sim/state';
 import { Vfs } from '../sim/vfs/vfs';
@@ -20,7 +22,7 @@ import { KUBE_CHECK_TYPES } from './checkTypes';
 
 export { KUBE_CHECK_TYPES };
 
-export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'kubeAdmission' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' }>;
+export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'kubeAdmission' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' | 'argoPassword' }>;
 
 
 const ns = (c: { namespace?: string }) => c.namespace ?? 'default';
@@ -164,6 +166,11 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       }
       return check.contains === undefined || r.res.body.includes(check.contains);
     }
+    case 'argoPassword':
+      if (!argoInstalled(ks)) return false;
+      if (check.is !== undefined && !passwordOk(ks, check.is)) return false;
+      if (check.not !== undefined && passwordOk(ks, check.not)) return false;
+      return true;
     case 'argoApp': {
       const app = getObj(ks, 'Application', check.namespace ?? 'argocd', check.name);
       if (check.exists === false) return !app;
@@ -262,7 +269,9 @@ export function describeKube(check: KubeCheck): string {
       return `${check.https ? 'https' : 'http'}://${check.host}${check.path ?? '/'} through Gateway \`${check.gateway}\` should ${check.share ? `split ${Object.entries(check.share).map(([k, v]) => `${v}% ${k}`).join(' / ')}` : check.status ? `return ${check.status}` : 'answer'}${check.contains ? ` with \`${check.contains}\`` : ''}`;
     case 'argoApp':
       if (check.exists === false) return `Argo CD application \`${check.name}\` should be deleted`;
-      return `Argo CD application \`${check.name}\` should be ${[check.sync, check.health].filter(Boolean).join(' and ') || 'configured'}${check.atHead ? ` at the head of ${check.atHead}` : ''}${check.automated ? ' with automated sync' : ''}${check.prune ? ' (prune)' : ''}${check.selfHeal ? ' (self-heal)' : ''}`;
+      return `Argo CD application \`${check.name}\` should be ${[check.sync, check.health].filter(Boolean).join(' and ') || 'configured'}${check.atHead ? ` at the head of ${check.atHead}` : ''}${check.automated ? ' with automated sync' : check.automated === false ? ' with automated sync off' : ''}${check.prune ? ' (prune)' : ''}${check.selfHeal ? ' (self-heal)' : ''}`;
+    case 'argoPassword':
+      return check.is !== undefined ? `the Argo CD admin password should be \`${check.is}\`` : 'the Argo CD admin password should be changed from the initial one';
     case 'kubeVolumeFile':
       return `the \`${check.claim}\` volume should hold \`${check.path}\`${check.contains ? ` containing \`${check.contains}\`` : ''}`;
     case 'kubeSecretEncrypted':

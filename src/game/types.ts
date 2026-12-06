@@ -426,6 +426,8 @@ export type Check = CheckBase &
     /** An image in the registry; `{sha}` / `{short}` / `{short8}` in `ref` stand for the head commit of `repo` (`branch`, default main). */
     | { type: 'registryImage'; ref: string; repo?: string; branch?: string; exists?: boolean }
     /** An Argo CD Application's sync / health status; `atHead` = synced to the current head of its repo's branch. */
+    /** Argo CD's admin password is (`is`) or is no longer (`not`) this value, e.g. `not` the initial password. */
+    | { type: 'argoPassword'; is?: string; not?: string }
     | { type: 'argoApp'; name: string; namespace?: string; sync?: string; health?: string; atHead?: string; automated?: boolean; prune?: boolean; selfHeal?: boolean; exists?: boolean }
     /** A file inside the volume bound to a PersistentVolumeClaim (data that outlives pods). */
     | { type: 'kubeVolumeFile'; claim: string; namespace?: string; path: string; contains?: string }

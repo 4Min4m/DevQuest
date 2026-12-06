@@ -58,14 +58,14 @@ function secretValue(ks: KubeState, name: string, key: string): string | undefin
 }
 
 /** The admin password check: argocd-secret's hash, or (before it was changed) the initial password. */
-function passwordOk(ks: KubeState, pw: string): boolean {
+export function passwordOk(ks: KubeState, pw: string): boolean {
   const hash = secretValue(ks, 'argocd-secret', 'admin.password');
   if (hash) return hash === hashPassword(pw);
   const initial = secretValue(ks, 'argocd-initial-admin-secret', 'password');
   return initial !== undefined && initial === pw;
 }
 
-function setPassword(ks: KubeState, pw: string, now: number): void {
+export function setPassword(ks: KubeState, pw: string, now: number): void {
   let s = getObj(ks, 'Secret', 'argocd', 'argocd-secret');
   if (!s) {
     s = { apiVersion: 'v1', kind: 'Secret', metadata: { name: 'argocd-secret', namespace: 'argocd', uid: `argocd-secret-${now}`, creationTimestamp: iso(now), resourceVersion: '1', labels: { 'app.kubernetes.io/name': 'argocd-secret', 'app.kubernetes.io/part-of': 'argocd' } }, type: 'Opaque', data: {} } as KObj;
