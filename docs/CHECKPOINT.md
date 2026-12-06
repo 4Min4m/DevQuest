@@ -9,6 +9,73 @@ merge: `docs/AFTER_MERGE.md`.
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
 
+## Checkpoint 9 — 2026-12-06, after step 82 (branch `claude/adoring-cray-kwebc6`, web interfaces)
+
+The owner asked for **real web interfaces** next to the "as code" lessons, kept apart from them ("Grafana or Zabbix
+were examples, any tool that is more effective"); accounts stay parked. Steps 76–81 built a browser on the
+simulated network and four web UIs that read and write the same simulated state as the command line.
+
+### The journey so far
+
+| Phase | Steps | What it built |
+|---|---|---|
+| Foundations → Cloud part 2, accounts review | 1–75 | See Checkpoints 1–8 |
+| Catalog | 76 | `docs/CATALOG.md`, generated from the code (`npm run catalog`); a test fails when it is stale |
+| In-app browser + Prometheus | 77 | 🌐 Browser view (address bar, history, bookmarks of running apps) over the same HTTP stack as curl; Chrome-style error pages; page models drawn by lazy renderers; Prometheus 3 UI (query table/graph, alerts, targets, rules, config, status) |
+| Grafana | 78–79 | Grafana 11 as an apt package (`grafana.ini`, provisioning, sessions, REST API, queries to Prometheus and Loki over the network) and its UI (dashboards, panel editor, variables, data sources, Explore); lesson *Dashboards with Grafana* played in the UI, with checks that read Grafana's database |
+| AWS Console | 80 | `console.aws.amazon.com`: IAM-user sign-in with login profiles, sessions, regions, switch role; EC2 (launch wizard), S3, IAM, VPC, CloudWatch alarms, Billing. Every click is the CLI's own API call (same IAM decisions, errors and billing) |
+| Argo CD | 81 | argocd-server reached by `kubectl port-forward` (TLS); login with the initial secret; applications, resource tree, sync/diff/history/rollback/delete, resource panel; live watching while something progresses; one service module shared with the `argocd` CLI |
+| Handover | 82 | This checkpoint, ROADMAP, AFTER_MERGE, NEXT_SESSION_PROMPT |
+
+### 1. What exists
+
+- **Content:** five roadmaps on one library of **86 lessons** (DevOps 63, SRE 26, Platform 33, Cloud 25, ML 14);
+  244 guided/free missions, 66 boss fights, 92 knowledge checks; 5 capstones (28 stages), 6 practice exams, 3 exam
+  simulators (49 tasks). New since Checkpoint 8: *Dashboards with Grafana* (DevOps operations track, also in SRE).
+- **Web interfaces (new):** the 🌐 Browser view in every mission with a terminal; web apps register bookmarks only
+  while they really run. Four apps: **Prometheus**, **Grafana**, **AWS Console**, **Argo CD**. Each answers curl
+  with HTML/JSON and the browser with a page model; saving goes through the app's own HTTP API (cookies in
+  `state.browser`), advances the clock and re-checks the mission, so a mission can be solved in the UI, the
+  terminal or both. Breaking the network, the service or the credentials breaks the page the way it would for real.
+- **Simulator:** 236 terminal commands, 57 Kubernetes kinds, 52 Terraform resource types, 20 apt packages
+  (`docs/CATALOG.md` has everything).
+- **Engineering:** about 2030 tests (every reference solution, Learn example, capstone stage and exam task; each
+  web app's API and pages); first load 275 of 300 kB — every web UI is its own lazy chunk.
+
+### 2. Known gaps
+
+- **Owner's launch to-dos are still open** (Checkpoint 7 §3): merge, Netlify/CI, GoatCounter, `npm run check:links`.
+- **Web UIs are subsets:** the AWS Console covers EC2, S3, IAM, VPC, CloudWatch alarms and Billing (other services
+  say "not simulated"; no alarm creation, no RDS/Lambda/ELB pages beyond target health); Argo CD has no Settings
+  pages (repositories, clusters, projects), no ApplicationSets, no SSO; Grafana has no alerting, users/teams or
+  plugins; Prometheus has no TSDB status page.
+- **Only one lesson is built around a web UI** (Grafana). The AWS Console and Argo CD can solve existing missions
+  but no lesson teaches them yet.
+- **Browser verification is manual** (Playwright scripts in the session scratchpad, not in the repository).
+- Everything in Checkpoint 7 §2 (AWS services not simulated, no prose review, PostgreSQL subset) still applies.
+
+### 3. Must-haves before going public
+
+Unchanged: Checkpoint 7 §3 (merge, check Netlify/CI and GoatCounter, `npm run check:links`, play the Cloud path).
+Add: open each web UI once on the deployed site (Grafana lesson; the AWS Console in *AWS fundamentals*; Argo CD in
+*GitOps with Argo CD*) on a desktop and on a phone.
+
+### 4. Direction
+
+1. **Launch** (as Checkpoint 7 §4) — the web UIs make a good LinkedIn screenshot: "the terminal and the console,
+   side by side, on a simulated cloud".
+2. **Recommended next body of work: lessons played in the web UIs already built**, kept apart from the "as code"
+   lessons like *Dashboards with Grafana*: an AWS Console lesson (launch and secure a server, find the open
+   security group, read the bill), an Argo CD UI lesson (create, sync, spot drift in the diff, roll back), a
+   Prometheus UI lesson (explore metrics, read alerts and target errors). Small steps: content plus a few checks
+   that read the state the UI changed; no new simulator.
+3. **More web UIs, in order of value:** Kubernetes Dashboard / Headlamp (reads the cluster that already exists),
+   Vault UI, a GitHub-like forge UI (pull requests and Actions runs for the CI lessons), Kibana-style log search over
+   Loki. Each is one renderer plus a page-model module on an existing simulator.
+4. Then the earlier options: optional cloud save (Checkpoint 8 §4), SRE/Platform depth, Cloud part 3.
+
+---
+
 ## Checkpoint 8 — 2026-12-05, after step 75 (branch `claude/adoring-cray-kwebc6`, accounts groundwork)
 
 No code changed since Checkpoint 7. The owner added the **WatchClock** repository (`4Min4m/watchclock`, a TV/movie

@@ -857,6 +857,9 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   something is progressing the page watches it, letting simulated time pass, with a Pause. Create, sync, rollback and
   delete share `argocd/service.ts` with the CLI, so errors match (`rpc error: code = ...` in the CLI, the same message
   in the UI); `curl -H "Authorization: Bearer TOKEN"` reaches the API.
+- **Handover (step 82, Checkpoint 9):** `docs/CHECKPOINT.md` records the web-interfaces work (steps 76–81), its gaps
+  and the direction (lessons played in the web UIs already built, then more web UIs); `docs/ROADMAP.md`,
+  `docs/AFTER_MERGE.md` (a web-UI tour to try after the merge) and `docs/NEXT_SESSION_PROMPT.md` are updated.
 
 ### Roadmap (from the knowledge vault)
 

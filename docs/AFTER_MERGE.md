@@ -1,10 +1,19 @@
 # After merging `claude/adoring-cray-kwebc6` — your to-do list
 
-This branch holds plan steps 67–75 on top of `main` (steps 44–66 came from `claude/determined-hopper-k9q2ld`,
+This branch holds plan steps 67–82 on top of `main` (steps 44–66 came from `claude/determined-hopper-k9q2ld`,
 already merged). It lists everything **you** have to do or decide; you don't need to have read the chat. Work
 top to bottom; the first block takes about 20 minutes.
 
-**New on this branch (steps 67–75).** CI no longer fails with every test green ("Timeout calling
+**Newest on this branch (steps 76–82): web interfaces.** A 🌐 **Browser** view next to the terminal opens web
+UIs running on the simulated machines, through the same network as curl (a stopped service or a firewall breaks
+the page as it would for real). Four apps: **Prometheus** (query, graph, alerts, targets), **Grafana** (installed
+with apt; dashboards, panel editor, variables, data sources, Explore) with a new lesson *Dashboards with Grafana*
+played in the UI, the **AWS Console** (sign in as an IAM user; EC2 with the launch wizard, S3, IAM, VPC,
+CloudWatch alarms, Billing — every click is the CLI's API call, same permissions and costs) and **Argo CD**
+(`kubectl port-forward`, log in with the initial secret, create/sync/diff/roll back apps, the resource tree).
+Also `docs/CATALOG.md`: everything the app contains and simulates, generated from the code.
+
+**Steps 67–75.** CI no longer fails with every test green ("Timeout calling
 onTaskUpdate"). **Cloud part 2**: the mock AWS account gained application load balancers and Auto Scaling,
 RDS for PostgreSQL, CloudWatch metrics/alarms/logs, SNS email, Lambda (Python handlers) and EventBridge
 schedules — in the `aws` CLI and in Terraform — and the Cloud roadmap gained three lessons (*Load balancing
@@ -57,8 +66,8 @@ whose IAM and VPC networking now decide like AWS.
 - [ ] **Netlify deploy previews:** docs-only changes no longer build (step 66). To stop previews for pull
       requests altogether: *Site configuration → Build & deploy → Branches and deploy contexts* → Deploy
       Previews: *None*, Branch deploys: *Deploy only the production branch*.
-- [ ] **Watch CI on `main`** (Actions tab): typecheck, about 1980 tests (with Pyodide), build and the
-      first-load budget (274 kB of 300 kB). Step 67 fixed the run that failed with every test green.
+- [ ] **Watch CI on `main`** (Actions tab): typecheck, about 2030 tests (with Pyodide), build and the
+      first-load budget (275 kB of 300 kB). Step 67 fixed the run that failed with every test green.
 - [ ] **Optional, once the repository is public:** set `REPO_PUBLIC = true` in `src/brand.ts` (reports then
       open a pre-filled GitHub issue) and create the label `learner-report` (*Issues → Labels → New label*).
 
@@ -88,6 +97,16 @@ whose IAM and VPC networking now decide like AWS.
       (boss: the flapping fleet), *Managed databases with RDS* (boss: the database on the internet) and *Alarms
       and automation* (boss: the weekend bill). Then **Projects → Ship a three-tier app on AWS**: five stages;
       stage 5 is a game day — something breaks and you only learn it from the alarm email in `/var/mail`.
+
+- [ ] **Web interfaces (steps 77–81)**, on a laptop and on your phone:
+  - [ ] *Dashboards with Grafana* (DevOps, operations track, after Observability): play the first two missions in
+        the Browser view — install, change the password, add Prometheus with *Save & test*.
+  - [ ] *AWS fundamentals*, any mission: open the Browser → ☁️ AWS Console, sign in with *Fill in*, launch an
+        instance with the wizard, then `aws ec2 describe-instances` in the terminal shows it (and it is billed).
+  - [ ] *GitOps with Argo CD*, mission 1: `kubectl port-forward svc/argocd-server -n argocd 8080:443`, Browser →
+        🐙 Argo CD, log in as `admin` (password: `kubectl -n argocd get secret argocd-initial-admin-secret -o
+        jsonpath='{.data.password}' | base64 -d`), + NEW APP, SYNC, watch it turn Healthy.
+  - [ ] *Metrics, logs and alerts*: the 🔥 Prometheus bookmark, a query as a graph, the Alerts page.
 
 ## 3. Decide (each is a one-line change if you disagree)
 
@@ -127,6 +146,9 @@ whose IAM and VPC networking now decide like AWS.
 | Cloud part 2 lessons and project | `src/content/cloud/03-elb-asg.yaml`, `04-rds.yaml`, `05-monitoring.yaml`, `capstones/three-tier.yaml` | Theory, explanations and boss stories (written by me, replayed by tests). Timings follow AWS's documented behaviour roughly (an ALB provisions in about 2 minutes, an RDS instance in 5, alarms evaluate at period boundaries). |
 | Lambda's Python | `src/sim/aws/py/` | A subset: functions, dicts, lists, exceptions, `json`/`os`/`time`/`logging`/`datetime`, `boto3` clients for the simulated services. Anything else says "not simulated". |
 | Metric history | `src/sim/obs/metrics.ts` | Models now keep 31 days (for 30-day SLO windows); long ranges are sampled coarsely. All existing missions still pass. |
+
+| Web UIs | `src/sim/browser`, `src/sim/obs/web.ts`, `src/sim/grafana/`, `src/sim/aws/console/`, `src/sim/argocd/web.ts`; renderers in `src/ui/browser/apps/` | Their look follows each product loosely (no logos or copied assets; names are used to say what is simulated). Things that aren't simulated say so on the page. |
+| *Dashboards with Grafana* | `src/content/devops/63-grafana.yaml` | Theory, explanations and boss story (written by me, replayed by tests). |
 
 ## 5. Before posting on LinkedIn (checkpoint §3, still open)
 
