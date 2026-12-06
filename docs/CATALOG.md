@@ -21,11 +21,11 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 5 |
-| Lessons in the shared library | 86 |
-| Guided missions | 205 |
-| Free missions | 39 |
-| Boss fights | 66 |
-| Knowledge checks (quizzes) | 92 |
+| Lessons in the shared library | 87 |
+| Guided missions | 208 |
+| Free missions | 41 |
+| Boss fights | 67 |
+| Knowledge checks (quizzes) | 93 |
 | Capstone projects | 5 (28 stages) |
 | Practice exams | 6 |
 | Exam simulators | 3 (49 tasks) |
@@ -273,7 +273,7 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 
 AWS accounts done right: IAM least privilege, VPC design, Terraform and golden images, cost control — on a solid Linux base.
 
-25 lessons (5 from its own folder, 20 borrowed from the shared library). Projects: `landing-zone`, `three-tier`, `build-a-server`. Practice exams: `aws`, `terraform`, `lfcs`. Exam simulators: none.
+26 lessons (6 from its own folder, 20 borrowed from the shared library). Projects: `landing-zone`, `three-tier`, `build-a-server`. Practice exams: `aws`, `terraform`, `lfcs`. Exam simulators: none.
 
 **Theory & interviews** — Knowledge checks on the ideas behind cloud architecture. Open any time.
 
@@ -304,6 +304,7 @@ AWS accounts done right: IAM least privilege, VPC design, Terraform and golden i
 | Lesson | Id | Missions |
 |---|---|---|
 | ☁️ AWS fundamentals | `aws-fundamentals` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🖥️ The AWS Management Console | `cl-console` | 3 guided, 2 free, 1 boss, 1 quiz |
 | 🔐 IAM least privilege | `cl-iam` | 4 guided, 1 boss, 1 quiz |
 | 🌐 VPC design | `cl-vpc` | 4 guided, 1 boss, 1 quiz |
 | ⚖️ Load balancing and Auto Scaling | `cl-elb` | 5 guided, 1 free, 1 boss, 1 quiz |

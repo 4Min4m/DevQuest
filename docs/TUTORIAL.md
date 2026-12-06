@@ -325,7 +325,8 @@ password are on the sign-in page (*Fill in*) until you change the password. EC2 
 VPC, CloudWatch alarms and Billing work; other services say they are not simulated. Each click is the same API call
 the `aws` CLI makes, with the same permissions and costs, so the terminal sees what the console did and the
 other way round. Downloads (key pairs, credentials, S3 objects) land in `~/Downloads`: `chmod 400 ~/Downloads/key.pem`
-before `ssh -i`.
+before `ssh -i`. The Cloud Engineer lesson *The AWS Management Console* is played here: each mission gives you a
+console password, and the terminal is there if you prefer it.
 🐙 **Argo CD** (missions with Argo CD) is reached as on a real cluster: run
 `kubectl port-forward svc/argocd-server -n argocd 8080:443` and the bookmark appears. Sign in as `admin`; the password
 is in the secret (`kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`).

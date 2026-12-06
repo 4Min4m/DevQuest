@@ -172,12 +172,13 @@ export type Check = CheckBase &
     | { type: 'ansibleRun'; playbook?: string; check?: boolean; changed?: number; minChanged?: number; minRuns?: number; hosts?: string[] }
     /**
      * Objects in the mock AWS account matching `where` (dotted paths, tags.Name...): exists / count / min.
+     * user (name, console = has a console password, passwordReset, accessKeys = how many).
      * Monitoring kinds: alarm (name, state, metric, ns, dims.X, threshold, alarmActions), snsTopic (name,
      * subscriptions, confirmed), snsSubscription (topic, protocol, endpoint, confirmed), lambdaFunction (name,
      * runtime, state, roleName, timeout, env.X, invocations, lastStatus, lastError, lastSource, principals),
      * logGroup (name, retentionDays, events), eventRule (name, schedule, state, targetArns, fired).
      */
-    | { type: 'awsResource'; kind: 'bucket' | 'object' | 'instance' | 'volume' | 'address' | 'securityGroup' | 'vpc' | 'subnet' | 'keyPair' | 'igw' | 'routeTable' | 'natGateway' | 'loadBalancer' | 'targetGroup' | 'target' | 'listener' | 'launchTemplate' | 'autoScalingGroup' | 'dbInstance' | 'dbSubnetGroup' | 'dbSnapshot' | 'alarm' | 'snsTopic' | 'snsSubscription' | 'lambdaFunction' | 'logGroup' | 'eventRule'; where?: Record<string, string | number | boolean>; count?: number; min?: number; exists?: boolean }
+    | { type: 'awsResource'; kind: 'user' | 'bucket' | 'object' | 'instance' | 'volume' | 'address' | 'securityGroup' | 'vpc' | 'subnet' | 'keyPair' | 'igw' | 'routeTable' | 'natGateway' | 'loadBalancer' | 'targetGroup' | 'target' | 'listener' | 'launchTemplate' | 'autoScalingGroup' | 'dbInstance' | 'dbSubnetGroup' | 'dbSnapshot' | 'alarm' | 'snsTopic' | 'snsSubscription' | 'lambdaFunction' | 'logGroup' | 'eventRule'; where?: Record<string, string | number | boolean>; count?: number; min?: number; exists?: boolean }
     /** The account's monthly cost at its current hourly run rate (USD) is at most `max` (and at least `min`). */
     | { type: 'awsRunRate'; max: number; min?: number }
     /** An AWS budget named `name` exists (with exactly `limit`, or at most `maxLimit` USD). */
@@ -563,7 +564,9 @@ export interface InitialStateSpec {
      */
     roles?: { name: string; trust?: string[]; policies?: string[]; inline?: Record<string, unknown>; description?: string }[];
     /** Instances (Name tag = name) launched `daysAgo` days ago, optionally stopped `stoppedDaysAgo` days ago. */
-    instances?: { name: string; type: string; daysAgo: number; tags?: Record<string, string>; state?: 'running' | 'stopped'; stoppedDaysAgo?: number; publicIp?: boolean; disk?: number }[];
+    instances?: { name: string; type: string; daysAgo: number; tags?: Record<string, string>; state?: 'running' | 'stopped'; stoppedDaysAgo?: number; publicIp?: boolean; disk?: number; region?: string }[];
+    /** S3 buckets with objects (key → body); `public`: Block Public Access off and a bucket policy letting anyone read. */
+    buckets?: { name: string; region?: string; public?: boolean; objects?: Record<string, string>; daysAgo?: number }[];
     /** Unattached EBS volumes created `daysAgo` days ago. */
     volumes?: { size: number; type?: string; daysAgo: number; tags?: Record<string, string> }[];
     /** Elastic IPs allocated `daysAgo` days ago, optionally associated with an instance (by name). */

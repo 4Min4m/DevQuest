@@ -8,8 +8,8 @@ observability, security and incident response. No backend, no runtime network ca
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
 **Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 86
-lessons — 63 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 5 Cloud — with 244 hands-on missions, 66 boss
-fights and 92 knowledge checks, plus five capstone projects, six practice exams and three exam
+lessons — 63 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 6 Cloud — with 249 hands-on missions, 67 boss
+fights and 93 knowledge checks, plus five capstone projects, six practice exams and three exam
 simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
 offers learning paths per goal, and every hands-on lesson has a **Learn** section (concept, worked
 example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.md) for the design.
@@ -865,6 +865,14 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   sources), an AWS account (CLI, Terraform, the AWS Console) or Kubernetes + Argo CD (a Git repository of manifests to
   deploy). Each is a starting state built like a mission's (`src/game/sandboxPresets.ts`, tested), with tips in the
   banner; the web UIs open in the 🌐 Browser view. Links: `#/sandbox/observability`, `/aws`, `/argocd`.
+- **Lesson "The AWS Management Console" (step 84, Cloud roadmap):** the first lesson played in a web UI of the
+  🌐 Browser, kept apart from the "as code" lessons: a first sign-in with a forced password change, the launch wizard
+  (key pair downloaded, SSH only from your address, a web server), the database anyone could reach (security group
+  rules by source group), a static website on S3, finding what costs money, a quiz, and a boss on call with a
+  read-only user (switch role, the miner in another Region, Block Public Access). Every click is the CLI's own API
+  call, so the reference solutions are `aws` commands. New: the `awsResource` kind `user` (console password,
+  `passwordReset`), `initialState.aws.instances[].region` (other Regions get their default VPC) and `aws.buckets`;
+  seeded resources are made as the account, so a read-only learner can start with them.
 
 ### Roadmap (from the knowledge vault)
 

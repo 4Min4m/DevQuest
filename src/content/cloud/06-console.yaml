@@ -1,0 +1,480 @@
+id: cl-console
+title: The AWS Management Console
+branch: cl-console
+prerequisites: [aws-fundamentals]
+reading:
+  - title: AWS Management Console — getting started
+    url: https://docs.aws.amazon.com/awsconsolehelpdocs/latest/gsg/getting-started.html
+  - title: Launch an instance using the launch instance wizard
+    url: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-launch-instance-wizard.html
+  - title: Hosting a static website using Amazon S3
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/WebsiteHosting.html
+  - title: Switch to an IAM role (console)
+    url: https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_switch-role-console.html
+theory: |
+  The **AWS Management Console** is the web interface to your account. Most people meet AWS there first,
+  and on call you often reach for it: it shows a whole service at a glance, and some answers ("what is
+  costing money?") are quickest to read off a page.
+
+  **Every click is an API call.** The console has no powers of its own: *Launch instance* calls
+  `RunInstances`, *Save rules* calls `AuthorizeSecurityGroupIngress`, exactly as `aws ec2 ...` does. So:
+
+  - **IAM decides in the console too.** A read-only user sees pages but gets *You are not authorized to
+    perform this operation* on every change, with the same error the CLI prints.
+  - **What you do in the console, the CLI sees** (and the other way round). Same account, same bill.
+  - **The console works in one Region at a time** (top right). An instance in `eu-west-1` doesn't appear
+    while you look at `us-east-1`; that is how resources get forgotten.
+
+  | You sign in as | How |
+  |---|---|
+  | The **root user** | the account's email address. Only for the few tasks that need it; protect it with MFA |
+  | An **IAM user** | account ID (or alias), user name, password. A new user often has to choose a new password at first sign-in |
+  | A **role** | sign in as a user, then *Switch role*: account ID + role name. The console then acts with the role's permissions until you *Switch back* |
+
+  Console sessions expire (here after 12 hours). Downloads such as a new key pair land in `~/Downloads`
+  with mode `644`: `chmod 400` before `ssh -i` accepts the key.
+
+  **Console or code?** The console is for looking, learning and emergencies. Anything you'll need again
+  belongs in code (Terraform, the CLI in a script), because a click leaves no review and no history. This
+  lesson is about the console on its own; the lessons on Terraform build the same things as code.
+learn:
+  concept: |
+    The console and the CLI are two doors into one account. When you are unsure what a click did, ask the
+    API: the CLI shows the same objects with every field, and errors carry the same message.
+
+    - **Who am I?** The console shows it top right (*user @ account*, or the role you switched to). The CLI's
+      `sts get-caller-identity` answers the same question.
+    - **Where am I?** The Region selector. The CLI uses `region` in `~/.aws/config` or `--region`.
+    - **What changed?** Each page lists the resources the API returns: an instance launched with the wizard is
+      in `describe-instances`, its `launch-wizard-1` security group in `describe-security-groups`.
+  example:
+    intro: |
+      A web server was launched with the wizard. The terminal shows what the wizard created behind the
+      scenes.
+    initialState:
+      aws: {}
+    setup:
+      - aws ec2 create-security-group --group-name launch-wizard-1 --description "launch-wizard-1 created 2026-12-06" >/dev/null
+      - aws ec2 authorize-security-group-ingress --group-name launch-wizard-1 --protocol tcp --port 22 --cidr 203.0.113.10/32 >/dev/null
+      - aws ec2 authorize-security-group-ingress --group-name launch-wizard-1 --protocol tcp --port 80 --cidr 0.0.0.0/0 >/dev/null
+      - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --security-groups launch-wizard-1 --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web}]' >/dev/null"
+    steps:
+      - cmd: aws sts get-caller-identity --query Arn --output text
+        output: |-
+          arn:aws:iam::123456789012:user/student
+        note: The user the CLI acts as, the same name the console shows top right.
+      - cmd: "aws ec2 describe-instances --filters Name=tag:Name,Values=web --query 'Reservations[].Instances[].[InstanceId,InstanceType,State.Name]' --output text"
+        output: |-
+          i-0b52e5b899e262bea	t3.micro	running
+        note: The instance the wizard launched.
+      - cmd: "aws ec2 describe-security-groups --group-names launch-wizard-1 --query 'SecurityGroups[0].IpPermissions[].[FromPort,IpRanges[0].CidrIp]' --output text"
+        output: |-
+          22	203.0.113.10/32
+          80	0.0.0.0/0
+        note: The firewall the wizard made from the "Network settings" boxes.
+  cheatsheet:
+    - cmd: aws sts get-caller-identity
+      does: who the CLI acts as (the console shows it top right)
+    - cmd: aws iam change-password --old-password OLD --new-password NEW
+      does: what the console's "change password" page calls
+    - cmd: "aws ec2 describe-instances --region eu-west-1 --query 'Reservations[].Instances[].[InstanceId,State.Name,Tags[?Key==`Name`]|[0].Value]' --output text"
+      does: instances in another Region (the console's Region selector)
+    - cmd: aws ec2 describe-security-groups --group-names NAME
+      does: the rules the console's security group page shows
+    - cmd: aws s3api get-public-access-block --bucket NAME
+      does: the bucket's Block Public Access settings
+    - cmd: aws ce get-cost-and-usage --time-period Start=2026-12-01,End=2026-12-06 --granularity MONTHLY --metrics UnblendedCost --group-by Type=DIMENSION,Key=SERVICE
+      does: the Billing page's cost by service
+  mistakes:
+    - mistake: Looking for an instance and concluding it doesn't exist.
+      fix: Check the Region selector. The console shows one Region at a time.
+    - mistake: Leaving SSH open to `0.0.0.0/0` because the wizard suggested it.
+      fix: Pick *My IP* (or a bastion's security group). Port 22 open to the world is scanned within minutes.
+    - mistake: Building production by hand in the console.
+      fix: Fine to learn and to fix an emergency; then write it in code so the next change is reviewed.
+    - mistake: Using an admin user for everyday browsing.
+      fix: Sign in with a read-only user and *Switch role* to an admin role only for the change, then switch back.
+missions:
+  - id: console-first-signin
+    title: Your first sign-in
+    type: guided
+    prompt: |
+      Your team created a console login for you: IAM user **student** in account **123456789012**, with the
+      temporary password `Welcome-Temp-1`. AWS makes you choose your own password at the first sign-in.
+
+      Open **🌐 Browser** above the terminal, then **☁️ AWS Console**, and **sign in. Choose a new password**
+      (at least 8 characters).
+    initialState:
+      aws:
+        console:
+          student: { password: Welcome-Temp-1, reset: true }
+    hints:
+      - text: "On the sign-in page choose *IAM user*: Account ID `123456789012`, IAM user name `student`, password `Welcome-Temp-1`."
+        cost: 5
+      - text: "The next page asks for the old password and the new one twice. Something like `My-Console-2026`."
+        cost: 5
+    validator:
+      checks:
+        - type: awsResource
+          kind: user
+          where: { name: student, console: true, passwordReset: false }
+    xp: 50
+    par: 3
+    solution:
+      - aws iam change-password --old-password Welcome-Temp-1 --new-password My-Console-2026
+    explain: |
+      The administrator created your **login profile** with *password reset required*, so the console sent
+      you to *Change password* before anything else. That page calls `iam:ChangePassword`, the same call as
+      `aws iam change-password` (the reference solution). The flag clears once you set your own password,
+      and from now on only you know it.
+
+  - id: console-launch-web
+    title: Launch a web server with the wizard
+    type: guided
+    prompt: |
+      Launch a small web server from **EC2 → Launch instance**:
+
+      - Name **web**, the Ubuntu image, type **t3.micro**
+      - A **new key pair `web-key`** (the console downloads it)
+      - Network: allow **HTTP from the internet**, and **SSH only from your IP** (`203.0.113.10/32`), not from anywhere
+      - User data that installs nginx:
+
+      ```bash
+      #!/bin/bash
+      apt-get update
+      apt-get install -y nginx
+      ```
+
+      Done when `web` answers on port 80 from the internet.
+    initialState:
+      aws:
+        console:
+          student: DevQuest-Lab-2026
+    hints:
+      - text: "Sign in as `student` / `DevQuest-Lab-2026` (account `123456789012`). EC2 → *Launch instance*."
+        cost: 5
+      - text: "Key pair → *Create new key pair* → `web-key`. Network settings: tick *Allow HTTP traffic from the internet*; for SSH choose *My IP* instead of *Anywhere*."
+        cost: 10
+      - text: "User data is under *Advanced details* at the bottom. Then *Launch instance*; the instance needs a moment to boot."
+        cost: 5
+    validator:
+      checks:
+        - type: awsHttp
+          name: web
+          contains: nginx
+        - type: awsResource
+          kind: keyPair
+          where: { name: web-key }
+        - type: fileExists
+          path: /home/student/Downloads/web-key.pem
+        - type: awsReach
+          from: internet
+          to: web
+          port: 22
+          allowed: true
+        - type: awsResource
+          kind: securityGroup
+          where: { openPorts: 22 }
+          exists: false
+    xp: 70
+    par: 8
+    solution:
+      - mkdir -p ~/Downloads
+      - aws ec2 create-key-pair --key-name web-key --query KeyMaterial --output text > ~/Downloads/web-key.pem
+      - aws ec2 create-security-group --group-name launch-wizard-1 --description launch-wizard-1
+      - aws ec2 authorize-security-group-ingress --group-name launch-wizard-1 --protocol tcp --port 22 --cidr 203.0.113.10/32
+      - aws ec2 authorize-security-group-ingress --group-name launch-wizard-1 --protocol tcp --port 80 --cidr 0.0.0.0/0
+      - printf '#!/bin/bash\napt-get update\napt-get install -y nginx\n' > user-data.sh
+      - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name web-key --security-groups launch-wizard-1 --user-data file://user-data.sh --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web}]'"
+      - sleep 30
+    explain: |
+      The wizard is a form over four API calls: `CreateKeyPair` (the private key is shown **once**, as the
+      download), `CreateSecurityGroup` + `AuthorizeSecurityGroupIngress` (the *launch-wizard-1* group from the
+      Network settings boxes) and `RunInstances` with your user data. The reference solution makes the same
+      calls with the CLI.
+
+      Its default for SSH is *Anywhere* (`0.0.0.0/0`). *My IP* puts your address as a `/32` in the rule, so the
+      port is closed to everyone else. HTTP stays open to the world because that is the point of a web
+      server.
+
+  - id: console-open-door
+    title: The database anyone can reach
+    type: free
+    prompt: |
+      A security review flagged the instance **db**: its security group `db-sg` lets **the whole internet**
+      in on PostgreSQL (5432) and SSH (22).
+
+      **Fix it in the console:** `db` must accept PostgreSQL **only from the instances in `app-sg`** (the
+      `app` server), and **no SSH from the internet**. Don't stop or delete anything.
+    initialState:
+      aws:
+        console:
+          student: DevQuest-Lab-2026
+      setup:
+        - aws ec2 create-security-group --group-name app-sg --description "app servers" >/dev/null
+        - aws ec2 authorize-security-group-ingress --group-name app-sg --protocol tcp --port 80 --cidr 0.0.0.0/0
+        - aws ec2 create-security-group --group-name db-sg --description "database" >/dev/null
+        - aws ec2 authorize-security-group-ingress --group-name db-sg --protocol tcp --port 5432 --cidr 0.0.0.0/0
+        - aws ec2 authorize-security-group-ingress --group-name db-sg --protocol tcp --port 22 --cidr 0.0.0.0/0
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --security-groups app-sg --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=app}]' >/dev/null"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.small --security-groups db-sg --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=db}]' >/dev/null"
+    hints: []
+    validator:
+      checks:
+        - type: awsReach
+          from: internet
+          to: db
+          port: 5432
+          allowed: false
+        - type: awsReach
+          from: internet
+          to: db
+          port: 22
+          allowed: false
+        - type: awsReach
+          from: app
+          to: db
+          port: 5432
+          allowed: true
+      guards:
+        - type: awsResource
+          kind: instance
+          where: { tags.Name: db, state: running }
+        - type: awsReach
+          from: internet
+          to: app
+          port: 80
+          allowed: true
+    xp: 80
+    par: 5
+    solution:
+      - APP=$(aws ec2 describe-security-groups --group-names app-sg --query 'SecurityGroups[0].GroupId' --output text)
+      - aws ec2 revoke-security-group-ingress --group-name db-sg --protocol tcp --port 5432 --cidr 0.0.0.0/0
+      - aws ec2 revoke-security-group-ingress --group-name db-sg --protocol tcp --port 22 --cidr 0.0.0.0/0
+      - aws ec2 authorize-security-group-ingress --group-name db-sg --protocol tcp --port 5432 --source-group "$APP"
+    explain: |
+      In the console: *Security Groups* → `db-sg` → *Edit inbound rules*. Delete the two `0.0.0.0/0` rules and
+      add *PostgreSQL* with the source **`app-sg`** (start typing `sg-` and pick it). Saving revokes the old
+      rules and authorizes the new one, the three calls of the reference solution.
+
+      A security group as the source means "any instance that carries that group", whatever its IP. When the
+      app tier scales out or gets new addresses, the rule still fits. A database never needs a public
+      door: admins reach it through a bastion or Session Manager.
+
+  - id: console-s3-site
+    title: A static website on S3
+    type: guided
+    prompt: |
+      Put the page in `~/site` on the web with S3, using only the console:
+
+      1. **Create a bucket `devquest-site-student`**
+      2. **Upload `index.html`** from `~/site` (*Upload* opens your workstation's files)
+      3. **Properties → Static website hosting**: enable it, index document `index.html`
+      4. **Permissions**: turn off *Block all public access*, and add a **bucket policy** that lets anyone read the objects
+
+      Done when the bucket is a public website with `index.html` in it.
+    initialState:
+      aws:
+        console:
+          student: DevQuest-Lab-2026
+      files:
+        /home/student/site/index.html: "<h1>Hello from S3</h1>\n"
+    hints:
+      - text: "S3 → *Create bucket* → name `devquest-site-student`. Open it → *Upload* → `index.html` from `site`."
+        cost: 5
+      - text: "The bucket policy (Permissions → Bucket policy → Edit):\n```json\n{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"PublicRead\",\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::devquest-site-student/*\"}]}\n```"
+        cost: 10
+    validator:
+      checks:
+        - type: awsResource
+          kind: object
+          where: { bucket: devquest-site-student, key: index.html }
+        - type: awsResource
+          kind: bucket
+          where: { name: devquest-site-student, website: true, public: true }
+    xp: 70
+    par: 7
+    solution:
+      - aws s3 mb s3://devquest-site-student
+      - aws s3 cp site/index.html s3://devquest-site-student/index.html
+      - aws s3api put-bucket-website --bucket devquest-site-student --website-configuration '{"IndexDocument":{"Suffix":"index.html"}}'
+      - aws s3api delete-public-access-block --bucket devquest-site-student
+      - |
+        cat > policy.json <<'EOF'
+        {"Version":"2012-10-17","Statement":[{"Sid":"PublicRead","Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":"arn:aws:s3:::devquest-site-student/*"}]}
+        EOF
+      - aws s3api put-bucket-policy --bucket devquest-site-student --policy file://policy.json
+    explain: |
+      A new bucket blocks all public access, a guard against the classic data leak. A website needs the
+      opposite, in two steps: switch Block Public Access **off**, then **grant** reading with a bucket policy
+      (`Principal: "*"`, `s3:GetObject` on `bucket/*`). Turning the block off alone makes nothing public.
+
+      Static website hosting gives the bucket an HTTP endpoint
+      (`http://devquest-site-student.s3-website-us-east-1.amazonaws.com`) that serves `index.html` for `/`. For
+      HTTPS and your own domain, real sites put CloudFront in front.
+
+  - id: console-bill
+    title: Who is spending the money?
+    type: free
+    prompt: |
+      The finance team asks why this month's bill jumped. The only thing that should be running is the
+      small web server **web**.
+
+      **Find the waste with the console (Billing, then EC2) and remove it**, so the account costs **at most
+      $15 a month** at its current rate. Keep `web` running.
+    initialState:
+      aws:
+        console:
+          student: DevQuest-Lab-2026
+        instances:
+          - { name: web, type: t3.micro, daysAgo: 60, publicIp: true }
+          - { name: load-test, type: m5.4xlarge, daysAgo: 5, tags: { owner: maria, purpose: benchmark } }
+        volumes:
+          - { size: 500, type: gp3, daysAgo: 40, tags: { Name: old-data } }
+        addresses:
+          - { daysAgo: 30 }
+    hints: []
+    validator:
+      checks:
+        - type: awsRunRate
+          max: 15
+      guards:
+        - type: awsResource
+          kind: instance
+          where: { tags.Name: web, state: running }
+    xp: 80
+    par: 6
+    solution:
+      - aws ec2 terminate-instances --instance-ids $(aws ec2 describe-instances --filters Name=tag:Name,Values=load-test --query 'Reservations[].Instances[].InstanceId' --output text)
+      - aws ec2 delete-volume --volume-id $(aws ec2 describe-volumes --filters Name=status,Values=available --query 'Volumes[0].VolumeId' --output text)
+      - aws ec2 release-address --allocation-id $(aws ec2 describe-addresses --query 'Addresses[?AssociationId==null].AllocationId' --output text)
+    explain: |
+      **Billing** shows *what* costs money (EC2 compute, EBS, public IPv4 addresses); **EC2** shows *which*
+      resource. Three classic leftovers:
+
+      - a **forgotten load-test machine** (an `m5.4xlarge` is about $560 a month)
+      - an **unattached EBS volume** (status *available*): 500 GB of gp3 is $40 a month for nothing
+      - an **unassociated Elastic IP**: every public IPv4 address is billed, used or not
+
+      In the console: *Instances* → `load-test` → *Instance state* → *Terminate*; *Volumes* → the available
+      one → *Delete*; *Elastic IPs* → *Release*. The habit that prevents this: tag everything with an owner,
+      and set a budget alert.
+
+  - id: console-quiz
+    title: "Knowledge check: the console"
+    type: quiz
+    prompt: Five questions on the console and how it relates to the API.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: A read-only IAM user clicks *Terminate* on an instance in the console. What happens?
+        options:
+          - It works; the console has its own administrator permissions
+          - It fails with the same "not authorized" error the CLI would print, because the click is the same API call
+          - The console asks for the root password
+          - The instance stops instead of terminating
+        answer: 1
+      - kind: single
+        prompt: A colleague says an instance exists, but the EC2 console doesn't list it. What do you check first?
+        options:
+          - The Region selector, top right
+          - The browser cache
+          - Whether the instance has a Name tag
+          - The account's billing settings
+        answer: 0
+      - kind: single
+        prompt: What does *Switch role* in the console do?
+        options:
+          - Changes your IAM user's policies permanently
+          - Signs you in as the root user
+          - Assumes the role (temporary credentials), so the console acts with the role's permissions until you switch back
+          - Creates a new IAM user with the role's name
+        answer: 2
+      - kind: single
+        prompt: The launch wizard suggests SSH from *Anywhere*. What is better for a server you manage from one place?
+        options:
+          - Keep *Anywhere*; the key pair protects it
+          - "*My IP* (your address as a /32), or a bastion's security group"
+          - Remove the key pair instead
+          - Open all ports so you can debug
+        answer: 1
+      - kind: single
+        prompt: Why do teams build production with Terraform rather than in the console?
+        options:
+          - The console can't create the same resources
+          - Console changes cost more
+          - Code is reviewed, versioned and repeatable; a click leaves no review and is easy to forget
+          - The console is slower at creating instances
+        answer: 2
+
+  - id: boss-console-oncall
+    title: "Boss: on call with read-only access"
+    type: boss
+    prompt: |
+      02:10. A GuardDuty-style alert: someone is **mining crypto** in your account, and the database backups
+      bucket **`acme-db-backups` is readable by the whole internet**.
+
+      You are on call. Your user `student` (console password `OnCall-Night-2026`) is **read-only** on purpose (it may only assume roles);
+      the role **`ops-admin`** in account 123456789012 is for changes like these.
+
+      **Stop the miner for good and make the backups private again.** Keep the backups themselves and the
+      `web` server.
+    initialState:
+      aws:
+        users: { student: [] }
+        userPolicies: { student: [ReadOnlyAccess] }
+        userInline:
+          student:
+            assume-ops-admin:
+              Version: "2012-10-17"
+              Statement:
+                - { Effect: Allow, Action: "sts:AssumeRole", Resource: "arn:aws:iam::123456789012:role/ops-admin" }
+        roles:
+          - { name: ops-admin, trust: [student], policies: [AdministratorAccess], description: changes during incidents }
+        console:
+          student: OnCall-Night-2026
+        instances:
+          - { name: web, type: t3.micro, daysAgo: 45, publicIp: true }
+          - { name: xmrig, type: c5.xlarge, daysAgo: 1, publicIp: true, region: eu-west-1 }
+        buckets:
+          - name: acme-db-backups
+            public: true
+            objects:
+              2026-12-04.sql.gz: "-- pg_dump of shop\n"
+              2026-12-05.sql.gz: "-- pg_dump of shop\n"
+    hints: []
+    validator:
+      checks:
+        - type: awsResource
+          kind: instance
+          where: { tags.Name: xmrig, state: terminated }
+        - type: awsResource
+          kind: bucket
+          where: { name: acme-db-backups, public: false }
+      guards:
+        - type: awsResource
+          kind: object
+          where: { bucket: acme-db-backups, key: 2026-12-05.sql.gz }
+        - type: awsResource
+          kind: instance
+          where: { tags.Name: web, state: running }
+    xp: 150
+    par: 8
+    solution:
+      - read -r AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN < <(aws sts assume-role --role-arn arn:aws:iam::123456789012:role/ops-admin --role-session-name oncall --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)
+      - export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+      - aws ec2 terminate-instances --region eu-west-1 --instance-ids $(aws ec2 describe-instances --region eu-west-1 --filters Name=tag:Name,Values=xmrig --query 'Reservations[].Instances[].InstanceId' --output text)
+      - aws s3api put-public-access-block --bucket acme-db-backups --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+    explain: |
+      Three console skills in one night:
+
+      1. **Switch role** (your name, top right → *Switch role*: account `123456789012`, role `ops-admin`). As
+         `student` every change failed with *not authorized*; the role's temporary credentials allow it.
+      2. **The Region selector.** The miner ran in **Europe (Ireland) `eu-west-1`**, where nobody looks.
+         Attackers with stolen keys pick unused Regions for exactly that reason. *Terminate*, not stop: a
+         stopped instance can be started again.
+      3. **Block Public Access** on the bucket (Permissions → *Edit* → *Block all public access*). It
+         overrides the public bucket policy at once, without deleting your backups. Afterwards remove the
+         policy too, find out how the keys leaked, and rotate them.
+
+      Then *Switch back*: day-to-day work happens with the read-only identity.
