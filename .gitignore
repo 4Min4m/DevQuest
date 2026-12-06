@@ -7,3 +7,4 @@ coverage
 # Self-hosted Pyodide (scripts/fetch-pyodide.mjs) and its download cache
 /public/pyodide/
 /.cache/
+*.tsbuildinfo
