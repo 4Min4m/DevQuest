@@ -17,6 +17,8 @@ export interface IamCtx {
   one(k: string): string | undefined;
   need(k: string): string;
   many(k: string): string[];
+  /** A flag given without a value (`--password-reset-required`). */
+  flag?(k: string): boolean;
 }
 
 const awsPolicyArn = (name: string) => `arn:aws:iam::aws:policy/${name}`;
@@ -76,6 +78,21 @@ function roleShape(r: Role, full = false) {
   return { Path: '/', RoleName: r.name, RoleId: r.id, Arn: r.arn, CreateDate: iso(r.created), AssumeRolePolicyDocument: docObject(r.trust), ...(r.description ? { Description: r.description } : {}), MaxSessionDuration: r.maxSession ?? 3600, ...(full ? { RoleLastUsed: {} } : {}) };
 }
 
+/** The default account password policy: at least 8 characters, not the user's name. */
+export function checkPassword(p: string, T: string): void {
+  if (p.length < 8 || p.length > 128) throw new AwsError('PasswordPolicyViolation', 'Password does not conform to the account password policy.', T);
+}
+
+const loginShape = (name: string, l: { created: number; reset: boolean }) => ({ UserName: name, CreateDate: iso(l.created), PasswordResetRequired: l.reset });
+
+/** A boolean option: `--x` (CLI flag), `--no-x`, or an explicit "true"/"false" value (console). */
+function flagOf(x: IamCtx, k: string): boolean | undefined {
+  const v = x.one(k);
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  return x.flag?.(k) ? true : x.flag?.(`no-${k}`) ? false : undefined;
+}
+
 /** IAM operations handled here; `undefined` when the operation isn't one of them. */
 export function iamExtra(x: IamCtx): { result: unknown } | undefined {
   const { c, T } = x;
@@ -96,8 +113,50 @@ export function iamExtra(x: IamCtx): { result: unknown } | undefined {
       auth('DeleteUser');
       userOf(x, name);
       if ((iam.userAttached[name] ?? []).length || Object.keys(iam.userInline[name] ?? {}).length) throw new AwsError('DeleteConflict', 'Cannot delete entity, must detach all policies first.', T);
+      if (c.aws.users[name].login) throw new AwsError('DeleteConflict', 'Cannot delete entity, must delete login profile first.', T);
       if (Object.values(c.aws.keys).some((k) => k.user === name)) throw new AwsError('DeleteConflict', 'Cannot delete entity, must delete access keys first.', T);
       delete c.aws.users[name];
+      return { result: undefined };
+    }
+    // ---------------------------------------------------------------- console passwords
+    case 'create-login-profile':
+    case 'update-login-profile': {
+      const name = x.need('user-name');
+      const create = x.op === 'create-login-profile';
+      auth(create ? 'CreateLoginProfile' : 'UpdateLoginProfile', `arn:aws:iam::${c.aws.account}:user/${name}`);
+      const u = userOf(x, name);
+      if (create && u.login) throw new AwsError('EntityAlreadyExists', `Login Profile for user ${name} already exists.`, T);
+      if (!create && !u.login) throw new AwsError('NoSuchEntity', `Login Profile for User ${name} cannot be found.`, T);
+      const password = create ? x.need('password') : x.one('password');
+      if (password !== undefined) checkPassword(password, T);
+      const resetFlag = flagOf(x, 'password-reset-required');
+      u.login = { password: password ?? u.login!.password, reset: resetFlag ?? (create ? false : u.login!.reset), created: create ? c.state.clock : u.login!.created };
+      return { result: create ? { LoginProfile: loginShape(name, u.login) } : undefined };
+    }
+    case 'get-login-profile': {
+      const name = x.need('user-name');
+      auth('GetLoginProfile', `arn:aws:iam::${c.aws.account}:user/${name}`);
+      const u = userOf(x, name);
+      if (!u.login) throw new AwsError('NoSuchEntity', `Login Profile for User ${name} cannot be found.`, T);
+      return { result: { LoginProfile: loginShape(name, u.login) } };
+    }
+    case 'delete-login-profile': {
+      const name = x.need('user-name');
+      auth('DeleteLoginProfile', `arn:aws:iam::${c.aws.account}:user/${name}`);
+      const u = userOf(x, name);
+      if (!u.login) throw new AwsError('NoSuchEntity', `Login Profile for User ${name} cannot be found.`, T);
+      delete u.login;
+      return { result: undefined };
+    }
+    case 'change-password': {
+      if (c.role) throw new AwsError('InvalidUserType', 'This operation is not available for assumed role sessions.', T);
+      auth('ChangePassword', `arn:aws:iam::${c.aws.account}:user/${c.user}`);
+      const u = userOf(x, c.user);
+      const old = x.need('old-password');
+      const next = x.need('new-password');
+      if (!u.login || u.login.password !== old) throw new AwsError('InvalidUserType', 'The old password is incorrect.', T);
+      checkPassword(next, T);
+      u.login = { ...u.login, password: next, reset: false };
       return { result: undefined };
     }
     case 'attach-user-policy':

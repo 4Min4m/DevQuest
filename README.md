@@ -830,6 +830,22 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   units, variables used in every query, panel data compared with a reference PromQL query, every panel healthy);
   `initialState.grafana` seeds the package, files, users, data sources and dashboards.
   `grafana cli admin reset-admin-password`; curl gains `-u` and `-b`.
+- **AWS Console (step 80):** a web console for the mock AWS account in the 🌐 Browser (`console.aws.amazon.com`,
+  bookmark ☁️ AWS Console in every mission with AWS). Sign in as an IAM user (account ID, user name, password; the
+  lab user's password is shown on the sign-in page until changed; "reset required" leads to Change password),
+  sessions that expire, regions, Services menu with recently visited, switch role (display name and color) and
+  back. Every action is the same API call the CLI makes (`invoke` in `aws/cli.ts`), so IAM denies a read-only user
+  in the console exactly as in the terminal and everything is billed. EC2: dashboard, instances (start/stop/reboot/
+  terminate, connect instructions), the launch wizard (AMI, type, new key pair downloaded to `~/Downloads`,
+  network, a `launch-wizard-N` security group, user data), security groups with an inbound/outbound rule editor,
+  key pairs, volumes, Elastic IPs, load balancers and target health. S3: create bucket (Block Public Access,
+  versioning), folders, upload from the workstation, download, delete, empty, properties (versioning, tags, static
+  website hosting), permissions (Block Public Access, bucket policy). IAM: users with console access and access
+  keys (secret shown once, .csv download), permissions, roles with trust policies, policies with a JSON editor.
+  VPC: VPCs, subnets, route tables, internet and NAT gateways. CloudWatch alarms with a metric graph and history;
+  Billing: month-to-date by service, forecast, 6-month trend, budgets. New IAM login-profile commands
+  (`create/get/update/delete-login-profile`, `change-password`), `s3api get-bucket-location`,
+  `put/delete-bucket-website`, `list-objects --delimiter`; `initialState.aws.console`.
 
 ### Roadmap (from the knowledge vault)
 

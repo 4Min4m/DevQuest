@@ -16,6 +16,7 @@ export interface AppPageProps {
 const RENDERERS: Record<string, ComponentType<AppPageProps>> = {
   prometheus: lazy(() => import('./apps/Prometheus')),
   grafana: lazy(() => import('./apps/grafana')),
+  'aws-console': lazy(() => import('./apps/aws')),
 };
 
 interface Props {

@@ -86,6 +86,15 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
      `Browser.tsx` + one lazy renderer per app in `apps/`. Web UIs are kept apart from "as code" lessons.
      A page saves through its app's own HTTP API (`apiCall`, cookies in `state.browser`); a non-read call
      advances the clock 1 s and re-checks the mission (TerminalPane's `onFileSaved` path).
+   - **AWS Console** (`aws/console/`, cloud pack): `console.aws.amazon.com` (+ signin/regional hosts) on the browser.
+     `session.ts` = sessions (12 h, cookie, region, recent services, role history), `server.ts` = sign-in as an IAM user
+     with a **login profile** (`create-login-profile`... in `iamcli.ts`; the first user gets the lab password
+     `LAB_PASSWORD`, shown on the sign-in page until changed; reset-required → change password), switch role
+     (`assumeRole`), `/api/call` = **every console action is the CLI's own API call** through `invoke()` in `aws/cli.ts`
+     (same IAM decisions, errors, billing), downloads (.pem, .csv, S3 objects) to `~/Downloads` (mode 644), the
+     workstation file browser for S3 uploads; `pages.ts` = page models (EC2, S3, IAM, VPC, CloudWatch alarms, Billing;
+     other services show "not simulated"). `initialState.aws.console` sets the users' console passwords (replaces the
+     lab login). UI: `src/ui/browser/apps/aws/`.
    - `grafana/` Grafana 11 (ops pack): apt package `grafana` (not started on install), `grafana-server` reads
      `grafana.ini` at start (`config.ts`: port, `[security]` admin only on the first start, anonymous auth,
      data source provisioning (a bad file fails the start), dashboard providers re-read on each request),
