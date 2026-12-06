@@ -47,7 +47,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 | **Start here** | How a lesson works, a **learning path** for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) with your progress on each step, and what to read before each track. |
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
 | **Interview** | A timed mock interview: 3 random missions you've already solved, 10 minutes, no hints. |
-| **Sandbox** | A throwaway Linux + Docker machine with no task — experiment freely. |
+| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki and a firing alert), an AWS account (CLI, Terraform and the AWS Console), or Kubernetes + Argo CD. The web UIs open in the 🌐 Browser view. |
 | **Profile** | Level, totals, badges, and your data (export / import / reset). |
 | **About** (footer) | What the app is, how it was made, disclaimers, privacy and license. |
 
@@ -313,7 +313,8 @@ When a web app runs on the machine, a 🌐 **Browser** view appears too: an addr
 a bookmark for each running web app. Pages travel over the simulated network, so a stopped service shows
 *This site can’t be reached* and a fix shows on the next reload. The first web UI is 🔥 **Prometheus**
 (`http://localhost:9090`): run PromQL as a table or a graph, and see Alerts, Target health, Rule health,
-Configuration and Runtime information, just as the real UI shows them. 📊 **Grafana**
+Configuration and Runtime information, just as the real UI shows them (the DevOps lesson *The Prometheus web UI* is
+played there; like the real one, the UI only reads, so fixes go in the rule files and a reload). 📊 **Grafana**
 (`sudo apt-get install grafana`, then `sudo systemctl start grafana-server`, `http://localhost:3000`, admin/admin)
 has the login (with the "Update your password" step), data sources with *Save & test*, dashboards with a time
 picker, variables, time series, stat, gauge, bar gauge, table, logs and text panels, a panel editor, dashboard
@@ -325,11 +326,12 @@ password are on the sign-in page (*Fill in*) until you change the password. EC2 
 VPC, CloudWatch alarms and Billing work; other services say they are not simulated. Each click is the same API call
 the `aws` CLI makes, with the same permissions and costs, so the terminal sees what the console did and the
 other way round. Downloads (key pairs, credentials, S3 objects) land in `~/Downloads`: `chmod 400 ~/Downloads/key.pem`
-before `ssh -i`.
+before `ssh -i`. The Cloud Engineer lesson *The AWS Management Console* is played here: each mission gives you a
+console password, and the terminal is there if you prefer it.
 🐙 **Argo CD** (missions with Argo CD) is reached as on a real cluster: run
 `kubectl port-forward svc/argocd-server -n argocd 8080:443` and the bookmark appears. Sign in as `admin`; the password
 is in the secret (`kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`).
-Create, sync, diff, roll back and delete applications, open any resource for its manifest, events and logs. While a sync
+The DevOps lesson *Argo CD in the browser* is played here. Create, sync, diff, roll back and delete applications, open any resource for its manifest, events and logs. While a sync
 is running the page watches it and simulated time passes; *Pause* stops that. The `argocd` CLI sees the same apps. Any other address shows what the server
 sends (an nginx page, JSON, text).
 

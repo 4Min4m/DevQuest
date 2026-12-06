@@ -1,5 +1,5 @@
 /** Pre-existing AWS resources for a mission, backdated so the account has a cost history. */
-import { allocateAddress, associateAddress, createVolume, DEFAULT_KEY, INSTANCE_TYPES, runInstances, type Caller } from '../../sim/aws/api';
+import { addDefaultVpc, allocateAddress, associateAddress, createVolume, INSTANCE_TYPES, runInstances, type Caller } from '../../sim/aws/api';
 import type { SimState } from '../../sim/state';
 import type { InitialStateSpec } from '../types';
 
@@ -7,10 +7,13 @@ const DAY = 86400_000;
 
 export function seedAwsResources(state: SimState, spec: NonNullable<InitialStateSpec['aws']>): void {
   if (!state.aws) return;
-  const c: Caller = { aws: state.aws, user: state.aws.keys[DEFAULT_KEY.id]?.user ?? Object.values(state.aws.keys)[0].user, region: spec.region ?? 'us-east-1', state };
+  // Seeded resources were made before the mission, by someone with rights: IAM is not checked for them
+  // (the learner may well be read-only). The account root is not an IAM user, so `authorize` lets it pass.
+  const c: Caller = { aws: state.aws, user: '__account_root__', region: spec.region ?? 'us-east-1', state };
   const byName: Record<string, string> = {};
   for (const s of spec.instances ?? []) {
-    const [i] = runInstances(c, { ami: 'ami-04b70fa74e45c3917', type: s.type, tags: { Name: s.name, ...(s.tags ?? {}) }, publicIp: s.publicIp ?? false, volumeSize: s.disk });
+    if (s.region) addDefaultVpc(state.aws, s.region);
+    const [i] = runInstances(s.region ? { ...c, region: s.region } : c, { ami: 'ami-04b70fa74e45c3917', type: s.type, tags: { Name: s.name, ...(s.tags ?? {}) }, publicIp: s.publicIp ?? false, volumeSize: s.disk });
     const at = state.clock - s.daysAgo * DAY;
     i.launched = at;
     i.since = at;
@@ -36,6 +39,12 @@ export function seedAwsResources(state: SimState, spec: NonNullable<InitialState
     const a = allocateAddress(c, { ...(s.tags ?? {}) });
     a.allocated = state.clock - s.daysAgo * DAY;
     if (s.attachTo) associateAddress(c, a.allocationId, byName[s.attachTo]);
+  }
+  for (const s of spec.buckets ?? []) {
+    const created = state.clock - (s.daysAgo ?? 30) * DAY;
+    const objects = Object.fromEntries(Object.entries(s.objects ?? {}).map(([key, body]) => [key, { body, modified: created, etag: '"' + key.length.toString(16).padStart(32, '0') + '"' }]));
+    const policy = s.public ? JSON.stringify({ Version: '2012-10-17', Statement: [{ Sid: 'PublicRead', Effect: 'Allow', Principal: '*', Action: 's3:GetObject', Resource: `arn:aws:s3:::${s.name}/*` }] }) : undefined;
+    state.aws.buckets[s.name] = { name: s.name, region: s.region ?? c.region, created, blockPublic: !s.public, ...(policy ? { policy } : {}), objects };
   }
   state.aws.calls = [];
 }

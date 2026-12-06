@@ -7,9 +7,9 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 86
-lessons — 63 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 5 Cloud — with 244 hands-on missions, 66 boss
-fights and 92 knowledge checks, plus five capstone projects, six practice exams and three exam
+**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 89
+lessons — 65 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 6 Cloud — with 258 hands-on missions, 69 boss
+fights and 95 knowledge checks, plus five capstone projects, six practice exams and three exam
 simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
 offers learning paths per goal, and every hands-on lesson has a **Learn** section (concept, worked
 example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.md) for the design.
@@ -860,6 +860,30 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
 - **Handover (step 82, Checkpoint 9):** `docs/CHECKPOINT.md` records the web-interfaces work (steps 76–81), its gaps
   and the direction (lessons played in the web UIs already built, then more web UIs); `docs/ROADMAP.md`,
   `docs/AFTER_MERGE.md` (a web-UI tour to try after the merge) and `docs/NEXT_SESSION_PROMPT.md` are updated.
+- **Sandbox presets (step 83):** the Sandbox's *Start with* picker opens a ready-made machine: plain Linux + Docker,
+  Prometheus + Grafana (Alertmanager and Loki watching a small shop with an alert firing, Grafana with both data
+  sources), an AWS account (CLI, Terraform, the AWS Console) or Kubernetes + Argo CD (a Git repository of manifests to
+  deploy). Each is a starting state built like a mission's (`src/game/sandboxPresets.ts`, tested), with tips in the
+  banner; the web UIs open in the 🌐 Browser view. Links: `#/sandbox/observability`, `/aws`, `/argocd`.
+- **Lesson "The AWS Management Console" (step 84, Cloud roadmap):** the first lesson played in a web UI of the
+  🌐 Browser, kept apart from the "as code" lessons: a first sign-in with a forced password change, the launch wizard
+  (key pair downloaded, SSH only from your address, a web server), the database anyone could reach (security group
+  rules by source group), a static website on S3, finding what costs money, a quiz, and a boss on call with a
+  read-only user (switch role, the miner in another Region, Block Public Access). Every click is the CLI's own API
+  call, so the reference solutions are `aws` commands. New: the `awsResource` kind `user` (console password,
+  `passwordReset`), `initialState.aws.instances[].region` (other Regions get their default VPC) and `aws.buckets`;
+  seeded resources are made as the account, so a read-only learner can start with them.
+- **Lesson "Argo CD in the browser" (step 85, DevOps and Platform roadmaps):** played in the Argo CD web UI: first
+  login and a new admin password, + NEW APP and sync, a hand-made change found with DIFF and stopped with self-heal,
+  a rollback from HISTORY AND ROLLBACK, pruning a resource deleted from Git, a quiz, and a boss at 3 a.m. (disable
+  auto-sync, roll back, leave the other app alone). New: `argocd account update-password` (the UI's *Update
+  password*, same rules and errors) and the check `argoPassword` (`is` / `not`).
+- **Lesson "The Prometheus web UI" (step 86, DevOps and SRE roadmaps):** the UI only reads, so the missions are
+  investigations: the DOWN target on *Target health*, a latency spike that only the 6-hour graph shows, an alert
+  missing because its reload failed (*Runtime & build information*, *Rule health*), a top-3 query built in the
+  expression browser, a quiz, and a boss: the alert that never paged because it matched `status="500"` while
+  payments failed with 503. Findings go in incident notes, fixes in the rule files + a reload. New:
+  `/api/v1/targets` and `/api/v1/status/runtimeinfo` (`obs/targets.ts` is shared by the API and the page).
 
 ### Roadmap (from the knowledge vault)
 

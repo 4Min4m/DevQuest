@@ -21,11 +21,11 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 5 |
-| Lessons in the shared library | 86 |
-| Guided missions | 205 |
-| Free missions | 39 |
-| Boss fights | 66 |
-| Knowledge checks (quizzes) | 92 |
+| Lessons in the shared library | 89 |
+| Guided missions | 215 |
+| Free missions | 43 |
+| Boss fights | 69 |
+| Knowledge checks (quizzes) | 95 |
 | Capstone projects | 5 (28 stages) |
 | Practice exams | 6 |
 | Exam simulators | 3 (49 tasks) |
@@ -43,7 +43,7 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-63 lessons (63 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
+65 lessons (65 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
@@ -123,6 +123,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | 🦊 Pipeline design with GitLab CI | `pipeline-design-gitlab` | 3 guided, 1 boss, 1 quiz |
 | 🐤 Deployment strategies | `deployment-strategies` | 3 guided, 1 boss, 1 quiz |
 | 🐙 GitOps with Argo CD | `gitops-argocd` | 3 guided, 1 boss, 1 quiz |
+| 🖱️ Argo CD in the browser | `argocd-ui` | 4 guided, 1 free, 1 boss, 1 quiz |
 
 **Cloud & IaC** — Terraform, Ansible, AWS
 
@@ -141,6 +142,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | Lesson | Id | Missions |
 |---|---|---|
 | 📊 Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🔥 The Prometheus web UI | `prometheus-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 📈 Dashboards with Grafana | `grafana-dashboards` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🛡️ DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🔑 Secrets management with HashiCorp Vault | `secrets-vault` | 3 guided, 1 boss, 1 quiz |
@@ -152,7 +154,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 
 Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.
 
-26 lessons (2 from its own folder, 24 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`. Practice exams: `lfcs`, `cka`. Exam simulators: `cka-sim`.
+27 lessons (2 from its own folder, 25 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`. Practice exams: `lfcs`, `cka`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind reliability. Open any time.
 
@@ -193,6 +195,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 | Lesson | Id | Missions |
 |---|---|---|
 | 🔭 Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🔭 The Prometheus web UI | `prometheus-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🔭 Dashboards with Grafana | `grafana-dashboards` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🎯 SLOs and error budgets in Prometheus | `sre-slos` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🚨 DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
@@ -204,7 +207,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 
 Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.
 
-33 lessons (2 from its own folder, 31 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `cka`, `terraform`. Exam simulators: `cka-sim`.
+34 lessons (2 from its own folder, 32 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `cka`, `terraform`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind platforms. Open any time.
 
@@ -249,6 +252,7 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 | 🔁 Pipeline design with GitLab CI | `pipeline-design-gitlab` | 3 guided, 1 boss, 1 quiz |
 | 🔁 Deployment strategies | `deployment-strategies` | 3 guided, 1 boss, 1 quiz |
 | 🐙 GitOps with Argo CD | `gitops-argocd` | 3 guided, 1 boss, 1 quiz |
+| 🐙 Argo CD in the browser | `argocd-ui` | 4 guided, 1 free, 1 boss, 1 quiz |
 
 **Infrastructure & self-service** — Cloud, Terraform, secrets and Crossplane
 
@@ -273,7 +277,7 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 
 AWS accounts done right: IAM least privilege, VPC design, Terraform and golden images, cost control — on a solid Linux base.
 
-25 lessons (5 from its own folder, 20 borrowed from the shared library). Projects: `landing-zone`, `three-tier`, `build-a-server`. Practice exams: `aws`, `terraform`, `lfcs`. Exam simulators: none.
+26 lessons (6 from its own folder, 20 borrowed from the shared library). Projects: `landing-zone`, `three-tier`, `build-a-server`. Practice exams: `aws`, `terraform`, `lfcs`. Exam simulators: none.
 
 **Theory & interviews** — Knowledge checks on the ideas behind cloud architecture. Open any time.
 
@@ -304,6 +308,7 @@ AWS accounts done right: IAM least privilege, VPC design, Terraform and golden i
 | Lesson | Id | Missions |
 |---|---|---|
 | ☁️ AWS fundamentals | `aws-fundamentals` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🖥️ The AWS Management Console | `cl-console` | 3 guided, 2 free, 1 boss, 1 quiz |
 | 🔐 IAM least privilege | `cl-iam` | 4 guided, 1 boss, 1 quiz |
 | 🌐 VPC design | `cl-vpc` | 4 guided, 1 boss, 1 quiz |
 | ⚖️ Load balancing and Auto Scaling | `cl-elb` | 5 guided, 1 free, 1 boss, 1 quiz |
@@ -574,7 +579,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 |---|---|
 | `aa-status` | show the AppArmor profiles loaded on this node |
 | `apparmor_parser` | load (-a/-r, default) or remove (-R) AppArmor profiles on a node |
-| `argocd` | Argo CD CLI (simulated: app list/get/create/set/sync/wait/diff/history/rollback/delete) |
+| `argocd` | Argo CD CLI (simulated: app list/get/create/set/sync/wait/diff/history/rollback/delete, account update-password) |
 | `cmctl` | cert-manager CLI: status certificate, renew, check api |
 | `crictl` | containers on this node (crictl ps [-a], pods, logs ID, images) |
 | `etcdctl` | etcd client: snapshot save/status/restore, get, member list |
@@ -875,7 +880,7 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | core | `fileExists`, `fileMissing`, `fileContains`, `fileMode`, `fileOwner`, `cwd`, `varEquals`, `processRunning`, `processAbsent`, `commandUsed`, `outputContains`, `anyOf`, `not`, `onHost`, `onCluster`, `httpResponds`, `portState`, `dnsAnswer`, `nginxUpstream`, `pyCheck`, `sudoCan`, `serviceActive`, `serviceEnabled`, `diskUsageBelow`, `inodeUsageBelow` | files, users, services, machines, network and the other core fields |
 | git | `gitRepo`, `gitBranch`, `gitHead`, `gitClean`, `gitCommit`, `gitFile`, `gitHistory`, `gitTracked`, `gitRemote`, `gitStash` | `gitHosted` |
 | docker | `containerRunning`, `containerAbsent`, `containerPort`, `containerEnv`, `containerMount`, `containerNetwork`, `containerInspect`, `containerFile`, `imageExists`, `imageInspect`, `volumeExists`, `networkExists` | `forge`, `registryImages` |
-| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `ciRun`, `registryImage` | `projects`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi` |
+| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `ciRun`, `registryImage` | `projects`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi` |
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
 | ops | `promqlMatches`, `alertState`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword` | `observability`, `crossplane`, `grafana` |
 | ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |

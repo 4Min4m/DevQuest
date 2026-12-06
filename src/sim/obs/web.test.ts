@@ -120,3 +120,25 @@ describe('browser', () => {
     expect(json.kind === 'text' && json.text).toBe('{\n  "a": 1\n}');
   });
 });
+
+describe('Prometheus status API', () => {
+  it('/api/v1/targets lists the configured targets with their health, like the Targets page', () => {
+    const t = lab();
+    const r = JSON.parse(t.run('curl -s localhost:9090/api/v1/targets').out);
+    const byInstance = Object.fromEntries(r.data.activeTargets.map((x: { labels: { instance: string } }) => [x.labels.instance, x]));
+    expect(byInstance['checkout:8080'].health).toBe('up');
+    expect(byInstance['payments:8080'].health).toBe('down');
+    expect(byInstance['payments:8080'].lastError).toBe('Get "http://payments:8080/metrics": dial tcp payments:8080: connect: connection refused');
+    expect(byInstance['localhost:9090'].scrapePool).toBe('prometheus');
+    expect(byInstance['catalog:8080'].health).toBe('unknown');
+  });
+
+  it('/api/v1/status/runtimeinfo reports a failed reload', () => {
+    const t = lab();
+    expect(JSON.parse(t.run('curl -s localhost:9090/api/v1/status/runtimeinfo').out).data.reloadConfigSuccess).toBe(true);
+    new Vfs(t.state.fs, { name: 'root', groups: ['root'] }).writeFile('/etc/prometheus/rules/bad.yml', 'groups:\n  - name: x\n    rules:\n      - alert: A\n        expr: up == 0\n        for 2m\n');
+    t.run('sudo systemctl reload prometheus');
+    expect(JSON.parse(t.run('curl -s localhost:9090/api/v1/status/runtimeinfo').out).data.reloadConfigSuccess).toBe(false);
+    expect(page(browse(t.state, 'http://localhost:9090/status'))).toMatchObject({ page: 'status', reloadOk: false });
+  });
+});

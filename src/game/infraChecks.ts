@@ -34,6 +34,9 @@ function awsObjects(state: SimState, kind: string): Record<string, unknown>[] {
   switch (kind) {
     case 'bucket':
       return Object.values(aws.buckets).map((b) => ({ ...b, objectCount: Object.keys(b.objects).length, public: publicRead(b), website: !!b.website }));
+    case 'user':
+      // A console password is never compared: `passwordReset` turns false once the user changed it.
+      return Object.values(aws.users).map((u) => ({ name: u.name, arn: u.arn, console: !!u.login, passwordReset: u.login?.reset ?? false, accessKeys: Object.values(aws.keys).filter((k) => k.user === u.name).length }));
     case 'object':
       return Object.values(aws.buckets).flatMap((b) => Object.entries(b.objects).map(([key, o]) => ({ bucket: b.name, key, ...o })));
     case 'instance':

@@ -4,18 +4,16 @@
  * from the same state the HTTP API and promtool read. Browser requests get a page model; anyone else
  * (curl) gets the HTML shell the real single-page app serves.
  */
-import { parse as parseYaml } from 'yaml';
 import { PAGE_TYPE, registerWebApp, wantsPage, type WebPage } from '../browser';
 import type { HttpResult, Request } from '../net';
 import type { SimState } from '../state';
 import { appHandlers } from '../systemd/hooks';
 import type { ChartData } from '../views';
-import { Vfs } from '../vfs/vfs';
 import { activeAlerts, ensureLoaded, promProcess, promQuery } from './prometheus';
-import { formatLabels, parseDuration } from './promql';
+import { formatLabels } from './promql';
 import { promRange } from './view';
+import { PROM_CONFIG, readPromConfig, scrapeTargets } from './targets';
 
-const PROM_CONFIG = '/etc/prometheus/prometheus.yml';
 export const PROM_VERSION = '3.0.1';
 const UI_PATHS = ['/query', '/alerts', '/targets', '/rules', '/config', '/status'];
 const RANGES = [900, 3600, 21600, 86400];
@@ -49,13 +47,7 @@ export interface TargetView {
   error?: string;
 }
 
-const readConfig = (state: SimState): string | null => {
-  try {
-    return new Vfs(state.fs, { name: 'root', groups: ['root'] }).readFile(PROM_CONFIG);
-  } catch {
-    return null;
-  }
-};
+const readConfig = readPromConfig;
 
 function queryPage(state: SimState, params: URLSearchParams): PromPage {
   const expr = params.get('g0.expr') ?? '';
@@ -112,45 +104,16 @@ function alertsPage(state: SimState): PromPage {
   return { app: 'prometheus', title: 'Alerts - Prometheus', page: 'alerts', counts, groups };
 }
 
-interface ScrapeConfig {
-  job_name?: string;
-  scrape_interval?: string;
-  metrics_path?: string;
-  scheme?: string;
-  static_configs?: { targets?: string[]; labels?: Record<string, string> }[];
-}
-
 function targetsPage(state: SimState): PromPage {
   const base = { app: 'prometheus' as const, title: 'Target health - Prometheus', page: 'targets' as const };
-  let cfg: { global?: { scrape_interval?: string }; scrape_configs?: ScrapeConfig[] } = {};
-  try {
-    cfg = (parseYaml(readConfig(state) ?? '') as typeof cfg) ?? {};
-  } catch (e) {
-    return { ...base, pools: [], error: `the configuration file could not be parsed: ${(e as Error).message}` };
-  }
-  const now = Math.floor(state.clock / 1000);
-  const pools = (cfg.scrape_configs ?? []).map((sc) => {
-    const job = sc.job_name ?? '';
-    const every = parseDuration(sc.scrape_interval ?? cfg.global?.scrape_interval ?? '1m');
-    const targets = (sc.static_configs ?? []).flatMap((s) =>
-      (s.targets ?? []).map((instance): TargetView => {
-        const endpoint = `${sc.scheme ?? 'http'}://${instance}${sc.metrics_path ?? '/metrics'}`;
-        const labels = formatLabels({ ...(s.labels ?? {}), instance, job });
-        let up: number | undefined;
-        try {
-          const v = promQuery(state, `up{job="${job}",instance="${instance}"}`);
-          if (v.type === 'vector' && v.v.length) up = v.v[0].value;
-        } catch {
-          /* unknown */
-        }
-        // Prometheus scrapes itself; it is up whenever it can answer at all.
-        if (up === undefined && job === 'prometheus' && /^(localhost|127\.0\.0\.1):9090$/.test(instance)) up = 1;
-        const lastScrape = up === undefined ? 'never' : `${(now % every) || every}s ago`;
-        if (up === undefined) return { endpoint, state: 'unknown', labels, lastScrape };
-        return up > 0 ? { endpoint, state: 'up', labels, lastScrape } : { endpoint, state: 'down', labels, lastScrape, error: `Get "${endpoint}": dial tcp ${instance}: connect: connection refused` };
-      }),
-    );
-    return { job, up: targets.filter((t) => t.state === 'up').length, targets };
+  const { targets, error } = scrapeTargets(state);
+  if (error) return { ...base, pools: [], error };
+  const jobs = [...new Set(targets.map((t) => t.job))];
+  const pools = jobs.map((job) => {
+    const views = targets
+      .filter((t) => t.job === job)
+      .map((t): TargetView => ({ endpoint: t.scrapeUrl, state: t.health, labels: formatLabels(t.labels), lastScrape: t.lastScrapeAgo === undefined ? 'never' : `${t.lastScrapeAgo}s ago`, ...(t.lastError ? { error: t.lastError } : {}) }));
+    return { job, up: views.filter((t) => t.state === 'up').length, targets: views };
   });
   return { ...base, pools };
 }

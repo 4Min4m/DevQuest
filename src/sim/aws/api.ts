@@ -59,18 +59,30 @@ export function createAwsState(opts: { users?: Record<string, string[]> } = {}):
     }
     i++;
   }
-  // The default VPC every account has in us-east-1.
-  const region = 'us-east-1';
-  const vpc = { id: 'vpc-0d1e2f3a4b5c6d7e8', cidr: '172.31.0.0/16', isDefault: true, tags: {}, region, dnsHostnames: true };
+  // The default VPC every account has in us-east-1 (other Regions get theirs from `addDefaultVpc`).
+  addDefaultVpc(aws, 'us-east-1');
+  return aws;
+}
+
+/**
+ * A Region's default VPC (172.31.0.0/16, two public subnets, an internet gateway, the default group).
+ * us-east-1 is made with the account; a mission that seeds resources elsewhere adds that Region's.
+ */
+export function addDefaultVpc(aws: AwsState, region: string): void {
+  if (aws.vpcs.some((v) => v.isDefault && v.region === region)) return;
+  // us-east-1 keeps its historical ids; other Regions vary the leading digits.
+  const tag = region === 'us-east-1' ? '' : hex([...region].reduce((n, ch) => n * 31 + ch.charCodeAt(0), 7) % 0xffff, 4);
+  const id = (base: string) => (tag ? base.slice(0, base.indexOf('-') + 1) + tag + base.slice(base.indexOf('-') + 5) : base);
+  const vpc = { id: id('vpc-0d1e2f3a4b5c6d7e8'), cidr: '172.31.0.0/16', isDefault: true, tags: {}, region, dnsHostnames: true };
   aws.vpcs.push(vpc);
   aws.subnets.push(
-    { id: 'subnet-0a1b2c3d4e5f60718', vpcId: vpc.id, cidr: '172.31.0.0/20', az: 'us-east-1a', mapPublicIp: true, tags: {}, region },
-    { id: 'subnet-0b2c3d4e5f6071829', vpcId: vpc.id, cidr: '172.31.16.0/20', az: 'us-east-1b', mapPublicIp: true, tags: {}, region },
+    { id: id('subnet-0a1b2c3d4e5f60718'), vpcId: vpc.id, cidr: '172.31.0.0/20', az: `${region}a`, mapPublicIp: true, tags: {}, region },
+    { id: id('subnet-0b2c3d4e5f6071829'), vpcId: vpc.id, cidr: '172.31.16.0/20', az: `${region}b`, mapPublicIp: true, tags: {}, region },
   );
-  aws.igws.push({ id: 'igw-0c3d4e5f60718293a', vpcId: vpc.id, tags: {}, region });
-  aws.routeTables.push({ id: 'rtb-0e5f60718293a4b5c', vpcId: vpc.id, main: true, routes: [{ dest: '172.31.0.0/16', target: 'local' }, { dest: '0.0.0.0/0', target: 'igw-0c3d4e5f60718293a' }], subnets: [], tags: {}, region });
-  aws.securityGroups.push(defaultSg('sg-0f60718293a4b5c6d', vpc.id, region));
-  return aws;
+  const igw = id('igw-0c3d4e5f60718293a');
+  aws.igws.push({ id: igw, vpcId: vpc.id, tags: {}, region });
+  aws.routeTables.push({ id: id('rtb-0e5f60718293a4b5c'), vpcId: vpc.id, main: true, routes: [{ dest: '172.31.0.0/16', target: 'local' }, { dest: '0.0.0.0/0', target: igw }], subnets: [], tags: {}, region });
+  aws.securityGroups.push(defaultSg(id('sg-0f60718293a4b5c6d'), vpc.id, region));
 }
 
 function defaultSg(id: string, vpcId: string, region: string) {

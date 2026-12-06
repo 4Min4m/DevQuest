@@ -1,0 +1,798 @@
+id: argocd-ui
+title: Argo CD in the browser
+branch: gitops-ui
+prerequisites: [gitops-argocd]
+sources:
+  - 06-CI-CD/04-GitOps
+  - written for DevQuest (the Argo CD web UI, played in the Browser view)
+reading:
+  - title: Argo CD getting started (UI)
+    url: https://argo-cd.readthedocs.io/en/stable/getting_started/
+  - title: Automated sync policy (prune, self-heal)
+    url: https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/
+  - title: Sync options and pruning
+    url: https://argo-cd.readthedocs.io/en/stable/user-guide/sync-options/
+  - title: Resource health
+    url: https://argo-cd.readthedocs.io/en/stable/operator-manual/health/
+theory: |
+  In the GitOps lesson you drove Argo CD from the terminal. Most teams spend their day in its **web UI**
+  instead: one tile per application, a live **resource tree**, and the buttons people press during an
+  incident. In this lesson you work there: open the 🌐 **Browser** next to the terminal.
+
+  **Getting in.** `argocd-server` is not exposed by default. Forward its port, then sign in as `admin`:
+
+  ```
+  kubectl port-forward svc/argocd-server -n argocd 8080:443        # → https://localhost:8080
+  kubectl -n argocd get secret argocd-initial-admin-secret \
+    -o jsonpath='{.data.password}' | base64 -d                     # the first password
+  ```
+
+  Change that password at once (**User Info → Update password**), then delete the initial secret: anyone
+  who can read secrets in `argocd` could otherwise log in as admin.
+
+  **Reading an application page**
+
+  | You see | It means |
+  |---|---|
+  | **APP HEALTH** | Do the resources work? `Healthy`, `Progressing`, `Degraded`, `Missing` |
+  | **SYNC STATUS** | Does the cluster match Git? `Synced` or `OutOfSync`, and at which commit |
+  | **LAST SYNC** | The last operation: who started it, which revision, did it succeed |
+  | The tree | The Application → Deployment → ReplicaSet → Pods; click one for its manifest, events and logs |
+
+  **The buttons**
+  - **DIFF** shows Git (desired) against the cluster (live) per resource: read it before every sync.
+  - **SYNC** applies Git now. **PRUNE** also deletes resources that are no longer in Git; without it they
+    are only marked *requires pruning*. **DRY RUN** shows what would happen.
+  - **DETAILS → SYNC POLICY**: *ENABLE AUTO-SYNC* (sync every new commit), *PRUNE RESOURCES*, *SELF HEAL*
+    (undo changes made by hand in the cluster).
+  - **HISTORY AND ROLLBACK** lists past syncs by revision. *Rollback* redeploys an old one, but only with
+    auto-sync **off**: otherwise Argo CD would sync Git's HEAD straight back. After a rollback the app is
+    `OutOfSync` on purpose; the real fix still goes to Git (`git revert`).
+  - **DELETE** removes the Application; with *cascade* also everything it deployed.
+
+  **Every button is an API call.** The UI calls the same `argocd-server` API as the `argocd` CLI:
+  *SYNC* is `argocd app sync`, *Rollback* is `argocd app rollback`, *Update password* is
+  `argocd account update-password`. The terminal works on the same cluster the whole time.
+learn:
+  concept: |
+    The web UI shows what the CLI prints, laid out for a person in a hurry: the tiles say which apps
+    need you, the tree says which resource is the problem, and the buttons fix most of it without
+    leaving the page. Each button calls the `argocd-server` API, the same one `argocd` uses, so you
+    can always check in the terminal what the UI did.
+  example:
+    intro: An application `shop` is synced from Git. The terminal shows what the UI's tile and pages show.
+    initialState:
+      argocd: true
+      gitHosted:
+        - url: https://github.com/acme/gitops.git
+          message: Add shop manifests
+          files:
+            apps/shop/deployment.yaml: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: shop
+                labels: { app: shop }
+              spec:
+                replicas: 2
+                selector:
+                  matchLabels: { app: shop }
+                template:
+                  metadata:
+                    labels: { app: shop }
+                  spec:
+                    containers:
+                    - name: shop
+                      image: ghcr.io/acme/shop:1.1
+                      ports:
+                      - containerPort: 8080
+      kubeImages:
+        "ghcr.io/acme/shop:*":
+          listen: [8080]
+          http: { "/": { body: "shop {tag}\n" } }
+      registryImages: [ghcr.io/acme/shop:1.1]
+      argoApps: |
+        apiVersion: argoproj.io/v1alpha1
+        kind: Application
+        metadata:
+          name: shop
+          namespace: argocd
+        spec:
+          project: default
+          source:
+            repoURL: https://github.com/acme/gitops.git
+            targetRevision: HEAD
+            path: apps/shop
+          destination:
+            server: https://kubernetes.default.svc
+            namespace: shop
+          syncPolicy:
+            automated: { prune: true, selfHeal: true }
+            syncOptions: [CreateNamespace=true]
+    steps:
+      - cmd: kubectl port-forward svc/argocd-server -n argocd 8080:443
+        output: |-
+          Forwarding from 127.0.0.1:8080 -> 8080
+          Forwarding from [::1]:8080 -> 8080
+          devquest: the forward keeps running in the background so you can use this terminal (a real one blocks until Ctrl+C). It stops when the pod goes away.
+        note: Now the 🌐 Browser has an Argo CD bookmark (https://localhost:8080).
+      - cmd: kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo
+        output: |-
+          tW8x3QpZr1eKvB2m
+        note: The first admin password.
+      - cmd: argocd app list
+        output: |-
+          NAME         CLUSTER                         NAMESPACE  PROJECT  STATUS  HEALTH   SYNCPOLICY  CONDITIONS  REPO                                PATH       TARGET
+          argocd/shop  https://kubernetes.default.svc  shop       default  Synced  Healthy  Auto-Prune  <none>      https://github.com/acme/gitops.git  apps/shop  HEAD
+        note: The tile on the Applications page shows the same status.
+      - cmd: argocd app history shop
+        output: |-
+          SOURCE  https://github.com/acme/gitops.git
+          ID      DATE                                REVISION
+          0       2026-11-03 09:01:01 +0000 UTC       HEAD (345e785)
+        note: HISTORY AND ROLLBACK lists the same deployments.
+  cheatsheet:
+    - cmd: kubectl port-forward svc/argocd-server -n argocd 8080:443
+      does: reach the UI at https://localhost:8080
+    - cmd: argocd account update-password --current-password OLD --new-password NEW
+      does: what User Info → Update password calls
+    - cmd: argocd app create NAME --repo URL --path DIR --dest-server … --dest-namespace NS
+      does: the + NEW APP form
+    - cmd: argocd app diff NAME
+      does: the DIFF button
+    - cmd: argocd app sync NAME --prune
+      does: SYNC with PRUNE ticked
+    - cmd: argocd app set NAME --sync-policy automated --self-heal
+      does: DETAILS → ENABLE AUTO-SYNC + SELF HEAL
+    - cmd: argocd app history NAME · argocd app rollback NAME ID
+      does: HISTORY AND ROLLBACK (auto-sync must be off)
+  mistakes:
+    - mistake: Leaving the initial admin password (and its secret) in place.
+      fix: Update it under User Info, then `kubectl -n argocd delete secret argocd-initial-admin-secret`.
+    - mistake: Pressing SYNC without reading DIFF first.
+      fix: DIFF shows exactly what the sync will change; a surprise there is a surprise in production.
+    - mistake: "Rollback fails with \"rollback cannot be initiated when auto-sync is enabled\"."
+      fix: Turn auto-sync off in DETAILS first, roll back, then fix Git and turn it on again.
+    - mistake: A resource deleted from Git keeps running.
+      fix: Sync with PRUNE ticked, or enable PRUNE RESOURCES in the sync policy.
+missions:
+  - id: argoui-first-login
+    title: First login
+    type: guided
+    prompt: |
+      Argo CD was just installed in the cluster. Nobody has logged in yet.
+
+      Open its web UI, sign in as **`admin`** with the initial password, and **change the admin password**
+      to one only you know (8 to 32 characters).
+    initialState:
+      argocd: true
+    hints:
+      - text: "`kubectl port-forward svc/argocd-server -n argocd 8080:443`, then 🌐 Browser → 🐙 Argo CD."
+        cost: 5
+      - text: "The initial password: `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`"
+        cost: 5
+      - text: "After signing in: User Info (left menu) → UPDATE PASSWORD."
+        cost: 5
+    validator:
+      checks:
+        - type: argoPassword
+          not: tW8x3QpZr1eKvB2m
+    xp: 50
+    par: 4
+    solution:
+      - kubectl port-forward svc/argocd-server -n argocd 8080:443
+      - PASS=$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d)
+      - argocd account update-password --current-password "$PASS" --new-password Argo-Lab-2026
+    explain: |
+      The UI's *Update password* called `PUT /api/v1/account/password`, exactly what
+      `argocd account update-password` does: the new password's bcrypt hash went into the `argocd-secret`
+      Secret. The initial secret is now useless to Argo CD but still readable: in a real cluster delete it
+      (`kubectl -n argocd delete secret argocd-initial-admin-secret`), and give people their own accounts
+      or SSO instead of sharing `admin`.
+
+  - id: argoui-new-app
+    title: Deploy an app with + NEW APP
+    type: guided
+    prompt: |
+      The manifests of the `shop` service are in **`https://github.com/acme/gitops.git`**, folder
+      **`apps/shop`**.
+
+      In the Argo CD UI, create an application **`shop`** (project `default`) that deploys that folder to
+      the **in-cluster** server, namespace **`shop`** (let Argo CD create the namespace), then sync it until
+      it is **Synced** and **Healthy**.
+    initialState:
+      argocd: true
+      gitHosted:
+        - url: https://github.com/acme/gitops.git
+          message: Add shop manifests
+          files:
+            apps/shop/deployment.yaml: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: shop
+                labels: { app: shop }
+              spec:
+                replicas: 2
+                selector:
+                  matchLabels: { app: shop }
+                template:
+                  metadata:
+                    labels: { app: shop }
+                  spec:
+                    containers:
+                    - name: shop
+                      image: ghcr.io/acme/shop:1.1
+                      ports:
+                      - containerPort: 8080
+            apps/shop/service.yaml: |
+              apiVersion: v1
+              kind: Service
+              metadata:
+                name: shop
+              spec:
+                selector: { app: shop }
+                ports:
+                - port: 80
+                  targetPort: 8080
+      kubeImages:
+        "ghcr.io/acme/shop:*":
+          listen: [8080]
+          http: { "/": { body: "shop {tag}\n" } }
+      registryImages: [ghcr.io/acme/shop:1.1]
+    hints:
+      - text: "Port-forward and sign in as in the first mission, then press + NEW APP."
+        cost: 5
+      - text: "Cluster URL `https://kubernetes.default.svc`; tick AUTO-CREATE NAMESPACE under SYNC OPTIONS."
+        cost: 5
+      - text: "A new app is OutOfSync / Missing: open it and press SYNC → SYNCHRONIZE."
+        cost: 5
+    validator:
+      checks:
+        - type: argoApp
+          name: shop
+          sync: Synced
+          health: Healthy
+        - type: kubeRollout
+          name: shop
+          namespace: shop
+          image: ghcr.io/acme/shop:1.1
+    xp: 60
+    par: 5
+    solution:
+      - kubectl port-forward svc/argocd-server -n argocd 8080:443
+      - argocd app create shop --repo https://github.com/acme/gitops.git --path apps/shop --dest-server https://kubernetes.default.svc --dest-namespace shop --sync-option CreateNamespace=true
+      - argocd app sync shop
+      - argocd app wait shop --health --timeout 120
+    explain: |
+      *CREATE* sent the form as an Application to `POST /api/v1/applications` (the same as
+      `argocd app create`), and *SYNCHRONIZE* called `POST /api/v1/applications/shop/sync`. The tree then
+      grew live: the Deployment, its ReplicaSet and two pods going from Progressing to Healthy. The form
+      also has an **EDIT AS YAML** button: what you filled in *is* an Application manifest, the same one
+      you could keep in Git.
+
+  - id: argoui-drift
+    title: Someone changed production by hand
+    type: guided
+    prompt: |
+      The `shop` application turned **OutOfSync** overnight. Nobody pushed anything to Git.
+
+      In the UI, **find out what changed** (DIFF), **put the cluster back to what Git says**, and set the
+      app's sync policy so **Argo CD undoes changes like this by itself** from now on (auto-sync with
+      **self heal**).
+    initialState:
+      argocd: true
+      gitHosted:
+        - url: https://github.com/acme/gitops.git
+          message: Add shop manifests
+          files:
+            apps/shop/deployment.yaml: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: shop
+                labels: { app: shop }
+              spec:
+                replicas: 2
+                selector:
+                  matchLabels: { app: shop }
+                template:
+                  metadata:
+                    labels: { app: shop }
+                  spec:
+                    containers:
+                    - name: shop
+                      image: ghcr.io/acme/shop:1.1
+                      ports:
+                      - containerPort: 8080
+            apps/shop/service.yaml: |
+              apiVersion: v1
+              kind: Service
+              metadata:
+                name: shop
+              spec:
+                selector: { app: shop }
+                ports:
+                - port: 80
+                  targetPort: 8080
+      kubeImages:
+        "ghcr.io/acme/shop:*":
+          listen: [8080]
+          http: { "/": { body: "shop {tag}\n" } }
+      registryImages: [ghcr.io/acme/shop:1.1]
+      argoApps: |
+        apiVersion: argoproj.io/v1alpha1
+        kind: Application
+        metadata:
+          name: shop
+          namespace: argocd
+        spec:
+          project: default
+          source:
+            repoURL: https://github.com/acme/gitops.git
+            targetRevision: HEAD
+            path: apps/shop
+          destination:
+            server: https://kubernetes.default.svc
+            namespace: shop
+          syncPolicy:
+            syncOptions: [CreateNamespace=true]
+      setup:
+        - argocd app sync shop
+        - argocd app wait shop --health --timeout 120
+        - kubectl -n shop scale deployment shop --replicas=6
+      setupAge: 900
+    hints:
+      - text: "Open `shop` and press DIFF: the live Deployment has a different `replicas` than Git."
+        cost: 5
+      - text: "SYNC → SYNCHRONIZE puts the cluster back to Git."
+        cost: 5
+      - text: "DETAILS → SYNC POLICY → ENABLE AUTO-SYNC, then tick SELF HEAL."
+        cost: 5
+    validator:
+      checks:
+        - type: argoApp
+          name: shop
+          sync: Synced
+          health: Healthy
+          automated: true
+          selfHeal: true
+        - type: kubeResource
+          kind: Deployment
+          name: shop
+          namespace: shop
+          path: spec.replicas
+          equals: "2"
+    xp: 60
+    par: 5
+    solution:
+      - kubectl port-forward svc/argocd-server -n argocd 8080:443
+      - argocd app diff shop || true
+      - argocd app sync shop
+      - argocd app set shop --sync-policy automated --self-heal
+      - argocd app get shop
+    explain: |
+      DIFF compared the Deployment in Git (`replicas: 2`) with the live one (`replicas: 6`): somebody had
+      run `kubectl scale`. SYNC applied Git again, and *SELF HEAL* (`syncPolicy.automated.selfHeal`, what
+      `argocd app set --self-heal` sets) makes Argo CD do that on its own within seconds of the next hand
+      edit. If the six replicas were really needed, the fix is a commit that says so.
+
+  - id: argoui-rollback
+    title: Roll back a bad release
+    type: guided
+    prompt: |
+      The `shop` app was just synced to a commit that bumps the image to **2.0**. The new pods never
+      start, and the app is **Degraded**. Auto-sync is off for this app.
+
+      From the UI's **HISTORY AND ROLLBACK**, redeploy the **previous** release so that `shop` runs
+      **1.1** again and is **Healthy**.
+    initialState:
+      argocd: true
+      gitHosted:
+        - url: https://github.com/acme/gitops.git
+          message: Add shop manifests
+          files:
+            apps/shop/deployment.yaml: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: shop
+                labels: { app: shop }
+              spec:
+                replicas: 2
+                selector:
+                  matchLabels: { app: shop }
+                template:
+                  metadata:
+                    labels: { app: shop }
+                  spec:
+                    containers:
+                    - name: shop
+                      image: ghcr.io/acme/shop:1.1
+                      ports:
+                      - containerPort: 8080
+            apps/shop/service.yaml: |
+              apiVersion: v1
+              kind: Service
+              metadata:
+                name: shop
+              spec:
+                selector: { app: shop }
+                ports:
+                - port: 80
+                  targetPort: 8080
+      kubeImages:
+        "ghcr.io/acme/shop:*":
+          listen: [8080]
+          http: { "/": { body: "shop {tag}\n" } }
+      registryImages: [ghcr.io/acme/shop:1.0, ghcr.io/acme/shop:1.1]
+      argoApps: |
+        apiVersion: argoproj.io/v1alpha1
+        kind: Application
+        metadata:
+          name: shop
+          namespace: argocd
+        spec:
+          project: default
+          source:
+            repoURL: https://github.com/acme/gitops.git
+            targetRevision: HEAD
+            path: apps/shop
+          destination:
+            server: https://kubernetes.default.svc
+            namespace: shop
+          syncPolicy:
+            syncOptions: [CreateNamespace=true]
+      setup:
+        - argocd app sync shop
+        - argocd app wait shop --health --timeout 120
+        - git clone -q https://github.com/acme/gitops.git /tmp/gitops
+        - "sed -i 's/shop:1.1/shop:2.0/' /tmp/gitops/apps/shop/deployment.yaml"
+        - git -C /tmp/gitops commit -qam "Bump shop to 2.0"
+        - git -C /tmp/gitops push -q
+        - rm -rf /tmp/gitops
+        - argocd app get shop --refresh
+        - argocd app sync shop
+        - sleep 60
+      setupAge: 300
+    hints:
+      - text: "Open a pod of the new ReplicaSet in the tree: its events say the image `shop:2.0` can't be pulled."
+        cost: 5
+      - text: "HISTORY AND ROLLBACK lists two deployments; the older one is the 1.1 release."
+        cost: 5
+      - text: "Press ↺ Rollback on the older entry and confirm."
+        cost: 5
+    validator:
+      checks:
+        - type: kubeRollout
+          name: shop
+          namespace: shop
+          image: ghcr.io/acme/shop:1.1
+        - type: argoApp
+          name: shop
+          health: Healthy
+    xp: 60
+    par: 5
+    solution:
+      - kubectl port-forward svc/argocd-server -n argocd 8080:443
+      - argocd app history shop
+      - argocd app rollback shop 0
+      - argocd app wait shop --health --timeout 180
+    explain: |
+      *Rollback* (`POST /api/v1/applications/shop/rollback`, like `argocd app rollback shop 0`) synced the
+      revision of history entry 0 instead of Git's HEAD. The app is now **Healthy** but **OutOfSync**, and
+      that is honest: Git still says 2.0. Rollback is the quick way out of an incident; the lasting fix is
+      a `git revert` of the bump, after which the app is Synced again.
+
+  - id: argoui-prune
+    title: The deployment that won't die
+    type: free
+    prompt: |
+      Last week the team deleted `apps/shop/legacy.yaml` from the gitops repo: the **`shop-legacy`**
+      Deployment is retired. It is still running in the `shop` namespace, and the `shop` app has been
+      **OutOfSync** ever since.
+
+      **Get rid of `shop-legacy` the GitOps way** and leave the app **Synced**. Keep `shop` running.
+    initialState:
+      argocd: true
+      gitHosted:
+        - url: https://github.com/acme/gitops.git
+          message: Add shop manifests
+          files:
+            apps/shop/deployment.yaml: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: shop
+                labels: { app: shop }
+              spec:
+                replicas: 2
+                selector:
+                  matchLabels: { app: shop }
+                template:
+                  metadata:
+                    labels: { app: shop }
+                  spec:
+                    containers:
+                    - name: shop
+                      image: ghcr.io/acme/shop:1.1
+                      ports:
+                      - containerPort: 8080
+            apps/shop/legacy.yaml: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: shop-legacy
+                labels: { app: shop-legacy }
+              spec:
+                replicas: 3
+                selector:
+                  matchLabels: { app: shop-legacy }
+                template:
+                  metadata:
+                    labels: { app: shop-legacy }
+                  spec:
+                    containers:
+                    - name: shop
+                      image: ghcr.io/acme/shop:1.0
+                      ports:
+                      - containerPort: 8080
+      kubeImages:
+        "ghcr.io/acme/shop:*":
+          listen: [8080]
+          http: { "/": { body: "shop {tag}\n" } }
+      registryImages: [ghcr.io/acme/shop:1.0, ghcr.io/acme/shop:1.1]
+      argoApps: |
+        apiVersion: argoproj.io/v1alpha1
+        kind: Application
+        metadata:
+          name: shop
+          namespace: argocd
+        spec:
+          project: default
+          source:
+            repoURL: https://github.com/acme/gitops.git
+            targetRevision: HEAD
+            path: apps/shop
+          destination:
+            server: https://kubernetes.default.svc
+            namespace: shop
+          syncPolicy:
+            syncOptions: [CreateNamespace=true]
+      setup:
+        - argocd app sync shop
+        - argocd app wait shop --health --timeout 120
+        - git clone -q https://github.com/acme/gitops.git /tmp/gitops
+        - git -C /tmp/gitops rm -q apps/shop/legacy.yaml
+        - git -C /tmp/gitops commit -qm "Retire shop-legacy"
+        - git -C /tmp/gitops push -q
+        - rm -rf /tmp/gitops
+        - argocd app get shop --refresh
+      setupAge: 86400
+    hints: []
+    validator:
+      checks:
+        - type: kubeResource
+          kind: Deployment
+          name: shop-legacy
+          namespace: shop
+          exists: false
+        - type: argoApp
+          name: shop
+          sync: Synced
+      guards:
+        - type: kubeRollout
+          name: shop
+          namespace: shop
+          image: ghcr.io/acme/shop:1.1
+    xp: 70
+    par: 4
+    solution:
+      - kubectl port-forward svc/argocd-server -n argocd 8080:443
+      - argocd app sync shop --prune
+      - argocd app wait shop --sync --timeout 60
+    explain: |
+      In the SYNC panel `shop-legacy` was marked *requires pruning*: Argo CD never deletes anything unless
+      told to. Ticking **PRUNE** (`argocd app sync --prune`) deleted it, and the app became Synced. To
+      make removals happen on their own, enable *PRUNE RESOURCES* in the sync policy. Deleting it with
+      `kubectl` would have worked too, but the UI showed you first exactly what Git no longer wanted.
+
+  - id: argoui-quiz
+    title: "Knowledge check: the Argo CD UI"
+    type: quiz
+    prompt: What the buttons do.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: How do you reach the Argo CD UI on a fresh install with no ingress?
+        options:
+          - It is on port 80 of every node
+          - kubectl port-forward svc/argocd-server -n argocd 8080:443
+          - argocd app open
+          - Through the Kubernetes dashboard
+        answer: 1
+      - kind: single
+        prompt: Rollback fails with "rollback cannot be initiated when auto-sync is enabled". Why does Argo CD refuse?
+        options:
+          - Rollbacks need admin rights
+          - Auto-sync would immediately sync Git's HEAD back over the rollback
+          - The history is empty
+          - Rollbacks only work from the CLI
+        answer: 1
+      - kind: single
+        prompt: The SYNC panel marks a Deployment "requires pruning". What is it?
+        options:
+          - A resource that is live but no longer in Git
+          - A resource with too many replicas
+          - A resource that failed its health check
+          - A resource Argo CD can't read
+        answer: 0
+      - kind: single
+        prompt: After a rollback from the UI the app shows Healthy and OutOfSync. What should happen next?
+        options:
+          - Nothing, OutOfSync is fine forever
+          - Delete the app and recreate it
+          - Fix Git (e.g. git revert), then turn auto-sync back on
+          - Hard refresh until it says Synced
+        answer: 2
+      - kind: single
+        prompt: Which is true of the Argo CD UI and the argocd CLI?
+        options:
+          - The UI changes Git directly
+          - Both call the same argocd-server API, so their results and errors are the same
+          - The UI bypasses RBAC
+          - The CLI can't see apps created in the UI
+        answer: 1
+
+  - id: boss-argoui-3am
+    title: "Boss: 3 a.m., the repo is frozen"
+    type: boss
+    prompt: |
+      🚨 03:00. A release bumped **`shop`** to **2.0** and auto-sync deployed it: the new pods never start
+      and the app is **Degraded**. The gitops repo is protected and the reviewers are asleep, so **nobody
+      can push a fix to Git tonight**.
+
+      From the Argo CD UI, get **`shop` running 1.1 again and Healthy**, and make sure Argo CD **doesn't
+      put 2.0 back** until the team fixes Git in the morning. Leave the **`catalog`** app as it is.
+    initialState:
+      argocd: true
+      gitHosted:
+        - url: https://github.com/acme/gitops.git
+          message: Add shop and catalog manifests
+          files:
+            apps/shop/deployment.yaml: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: shop
+                labels: { app: shop }
+              spec:
+                replicas: 2
+                selector:
+                  matchLabels: { app: shop }
+                template:
+                  metadata:
+                    labels: { app: shop }
+                  spec:
+                    containers:
+                    - name: shop
+                      image: ghcr.io/acme/shop:1.1
+                      ports:
+                      - containerPort: 8080
+            apps/shop/service.yaml: |
+              apiVersion: v1
+              kind: Service
+              metadata:
+                name: shop
+              spec:
+                selector: { app: shop }
+                ports:
+                - port: 80
+                  targetPort: 8080
+            apps/catalog/deployment.yaml: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: catalog
+                labels: { app: catalog }
+              spec:
+                replicas: 2
+                selector:
+                  matchLabels: { app: catalog }
+                template:
+                  metadata:
+                    labels: { app: catalog }
+                  spec:
+                    containers:
+                    - name: catalog
+                      image: ghcr.io/acme/catalog:3.4
+                      ports:
+                      - containerPort: 8080
+      kubeImages:
+        "ghcr.io/acme/shop:*":
+          listen: [8080]
+          http: { "/": { body: "shop {tag}\n" } }
+        "ghcr.io/acme/catalog:*":
+          listen: [8080]
+          http: { "/": { body: "catalog {tag}\n" } }
+      registryImages: [ghcr.io/acme/shop:1.1, ghcr.io/acme/catalog:3.4]
+      argoApps: |
+        apiVersion: argoproj.io/v1alpha1
+        kind: Application
+        metadata:
+          name: shop
+          namespace: argocd
+        spec:
+          project: default
+          source:
+            repoURL: https://github.com/acme/gitops.git
+            targetRevision: HEAD
+            path: apps/shop
+          destination:
+            server: https://kubernetes.default.svc
+            namespace: shop
+          syncPolicy:
+            automated: { prune: true, selfHeal: true }
+            syncOptions: [CreateNamespace=true]
+        ---
+        apiVersion: argoproj.io/v1alpha1
+        kind: Application
+        metadata:
+          name: catalog
+          namespace: argocd
+        spec:
+          project: default
+          source:
+            repoURL: https://github.com/acme/gitops.git
+            targetRevision: HEAD
+            path: apps/catalog
+          destination:
+            server: https://kubernetes.default.svc
+            namespace: catalog
+          syncPolicy:
+            automated: { prune: true, selfHeal: true }
+            syncOptions: [CreateNamespace=true]
+      setup:
+        - git clone -q https://github.com/acme/gitops.git /tmp/gitops
+        - "sed -i 's/shop:1.1/shop:2.0/' /tmp/gitops/apps/shop/deployment.yaml"
+        - git -C /tmp/gitops commit -qam "Bump shop to 2.0"
+        - git -C /tmp/gitops push -q
+        - rm -rf /tmp/gitops
+        - argocd app get shop --refresh
+        - sleep 120
+      setupAge: 600
+    hints: []
+    validator:
+      checks:
+        - type: kubeRollout
+          name: shop
+          namespace: shop
+          image: ghcr.io/acme/shop:1.1
+        - type: argoApp
+          name: shop
+          health: Healthy
+          automated: false
+      guards:
+        - type: argoApp
+          name: catalog
+          sync: Synced
+          health: Healthy
+          automated: true
+        - type: kubeResource
+          kind: Service
+          name: shop
+          namespace: shop
+    xp: 150
+    par: 6
+    solution:
+      - kubectl port-forward svc/argocd-server -n argocd 8080:443
+      - argocd app history shop
+      - argocd app set shop --sync-policy none
+      - argocd app rollback shop 0
+      - argocd app wait shop --health --timeout 180
+    explain: |
+      *Rollback* alone was refused (`rollback cannot be initiated when auto-sync is enabled`), and for a
+      good reason: with auto-sync on, Argo CD would sync HEAD (2.0) straight back. So: **DETAILS →
+      DISABLE AUTO-SYNC** (`argocd app set shop --sync-policy none`), then **HISTORY AND ROLLBACK** to the
+      1.1 release. The app is Healthy and OutOfSync until the morning, when the team reverts the bump in
+      Git and turns auto-sync back on (with prune and self-heal, as before). `catalog` never noticed.

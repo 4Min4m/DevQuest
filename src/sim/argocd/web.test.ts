@@ -139,3 +139,19 @@ describe('argocd-server web UI and API', () => {
     expect(r.kind).toBe('error');
   });
 });
+
+describe('argocd account update-password', () => {
+  it('follows the same rules as the UI, and the new password logs in', () => {
+    const t = argo();
+    t.run('kubectl port-forward svc/argocd-server -n argocd 8080:443');
+    expect(t.run('argocd account update-password --current-password wrong --new-password Argo-Lab-2026').err).toContain('rpc error: code = InvalidArgument desc = current password does not match');
+    expect(t.run(`argocd account update-password --current-password ${INITIAL} --new-password short`).err).toContain('password must be between 8 and 32 characters long');
+    expect(t.run('argocd account update-password').err).toContain('cannot prompt here');
+    expect(t.run('argocd account list').err).toContain("'argocd account list' is real, but not simulated");
+    const ok = t.run(`argocd account update-password --current-password ${INITIAL} --new-password Argo-Lab-2026`);
+    expect(ok.code).toBe(0);
+    expect(ok.out).toBe("Password updated\nContext 'argocd-server' updated\n");
+    expect(login(t).ok).toBe(false);
+    expect(login(t, 'Argo-Lab-2026').ok).toBe(true);
+  });
+});
