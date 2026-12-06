@@ -7,9 +7,9 @@ observability, security and incident response. No backend, no runtime network ca
 **New here? Read the [tutorial](docs/TUTORIAL.md)** — how to run it, the screens, how missions,
 hints, hearts and XP work, terminal tips, and how to write your own lessons.
 
-**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 88
-lessons — 64 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 6 Cloud — with 254 hands-on missions, 68 boss
-fights and 94 knowledge checks, plus five capstone projects, six practice exams and three exam
+**Content:** five roles (DevOps, SRE, Platform, Cloud, ML Engineer) drawing on one shared library of 89
+lessons — 65 DevOps, 14 ML Engineer, 2 SRE, 2 Platform and 6 Cloud — with 258 hands-on missions, 69 boss
+fights and 95 knowledge checks, plus five capstone projects, six practice exams and three exam
 simulators (CKA, CKAD, CKS) — built from the knowledge vault. A **Start here** page
 offers learning paths per goal, and every hands-on lesson has a **Learn** section (concept, worked
 example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.md) for the design.
@@ -878,6 +878,12 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   a rollback from HISTORY AND ROLLBACK, pruning a resource deleted from Git, a quiz, and a boss at 3 a.m. (disable
   auto-sync, roll back, leave the other app alone). New: `argocd account update-password` (the UI's *Update
   password*, same rules and errors) and the check `argoPassword` (`is` / `not`).
+- **Lesson "The Prometheus web UI" (step 86, DevOps and SRE roadmaps):** the UI only reads, so the missions are
+  investigations: the DOWN target on *Target health*, a latency spike that only the 6-hour graph shows, an alert
+  missing because its reload failed (*Runtime & build information*, *Rule health*), a top-3 query built in the
+  expression browser, a quiz, and a boss: the alert that never paged because it matched `status="500"` while
+  payments failed with 503. Findings go in incident notes, fixes in the rule files + a reload. New:
+  `/api/v1/targets` and `/api/v1/status/runtimeinfo` (`obs/targets.ts` is shared by the API and the page).
 
 ### Roadmap (from the knowledge vault)
 

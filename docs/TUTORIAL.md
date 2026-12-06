@@ -313,7 +313,8 @@ When a web app runs on the machine, a 🌐 **Browser** view appears too: an addr
 a bookmark for each running web app. Pages travel over the simulated network, so a stopped service shows
 *This site can’t be reached* and a fix shows on the next reload. The first web UI is 🔥 **Prometheus**
 (`http://localhost:9090`): run PromQL as a table or a graph, and see Alerts, Target health, Rule health,
-Configuration and Runtime information, just as the real UI shows them. 📊 **Grafana**
+Configuration and Runtime information, just as the real UI shows them (the DevOps lesson *The Prometheus web UI* is
+played there; like the real one, the UI only reads, so fixes go in the rule files and a reload). 📊 **Grafana**
 (`sudo apt-get install grafana`, then `sudo systemctl start grafana-server`, `http://localhost:3000`, admin/admin)
 has the login (with the "Update your password" step), data sources with *Save & test*, dashboards with a time
 picker, variables, time series, stat, gauge, bar gauge, table, logs and text panels, a panel editor, dashboard

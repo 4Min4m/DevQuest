@@ -1,0 +1,438 @@
+id: prometheus-ui
+title: The Prometheus web UI
+branch: prometheus-ui
+prerequisites: [observability]
+sources:
+  - 09-Observability/02-Metrics-and-Prometheus
+  - written for DevQuest (the Prometheus 3 web UI, played in the Browser view)
+reading:
+  - title: Prometheus expression browser
+    url: https://prometheus.io/docs/visualization/browser/
+  - title: Querying basics
+    url: https://prometheus.io/docs/prometheus/latest/querying/basics/
+  - title: Alerting rules
+    url: https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/
+  - title: Configuration (reloading)
+    url: https://prometheus.io/docs/prometheus/latest/configuration/configuration/
+theory: |
+  Prometheus ships its own **web UI** on the port it listens on (`http://localhost:9090`). It is not a
+  dashboard tool (that is Grafana's job); it is where you **investigate**: try a query, look at a graph,
+  and see what Prometheus itself thinks of its targets, rules and alerts. In this lesson you work there:
+  open the 🌐 **Browser** next to the terminal.
+
+  **The pages**
+
+  | Page | What it answers |
+  |---|---|
+  | **Query** (Table) | What is the value *now*? One row per series, with all its labels |
+  | **Query** (Graph) | How did it change? Pick the range (1h, 6h, 1d...) and read the lines |
+  | **Alerts** | Which alerting rules are *inactive*, *pending* (true, waiting for `for:`) or *firing* |
+  | **Target health** | Every scrape target: **UP** or **DOWN**, the last scrape and the scrape error |
+  | **Rule health** | Every rule group Prometheus *loaded*, with each rule's health |
+  | **Configuration** | The configuration Prometheus is *running* (not the file on disk) |
+  | **Runtime & build information** | Version, flags, and whether the last **reload** worked |
+
+  **The UI only reads.** Nothing you click changes Prometheus: there is no edit or reload button. You
+  find the problem in the UI, and fix it where Prometheus reads it: the config or rule files, then
+  `sudo systemctl reload prometheus` (a SIGHUP).
+
+  **A failed reload is quiet.** If a rule file has a mistake, the reload fails and Prometheus **keeps
+  running the old configuration**: the old rules, no new alert. The *Runtime & build information* page says
+  the reload failed, and *Rule health* simply lacks the new group. `promtool check rules FILE` catches it before you
+  reload.
+
+  **Reading the Graph tab.** The table shows only *now*. Incidents that are over (a latency spike at 2 a.m.)
+  only show on a graph: widen the range until you can see "before", "during" and "after". `up == 0` in the
+  table, or DOWN on *Target health*, means Prometheus could not scrape a target at all; that is different from a
+  target that answers with bad numbers.
+
+  **Build queries here, then keep them.** The expression browser is the place to grow a query step by step
+  (`http_requests_total` → `rate(...[5m])` → `sum by (path) (...)` → `topk(3, ...)`), checking the table at each
+  step. When it is right, save it where it belongs: a rule file, a dashboard, or a runbook.
+learn:
+  concept: |
+    Every page of the Prometheus UI is drawn from Prometheus's own HTTP API, the same one `promtool` and
+    Grafana call. So the terminal can always show what the UI shows: `promtool query instant` for the
+    table, `query range` for the graph, and `/api/v1/targets`, `/api/v1/rules`, `/api/v1/alerts` and
+    `/api/v1/status/runtimeinfo` for the other pages.
+  example:
+    intro: Prometheus watches a small shop. The terminal asks what the UI's pages show.
+    initialState:
+      observability:
+        firingSince: 1
+        series:
+          - { name: up, labels: { job: apps, instance: "checkout:8080" }, type: gauge, value: 1 }
+          - { name: up, labels: { job: apps, instance: "catalog:8080" }, type: gauge, value: 1 }
+          - { name: up, labels: { job: apps, instance: "payments:8080" }, type: gauge, value: 1 }
+          - { name: http_requests_total, labels: { service: checkout, status: "200" }, type: counter, rate: 40 }
+          - { name: http_requests_total, labels: { service: payments, status: "200" }, type: counter, rate: 18 }
+          - { name: http_requests_total, labels: { service: payments, status: "503" }, type: counter, rate: 4 }
+        rules:
+          /etc/prometheus/rules/shop.yml: |
+            groups:
+              - name: shop
+                rules:
+                  - alert: HighErrorRate
+                    expr: sum by (service) (rate(http_requests_total{status=~"5.."}[5m])) / sum by (service) (rate(http_requests_total[5m])) > 0.05
+                    for: 10m
+                    labels: { severity: page }
+    steps:
+      - cmd: promtool query instant http://localhost:9090 'sum by (service) (rate(http_requests_total[5m]))'
+        output: |-
+          {service="checkout"} => 40 @[1793696401]
+          {service="payments"} => 22 @[1793696401]
+        note: What the Query page's Table tab shows.
+      - cmd: curl -s localhost:9090/api/v1/targets | jq -r '.data.activeTargets[] | "\(.labels.instance) \(.health)"'
+        output: |-
+          localhost:9090 up
+          checkout:8080 up
+          catalog:8080 up
+          payments:8080 up
+        note: The Target health page.
+      - cmd: curl -s localhost:9090/api/v1/alerts | jq -r '.data.alerts[] | "\(.labels.alertname) \(.labels.service) \(.state)"'
+        output: |-
+          HighErrorRate payments firing
+        note: The Alerts page.
+  cheatsheet:
+    - cmd: http://localhost:9090/query
+      does: the expression browser (Table and Graph tabs)
+    - cmd: http://localhost:9090/targets
+      does: scrape targets, UP/DOWN and the scrape error
+    - cmd: http://localhost:9090/rules · /alerts
+      does: loaded rules with their health · alert states
+    - cmd: promtool query instant http://localhost:9090 'QUERY'
+      does: the Table tab from the terminal
+    - cmd: promtool check rules /etc/prometheus/rules/FILE.yml
+      does: find a rule file's mistake before reloading
+    - cmd: sudo systemctl reload prometheus
+      does: re-read config and rules (the UI cannot)
+  mistakes:
+    - mistake: Looking only at the Table tab for an incident that is already over.
+      fix: Switch to Graph and widen the range; the table shows only the current value.
+    - mistake: Editing a rule file and assuming the new alert works.
+      fix: Check Rule health (is the group there?) and Runtime & build information (did the reload fail?).
+    - mistake: Treating DOWN on *Target health* like a high error rate.
+      fix: DOWN means Prometheus can't scrape the target at all; read the scrape error first.
+    - mistake: Trusting the file on disk to be the running configuration.
+      fix: The Configuration page shows what Prometheus really runs.
+missions:
+  - id: promui-targets
+    title: Who stopped answering?
+    type: guided
+    prompt: |
+      The checkout team says "some metrics are missing since lunch". Prometheus is running at
+      `http://localhost:9090`.
+
+      In the Prometheus UI, **find the scrape target that is down** and write its **instance**
+      (`host:port`) to `~/incident/down.txt`.
+    initialState:
+      observability:
+        series:
+          - { name: up, labels: { job: apps, instance: "checkout:8080" }, type: gauge, value: 1 }
+          - { name: up, labels: { job: apps, instance: "catalog:8080" }, type: gauge, value: 1 }
+          - name: up
+            labels: { job: apps, instance: "payments:8080" }
+            type: gauge
+            value: 1
+            phases:
+              - { from: -5400, value: 0 }
+          - { name: http_requests_total, labels: { service: checkout, status: "200" }, type: counter, rate: 40 }
+          - { name: http_requests_total, labels: { service: catalog, status: "200" }, type: counter, rate: 120 }
+      files:
+        /home/student/incident/README: "Notes for the current incident go in this directory.\n"
+    hints:
+      - text: "🌐 Browser → 🔥 Prometheus, then Target health."
+        cost: 5
+      - text: "The `apps` pool shows 2/3 up; the DOWN row has the instance and the scrape error."
+        cost: 5
+      - text: "`echo payments:8080 > ~/incident/down.txt`"
+        cost: 10
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/incident/down.txt
+          text: payments:8080
+        - type: not
+          check: { type: fileContains, path: /home/student/incident/down.txt, text: checkout }
+          message: Only the target that is down belongs in the file.
+    xp: 50
+    par: 3
+    solution:
+      - curl -s localhost:9090/api/v1/targets | jq -r '.data.activeTargets[] | select(.health == "down") | .labels.instance'
+      - echo payments:8080 > incident/down.txt
+    explain: |
+      The Target health page listed the `apps` pool as 2/3 up, with `payments:8080` **DOWN** and the scrape error
+      `connection refused`: nothing listens there any more. The page is drawn from `/api/v1/targets`, the
+      API the solution read with `curl`. Every DOWN target also makes `up{instance="payments:8080"}` 0,
+      which is what an alert like `up == 0` watches.
+
+  - id: promui-graph
+    title: The spike nobody saw
+    type: guided
+    prompt: |
+      Customers wrote in about a very slow shop "a few hours ago". Everything looks fine now.
+
+      One service's **p99 latency** went far above one second for a while during the **last 6 hours**.
+      Use the Prometheus UI's **Graph** tab to find it, and write the service's name to
+      `~/incident/spike.txt`.
+    initialState:
+      observability:
+        series:
+          - { name: http_request_duration_seconds, labels: { service: checkout }, type: histogram, rate: 40, latency: { p50: 0.08, p99: 0.4 } }
+          - name: http_request_duration_seconds
+            labels: { service: catalog }
+            type: histogram
+            rate: 120
+            latency: { p50: 0.05, p99: 0.3 }
+            phases:
+              - { from: -14400, latency: { p50: 0.9, p99: 4.5 } }
+              - { from: -11700, latency: { p50: 0.05, p99: 0.3 } }
+          - { name: http_request_duration_seconds, labels: { service: payments }, type: histogram, rate: 18, latency: { p50: 0.12, p99: 0.7 } }
+      files:
+        /home/student/incident/README: "Notes for the current incident go in this directory.\n"
+    hints:
+      - text: "The p99 per service: `histogram_quantile(0.99, sum by (le, service) (rate(http_request_duration_seconds_bucket[5m])))`."
+        cost: 5
+      - text: "The Table tab shows only now. Open the Graph tab and set the range to 6h."
+        cost: 5
+      - text: "One line climbs to about 4.5 s for 45 minutes, about 4 hours ago."
+        cost: 10
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/incident/spike.txt
+          text: catalog
+        - type: not
+          check: { type: fileContains, path: /home/student/incident/spike.txt, text: payments }
+          message: Only the service with the spike belongs in the file.
+    xp: 60
+    par: 3
+    solution:
+      - promtool query range --start=$(( $(date +%s) - 21600 )) --end=$(date +%s) --step=15m http://localhost:9090 'histogram_quantile(0.99, sum by (le, service) (rate(http_request_duration_seconds_bucket[5m]))) > 1'
+      - echo catalog > incident/spike.txt
+    explain: |
+      Right now every p99 is under a second, so the Table tab hid the incident. Over 6 hours the Graph tab
+      showed `catalog` climbing to about 4.5 s for 45 minutes, about four hours ago, then dropping back. The
+      graph is a range query (`/api/v1/query_range`, what `promtool query range` calls). Adding `> 1` to an
+      expression is a quick filter: only the moments above one second remain.
+
+  - id: promui-reload
+    title: The alert that never arrived
+    type: guided
+    prompt: |
+      Yesterday a colleague added an alert **`PaymentsDown`** in `/etc/prometheus/rules/payments.yml` and
+      reloaded Prometheus. Today payments went down for ten minutes and nobody was paged.
+
+      Use the Prometheus UI to see **why the alert isn't there**, fix the file, and reload Prometheus so
+      that `PaymentsDown` is **loaded**.
+    initialState:
+      observability:
+        series:
+          - { name: up, labels: { job: apps, instance: "checkout:8080" }, type: gauge, value: 1 }
+          - { name: up, labels: { job: apps, instance: "payments:8080" }, type: gauge, value: 1 }
+          - { name: http_requests_total, labels: { service: checkout, status: "200" }, type: counter, rate: 40 }
+        rules:
+          /etc/prometheus/rules/shop.yml: |
+            groups:
+              - name: shop
+                rules:
+                  - alert: HighErrorRate
+                    expr: sum by (service) (rate(http_requests_total{status=~"5.."}[5m])) / sum by (service) (rate(http_requests_total[5m])) > 0.05
+                    for: 10m
+                    labels: { severity: page }
+      setup:
+        - promtool query instant http://localhost:9090 up > /dev/null
+        - |
+          sudo tee /etc/prometheus/rules/payments.yml > /dev/null <<'EOF'
+          groups:
+            - name: payments
+              rules:
+                - alert: PaymentsDown
+                  expr: up{instance="payments:8080"} == 0
+                  for 2m
+                  labels: { severity: page }
+                  annotations:
+                    summary: payments is not answering scrapes
+          EOF
+        - sudo systemctl reload prometheus
+      setupAge: 86400
+    hints:
+      - text: "Rule health has only the `shop` group. Runtime & build information says whether the last reload worked."
+        cost: 5
+      - text: "The reload error points at the line `for 2m`: a YAML key needs a colon, `for: 2m`."
+        cost: 5
+      - text: "`sudo sed -i 's/for 2m/for: 2m/' /etc/prometheus/rules/payments.yml`, `promtool check rules` it, then `sudo systemctl reload prometheus`."
+        cost: 10
+    validator:
+      checks:
+        - type: ruleLoaded
+          name: PaymentsDown
+          for: 2m
+          labels: { severity: page }
+    xp: 60
+    par: 5
+    solution:
+      - curl -s localhost:9090/api/v1/status/runtimeinfo | jq -r .data.reloadConfigSuccess
+      - "sudo sed -i 's/for 2m/for: 2m/' /etc/prometheus/rules/payments.yml"
+      - promtool check rules /etc/prometheus/rules/payments.yml
+      - sudo systemctl reload prometheus
+    explain: |
+      The *Runtime & build information* page said the **configuration reload failed**, with the YAML error in
+      `payments.yml`, and *Rule health* showed only `shop`: Prometheus had kept running yesterday's rules, quietly. After the fix
+      and a reload the `payments` group appeared on *Rule health* and `PaymentsDown` on the Alerts page
+      (inactive, as it should be while payments answers). Make `promtool check rules` part of every change:
+      in CI, it stops the mistake before it reaches the server.
+
+  - id: promui-topk
+    title: Build the query in the expression browser
+    type: free
+    prompt: |
+      The team wants a "busiest endpoints" panel. Use the Prometheus UI's expression browser to build a
+      query that returns the **three endpoints (`path`) with the most requests per second**, summed over
+      every service and status, using a **5-minute** rate.
+
+      When the Table tab shows exactly those three, save the query to `~/queries/top-endpoints.promql`.
+    initialState:
+      observability:
+        series:
+          - { name: http_requests_total, labels: { service: shop, path: /, status: "200" }, type: counter, rate: 30 }
+          - { name: http_requests_total, labels: { service: shop, path: /cart, status: "200" }, type: counter, rate: 12 }
+          - { name: http_requests_total, labels: { service: catalog, path: /api/products, status: "200" }, type: counter, rate: 70 }
+          - { name: http_requests_total, labels: { service: catalog, path: /api/products, status: "500" }, type: counter, rate: 5 }
+          - { name: http_requests_total, labels: { service: catalog, path: /api/search, status: "200" }, type: counter, rate: 25 }
+          - { name: http_requests_total, labels: { service: catalog, path: /api/search, status: "503" }, type: counter, rate: 20 }
+          - { name: http_requests_total, labels: { service: payments, path: /api/pay, status: "200" }, type: counter, rate: 18 }
+      files:
+        /home/student/queries/README: "Saved queries, one per file.\n"
+    hints: []
+    validator:
+      checks:
+        - type: promqlMatches
+          file: /home/student/queries/top-endpoints.promql
+          reference: topk(3, sum by (path) (rate(http_requests_total[5m])))
+    xp: 70
+    par: 3
+    solution:
+      - promtool query instant http://localhost:9090 'topk(3, sum by (path) (rate(http_requests_total[5m])))'
+      - "echo 'topk(3, sum by (path) (rate(http_requests_total[5m])))' > queries/top-endpoints.promql"
+    explain: |
+      Built one step at a time: `rate(http_requests_total[5m])` (per series), `sum by (path) (...)` (one
+      row per endpoint, adding up services and statuses: `/api/search` is 25 + 20 = 45 req/s), then
+      `topk(3, ...)`: `/api/products` 75, `/api/search` 45, `/` 30. Note that `/api/search`'s place on the
+      list comes mostly from errors; a busiest-endpoints panel next to an error-ratio panel tells the whole
+      story.
+
+  - id: promui-quiz
+    title: "Knowledge check: the Prometheus UI"
+    type: quiz
+    prompt: What each page tells you.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: A latency spike ended an hour ago. Where do you see it in the Prometheus UI?
+        options:
+          - The Table tab of the Query page
+          - The Graph tab, with a range wide enough to include it
+          - Target health
+          - The Configuration page
+        answer: 1
+      - kind: single
+        prompt: You fixed a rule file but forgot the colon after `for`, then reloaded. What does Prometheus do?
+        options:
+          - It stops
+          - It keeps running the previous rules and reports the reload as failed
+          - It loads the other rules and skips the bad one
+          - It fixes the YAML itself
+        answer: 1
+      - kind: single
+        prompt: An alert is listed as **pending**. What does that mean?
+        options:
+          - Its expression is true, but not yet for the whole `for:` duration
+          - Alertmanager is down
+          - The rule has a syntax error
+          - It was silenced
+        answer: 0
+      - kind: single
+        prompt: Where do you see the configuration Prometheus is really running?
+        options:
+          - "`cat /etc/prometheus/prometheus.yml`"
+          - The Configuration page
+          - The Alerts page
+          - The Graph tab
+        answer: 1
+      - kind: single
+        prompt: How do you make Prometheus re-read its rules after a change?
+        options:
+          - Press "Reload" on the Rule health page
+          - "`sudo systemctl reload prometheus` (SIGHUP), or the /-/reload endpoint when enabled"
+          - Refresh the browser
+          - Wait 15 seconds
+        answer: 1
+
+  - id: boss-promui-silent
+    title: "Boss: the outage that never paged"
+    type: boss
+    prompt: |
+      🌙 Payments failed a third of its requests for most of the night. Customers noticed, the on-call
+      phone stayed silent, and this morning payments is **still** failing.
+
+      Use the Prometheus UI to find **why `HighErrorRate` never fired**, fix it, and reload so the alert is
+      **active for `payments` now**. Keep the alert's `for: 10m` and its `severity: page` label. Write what
+      was wrong (one line) to `~/incident/cause.txt`.
+    initialState:
+      observability:
+        series:
+          - { name: up, labels: { job: apps, instance: "checkout:8080" }, type: gauge, value: 1 }
+          - { name: up, labels: { job: apps, instance: "payments:8080" }, type: gauge, value: 1 }
+          - { name: http_requests_total, labels: { service: checkout, status: "200" }, type: counter, rate: 40 }
+          - { name: http_requests_total, labels: { service: checkout, status: "500" }, type: counter, rate: 0.2 }
+          - { name: http_requests_total, labels: { service: payments, status: "200" }, type: counter, rate: 12 }
+          - name: http_requests_total
+            labels: { service: payments, status: "503" }
+            type: counter
+            rate: 0
+            phases:
+              - { from: -28800, rate: 6 }
+        rules:
+          /etc/prometheus/rules/shop.yml: |
+            groups:
+              - name: shop
+                rules:
+                  - alert: HighErrorRate
+                    expr: sum by (service) (rate(http_requests_total{status="500"}[5m])) / sum by (service) (rate(http_requests_total[5m])) > 0.05
+                    for: 10m
+                    labels: { severity: page }
+                    annotations:
+                      summary: "{{ $labels.service }} fails {{ $value | humanizePercentage }} of requests"
+      files:
+        /home/student/incident/README: "Notes for the current incident go in this directory.\n"
+    hints: []
+    validator:
+      checks:
+        - type: alertState
+          name: HighErrorRate
+          state: active
+          labels: { service: payments }
+        - type: fileContains
+          path: /home/student/incident/cause.txt
+          text: "503"
+      guards:
+        - type: ruleLoaded
+          name: HighErrorRate
+          for: 10m
+          labels: { severity: page }
+    xp: 150
+    par: 6
+    solution:
+      - "promtool query instant http://localhost:9090 'sum by (service, status) (rate(http_requests_total[5m]))'"
+      - "sudo sed -i 's/status=\"500\"/status=~\"5..\"/' /etc/prometheus/rules/shop.yml"
+      - promtool check rules /etc/prometheus/rules/shop.yml
+      - sudo systemctl reload prometheus
+      - echo 'the rule only counted status="500"; payments fails with 503' > incident/cause.txt
+    explain: |
+      *Rule health* showed `HighErrorRate` as loaded and healthy, and the Alerts page as inactive: nothing
+      was "broken", the rule simply asked the wrong question. Splitting the requests by `status` in the
+      expression browser showed payments failing with **503**, which `status="500"` never counts. With
+      `status=~"5.."` (every 5xx) the alert turned **pending** at once and would fire after `for: 10m`. A rule
+      is only as good as the label values it matches: test it against real data in the expression browser,
+      and ideally with `promtool test rules`.

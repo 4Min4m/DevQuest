@@ -21,11 +21,11 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 5 |
-| Lessons in the shared library | 88 |
-| Guided missions | 212 |
-| Free missions | 42 |
-| Boss fights | 68 |
-| Knowledge checks (quizzes) | 94 |
+| Lessons in the shared library | 89 |
+| Guided missions | 215 |
+| Free missions | 43 |
+| Boss fights | 69 |
+| Knowledge checks (quizzes) | 95 |
 | Capstone projects | 5 (28 stages) |
 | Practice exams | 6 |
 | Exam simulators | 3 (49 tasks) |
@@ -43,7 +43,7 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-64 lessons (64 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
+65 lessons (65 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
@@ -142,6 +142,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | Lesson | Id | Missions |
 |---|---|---|
 | 📊 Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🔥 The Prometheus web UI | `prometheus-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 📈 Dashboards with Grafana | `grafana-dashboards` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🛡️ DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🔑 Secrets management with HashiCorp Vault | `secrets-vault` | 3 guided, 1 boss, 1 quiz |
@@ -153,7 +154,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 
 Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.
 
-26 lessons (2 from its own folder, 24 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`. Practice exams: `lfcs`, `cka`. Exam simulators: `cka-sim`.
+27 lessons (2 from its own folder, 25 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`. Practice exams: `lfcs`, `cka`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind reliability. Open any time.
 
@@ -194,6 +195,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 | Lesson | Id | Missions |
 |---|---|---|
 | 🔭 Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🔭 The Prometheus web UI | `prometheus-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🔭 Dashboards with Grafana | `grafana-dashboards` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🎯 SLOs and error budgets in Prometheus | `sre-slos` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🚨 DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |

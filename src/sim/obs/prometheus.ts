@@ -8,6 +8,7 @@ import { Labels, observe, samplesAt } from './metrics';
 import { evaluate, formatLabels, formatValue, parse, parseDuration, PromQLError, query, Value } from './promql';
 import type { RuleSpec } from './types';
 
+import { scrapeTargets } from './targets';
 const PROM_CONFIG = '/etc/prometheus/prometheus.yml';
 const root = (s: SimState) => new Vfs(s.fs, { name: 'root', groups: ['root'] });
 const now = (s: SimState) => Math.floor(s.clock / 1000);
@@ -298,6 +299,17 @@ appHandlers.prometheus = (state, req) => {
     return json({ status: 'success', data: [...new Set(values)].sort() });
   }
   if (p === '/api/v1/status/buildinfo') return json({ status: 'success', data: { version: '3.0.1', revision: 'f2b2c5b0a4b6e7e2', branch: 'HEAD', buildUser: 'root@devquest', buildDate: '20241119-14:27:43', goVersion: 'go1.23.3' } });
+  if (p === '/api/v1/targets') {
+    const { targets } = scrapeTargets(state);
+    const at = (ago?: number) => (ago === undefined ? '0001-01-01T00:00:00Z' : iso(state.clock - ago * 1000));
+    return json({ status: 'success', data: { activeTargets: targets.map((t) => ({ discoveredLabels: { __address__: t.instance, __metrics_path__: new URL(t.scrapeUrl).pathname, __scheme__: new URL(t.scrapeUrl).protocol.replace(':', ''), job: t.job }, labels: t.labels, scrapePool: t.job, scrapeUrl: t.scrapeUrl, globalUrl: t.scrapeUrl, lastError: t.lastError, lastScrape: at(t.lastScrapeAgo), lastScrapeDuration: 0.003, health: t.health, scrapeInterval: `${t.intervalSec}s`, scrapeTimeout: '10s' })), droppedTargets: [], droppedTargetCounts: Object.fromEntries([...new Set(targets.map((t) => t.job))].map((j) => [j, 0])) } });
+  }
+  if (p === '/api/v1/status/runtimeinfo') {
+    ensureLoaded(state);
+    const proc = promProcess(state);
+    const started = proc?.start !== undefined ? iso(Number(proc.start) || state.clock) : iso(state.clock);
+    return json({ status: 'success', data: { startTime: started, CWD: '/', reloadConfigSuccess: !state.obs?.loaded?.error, lastConfigTime: started, corruptionCount: 0, goroutineCount: 38, GOMAXPROCS: 2, GOMEMLIMIT: 9223372036854775807, GOGC: '', GODEBUG: '', storageRetention: '15d' } });
+  }
   if (p === '/api/v1/alerts') return json({ status: 'success', data: { alerts: activeAlerts(state).map((a) => ({ labels: a.labels, annotations: a.annotations, state: a.state, activeAt: iso(a.activeAt), value: String(a.value) })) } });
   if (p === '/api/v1/rules') {
     ensureLoaded(state);
