@@ -23,6 +23,16 @@ export function toTerminal(text: string): string {
   return text.replace(/\r?\n/g, '\r\n');
 }
 
+/**
+ * Does this output leave the cursor in the middle of a line? The prompt is drawn by erasing the current
+ * line, so output without a final newline (`printf x`, `base64 -d`) would vanish under it. Like zsh, the
+ * terminal then moves to a new line first.
+ */
+export function endsMidLine(texts: string[]): boolean {
+  const all = texts.join('');
+  return all.length > 0 && !/\n$/.test(all);
+}
+
 export function promptFor(shell: Shell): string {
   const p = promptParts(shell.activeState);
   if (p.style === 'sh') return `${p.path} ${p.sigil} `;
@@ -100,6 +110,7 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
       if (extra) term.write(toTerminal(extra));
       if (result.edit) setEdit(result.edit);
       setTick((t) => t + 1);
+      if (endsMidLine([...result.output.map((c) => c.text), extra ?? ''])) term.write('\r\n');
       term.write(editor.render(true));
     };
 
