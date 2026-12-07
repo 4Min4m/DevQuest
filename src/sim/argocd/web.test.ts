@@ -74,8 +74,13 @@ describe('argocd-server web UI and API', () => {
     expect(p.page).toBe('app');
     expect(p.summary.sync).toBe('OutOfSync');
     expect(p.tree.map((n: TreeNode) => `${n.kind}/${n.name}:${n.health}`)).toEqual(['Deployment/shop:Missing', 'Service/shop:Missing']);
+    expect(t.page(HOME).progressing).toBe(false);
     expect(t.call('POST', '/api/v1/applications/shop/sync', { prune: false }).ok).toBe(true);
+    // The application list is watched while the rollout runs, like the detail page.
+    t.run('sleep 1');
+    expect(t.page(HOME).progressing).toBe(true);
     t.run('sleep 30');
+    expect(t.page(HOME).progressing).toBe(false);
     p = t.page('https://localhost:8080/applications/argocd/shop');
     expect(p.summary).toMatchObject({ sync: 'Synced', health: 'Healthy' });
     const kinds = p.tree.map((n: TreeNode) => n.kind);

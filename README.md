@@ -918,6 +918,16 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   cluster-admin through the chart (delete the binding first: `roleRef` is immutable), an `edit` login for on call).
   New check `kubeToken` (a token from `kubectl create token` is still valid). Played in a real browser on a desktop
   and a phone.
+- **End-to-end tests (step 91):** a Playwright suite in the repo (`e2e/`, `playwright.config.ts`, `npm run e2e`) that
+  plays every web UI in Chromium against the production build: Prometheus (query, graph, the firing alert, targets),
+  Grafana (wrong password, first login with a new password, data sources, Explore), the AWS Console (lab sign-in, a CLI
+  bucket in S3, a bucket created in the console seen by the CLI), Argo CD (wrong password, sync a new app until
+  Healthy, drift → REFRESH → DIFF → SYNCHRONIZE), Headlamp (bad token, crash-loop logs, Scale; a `view` token without
+  Delete and without other namespaces) and a first mission; five of them also run on a phone. Every test fails if the page asks for a host
+  other than its own (the counter is opted out). CI runs it as its own job (report uploaded on failure), skips
+  changes to docs, notes, drafts, Markdown outside `src/`, licences and hosting config, and cancels a run when a newer
+  push arrives; Netlify skips its build for e2e-only changes. Found on the way: Argo CD's Applications page didn't
+  update while an app was rolling out (it now watches, like the app page).
 
 ### Roadmap (from the knowledge vault)
 

@@ -14,9 +14,10 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
 - Vite + React + TypeScript (strict), xterm.js terminal, Zustand store persisted to localStorage
   (export/import progress as JSON), `yaml` for content and manifests.
 - Vitest: ~1800 tests. The simulators **and every lesson's reference solution** are tested.
-- Static hosting: Netlify builds `main` (`netlify.toml`); `ci.yml` runs tests. Name (DevQuest), tagline, repo URL (`REPO_PUBLIC`), report email, author (`AUTHOR`, page text `src/content/author.md`) and the counter URL: `src/brand.ts`.
+- Playwright e2e (`e2e/*.e2e.ts`, `playwright.config.ts`): every web UI in the 🌐 Browser (Prometheus, Grafana, AWS Console, Argo CD, Headlamp) and a first mission, played in Chromium against the production build; tests tagged `@phone` also run on a Pixel 7. The `e2e/fixtures.ts` fixture opts out of the counter and fails any test whose page asks for another host. `npm run e2e` (build + run), `npm run e2e:only` (reuse `dist/`); helpers `sandbox`, `sh`, `capture`, `browser`.
+- Static hosting: Netlify builds `main` (`netlify.toml`); `ci.yml` runs the unit tests and the e2e suite, and skips changes to docs, notes, drafts, Markdown outside `src/`, licences and hosting config. Name (DevQuest), tagline, repo URL (`REPO_PUBLIC`), report email, author (`AUTHOR`, page text `src/content/author.md`) and the counter URL: `src/brand.ts`.
   Licenses: MIT (code, `LICENSE`), CC BY-NC-SA 4.0 (`src/content/`, `LICENSE-CONTENT.md`). About page text: `src/content/about.md`.
-- Scripts: `npm run dev | test | typecheck | build | preview | check:bundle` (first-load budget, also in CI), `npm run sim -- 'cmd' 'cmd'` (drive the
+- Scripts: `npm run dev | test | e2e | typecheck | build | preview | check:bundle` (first-load budget, also in CI), `npm run sim -- 'cmd' 'cmd'` (drive the
   simulator from a real terminal), `npm run learn:output -- [--write] <lesson>` (fill Learn example outputs), `npm run check:links` (every Further reading/guide link answers; authoring time, needs internet), `npm run catalog` (writes `docs/CATALOG.md` from the code, `scripts/lib/catalog.ts`), `npm run draft:lesson -- note.md --branch x --id y` (authoring-time
   Claude API draft from vault notes, verified by `src/content/verify.ts`, written to `drafts/`; the
   SDK is a devDependency and must never be imported by `src/`).
