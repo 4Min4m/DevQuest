@@ -71,4 +71,15 @@ describe('sandbox presets', () => {
     expect(m.apps()).toContain('headlamp');
     expect(m.run('kubectl create token my-headlamp -n kube-system').out).toMatch(/^eyJ/);
   });
+
+  it('vault: an unsealed server with secrets, a policy and a reader, bookmarked in the browser', () => {
+    const m = machine('vault');
+    expect(m.apps()).toEqual(['vault']);
+    expect(bookmarks(m.state)[0].url).toBe('http://vault.internal:8200/ui/');
+    expect(m.run('vault kv list secret/shop').out).toBe('Keys\n----\ndb\nstripe\n');
+    expect(m.run('vault kv get -field=password secret/shop/db').out).toBe('Sh0p-db-2027\n');
+    expect(m.run('vault policy read shop-read').out).toContain('secret/data/shop/*');
+    expect(m.run('vault login -method=userpass username=ana password=readonly-pw').code).toBe(0);
+    expect(m.run('cat ~/vault-keys.txt').out).toMatch(/^Unseal Key 1: /);
+  });
 });

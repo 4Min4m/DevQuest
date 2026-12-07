@@ -928,6 +928,16 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   changes to docs, notes, drafts, Markdown outside `src/`, licences and hosting config, and cancels a run when a newer
   push arrives; Netlify skips its build for e2e-only changes. Found on the way: Argo CD's Applications page didn't
   update while an app was rolling out (it now watches, like the app page).
+- **Vault UI (step 92):** Vault's web UI at `http://<server>:8200/ui/` in the 🌐 Browser, for every Vault server
+  (bookmark per server). Its pages come from the same `/v1` API as the CLI and curl, called as the signed-in token,
+  so policies decide what shows: initialize (key shares, threshold, keys + root token), unseal with key portions
+  (progress, Reset), sign in with a token, a username or an AppRole; dashboard, secrets engines (enable/disable KV v1/v2),
+  KV v2 list → secret (masked values, JSON view, create a new version, version history, delete/undelete/destroy,
+  permanently delete), KV v1, ACL policies (view, edit, create, delete), auth methods (enable userpass/AppRole, users and
+  roles), Seal Vault and Log out. A reader sees "permission denied" on paths outside their policy and no write buttons.
+  Sealing from the terminal sends the open UI to the unseal page. New sandbox preset `vault` (KV secrets with two
+  versions, a `shop-read` policy, user `ana`). e2e on a desktop and a phone (token sign-in, new version seen by the CLI;
+  userpass reader; seal → unseal in the UI). Also: userpass `LIST users`.
 
 ### Roadmap (from the knowledge vault)
 

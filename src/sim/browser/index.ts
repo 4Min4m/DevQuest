@@ -76,7 +76,7 @@ export interface BrowserState {
 const origin = (req: Request) => `${req.host}:${req.port}`;
 
 /** One request with the browser's headers and cookies; Set-Cookie answers go into the jar. */
-function send(state: SimState, req: Request, accept: string, body?: string, type?: string): HttpResult {
+function send(state: SimState, req: Request, accept: string, body?: string, type?: string, extra?: Record<string, string>): HttpResult {
   const jar = state.browser?.cookies[origin(req)] ?? {};
   req.headers = {
     accept,
@@ -84,6 +84,8 @@ function send(state: SimState, req: Request, accept: string, body?: string, type
     host: req.port === 80 || req.port === 443 ? req.host : `${req.host}:${req.port}`,
     ...(Object.keys(jar).length ? { cookie: Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ') } : {}),
     ...(type ? { 'content-type': type } : {}),
+    // Headers the page's script adds itself (e.g. Vault's X-Vault-Token), lower-cased like an HTTP/2 request.
+    ...Object.fromEntries(Object.entries(extra ?? {}).map(([k, v]) => [k.toLowerCase(), v])),
   };
   if (body !== undefined) req.body = body;
   const r = httpRequest(state, req, { silent: true });
@@ -150,10 +152,10 @@ export type ApiResult = { ok: true; status: number; data: unknown } | { ok: fals
  * A call a page makes to its server's API (JSON in, JSON out), with the browser's cookies: how a web UI
  * saves things. Relative URLs resolve against the page's address.
  */
-export function apiCall(state: SimState, pageUrl: string, method: string, to: string, body?: unknown): ApiResult {
+export function apiCall(state: SimState, pageUrl: string, method: string, to: string, body?: unknown, headers?: Record<string, string>): ApiResult {
   const req = parseUrl(new URL(to, pageUrl).toString(), method.toUpperCase());
   if (!req) return { ok: false, status: 0, data: null, error: 'invalid URL' };
-  const r = send(state, req, 'application/json, text/plain, */*', body === undefined ? undefined : JSON.stringify(body), body === undefined ? undefined : 'application/json');
+  const r = send(state, req, 'application/json, text/plain, */*', body === undefined ? undefined : JSON.stringify(body), body === undefined ? undefined : 'application/json', headers);
   if (r.kind === 'error') return { ok: false, status: 0, data: null, error: r.message };
   let data: unknown = r.res.body ?? '';
   try {
@@ -163,7 +165,8 @@ export function apiCall(state: SimState, pageUrl: string, method: string, to: st
   }
   const status = r.res.status;
   if (status >= 200 && status < 300) return { ok: true, status, data };
-  const message = data && typeof data === 'object' && 'message' in data ? String((data as { message: unknown }).message) : `${status}`;
+  const errors = data && typeof data === 'object' && Array.isArray((data as { errors?: unknown }).errors) ? (data as { errors: unknown[] }).errors.map(String) : [];
+  const message = data && typeof data === 'object' && 'message' in data ? String((data as { message: unknown }).message) : errors.length ? errors.join('\n') : `${status}`;
   return { ok: false, status, data, error: message };
 }
 

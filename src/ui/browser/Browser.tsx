@@ -12,8 +12,11 @@ export interface AppPageProps {
    * Call the app's HTTP API with the browser's cookies (JSON body). Anything but GET changes the machine, unless
    * `read`. `wait` lets that many seconds of simulated time pass first (a live UI watching a rollout).
    */
-  api: (method: string, path: string, body?: unknown, opts?: { read?: boolean; wait?: number }) => ApiResult;
+  api: (method: string, path: string, body?: unknown, opts?: ApiOpts) => ApiResult;
 }
+
+/** `headers`: what the page's script adds to the request itself (Vault's X-Vault-Token). */
+export type ApiOpts = { read?: boolean; wait?: number; headers?: Record<string, string> };
 
 /** Renderers by app id, loaded the first time one of their pages is shown. */
 const RENDERERS: Record<string, ComponentType<AppPageProps>> = {
@@ -22,6 +25,7 @@ const RENDERERS: Record<string, ComponentType<AppPageProps>> = {
   'aws-console': lazy(() => import('./apps/aws')),
   argocd: lazy(() => import('./apps/argocd')),
   headlamp: lazy(() => import('./apps/headlamp')),
+  vault: lazy(() => import('./apps/vault')),
 };
 
 interface Props {
@@ -59,9 +63,9 @@ export default function Browser({ state, tick, onChange }: Props) {
     setIndex(index + 1);
   };
 
-  const api = (method: string, path: string, body?: unknown, opts: { read?: boolean; wait?: number } = {}): ApiResult => {
+  const api = (method: string, path: string, body?: unknown, opts: ApiOpts = {}): ApiResult => {
     if (opts.wait) state.clock += opts.wait * 1000;
-    const r = apiCall(state, result.url, method, path, body);
+    const r = apiCall(state, result.url, method, path, body, opts.headers);
     if (method.toUpperCase() !== 'GET' && !opts.read) {
       state.clock += 1000; // like a command: the click takes a second of simulated time
       onChange?.();

@@ -189,6 +189,32 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
       setup: ['helm repo add headlamp https://kubernetes-sigs.github.io/headlamp/', 'helm install my-headlamp headlamp/headlamp --namespace kube-system', 'sleep 120'],
     },
   },
+  {
+    id: 'vault',
+    title: 'HashiCorp Vault',
+    icon: '🔐',
+    summary: 'A Vault server (initialized and unsealed) with a KV engine, a few secrets, a read-only policy and a userpass login.',
+    tips: [
+      'The CLI is signed in as root (\x1b[1mVAULT_ADDR\x1b[0m, \x1b[1mVAULT_TOKEN\x1b[0m): try \x1b[1mvault kv list secret/shop\x1b[0m, \x1b[1mvault policy read shop-read\x1b[0m.',
+      'Open \x1b[1m🌐 Browser\x1b[0m above → 🔐 Vault. Sign in with the token (\x1b[1mecho $VAULT_TOKEN\x1b[0m), or as \x1b[1mana\x1b[0m / \x1b[1mreadonly-pw\x1b[0m (Username) to see what a reader sees.',
+      'The unseal keys are in \x1b[1m~/vault-keys.txt\x1b[0m: seal it (\x1b[1mvault operator seal\x1b[0m) and unseal it again in the browser.',
+    ],
+    spec: {
+      vault: { servers: [{ addr: 'vault.internal:8200', sealed: false, env: 'token', keysFile: '/home/student/vault-keys.txt' }] },
+      setup: [
+        'vault secrets enable -path=secret kv-v2',
+        'vault kv put secret/shop/db username=shop password=Sh0p-db-2026',
+        'vault kv put secret/shop/db username=shop password=Sh0p-db-2027',
+        'vault kv put secret/shop/stripe api_key=sk_test_not_a_real_key',
+        'vault kv put secret/billing/smtp user=billing password=smtp-pass',
+        `printf 'path "secret/data/shop/*" {\n  capabilities = ["read"]\n}\npath "secret/metadata/shop/*" {\n  capabilities = ["read", "list"]\n}\n' > /tmp/shop-read.hcl`,
+        'vault policy write shop-read /tmp/shop-read.hcl',
+        'vault auth enable userpass',
+        'vault write auth/userpass/users/ana password=readonly-pw token_policies=shop-read',
+        'rm /tmp/shop-read.hcl',
+      ],
+    },
+  },
 ];
 
 export const findPreset = (id: string | undefined): SandboxPreset => SANDBOX_PRESETS.find((p) => p.id === id) ?? SANDBOX_PRESETS[0];

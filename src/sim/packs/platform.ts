@@ -7,6 +7,8 @@ import { kafkaCommands } from '../kafka/cli';
 import { psql } from '../pg/psql';
 import { createdb, createuser, dropdb, pgDump, pgIsready, pgLsclusters, pgRestore } from '../pg/tools';
 import { vaultProvider } from '../vault/http';
+import { wireVaultWeb } from '../vault/web';
 
 registerPack('platform', [vault, psql, pgDump, pgRestore, createdb, dropdb, createuser, pgLsclusters, pgIsready, ...kafkaCommands]);
 registerHttpProvider(vaultProvider, 5);
+wireVaultWeb();

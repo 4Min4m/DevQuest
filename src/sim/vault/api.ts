@@ -538,6 +538,12 @@ function userpass(s: VaultServer, now: number, method: string, rest: string, bod
     if (!u || u.password !== body.password) return fail(400, 'invalid username or password');
     return authReply(mintToken(s, [...new Set(['default', ...u.policies])].sort(), 768 * 3600, `${base.replace(/\/$/, '')}-${login[1]}`, now, { username: login[1] }));
   }
+  if (rest === 'users' && method === 'LIST') {
+    const g = guard('users', 'list');
+    if (g) return g;
+    const keys = Object.keys(s.users).sort();
+    return keys.length ? ok({ data: { keys } }) : fail(404);
+  }
   const m = /^users\/([\w.@-]+)$/.exec(rest);
   if (!m) return fail(404, `no handler for route "auth/${base}${rest}". route entry not found.`);
   if (method === 'DELETE') {
