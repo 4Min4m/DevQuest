@@ -47,6 +47,12 @@ export default function Browser({ state, tick, onChange }: Props) {
   const result = useMemo(() => browse(state, url), [state, url, tick, reloads]);
   const [draft, setDraft] = useState(result.url);
   useEffect(() => setDraft(result.url), [result.url]);
+  // Like a real browser, a page reached through redirects stays at its final URL: reloading it (or the re-fetch after
+  // a command or a click) must not follow the old redirects again from the start.
+  useEffect(() => {
+    if (result.url !== url) setHistory((h) => h.map((u, i) => (i === index ? result.url : u)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result.url]);
 
   const navigate = (to: string) => {
     let next: string;

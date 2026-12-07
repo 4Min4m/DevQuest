@@ -49,6 +49,8 @@ describe('the Vault web UI', () => {
     expect(v.page(UI).page).toBe('init');
     const init = v.call('PUT', '/v1/sys/init', { secret_shares: 3, secret_threshold: 2 });
     expect(init.data.keys).toHaveLength(3);
+    // The init page stays (the browser still shows the keys) until the learner moves on, then it says so.
+    expect(v.page('/ui/vault/init')).toMatchObject({ page: 'init', initialized: true, sealed: true });
     const u = v.page(UI);
     expect(u).toMatchObject({ page: 'unseal', t: 2, n: 3, progress: 0 });
     expect(v.call('PUT', '/v1/sys/unseal', { key: 'nope' })).toMatchObject({ ok: false, error: 'Unseal failed, invalid key' });
@@ -113,6 +115,22 @@ describe('the Vault web UI', () => {
     expect(billing.error).toBe('1 error occurred:\n\t* permission denied');
     expect(v.page('/ui/vault/secrets/secret/kv/list').error).toBe('1 error occurred:\n\t* permission denied');
     expect(v.page('/ui/vault/policies').error).toBe('1 error occurred:\n\t* permission denied');
+  });
+
+  it('lists a mount for a token whose only rule is deep inside it (metadata only)', () => {
+    const v = vault();
+    v.t.run('vault kv put secret/shop/db password=x');
+    v.t.run(`printf 'path "secret/metadata/shop/*" {\\n  capabilities = ["read", "list"]\\n}\\n' | vault policy write support -`);
+    const tok = v.t.run('vault token create -policy=support -field=token').out.trim();
+    expect(v.signIn(tok).ok).toBe(true);
+    expect(v.page('/ui/vault/secrets').engines.map((e: any) => e.path)).toEqual(['cubbyhole/', 'secret/']);
+    const secret = v.page('/ui/vault/secrets/secret/kv/shop%2Fdb/details');
+    expect(secret.error).toContain('permission denied');
+    // LIST is checked with a trailing slash, as in Vault: shop/* allows listing shop/ itself, not the engine's top.
+    expect(v.page('/ui/vault/secrets/secret/kv/list/').error).toContain('permission denied');
+    expect(v.page('/ui/vault/secrets/secret/kv/list/shop/').keys).toEqual(['db']);
+    expect(v.t.run(`VAULT_TOKEN=${tok} vault kv list secret/shop`).out).toContain('db');
+    expect(v.page('/ui/vault/secrets/secret/kv/shop%2Fdb/metadata').versions).toHaveLength(1);
   });
 
   it('manages policies, auth methods, users and the seal', () => {

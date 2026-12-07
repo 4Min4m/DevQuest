@@ -21,11 +21,11 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 5 |
-| Lessons in the shared library | 90 |
-| Guided missions | 219 |
+| Lessons in the shared library | 91 |
+| Guided missions | 223 |
 | Free missions | 43 |
-| Boss fights | 70 |
-| Knowledge checks (quizzes) | 96 |
+| Boss fights | 71 |
+| Knowledge checks (quizzes) | 97 |
 | Capstone projects | 5 (28 stages) |
 | Practice exams | 6 |
 | Exam simulators | 3 (49 tasks) |
@@ -43,7 +43,7 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-66 lessons (66 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
+67 lessons (67 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
@@ -147,6 +147,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | 📈 Dashboards with Grafana | `grafana-dashboards` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🛡️ DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🔑 Secrets management with HashiCorp Vault | `secrets-vault` | 3 guided, 1 boss, 1 quiz |
+| 🔐 Vault in the browser | `vault-ui` | 4 guided, 1 boss, 1 quiz |
 | 📨 Event streaming with Apache Kafka | `kafka` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🚨 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
 | 🐒 Chaos engineering | `chaos-engineering` | 3 guided, 1 boss, 1 quiz |
@@ -208,7 +209,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 
 Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.
 
-35 lessons (2 from its own folder, 33 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `cka`, `terraform`. Exam simulators: `cka-sim`.
+36 lessons (2 from its own folder, 34 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `cka`, `terraform`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind platforms. Open any time.
 
@@ -266,6 +267,7 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 | 🔑 Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🔑 DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🔑 Secrets management with HashiCorp Vault | `secrets-vault` | 3 guided, 1 boss, 1 quiz |
+| 🔑 Vault in the browser | `vault-ui` | 4 guided, 1 boss, 1 quiz |
 | 🧩 An internal developer platform with Crossplane | `platform-crossplane` | 3 guided, 1 boss, 1 quiz |
 
 **Platform engineering** — Tenants, golden paths and guardrails
@@ -888,5 +890,5 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
 | ops | `promqlMatches`, `alertState`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword` | `observability`, `crossplane`, `grafana` |
 | ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |
-| platform | `vaultStatus`, `vaultSecret`, `vaultCan`, `vaultAppRole`, `pgQuery`, `pgConnect`, `kafkaTopic`, `kafkaGroup`, `kafkaHealthy`, `kafkaMessages` | `vault`, `postgres`, `kafka` |
+| platform | `vaultStatus`, `vaultSecret`, `vaultCan`, `vaultAppRole`, `vaultUser`, `pgQuery`, `pgConnect`, `kafkaTopic`, `kafkaGroup`, `kafkaHealthy`, `kafkaMessages` | `vault`, `postgres`, `kafka` |
 | storage | `mountedFs`, `bootMount`, `bootClean`, `lvmVolume`, `swapActive`, `fsInfo` | `storage` |

@@ -214,7 +214,8 @@ export function vaultRequest(s: VaultServer, now: number, req: VaultRequest): Va
   const loginOnly = UNAUTHENTICATED.some((re) => re.test(path));
   const token = loginOnly ? null : tokenOf(s, req.token, now);
   if (!loginOnly && !token) return fail(403, 'permission denied');
-  const can = (p: string, need: string) => !token || allowed(capabilitiesOf(s.policies, token.policies, p), need);
+  // Like Vault, a LIST request is checked against its path with a trailing slash (LIST secret/metadata/shop → shop/).
+  const can = (p: string, need: string) => !token || allowed(capabilitiesOf(s.policies, token.policies, method === 'LIST' && need === 'list' && !p.endsWith('/') ? `${p}/` : p), need);
   const guard = (p: string, need: string): VaultReply | null => (can(p, need) ? null : fail(403, '1 error occurred:\n\t* permission denied\n'));
 
   // ---- sys

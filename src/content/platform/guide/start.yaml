@@ -74,6 +74,8 @@ paths:
       - lesson: observability
       - lesson: security
       - lesson: secrets-vault
+      - lesson: vault-ui
+        note: The same Vault in its web UI — and what a policy shows or hides there.
       - lesson: platform-crossplane
         note: Self-service infrastructure behind one claim — what a platform offers its users.
       - lesson: system-design

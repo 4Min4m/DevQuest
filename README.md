@@ -938,6 +938,16 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   Sealing from the terminal sends the open UI to the unseal page. New sandbox preset `vault` (KV secrets with two
   versions, a `shop-read` policy, user `ana`). e2e on a desktop and a phone (token sign-in, new version seen by the CLI;
   userpass reader; seal → unseal in the UI). Also: userpass `LIST users`.
+- **Vault UI lesson (step 93):** lesson 67 `vault-ui` "Vault in the browser" (branch `secrets-ui`, after `secrets-vault`;
+  also on the Platform roadmap's secrets branch and its "Start here"): initialize a new server (5 shares, threshold 3)
+  and unseal it in the UI, rotate a password as a new KV version, undelete a deleted version and destroy a leaked one,
+  a metadata-only `support` policy with a userpass login, a quiz, and the 3 a.m. boss (sealed after a reboot, keys in a
+  break-glass file, an app policy written for a CLI path, a contractor's admin login). Checks: `vaultSecret` gained
+  `version` + `deleted`/`destroyed`, `vaultStatus` gained `shares`/`threshold`, new `vaultUser`. Played in a real browser
+  on a desktop and a phone, which found three bugs: the browser re-followed old redirects on every refresh (the keys
+  vanished right after Initialize; a page reached by redirects now stays at its final URL, as in a real browser), the
+  Secrets list hid mounts the token only had deep rules in, and LIST was checked without Vault's trailing slash
+  (`secret/metadata/shop/*` could not list `shop/`).
 
 ### Roadmap (from the knowledge vault)
 

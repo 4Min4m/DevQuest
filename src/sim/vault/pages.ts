@@ -4,7 +4,7 @@
  * "permission denied", and buttons only appear when the token has the capability.
  */
 import { goDuration, vaultRequest, type VaultReply } from './api';
-import { allowed, capabilitiesOf } from './policy';
+import { allowed, capabilitiesOf, parsePolicy } from './policy';
 import type { Mount, Token, VaultServer } from './types';
 
 export type J = Record<string, unknown>;
@@ -26,11 +26,21 @@ const errorOf = (r: VaultReply): string => ((r.body?.errors as string[] | undefi
 export const capsOf = (c: Ctx, path: string): string[] => capabilitiesOf(c.s.policies, c.token.policies, path);
 export const can = (c: Ctx, path: string, need: string): boolean => allowed(capsOf(c, path), need);
 
-/** Has the token any capability under this prefix (how the UI decides which mounts to list)? */
+/**
+ * Has the token any capability under this prefix? Like Vault's `sys/internal/ui/mounts`, a mount is listed when one
+ * of the token's policy rules (not deny-only) is on a path inside it, or a glob rule covers it.
+ */
 function anyUnder(c: Ctx, prefix: string): boolean {
   if (c.token.policies.includes('root')) return true;
-  const probes = [prefix, `${prefix}x`, `${prefix}data/x`, `${prefix}metadata/x`, `${prefix}metadata/`, `${prefix}users/x`, `${prefix}role/x`, `${prefix}login`];
-  return probes.some((p) => capsOf(c, p).some((x) => x !== 'deny'));
+  return c.token.policies.some((name) => {
+    const parsed = c.s.policies[name] === undefined ? undefined : parsePolicy(c.s.policies[name]);
+    if (!parsed || 'error' in parsed) return false;
+    return parsed.rules.some((r) => {
+      if (!r.capabilities.some((x) => x !== 'deny')) return false;
+      const literal = r.path.split(/[+*]/)[0];
+      return literal.startsWith(prefix) || (literal !== r.path && prefix.startsWith(literal));
+    });
+  });
 }
 
 /** The sidebar: what this token may open (the real UI hides what it can't). */

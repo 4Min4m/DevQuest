@@ -220,7 +220,10 @@ export function KvList({ ctx }: { ctx: Ctx }) {
         )}
       </form>
       {error ? (
-        <Alert title="You are not authorized">{error}</Alert>
+        <>
+          <Alert title="You are not authorized">{error}</Alert>
+          <p className="vt-muted small">Your policies may still allow paths below this one: type one in the filter (a folder ends with /) and press Enter.</p>
+        </>
       ) : keys.length ? (
         <ul className="vt-rows">
           {keys.map((k) => (

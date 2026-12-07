@@ -266,14 +266,20 @@ export type Check = CheckBase &
     /** POST JSON `body` to a model server's /invocations `url`: status 200 and, if given, these predictions. */
     | { type: 'modelPredicts'; url: string; body: string; expect?: number[] }
     // ---- Vault (platform pack)
-    /** The Vault server at `server` ("host:port") is (un)sealed / initialized. */
-    | { type: 'vaultStatus'; server: string; sealed?: boolean; initialized?: boolean }
-    /** The KV secret at `path` (CLI style, e.g. "secret/shop/db") has `key` (= `value`), with at least `minVersions` versions. */
-    | { type: 'vaultSecret'; server: string; path: string; key: string; value?: string; minVersions?: number }
+    /** The Vault server at `server` ("host:port") is (un)sealed / initialized (with these key `shares` and `threshold`). */
+    | { type: 'vaultStatus'; server: string; sealed?: boolean; initialized?: boolean; shares?: number; threshold?: number }
+    /**
+     * The KV secret at `path` (CLI style, e.g. "secret/shop/db") has `key` (= `value`) in its current version, with at least
+     * `minVersions` versions. With `version`: that version instead, and `deleted` / `destroyed` say what state it must be in
+     * (both false: readable).
+     */
+    | { type: 'vaultSecret'; server: string; path: string; key?: string; value?: string; minVersions?: number; version?: number; deleted?: boolean; destroyed?: boolean }
     /** A token (literal, read from `tokenFile`, or one with `policies`) has (`allowed`, default true) `capability` on the API `path`. */
     | { type: 'vaultCan'; server: string; path: string; capability: string; token?: string; tokenFile?: string; policies?: string[]; allowed?: boolean }
     /** AppRole `role` exists (at auth/`mount`, default approle) and grants at least these `policies`. */
     | { type: 'vaultAppRole'; server: string; role: string; policies?: string[] }
+    /** A userpass login `user` exists (`exists: false`: it doesn't), with a userpass auth method enabled, at least these `policies` and, if given, this `password`. */
+    | { type: 'vaultUser'; server: string; user: string; policies?: string[]; password?: string; exists?: boolean }
     // ---- PostgreSQL (platform pack)
     /** `sql` run as superuser in database `db` on machine `host` prints `expect` (psql -tA output, trimmed). */
     | { type: 'pgQuery'; host: string; db: string; sql: string; expect: string }

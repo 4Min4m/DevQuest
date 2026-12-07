@@ -35,6 +35,18 @@ export function Init({ ctx }: { ctx: Ctx }) {
         </div>
       </div>
     );
+  if (ctx.p.initialized)
+    return (
+      <div className="vt-splash">
+        <div className="vt-card">
+          <h1>Vault is already initialized</h1>
+          <p className="vt-muted">The unseal keys and the root token were shown once, when it was initialized. Vault does not keep them.</p>
+          <button type="button" className="vt-btn primary" onClick={() => ctx.navigate('/ui/vault/unseal')}>
+            Continue to Unseal
+          </button>
+        </div>
+      </div>
+    );
   return (
     <div className="vt-splash">
       <form

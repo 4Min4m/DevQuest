@@ -67,7 +67,8 @@ export function vaultUi(s: VaultServer, req: Request, now: number): HttpResult {
 
   // Before anything else, a server has to be initialized and unsealed.
   if (!s.initialized) return path === '/ui/vault/init' ? page({ page: 'init', title: 'Initialize | Vault' }) : redirect('/ui/vault/init');
-  if (path === '/ui/vault/init') return redirect('/ui/vault/dashboard');
+  // Right after initializing, the page keeps showing the keys (held by the browser) until "Continue to Unseal".
+  if (path === '/ui/vault/init') return s.sealed ? page({ page: 'init', title: 'Initialize | Vault' }) : redirect('/ui/vault/dashboard');
   if (s.sealed) return path === '/ui/vault/unseal' ? page({ page: 'unseal', title: 'Unseal | Vault', t: seal.t, n: seal.n, progress: seal.progress }) : redirect('/ui/vault/unseal');
   if (path === '/ui/vault/unseal') return redirect('/ui/vault/dashboard');
 
