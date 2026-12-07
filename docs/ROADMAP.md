@@ -4,14 +4,15 @@ A one-page view to continue from, in a new chat or on your own. For the to-do li
 merge see `docs/AFTER_MERGE.md`; for how the code is organised see `CLAUDE.md`; for the history of each
 step see `README.md`.
 
-## 1. Where the project stands (December 2026, after step 87)
+## 1. Where the project stands (December 2026, after step 96)
 
 A free, fully client-side learning platform: DevOps, SRE, Platform, Cloud and ML Engineer roadmaps on one
 shared library of lessons, practised in simulated tools with Duolingo-style progression. No backend, no
 account, no runtime API cost; static hosting on Netlify. Launch-ready since step 45. Since steps 77–81 a
-🌐 Browser view next to the terminal opens real web interfaces on the simulated machines: Prometheus, Grafana,
-the AWS Console and Argo CD, which read and change the same state as the command line; each has a lesson played
-in it (steps 79 and 84–86), and the Sandbox opens ready-made machines (step 83).
+🌐 Browser view next to the terminal opens real web interfaces on the simulated machines: Prometheus, Grafana
+(with Loki log search in Explore), the AWS Console, Argo CD, Headlamp and Vault, which read and change the same
+state as the command line; each has a lesson played in it (steps 79, 84–86, 90, 93 and 95), the Sandbox opens
+ready-made machines (step 83), and a Playwright suite plays every UI in CI (step 91).
 
 - **Everything it contains and simulates** — roadmaps and lessons, projects and exams, every command, AWS
   service, Terraform resource, Kubernetes kind and package: [CATALOG.md](CATALOG.md) (generated from the code).
@@ -53,11 +54,16 @@ What is thinner, in order of impact:
   DynamoDB, SQS (✅ RDS, Lambda, ALB + Auto Scaling, CloudWatch in steps 68–73); RDS is PostgreSQL only; the
   Lambda Python subset has no class definitions (except exceptions), `with` or sets; IAM resource policies (bucket policies) don't take part in IAM decisions; IAM conditions only
   know `aws:RequestedRegion`, `aws:username` and `aws:PrincipalTag/*`.
-- **Web UIs (steps 77–86):** AWS Console pages for RDS, Lambda, ELB/ASG, SNS and Logs (other services say
+- **Web UIs (steps 77–95):** AWS Console pages for RDS, Lambda, ELB/ASG, SNS and Logs (other services say
   "not simulated"), alarm creation in the console; Argo CD Settings (repositories, clusters, projects),
-  ApplicationSets; Grafana alerting, users and teams; Prometheus TSDB status. Playwright checks of the UIs live
-  outside the repository (an e2e suite in CI would catch layout regressions). YAML errors show the JavaScript
-  parser's text, not Go's. Not built yet: Headlamp/Kubernetes Dashboard, Vault UI, a forge UI, log search over Loki.
+  ApplicationSets; Grafana alerting, users and teams; Prometheus TSDB status; Headlamp metrics charts, maps and
+  plugins; Vault PKI/Transit/OIDC/namespaces in the UI; Explore live tail, "Add to dashboard", level filter from the
+  volume legend, and the details/dedup view on dashboard Logs panels. The e2e suite covers each UI, not each
+  web-UI lesson (those playthroughs are still manual). YAML errors show the JavaScript parser's text, not Go's.
+  Not built yet: a forge UI (pull requests, Actions runs).
+- **LogQL:** `unpack`, `label_replace`, `vector()`, `absent_over_time`, `offset`; a numeric label filter on a
+  non-number should keep the line with `__error__="LabelFilterErr"` (it drops it); `logcli` metric output is
+  `{labels} => value`, not Loki's JSON.
 - **TLS:** certbot/ACME for nginx on servers, DNS-01, GRPCRoute/TLSRoute.
 
 ## 4. Larger options (for more users and more roadmaps)
@@ -74,17 +80,18 @@ What is thinner, in order of impact:
 
 ## 5. Recommended next job
 
-Steps 44–87 are done: launch-ready, DevQuest name and counter, the shared library, four role roadmaps on
-top of DevOps (SRE, Platform, Cloud, ML), Cloud part 2, the catalog, four web interfaces (Prometheus, Grafana, the
-AWS Console, Argo CD), a lesson played in each of them, and sandbox presets.
+Steps 44–96 are done: launch-ready, DevQuest name and counter, the shared library, four role roadmaps on
+top of DevOps (SRE, Platform, Cloud, ML), Cloud part 2, the catalog, six web interfaces (Prometheus, Grafana with
+Loki in Explore, the AWS Console, Argo CD, Headlamp, Vault), a lesson played in each of them, sandbox presets and an
+e2e suite in CI.
 **Recommended next: launch** — merge, check Netlify, CI and the counter, run `npm run check:links`, play one
 "Start here" path per role and the first mission of each web-UI lesson, then post on LinkedIn: "one app, five
 career paths — the terminal and the console side by side".
 
-**Next body of work, recommended: more web UIs on existing simulators, each with its own lesson** (apart from the
-"as code" lessons): Headlamp/Kubernetes Dashboard first (the cluster already exists), then the Vault UI, a forge UI
-for pull requests and Actions runs, and log search over Loki. Move the Playwright checks into an e2e suite in CI
-along the way.
+**Next body of work, recommended: finish the web UIs and make them teach more** (apart from the "as code"
+lessons): a **forge UI** for pull requests, reviews and Actions runs (the CI/CD lessons), **Grafana alerting** on
+Prometheus and Loki queries with contact points that mail `/var/mail`, and one e2e test per web-UI lesson (its first
+mission and its boss) so the playthroughs stop being manual.
 
 **Then let the counter decide.** If people come back on other devices: **optional cloud save**
 (never required to play): sign in with GitHub or Google through Supabase, one `progress` row per learner

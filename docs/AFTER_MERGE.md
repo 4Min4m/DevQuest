@@ -1,10 +1,23 @@
-# After merging `claude/adoring-cray-kwebc6` — your to-do list
+# After merging `claude/clever-heisenberg-v8y8bo` — your to-do list
 
-This branch holds plan steps 67–87 on top of `main` (steps 44–66 came from `claude/determined-hopper-k9q2ld`,
-already merged). It lists everything **you** have to do or decide; you don't need to have read the chat. Work
-top to bottom; the first block takes about 20 minutes.
+This branch holds plan steps 88–96 on top of `main` (steps 44–87 came from earlier branches and are already merged).
+It lists everything **you** have to do or decide; you don't need to have read the chat. Work top to bottom; the
+first block takes about 20 minutes.
 
-**Newest on this branch (steps 83–87): lessons played in the web UIs.** The Sandbox has a *Start with* picker
+**Newest on this branch (steps 88–96): three more web UIs, each with a lesson, and browser tests in CI.**
+- **Headlamp** (the Kubernetes SIG web UI): installed with Helm, sign in with a ServiceAccount token from
+  `kubectl create token`; overview, every common kind, logs, scale, restart, edit, delete, all limited by the
+  token's RBAC. Lesson *Kubernetes in the browser* (Kubernetes track, after RBAC & Helm; also Platform).
+- **Vault UI** at `http://<server>:8200/ui/`: initialize and unseal, sign in with a token, a username or an AppRole,
+  KV secrets with versions, policies, auth methods, seal. Lesson *Vault in the browser* (after *Secrets with
+  Vault*; also Platform).
+- **Loki in Grafana Explore**: a LogQL engine, a label browser, a logs volume by level, the 1000-line limit, display
+  options (dedup, oldest first, prettify JSON) and line details with *Filter for value*. Lesson *Logs in Grafana
+  Explore* (after *Dashboards with Grafana*; also SRE).
+- **e2e tests:** a Playwright suite (`e2e/`) plays every web UI in Chromium, also on a phone, as its own CI job.
+  Changes to docs only no longer run CI.
+
+**Steps 83–87 (already merged): lessons played in the web UIs.** The Sandbox has a *Start with* picker
 (Linux + Docker, Prometheus + Grafana, an AWS account, Kubernetes + Argo CD). Three new lessons are played in the
 🌐 Browser: *The AWS Management Console* (Cloud), *Argo CD in the browser* (DevOps and Platform) and *The Prometheus
 web UI* (DevOps and SRE). Also a terminal fix: output without a final newline (like a password from
@@ -48,14 +61,14 @@ whose IAM and VPC networking now decide like AWS.
 ## 1. Merge and deploy (do this first)
 
 - [ ] **Merge the branch into `main`.** No pull request was opened (your rule). On GitHub: *Pull
-      requests → New → base `main`, compare `claude/adoring-cray-kwebc6`* → merge. Or locally:
+      requests → New → base `main`, compare `claude/clever-heisenberg-v8y8bo`* → merge. Or locally:
 
   ```bash
   git checkout main && git pull
   ```
 
   ```bash
-  git merge --no-ff origin/claude/adoring-cray-kwebc6
+  git merge --no-ff origin/claude/clever-heisenberg-v8y8bo
   ```
 
   ```bash
@@ -72,8 +85,9 @@ whose IAM and VPC networking now decide like AWS.
 - [ ] **Netlify deploy previews:** docs-only changes no longer build (step 66). To stop previews for pull
       requests altogether: *Site configuration → Build & deploy → Branches and deploy contexts* → Deploy
       Previews: *None*, Branch deploys: *Deploy only the production branch*.
-- [ ] **Watch CI on `main`** (Actions tab): typecheck, about 2083 tests (with Pyodide), build and the
-      first-load budget (277 kB of 300 kB). Step 67 fixed the run that failed with every test green.
+- [ ] **Watch CI on `main`** (Actions tab): two jobs. *test*: typecheck, about 2152 tests (with Pyodide), build and
+      the first-load budget (279 kB of 300 kB). *e2e*: 17 Playwright tests of the web UIs (desktop + phone); on a
+      failure its report is uploaded as an artifact. A push that only changes docs runs neither.
 - [ ] **Optional, once the repository is public:** set `REPO_PUBLIC = true` in `src/brand.ts` (reports then
       open a pre-filled GitHub issue) and create the label `learner-report` (*Issues → Labels → New label*).
 
@@ -105,6 +119,13 @@ whose IAM and VPC networking now decide like AWS.
       `kubectl ... | base64 -d`, log in, change it), *The Prometheus web UI* (DevOps operations track, after
       *Observability*: find the DOWN target). The bosses are worth one try each.
 - [ ] **Sandbox → Start with:** open the *Prometheus + Grafana* preset and click the 🔥 and Grafana bookmarks.
+- [ ] **Web-UI lessons of steps 88–95**, first mission of each, on a desktop and on a phone:
+      *Kubernetes in the browser* (DevOps Kubernetes track: install Headlamp with Helm, `kubectl create token`,
+      sign in), *Vault in the browser* (DevOps operations track: initialize and unseal a new server in the UI;
+      write the keys down before you continue), *Logs in Grafana Explore* (DevOps operations track: log in as
+      admin/admin, **Skip**, Explore → Label browser). The bosses are worth one try each.
+- [ ] **Sandbox → Start with:** *Kubernetes + Headlamp* (find the crash-looping worker) and *HashiCorp Vault* (sign in
+      with the token from `echo $VAULT_TOKEN`); in *Prometheus + Grafana*, open Grafana → Explore → data source Loki.
 - [ ] Still in **Cloud Engineer**, the three new lessons after *VPC design*: *Load balancing and Auto Scaling*
       (boss: the flapping fleet), *Managed databases with RDS* (boss: the database on the internet) and *Alarms
       and automation* (boss: the weekend bill). Then **Projects → Ship a three-tier app on AWS**: five stages;
@@ -161,6 +182,8 @@ whose IAM and VPC networking now decide like AWS.
 
 | Web UIs | `src/sim/browser`, `src/sim/obs/web.ts`, `src/sim/grafana/`, `src/sim/aws/console/`, `src/sim/argocd/web.ts`; renderers in `src/ui/browser/apps/` | Their look follows each product loosely (no logos or copied assets; names are used to say what is simulated). Things that aren't simulated say so on the page. |
 | *Dashboards with Grafana* | `src/content/devops/63-grafana.yaml` | Theory, explanations and boss story (written by me, replayed by tests). |
+| Headlamp, Vault and Explore lessons | `src/content/devops/66-headlamp-ui.yaml`, `67-vault-ui.yaml`, `68-loki-explore.yaml` | Theory, explanations and boss stories (written by me, replayed by tests, played in a browser). In the Vault boss the unseal keys sit in a break-glass file on the machine, a lab shortcut: check the text doesn't read as advice to do that for real. |
+| LogQL behaviour | `src/sim/obs/logql.ts` | Follows Loki 3's documented rules (left-open range windows, `__error__` on parser failures, a pipeline error only when such a line reaches a metric aggregation). The gaps are listed in `docs/ROADMAP.md`. |
 
 ## 5. Before posting on LinkedIn (checkpoint §3, still open)
 

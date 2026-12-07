@@ -968,6 +968,10 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   parsed and structured-metadata labels apart, as Loki 3 does) and the row details group labels that way. It also
   found a wrong claim in the boss draft: `| json | level="error"` does not fail on unparsable lines (the filter drops
   them), only `|= "error" | json` does; the theory and explains now say so.
+- **Handover (step 96, Checkpoint 11):** `docs/CHECKPOINT.md` records steps 88–95 (Headlamp, the e2e suite, the Vault
+  UI, Loki in Explore, a lesson for each UI), their gaps and the direction (launch; then a forge UI, Grafana alerting
+  and one e2e test per web-UI lesson); `docs/ROADMAP.md`, `docs/AFTER_MERGE.md` and `docs/NEXT_SESSION_PROMPT.md`
+  are updated.
 
 ### Roadmap (from the knowledge vault)
 

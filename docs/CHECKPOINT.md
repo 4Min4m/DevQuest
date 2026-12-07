@@ -9,6 +9,74 @@ merge: `docs/AFTER_MERGE.md`.
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
 
+## Checkpoint 11 — 2026-12-07, after step 96 (branch `claude/clever-heisenberg-v8y8bo`, more web UIs)
+
+Checkpoint 10 recommended more web UIs on simulators that already exist, each with its own lesson and kept apart from
+"as code", plus an e2e suite in CI. Steps 88–95 built three of the four it named (Headlamp, Vault, log search over
+Loki) with a lesson each, and moved the browser checks into the repository. The forge UI is still to come; accounts
+stay parked.
+
+### The journey so far
+
+| Phase | Steps | What it built |
+|---|---|---|
+| Foundations → web-UI lessons | 1–87 | See Checkpoints 1–10 |
+| Headlamp | 88–90 | Headlamp from the Helm chart, ServiceAccount tokens (`kubectl create token`, `--token`), its API proxy with the token's RBAC; the 🔦 UI (overview, 27 kinds, details, logs, scale, restart, edit, delete; watching pods); sandbox preset; lesson *Kubernetes in the browser* (check `kubeToken`) |
+| e2e suite | 91 | Playwright in the repository (`e2e/`), every web UI in Chromium against the production build, five tests also on a phone; its own CI job; docs-only changes skip CI |
+| Vault UI | 92–93 | `http://<server>:8200/ui/`: initialize, unseal, token/userpass/AppRole sign-in, KV v1/v2 with versions, policies, auth methods, seal; pages built as the signed-in token so the ACL decides; lesson *Vault in the browser* (checks `vaultUser`, `vaultSecret` versions, `vaultStatus` shares) |
+| Loki in Explore | 94–95 | A LogQL engine of its own (parsers, label filters, `__error__`, `detected_level`, `unwrap`, vector aggregations, binary ops); Explore with a label browser, logs volume by level, the line limit, display options, row details with Filter for/out value; Loki's `categorize-labels` answer; lesson *Logs in Grafana Explore* (check `logqlMatches`) |
+| Handover | 96 | This checkpoint, ROADMAP, AFTER_MERGE, NEXT_SESSION_PROMPT |
+
+### 1. What exists
+
+- **Content:** five roadmaps on one library of **92 lessons** (DevOps 68, SRE 28, Platform 36, Cloud 26, ML 14);
+  271 guided/free missions, 72 boss fights, 98 knowledge checks; 5 capstones, 6 practice exams, 3 exam simulators.
+  **Seven lessons are played in a web UI** (Grafana, AWS Console, Argo CD, Prometheus, Headlamp, Vault, Grafana
+  Explore with Loki); their reference solutions are the CLI or HTTP calls the UI makes, so the tests replay them.
+- **Web UIs:** seven apps in the 🌐 Browser (Prometheus, Grafana, AWS Console, Argo CD, Headlamp, Vault, and Loki
+  through Grafana Explore), each a page-model module on the simulator and a lazy renderer. A page reached through
+  redirects keeps its final URL, so a refresh no longer replays old redirects. Sandbox presets now include
+  Kubernetes + Headlamp and Vault.
+- **Engineering:** about 2152 unit tests and 17 Playwright tests (desktop + Pixel 7) that run in CI; first load
+  279 of 300 kB. Every new lesson was played in a real browser on a desktop and a phone, which found real bugs each
+  time (redirect replay, Vault's LIST trailing slash, a parsed field put in the stream selector, a wrong boss claim).
+
+### 2. Known gaps
+
+- **Owner's launch to-dos are still open** (Checkpoint 7 §3): merge, Netlify/CI, GoatCounter, `npm run check:links`.
+- **No forge UI** yet (pull requests and Actions runs for the CI lessons).
+- **Web UIs are subsets:** Headlamp has no metrics charts, maps or plugins; Vault's UI has KV, policies,
+  userpass/AppRole and seal/unseal only (no PKI, Transit, OIDC or namespaces); Explore has no live tail, no
+  "Add to dashboard" and no level filter from the volume legend, and dashboard Logs panels still show the plain list
+  (no details or dedup). Checkpoint 10 §2 still applies to the AWS Console, Argo CD, Grafana and Prometheus.
+- **LogQL subset:** no `unpack`, `label_replace`, `vector()`, `absent_over_time`, `offset`; a numeric label filter on
+  a value that isn't a number drops the line (Loki keeps it with `__error__="LabelFilterErr"`); `logcli` prints
+  metric results as `{labels} => value`, not Loki's JSON.
+- **Lesson playthroughs are still scripts in the session scratchpad.** The e2e suite covers each UI and one
+  mission, not each web-UI lesson's missions.
+- Everything in Checkpoint 7 §2 (AWS services not simulated, no prose review, PostgreSQL subset) still applies.
+
+### 3. Must-haves before going public
+
+Unchanged: Checkpoint 7 §3, Checkpoint 9 §3 and Checkpoint 10 §3. Add: play the first mission of *Kubernetes in the
+browser*, *Vault in the browser* and *Logs in Grafana Explore* on the deployed site, on a desktop and a phone, and
+open the Headlamp and Vault sandbox presets once. Run `npm run check:links` again: the three lessons added 13
+Further reading links.
+
+### 4. Direction
+
+1. **Launch** (Checkpoint 7 §4): merge, check Netlify and both CI jobs, the counter, the links. LinkedIn
+   screenshot: Explore's logs volume next to the terminal, or Headlamp with a crash-looping pod.
+2. **Recommended next body of work: finish the web UIs and make them teach more.** A **forge UI** (pull requests,
+   reviews, Actions runs and logs for the CI/CD lessons; the last UI Checkpoint 10 named), **Grafana alerting** (alert
+   rules on Prometheus and Loki queries, contact points that mail `/var/mail`), and the lesson playthroughs moved
+   into the e2e suite (one test per web-UI lesson, the first mission and the boss).
+3. Then the earlier options: SRE/Platform depth (an "incident week" capstone across Prometheus, Loki, Headlamp and
+   Argo CD; a practice exam from their lessons), Cloud part 3 (Route 53 + ACM, KMS, VPC endpoints), optional cloud
+   save (Checkpoint 8 §4) when the counter asks for it.
+
+---
+
 ## Checkpoint 10 — 2026-12-07, after step 87 (branch `claude/adoring-cray-kwebc6`, web-UI lessons)
 
 Checkpoint 9 recommended lessons played in the web UIs already built, kept apart from the "as code" lessons. Steps
@@ -50,7 +118,7 @@ had none. Accounts stay parked.
 - **Error texts from the YAML parser** are the JavaScript library's ("Implicit keys need to be on a single line"),
   not Go's ("could not find expected ':'"), e.g. in a failed Prometheus reload.
 - **The "protected" repository** in the Argo CD boss is part of the story only; nothing enforces it.
-- **Browser verification is still manual** (Playwright scripts in the session scratchpad, not in the repository).
+- ✅ *Partly done in step 91 (Checkpoint 11): an e2e suite in CI covers every web UI; lesson playthroughs are still manual.* **Browser verification is still manual** (Playwright scripts in the session scratchpad, not in the repository).
 - Everything in Checkpoint 7 §2 (AWS services not simulated, no prose review, PostgreSQL subset) still applies.
 
 ### 3. Must-haves before going public
@@ -63,11 +131,11 @@ and open one sandbox preset.
 
 1. **Launch** (Checkpoint 7 §4). Screenshot for LinkedIn: a web-UI lesson with the terminal and the console side by
    side.
-2. **Recommended next body of work: more web UIs on simulators that already exist**, each with its own lesson,
+2. ✅ *Mostly done in steps 88–95 (Checkpoint 11): Headlamp, the Vault UI and Loki in Explore, each with a lesson; the forge UI is still open.* **Recommended next body of work: more web UIs on simulators that already exist**, each with its own lesson,
    kept apart from "as code": **Headlamp / Kubernetes Dashboard** first (reads the cluster that already exists;
    the CKA learners' most-used UI), then the **Vault UI**, a **forge UI** (pull requests and Actions runs for the CI
    lessons) and **log search over Loki**. Each is a page-model module, one lazy renderer and one lesson.
-3. **An e2e suite in CI** for the web UIs (the Playwright checks from steps 77–86, moved into the repository), so
+3. ✅ *Done in step 91 (Checkpoint 11).* **An e2e suite in CI** for the web UIs (the Playwright checks from steps 77–86, moved into the repository), so
    layout regressions are caught without a manual pass.
 4. Then the earlier options: SRE/Platform depth (an "incident week" capstone, a practice exam from their lessons),
    Cloud part 3 (Route 53 + ACM, KMS, VPC endpoints), optional cloud save (Checkpoint 8 §4) when the counter asks
@@ -117,7 +185,7 @@ simulated network and four web UIs that read and write the same simulated state 
   plugins; Prometheus has no TSDB status page.
 - ✅ *Done in steps 84–86 (Checkpoint 10).* **Only one lesson is built around a web UI** (Grafana). The AWS Console and Argo CD can solve existing missions
   but no lesson teaches them yet.
-- **Browser verification is manual** (Playwright scripts in the session scratchpad, not in the repository).
+- ✅ *Done for the UIs in step 91 (Checkpoint 11).* **Browser verification is manual** (Playwright scripts in the session scratchpad, not in the repository).
 - Everything in Checkpoint 7 §2 (AWS services not simulated, no prose review, PostgreSQL subset) still applies.
 
 ### 3. Must-haves before going public
