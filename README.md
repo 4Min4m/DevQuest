@@ -900,6 +900,16 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   namespace filter, detail pages with containers, related pods, events, YAML and which buttons the token may use).
   Fixes found on the way: `kubectl port-forward svc/...` resolves a named `targetPort` through the pod's ports, and
   `kubectl delete --all`/`-l` authorizes `delete` on each object (it only checked `list`).
+- **Headlamp UI (step 89):** the 🔦 Headlamp renderer in the 🌐 Browser (`src/ui/browser/apps/headlamp/`, its own lazy
+  chunk with its own stylesheet): token sign-in, the namespace filter (pick, or type one when the token may not list
+  namespaces), cluster overview (pods, deployments, nodes, warning events), list pages for 27 kinds in Headlamp's
+  sidebar sections, detail pages (metadata, fields, containers with their last state, conditions, data with masked
+  secret values, RBAC rules, related pods, events) and the actions the token may use: Logs (container, lines, *Show
+  previous*), Scale, Restart (the `restartedAt` patch), Edit (YAML, PUT) and Delete. While pods are on their way the
+  page watches them (2 s of simulated time per poll, with Pause). New sandbox preset **Kubernetes + Headlamp**
+  (`#/sandbox/headlamp`): a shop namespace with a crash-looping worker and Headlamp installed. Played in a real
+  browser on a desktop and a phone (sign in, find the crashing pod, read its logs, scale to 3); first load unchanged
+  (277 kB).
 
 ### Roadmap (from the knowledge vault)
 

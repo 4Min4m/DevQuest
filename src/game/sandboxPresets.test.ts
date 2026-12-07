@@ -61,4 +61,14 @@ describe('sandbox presets', () => {
     expect(m.apps()).toContain('argocd');
     expect(m.run("kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d").out).toBe('tW8x3QpZr1eKvB2m');
   });
+
+  it('headlamp: Headlamp is installed, the worker crash-loops, the UI appears after a port-forward', () => {
+    const m = machine('headlamp');
+    expect(m.run('kubectl get pods -n shop').out).toMatch(/worker-\S+ +0\/1 +CrashLoopBackOff/);
+    expect(m.run('kubectl logs -n shop deploy/worker').out).toContain('no such host');
+    expect(m.apps()).not.toContain('headlamp');
+    m.run('kubectl port-forward -n kube-system svc/my-headlamp 8080:80');
+    expect(m.apps()).toContain('headlamp');
+    expect(m.run('kubectl create token my-headlamp -n kube-system').out).toMatch(/^eyJ/);
+  });
 });

@@ -32,7 +32,7 @@ spec:
     const r = sh.run(line);
     return { out: r.output.filter((o) => o.stream === 'stdout').map((o) => o.text).join(''), err: r.output.filter((o) => o.stream === 'stderr').map((o) => o.text).join(''), code: r.exitCode };
   };
-  const call = (method: string, path: string, body?: unknown) => apiCall(state, HOME, method, path, body);
+  const call = (method: string, path: string, body?: unknown) => apiCall(state, HOME, method, path, body) as { ok: boolean; status: number; data: unknown; error?: string };
   const page = (url: string) => {
     const r = browse(state, url);
     if (r.kind !== 'page') throw new Error(`not a page: ${JSON.stringify(r).slice(0, 300)}`);

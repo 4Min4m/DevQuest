@@ -55,7 +55,7 @@ function uiPage(ks: KubeState, url: URL, req: Request, now: number): HttpResult 
   if (path === '/' || path === '/c' || path === '/c/main/index.html') return redirect('/c/main/');
   const token = tokenOf(req);
   const id: Identity | undefined = token ? tokenIdentity(ks, token, now) : undefined;
-  const base = { version: HEADLAMP_VERSION, path, query: Object.fromEntries(url.searchParams), nav: NAV, cluster: 'main' };
+  const base = { version: HEADLAMP_VERSION, now: new Date(now).toISOString().replace(/\.\d+Z$/, 'Z'), path, query: Object.fromEntries(url.searchParams), nav: NAV, cluster: 'main' };
   if (path === '/c/main/token') {
     if (id) return redirect('/c/main/');
     const stale = token ? tokenOwner(ks, token) : undefined;

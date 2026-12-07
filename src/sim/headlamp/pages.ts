@@ -35,6 +35,15 @@ export const NAV: { section: string; items: { plural: string; label: string }[] 
 
 export const labelOf = (plural: string) => NAV.flatMap((s) => s.items).find((i) => i.plural === plural)?.label;
 
+/** Kinds whose pages watch for changes while something is on its way (pods starting, rollouts). */
+const WATCHED = ['Pod', 'Deployment', 'StatefulSet', 'ReplicaSet', 'DaemonSet'];
+
+/** The object's URL on the API proxy (what the page's buttons call). */
+export function apiPathOf(res: ResourceInfo, ns: string | undefined, name: string): string {
+  const base = res.apiVersion.includes('/') ? `/clusters/main/apis/${res.apiVersion}` : `/clusters/main/api/${res.apiVersion}`;
+  return `${base}${res.namespaced ? `/namespaces/${ns}` : ''}/${res.plural}/${name}`;
+}
+
 const age = (o: KObj, now: number) => humanDuration(now - parseIso(o.metadata.creationTimestamp));
 const errorText = (e: unknown) => (e instanceof StatusError ? e.message : String(e));
 
@@ -94,7 +103,7 @@ export function listPage(ks: KubeState, id: Identity, plural: string, nsFilter: 
   const base = { page: 'list', title: `${label} - Headlamp`, plural, label, namespaced: res.namespaced };
   try {
     const t = tableOf(ks, res, listFiltered(ks, id, res, nsFilter), now);
-    return { ...base, ...t };
+    return { ...base, ...t, progressing: WATCHED.includes(res.kind) && t.rows.some((r) => r.status === 'warn') };
   } catch (e) {
     return { ...base, head: [], rows: [], error: errorText(e) };
   }
@@ -149,7 +158,7 @@ export function overviewPage(ks: KubeState, id: Identity, nsFilter: string[], no
   const pods = tryCount(() => {
     const ps = listFiltered(ks, id, infoOf('Pod'), nsFilter);
     const tones = ps.map(podTone);
-    return { total: ps.length, ok: tones.filter((t) => t === 'ok').length, warn: tones.filter((t) => t === 'warn').length, error: tones.filter((t) => t === 'error').length };
+    return { total: ps.length, ok: tones.filter((t) => t === 'ok').length, warn: tones.filter((t) => t === 'warn').length, failing: tones.filter((t) => t === 'error').length };
   });
   const nodes = tryCount(() => {
     const ns = listAs(ks, id, infoOf('Node'));
@@ -167,6 +176,7 @@ export function overviewPage(ks: KubeState, id: Identity, nsFilter: string[], no
     nodes,
     deployments,
     events: { error: events.error, rows: (events.rows as J[]).filter((r) => r.cells[0] === 'Warning').slice(0, 10) },
+    progressing: 'warn' in pods && pods.warn > 0,
   };
 }
 
@@ -235,6 +245,7 @@ export function detailPage(ks: KubeState, id: Identity, plural: string, ns: stri
     fields: fieldsOf(o, now),
     conditions: (o.status?.conditions ?? []).map((c: J) => ({ type: c.type, status: c.status, reason: c.reason, message: c.message })),
     yaml: kyaml(clean(o)),
+    apiPath: apiPathOf(res, ns, name),
     replicas: scalable ? (o.spec.replicas ?? 1) : undefined,
     can: {
       edit: can(ks, id, 'update', res, ns, name),
@@ -265,6 +276,8 @@ export function detailPage(ks: KubeState, id: Identity, plural: string, ns: stri
       data.pods = { head: [], rows: [], error: errorText(e) };
     }
   }
+  const rows: Row[] = data.pods?.rows ?? [];
+  data.progressing = WATCHED.includes(o.kind) && (isTerminating(o) || (o.kind === 'Pod' ? podTone(o) === 'warn' : rows.some((r) => r.status === 'warn') || (scalable && (o.status?.readyReplicas ?? 0) !== (o.spec.replicas ?? 1) && rows.every((r) => r.status !== 'error'))));
   return data;
 }
 

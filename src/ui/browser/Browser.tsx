@@ -21,6 +21,7 @@ const RENDERERS: Record<string, ComponentType<AppPageProps>> = {
   grafana: lazy(() => import('./apps/grafana')),
   'aws-console': lazy(() => import('./apps/aws')),
   argocd: lazy(() => import('./apps/argocd')),
+  headlamp: lazy(() => import('./apps/headlamp')),
 };
 
 interface Props {

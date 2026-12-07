@@ -71,6 +71,27 @@ spec:
     targetPort: 8080
 `;
 
+const SHOP_NS = 'apiVersion: v1\nkind: Namespace\nmetadata:\n  name: shop\n---\n';
+
+const WORKER = `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: shop
+  labels: { app: worker }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: worker }
+  template:
+    metadata:
+      labels: { app: worker }
+    spec:
+      containers:
+      - name: worker
+        image: ghcr.io/acme/worker:1.4
+`;
+
 export const SANDBOX_PRESETS: SandboxPreset[] = [
   {
     id: 'linux',
@@ -146,6 +167,26 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
       gitHosted: [{ url: 'https://github.com/acme/gitops.git', message: 'Add shop manifests', files: { 'apps/shop/deployment.yaml': SHOP_DEPLOYMENT, 'apps/shop/service.yaml': SHOP_SERVICE } }],
       kubeImages: { 'ghcr.io/acme/shop:*': { listen: [8080], http: { '/': { body: 'shop {tag}\n' } } } },
       registryImages: ['ghcr.io/acme/shop:1.0', 'ghcr.io/acme/shop:1.1'],
+    },
+  },
+  {
+    id: 'headlamp',
+    title: 'Kubernetes + Headlamp',
+    icon: '🔦',
+    summary: 'A kind cluster with a small shop (one pod crashing) and Headlamp, a Kubernetes web UI, installed with Helm.',
+    tips: [
+      'Headlamp runs in \x1b[1mkube-system\x1b[0m: \x1b[1mkubectl port-forward -n kube-system svc/my-headlamp 8080:80\x1b[0m, then \x1b[1m🌐 Browser\x1b[0m → 🔦 Headlamp.',
+      'Sign in with a token: \x1b[1mkubectl create token my-headlamp -n kube-system\x1b[0m (copy it, paste it in the browser).',
+      'The shop runs in namespace \x1b[1mshop\x1b[0m. One deployment is crash-looping: find out why, in the UI or with kubectl.',
+    ],
+    spec: {
+      kubeImages: {
+        'ghcr.io/acme/shop:*': { listen: [8080], http: { '/': { body: 'shop {tag}\n' } } },
+        'ghcr.io/acme/worker:1.4': { logs: ['worker starting', 'connecting to redis at redis:6379', 'FATAL: dial tcp: lookup redis on 10.96.0.10:53: no such host'], exitCode: 1 },
+      },
+      registryImages: ['ghcr.io/acme/shop:1.0'],
+      kubeManifests: SHOP_NS + SHOP_DEPLOYMENT.replace('metadata:\n  name: shop\n', 'metadata:\n  name: shop\n  namespace: shop\n') + '---\n' + SHOP_SERVICE.replace('metadata:\n  name: shop\n', 'metadata:\n  name: shop\n  namespace: shop\n') + '---\n' + WORKER,
+      setup: ['helm repo add headlamp https://kubernetes-sigs.github.io/headlamp/', 'helm install my-headlamp headlamp/headlamp --namespace kube-system', 'sleep 120'],
     },
   },
 ];
