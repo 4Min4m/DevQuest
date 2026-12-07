@@ -910,6 +910,14 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   (`#/sandbox/headlamp`): a shop namespace with a crash-looping worker and Headlamp installed. Played in a real
   browser on a desktop and a phone (sign in, find the crashing pod, read its logs, scale to 3); first load unchanged
   (277 kB).
+- **Headlamp lesson (step 90):** lesson 66 `headlamp-ui`, *Kubernetes in the browser (Headlamp)* (new branch `k8s-ui`
+  on the Kubernetes track, after RBAC & Helm; also on the Platform roadmap's access branch and its "Start here"):
+  install Headlamp with Helm and sign in with a ServiceAccount token, find why a worker crash-loops (last state, logs
+  with *Show previous*) and fix it with Edit, Scale and Restart before a sale, a read-only `view` login for support
+  in one namespace, a quiz, and the Friday boss (an image that was never pushed, Headlamp's own account moved off
+  cluster-admin through the chart (delete the binding first: `roleRef` is immutable), an `edit` login for on call).
+  New check `kubeToken` (a token from `kubectl create token` is still valid). Played in a real browser on a desktop
+  and a phone.
 
 ### Roadmap (from the knowledge vault)
 

@@ -1,0 +1,618 @@
+id: headlamp-ui
+title: Kubernetes in the browser (Headlamp)
+branch: k8s-ui
+prerequisites: [k8s-rbac-helm]
+sources:
+  - 05-Kubernetes (RBAC, debugging)
+  - written for DevQuest (Headlamp, played in the Browser view)
+reading:
+  - title: Headlamp — install in a cluster
+    url: https://headlamp.dev/docs/latest/installation/in-cluster/
+  - title: kubectl create token
+    url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/
+  - title: RBAC — user-facing roles (view, edit, admin)
+    url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/#user-facing-roles
+  - title: Debug running pods
+    url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
+theory: |
+  Plenty of people who look after a cluster rarely type `kubectl`: support engineers, developers checking
+  their own service, a manager on call. They use a **web UI**. **Headlamp** is the one the Kubernetes project
+  itself maintains (SIG UI; the older Kubernetes Dashboard has been retired in its favour). In this lesson you
+  work in it: open the 🌐 **Browser** next to the terminal.
+
+  **Installing and reaching it.** Headlamp is a Helm chart that runs one pod in the cluster:
+
+  ```
+  helm repo add headlamp https://kubernetes-sigs.github.io/headlamp/
+  helm install my-headlamp headlamp/headlamp --namespace kube-system
+  kubectl port-forward -n kube-system svc/my-headlamp 8080:80        # → http://localhost:8080
+  ```
+
+  **Signing in is a token, and the token is the permission.** Headlamp has no users of its own. It asks for a
+  **ServiceAccount token** and sends every request to the API server *as that account*:
+
+  ```
+  kubectl create token my-headlamp -n kube-system     # a token that expires (1 h by default)
+  ```
+
+  So what you can see and click is exactly that account's **RBAC**. A list it may not read shows the API
+  server's `... is forbidden: User "system:serviceaccount:..." cannot list resource ...` instead of rows; a
+  button it may not use (Delete, Scale, Edit) is not shown at all. The chart's own account is bound to
+  **`cluster-admin`** by default: fine for you on a lab cluster, dangerous when a whole team shares its token.
+  Give people their own account with a smaller role: the built-in ClusterRoles **`view`** (read, no
+  Secrets), **`edit`** (change workloads) and **`admin`** (also RBAC in the namespace), bound in one
+  namespace with a RoleBinding.
+
+  **Reading the pages**
+
+  | Page | What to look for |
+  |---|---|
+  | Cluster overview | Pods ready / total, failing pods, the latest **Warning** events |
+  | Pods | STATUS (`CrashLoopBackOff`, `ImagePullBackOff`, `Pending`) and RESTARTS |
+  | A pod | Each container's state and **last state** (the exit code of the crash), events, **Logs** (tick *Show previous* for the container that crashed) |
+  | A deployment | Ready / desired replicas, its pods, the buttons **Scale**, **Restart**, **Edit**, **Delete** |
+
+  **Every button is an API call** — the same one kubectl makes:
+
+  | Button | kubectl |
+  |---|---|
+  | Logs (*Show previous*) | `kubectl logs POD [--previous]` |
+  | Scale | `kubectl scale deploy NAME --replicas=N` |
+  | Restart | `kubectl rollout restart deploy NAME` (a new `restartedAt` annotation on the pod template) |
+  | Edit | `kubectl edit` — the whole object is sent back (`PUT`) |
+  | Delete | `kubectl delete` |
+
+  A change made in the UI is a change to the live cluster, outside Git. If the workload is managed by Argo CD
+  or Helm, the next sync puts it back: fix the source too.
+learn:
+  concept: |
+    Headlamp shows the cluster as the API server answers a ServiceAccount token: it is a friendlier
+    `kubectl get` and `kubectl describe`, with the RBAC of whoever's token you pasted. Everything it does,
+    you can check from the terminal: the token works with `kubectl --token`, and the UI's API is the
+    Kubernetes API behind `/clusters/main/`.
+  example:
+    intro: Headlamp runs in `kube-system`; the `shop` namespace has a storefront. The terminal shows what the UI shows.
+    initialState:
+      kubeImages:
+        "ghcr.io/acme/shop:*":
+          listen: [8080]
+          http: { "/": { body: "shop {tag}\n" } }
+      registryImages: [ghcr.io/acme/shop:1.0]
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: shop }
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: storefront, namespace: shop, labels: { app: storefront } }
+        spec:
+          replicas: 2
+          selector: { matchLabels: { app: storefront } }
+          template:
+            metadata: { labels: { app: storefront } }
+            spec:
+              containers:
+              - name: storefront
+                image: ghcr.io/acme/shop:1.0
+                ports: [{ containerPort: 8080 }]
+    setup:
+      - helm repo add headlamp https://kubernetes-sigs.github.io/headlamp/
+      - helm install my-headlamp headlamp/headlamp --namespace kube-system
+      - sleep 120
+    steps:
+      - cmd: kubectl port-forward -n kube-system svc/my-headlamp 8080:80
+        output: |-
+          Forwarding from 127.0.0.1:8080 -> 4466
+          Forwarding from [::1]:8080 -> 4466
+          devquest: the forward keeps running in the background so you can use this terminal (a real one blocks until Ctrl+C). It stops when the pod goes away.
+        note: The 🌐 Browser now has a 🔦 Headlamp bookmark (http://localhost:8080).
+      - cmd: TOKEN=$(kubectl create token my-headlamp -n kube-system)
+        output: ''
+        note: Paste the token (`echo $TOKEN`) on Headlamp's Authentication page.
+      - cmd: kubectl --token=$TOKEN get pods -n shop
+        output: |-
+          NAME                          READY   STATUS    RESTARTS   AGE
+          storefront-fjlx59lks5-4b87s   1/1     Running   0          7m5s
+          storefront-fjlx59lks5-psh6q   1/1     Running   0          7m5s
+        note: The same token from the terminal sees the same pods as the UI's Pods page.
+      - cmd: >-
+          curl -s -H "Authorization: Bearer $TOKEN" localhost:8080/clusters/main/apis/apps/v1/namespaces/shop/deployments
+          | jq -r '.items[] | "\(.metadata.name) \(.status.readyReplicas)/\(.spec.replicas)"'
+        output: |-
+          storefront 2/2
+        note: Headlamp's API is the Kubernetes API, proxied with your token.
+      - cmd: kubectl auth can-i delete pods -n shop --as=system:serviceaccount:kube-system:my-headlamp
+        output: |-
+          yes
+        note: The chart binds its account to cluster-admin, so the UI shows every Delete button.
+  cheatsheet:
+    - cmd: helm install my-headlamp headlamp/headlamp -n kube-system
+      does: install Headlamp (repo https://kubernetes-sigs.github.io/headlamp/)
+    - cmd: kubectl port-forward -n kube-system svc/my-headlamp 8080:80
+      does: reach the UI at http://localhost:8080
+    - cmd: kubectl create token SA -n NS [--duration=8h]
+      does: a sign-in token for ServiceAccount SA (10 minutes at least)
+    - cmd: kubectl create rolebinding NAME --clusterrole=view --serviceaccount=NS:SA -n NS
+      does: read-only in one namespace (edit to change workloads)
+    - cmd: kubectl --token=TOKEN get pods
+      does: see what the token sees, from the terminal
+    - cmd: kubectl auth can-i --list --as=system:serviceaccount:NS:SA -n NS
+      does: everything that account may do there
+  mistakes:
+    - mistake: Sharing the chart's cluster-admin token with the whole team.
+      fix: One ServiceAccount per group, bound to `view` or `edit` in their namespace only.
+    - mistake: '"pods is forbidden ... at the cluster scope" and an empty Pods page.'
+      fix: The token may only read one namespace; pick it in the namespace filter at the top.
+    - mistake: Reading the logs of the new container when the old one crashed.
+      fix: Tick *Show previous* (`kubectl logs --previous`); the container state shows the last exit code.
+    - mistake: Fixing a workload in the UI that Argo CD or Helm manages.
+      fix: The next sync undoes it. Change Git or the chart values as well.
+missions:
+  - id: hlui-install
+    title: Install Headlamp and sign in
+    type: guided
+    prompt: |
+      The team wants a web UI for the cluster.
+
+      Install **Headlamp** with Helm from **`https://kubernetes-sigs.github.io/headlamp/`** as release
+      **`my-headlamp`** in **`kube-system`**, open it in the 🌐 Browser through a port-forward and **sign in**
+      with a token for its ServiceAccount.
+    initialState:
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: shop }
+    hints:
+      - text: "`helm repo add headlamp https://kubernetes-sigs.github.io/headlamp/`, then `helm install my-headlamp headlamp/headlamp --namespace kube-system`."
+        cost: 5
+      - text: "`kubectl port-forward -n kube-system svc/my-headlamp 8080:80`, then 🌐 Browser → 🔦 Headlamp."
+        cost: 5
+      - text: "The install notes say how to get a token: `kubectl create token my-headlamp --namespace kube-system`. Paste it into the browser."
+        cost: 5
+    validator:
+      checks:
+        - type: helmRelease
+          name: my-headlamp
+          namespace: kube-system
+        - type: kubeRollout
+          name: my-headlamp
+          namespace: kube-system
+        - type: kubeToken
+          serviceAccount: my-headlamp
+          namespace: kube-system
+    xp: 50
+    par: 6
+    solution:
+      - helm repo add headlamp https://kubernetes-sigs.github.io/headlamp/
+      - helm install my-headlamp headlamp/headlamp --namespace kube-system
+      - kubectl rollout status deploy/my-headlamp -n kube-system
+      - kubectl port-forward -n kube-system svc/my-headlamp 8080:80
+      - kubectl create token my-headlamp -n kube-system
+    explain: |
+      The chart made a ServiceAccount `my-headlamp`, a ClusterRoleBinding `my-headlamp-admin` to
+      **cluster-admin**, a Deployment and a Service on port 80 (→ 4466 in the pod). `kubectl create token`
+      asked the TokenRequest API for a token that expires in an hour; Headlamp checked it and kept it in a
+      cookie. From then on every page is an API request made **as** `system:serviceaccount:kube-system:my-headlamp`
+      — which is why you saw every namespace and every button.
+
+  - id: hlui-crashloop
+    title: The worker that keeps crashing
+    type: guided
+    prompt: |
+      The overview shows a failing pod in **`shop`**: the **`worker`** deployment crash-loops since this
+      morning's release.
+
+      In Headlamp, **find out why** (the pod's container state and its logs), then **fix it from the UI**
+      so that `worker` runs and stops restarting. Redis, which it needs, runs in the same namespace as the
+      Service **`redis`** on port **6379**.
+    initialState: &shop
+      kubeImages:
+        "ghcr.io/acme/shop:*":
+          listen: [8080]
+          http: { "/": { body: "shop {tag}\n" } }
+        "ghcr.io/acme/worker:2.3":
+          requireEnv: [REDIS_URL]
+          requireEnvMessage: "worker 2.3 starting\nFATAL: REDIS_URL is not set (expected redis://HOST:PORT)"
+          logs: ["worker 2.3 starting", "connected to redis", "waiting for jobs on queue orders"]
+        "ghcr.io/acme/catalog:3.1":
+          listen: [8080]
+          http: { "/": { body: "catalog 3.1\n" } }
+          logs: ["catalog 3.1 starting", "loaded price list from /etc/catalog/prices.yaml"]
+      registryImages: [ghcr.io/acme/shop:1.0]
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: shop }
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: storefront, namespace: shop, labels: { app: storefront } }
+        spec:
+          replicas: 2
+          selector: { matchLabels: { app: storefront } }
+          template:
+            metadata: { labels: { app: storefront } }
+            spec:
+              containers:
+              - name: storefront
+                image: ghcr.io/acme/shop:1.0
+                ports: [{ containerPort: 8080 }]
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: redis, namespace: shop, labels: { app: redis } }
+        spec:
+          replicas: 1
+          selector: { matchLabels: { app: redis } }
+          template:
+            metadata: { labels: { app: redis } }
+            spec:
+              containers:
+              - name: redis
+                image: redis:7
+                ports: [{ containerPort: 6379 }]
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata: { name: redis, namespace: shop }
+        spec:
+          selector: { app: redis }
+          ports: [{ port: 6379, targetPort: 6379 }]
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: worker, namespace: shop, labels: { app: worker } }
+        spec:
+          replicas: 1
+          selector: { matchLabels: { app: worker } }
+          template:
+            metadata: { labels: { app: worker } }
+            spec:
+              containers:
+              - name: worker
+                image: ghcr.io/acme/worker:2.3
+        ---
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: { name: catalog-prices, namespace: shop }
+        data:
+          prices.yaml: |
+            sale: true
+            discount: 20
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: catalog, namespace: shop, labels: { app: catalog } }
+        spec:
+          replicas: 2
+          selector: { matchLabels: { app: catalog } }
+          template:
+            metadata: { labels: { app: catalog } }
+            spec:
+              containers:
+              - name: catalog
+                image: ghcr.io/acme/catalog:3.1
+                volumeMounts: [{ name: prices, mountPath: /etc/catalog }]
+              volumes:
+              - name: prices
+                configMap: { name: catalog-prices }
+      setup:
+        - helm repo add headlamp https://kubernetes-sigs.github.io/headlamp/
+        - helm install my-headlamp headlamp/headlamp --namespace kube-system
+        - sleep 300
+    hints:
+      - text: "Port-forward and sign in as in the first mission (`kubectl create token my-headlamp -n kube-system`). Pods → `worker-…`."
+        cost: 5
+      - text: "The container's Last state says it exited with code 1; Logs (tick Show previous) say which setting is missing."
+        cost: 5
+      - text: "Deployments → worker → Edit: add `env: [{ name: REDIS_URL, value: redis://redis:6379 }]` to the container, then Save & Apply."
+        cost: 5
+    validator:
+      checks:
+        - type: kubeRollout
+          name: worker
+          namespace: shop
+        - type: kubePods
+          selector: app=worker
+          namespace: shop
+          allReady: true
+          maxRestarts: 0
+        - type: kubeResource
+          kind: Deployment
+          name: worker
+          namespace: shop
+          path: spec.template.spec.containers.0.env
+          regex: 'redis://redis(\.shop(\.svc(\.cluster\.local)?)?)?:6379'
+    xp: 60
+    par: 5
+    solution:
+      - kubectl port-forward -n kube-system svc/my-headlamp 8080:80
+      - kubectl logs -n shop deploy/worker --previous
+      - kubectl set env deploy/worker -n shop REDIS_URL=redis://redis:6379
+      - kubectl rollout status deploy/worker -n shop
+    explain: |
+      `CrashLoopBackOff` only says *that* the container keeps dying; the pod page said *how* (last state:
+      exit code 1) and the logs of the previous container said *why*: `REDIS_URL is not set`. Edit sent the
+      Deployment back with the new `env` (a `PUT`, like `kubectl edit`; `kubectl set env` does the same in
+      one line), so a new ReplicaSet rolled out a pod that starts. In a real team the variable also goes into
+      the manifests in Git, or the next deploy brings the crash back.
+
+  - id: hlui-scale-restart
+    title: Ten minutes before the sale
+    type: guided
+    prompt: |
+      The sale starts in ten minutes.
+
+      - Scale **`storefront`** in `shop` to **4** replicas.
+      - Marketing changed the ConfigMap **`catalog-prices`**, but **`catalog`** reads it only when it starts.
+        **Restart** the `catalog` deployment (a rolling restart, so the shop stays up).
+
+      Use Headlamp's **Scale** and **Restart** buttons.
+    initialState: *shop
+    hints:
+      - text: "Deployments → storefront → Scale → 4 → Apply."
+        cost: 5
+      - text: "Deployments → catalog → Restart. It replaces the pods one by one."
+        cost: 5
+    validator:
+      checks:
+        - type: kubeRollout
+          name: storefront
+          namespace: shop
+          replicas: 4
+        - type: kubeResource
+          kind: Deployment
+          name: catalog
+          namespace: shop
+          path: spec.template.metadata.annotations.kubectl\.kubernetes\.io/restartedAt
+          regex: '^20'
+        - type: kubeRollout
+          name: catalog
+          namespace: shop
+    xp: 50
+    par: 5
+    solution:
+      - kubectl port-forward -n kube-system svc/my-headlamp 8080:80
+      - kubectl scale deploy storefront -n shop --replicas=4
+      - kubectl rollout restart deploy/catalog -n shop
+      - kubectl rollout status deploy/catalog -n shop
+    explain: |
+      Scale patched the `scale` subresource (`kubectl scale`). Restart is not a Kubernetes verb: Headlamp,
+      like `kubectl rollout restart`, writes the current time into the pod template's
+      `kubectl.kubernetes.io/restartedAt` annotation. The template changed, so the Deployment rolled out new
+      pods the usual way — one at a time, respecting `maxUnavailable` — and each one read the new price
+      list. Deleting the pods by hand would also restart them, but all at once.
+
+  - id: hlui-support-login
+    title: A read-only login for support
+    type: guided
+    prompt: |
+      The support team wants to look at the **`shop`** namespace in Headlamp — pods, logs, events — but must
+      not change or delete anything, see Secrets, or see other namespaces. Nobody gets the admin token.
+
+      Create a ServiceAccount **`support`** in `shop`, bind it to the built-in ClusterRole **`view`** in
+      `shop` only (RoleBinding **`support-view`**), and make a token for it. Sign out of Headlamp and sign
+      in with that token to see what support will see.
+    initialState: *shop
+    hints:
+      - text: "`kubectl create sa support -n shop`"
+        cost: 5
+      - text: "`kubectl create rolebinding support-view --clusterrole=view --serviceaccount=shop:support -n shop`"
+        cost: 5
+      - text: "`kubectl create token support -n shop`; in Headlamp, Log out, paste it, then choose `shop` in the namespace filter."
+        cost: 5
+    validator:
+      checks:
+        - type: kubeCanI
+          as: system:serviceaccount:shop:support
+          verb: list
+          resource: pods
+          namespace: shop
+          allowed: true
+        - type: kubeCanI
+          as: system:serviceaccount:shop:support
+          verb: get
+          resource: pods/log
+          namespace: shop
+          allowed: true
+        - type: kubeCanI
+          as: system:serviceaccount:shop:support
+          verb: delete
+          resource: pods
+          namespace: shop
+          allowed: false
+        - type: kubeCanI
+          as: system:serviceaccount:shop:support
+          verb: list
+          resource: secrets
+          namespace: shop
+          allowed: false
+        - type: kubeCanI
+          as: system:serviceaccount:shop:support
+          verb: list
+          resource: pods
+          namespace: kube-system
+          allowed: false
+        - type: kubeToken
+          serviceAccount: support
+          namespace: shop
+    xp: 60
+    par: 6
+    solution:
+      - kubectl create sa support -n shop
+      - kubectl create rolebinding support-view --clusterrole=view --serviceaccount=shop:support -n shop
+      - kubectl create token support -n shop
+      - kubectl auth can-i --list --as=system:serviceaccount:shop:support -n shop
+    explain: |
+      Signed in as `support`, Headlamp looked different: the overview and *All namespaces* lists said
+      `forbidden ... at the cluster scope`, because a RoleBinding grants nothing outside its namespace; with
+      `shop` chosen in the namespace filter the pods, logs and events appeared, without Delete, Scale or Edit
+      buttons, and the Secrets page stayed forbidden (`view` leaves Secrets out on purpose). The UI didn't
+      decide any of that — the API server did, for the token. Tokens from `kubectl create token` expire (1 h
+      by default, `--duration` for longer); for a long-lived login use your identity provider instead.
+
+  - id: hlui-check
+    title: Knowledge check
+    type: quiz
+    prompt: What decides what you see.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: What decides which pages and buttons a Headlamp user gets?
+        options:
+          - Headlamp's own user database
+          - The RBAC of the ServiceAccount whose token they signed in with
+          - The namespace Headlamp is installed in
+          - Whether they are on the cluster's network
+        answer: 1
+      - kind: single
+        prompt: A pod is in CrashLoopBackOff. Where do you see why the last container died?
+        options:
+          - The Events of the Deployment
+          - The pod's Logs with Show previous, and its container's last state (exit code)
+          - The node's page
+          - Restarting the deployment shows the reason
+        answer: 1
+      - kind: single
+        prompt: What does Headlamp's Restart button change?
+        options:
+          - It deletes every pod at once
+          - It reboots the node
+          - It sets a restartedAt annotation on the pod template, which rolls out new pods
+          - It sends SIGHUP to the containers
+        answer: 2
+      - kind: single
+        prompt: A token bound with a RoleBinding to `view` in `shop` opens the Pods page with "All namespaces". What happens?
+        options:
+          - It shows the pods of every namespace
+          - It shows an error, pods are forbidden at the cluster scope; choosing `shop` in the filter works
+          - Headlamp signs the user out
+          - It shows the shop pods only
+        answer: 1
+      - kind: single
+        prompt: You scale a Deployment in the UI that Argo CD syncs with self-heal. What happens next?
+        options:
+          - The new replica count stays
+          - Argo CD puts it back to what Git says
+          - Headlamp blocks the change
+          - Argo CD deletes the Deployment
+        answer: 1
+
+  - id: boss-hlui-friday
+    title: "Boss: Friday, 17:05"
+    type: boss
+    prompt: |
+      🚨 Friday, 17:05. **Checkout is down**: the `checkout` deployment in `shop` shows **0/3**. And this
+      week's security review found that the whole team signs in to Headlamp with the chart's own token —
+      which is **cluster-admin**.
+
+      Before the weekend:
+      1. **`checkout`** runs again: **3** ready replicas on the last good image, **`ghcr.io/acme/checkout:1.8`**.
+      2. Headlamp's own ServiceAccount (`my-headlamp` in `kube-system`) may still **read** the cluster but no
+         longer change it: bind it to **`view`** instead of `cluster-admin` (keep it managed by Helm).
+      3. The on-call engineers sign in as the existing ServiceAccount **`oncall`** in `shop`: they must be able
+         to **fix workloads in `shop`** (scale, edit, restart, delete pods) — and nothing outside `shop`.
+    initialState:
+      kubeImages:
+        "ghcr.io/acme/checkout:*":
+          listen: [8080]
+          http: { "/": { body: "checkout {tag}\n" } }
+      registryImages: [ghcr.io/acme/checkout:1.7, ghcr.io/acme/checkout:1.8]
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: shop }
+        ---
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata: { name: oncall, namespace: shop }
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: checkout, namespace: shop, labels: { app: checkout } }
+        spec:
+          replicas: 3
+          selector: { matchLabels: { app: checkout } }
+          template:
+            metadata: { labels: { app: checkout } }
+            spec:
+              containers:
+              - name: checkout
+                image: ghcr.io/acme/checkout:1.9
+                ports: [{ containerPort: 8080 }]
+      setup:
+        - helm repo add headlamp https://kubernetes-sigs.github.io/headlamp/
+        - helm install my-headlamp headlamp/headlamp --namespace kube-system
+        - sleep 300
+    hints: []
+    validator:
+      checks:
+        - type: kubeRollout
+          name: checkout
+          namespace: shop
+          image: ghcr.io/acme/checkout:1.8
+          replicas: 3
+        - type: kubeCanI
+          as: system:serviceaccount:kube-system:my-headlamp
+          verb: list
+          resource: pods
+          namespace: kube-system
+          allowed: true
+        - type: kubeCanI
+          as: system:serviceaccount:kube-system:my-headlamp
+          verb: delete
+          resource: deployments
+          namespace: shop
+          allowed: false
+        - type: helmRelease
+          name: my-headlamp
+          namespace: kube-system
+          path: clusterRoleBinding.clusterRoleName
+          equals: view
+        - type: kubeCanI
+          as: system:serviceaccount:shop:oncall
+          verb: patch
+          resource: deployments/scale
+          namespace: shop
+          allowed: true
+        - type: kubeCanI
+          as: system:serviceaccount:shop:oncall
+          verb: delete
+          resource: pods
+          namespace: shop
+          allowed: true
+        - type: kubeCanI
+          as: system:serviceaccount:shop:oncall
+          verb: list
+          resource: secrets
+          namespace: kube-system
+          allowed: false
+        - type: kubeCanI
+          as: system:serviceaccount:shop:oncall
+          verb: delete
+          resource: nodes
+          allowed: false
+    xp: 150
+    par: 9
+    solution:
+      - kubectl describe pod -n shop -l app=checkout | grep -m1 Failed || true
+      - kubectl set image deploy/checkout -n shop checkout=ghcr.io/acme/checkout:1.8
+      - kubectl rollout status deploy/checkout -n shop
+      - kubectl delete clusterrolebinding my-headlamp-admin
+      - helm upgrade my-headlamp headlamp/headlamp -n kube-system --set clusterRoleBinding.clusterRoleName=view
+      - kubectl create rolebinding oncall-edit --clusterrole=edit --serviceaccount=shop:oncall -n shop
+      - kubectl auth can-i delete pods -n shop --as=system:serviceaccount:shop:oncall
+    explain: |
+      **Checkout:** the pods were in `ImagePullBackOff`, and their events said why: `ghcr.io/acme/checkout:1.9`
+      was never pushed. Editing the image back to 1.8 (Edit in Headlamp, or `kubectl set image`) rolled out
+      three healthy pods; the release pipeline still needs fixing on Monday.
+
+      **Headlamp's account:** `helm upgrade --set clusterRoleBinding.clusterRoleName=view` alone fails with
+      `cannot change roleRef` — a binding's role is immutable, so you must delete the ClusterRoleBinding and
+      let the upgrade create it again (or `helm upgrade --force`). Editing the binding by hand would also
+      have been undone by the next `helm upgrade`: the values are the source of truth.
+
+      **On call:** a RoleBinding to `edit` in `shop` lets `oncall` change workloads there and nowhere else;
+      `edit` cannot read or change RBAC, so on call cannot grant itself more. Each person now signs in with
+      their own, smaller token instead of the shared admin one.

@@ -438,6 +438,8 @@ export type Check = CheckBase &
     | { type: 'kubeAdmission'; manifest: string; namespace?: string; allowed: boolean }
     | { type: 'kubeSecretEncrypted'; name: string; namespace?: string; provider?: string; encrypted?: boolean }
     /** A Helm release: its latest revision's status (default deployed), revision, chart version, or a computed value. */
+    /** A token issued by `kubectl create token` for this ServiceAccount is still valid (not expired, account not deleted). */
+    | { type: 'kubeToken'; serviceAccount: string; namespace?: string }
     | { type: 'helmRelease'; name: string; namespace?: string; status?: string; minRevision?: number; chartVersion?: string; path?: string; equals?: string; exists?: boolean }
   );
 
