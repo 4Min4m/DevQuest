@@ -9,6 +9,72 @@ merge: `docs/AFTER_MERGE.md`.
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
 
+## Checkpoint 10 — 2026-12-07, after step 87 (branch `claude/adoring-cray-kwebc6`, web-UI lessons)
+
+Checkpoint 9 recommended lessons played in the web UIs already built, kept apart from the "as code" lessons. Steps
+83–86 did that: a sandbox with ready-made machines and three lessons played in the 🌐 Browser, one per web UI that
+had none. Accounts stay parked.
+
+### The journey so far
+
+| Phase | Steps | What it built |
+|---|---|---|
+| Foundations → web interfaces | 1–82 | See Checkpoints 1–9 |
+| Sandbox presets | 83 | *Start with* picker in the Sandbox: Linux + Docker, Prometheus + Grafana, an AWS account, Kubernetes + Argo CD (`#/sandbox/<preset>`) |
+| AWS Console lesson | 84 | *The AWS Management Console* (Cloud): first sign-in and password change, launch wizard, security group by source group, S3 website, the bill, quiz, read-only on-call boss (switch role, another Region, Block Public Access) |
+| Argo CD UI lesson | 85 | *Argo CD in the browser* (DevOps + Platform GitOps branch): first login + new password, + NEW APP, drift + self-heal, rollback, prune, quiz, 3 a.m. boss |
+| Prometheus UI lesson | 86 | *The Prometheus web UI* (DevOps + SRE Observability branch): DOWN target, a past spike on the 6 h graph, a failed reload, a top-k query, quiz, never-paged boss |
+| Terminal fix | — | Output without a trailing newline (`base64 -d` of a secret) was hidden by the next prompt; now it ends the line first |
+| Handover | 87 | This checkpoint, ROADMAP, AFTER_MERGE, NEXT_SESSION_PROMPT |
+
+### 1. What exists
+
+- **Content:** five roadmaps on one library of **89 lessons** (DevOps 65, SRE 27, Platform 34, Cloud 26, ML 14);
+  258 guided/free missions, 69 boss fights, 95 knowledge checks; 5 capstones, 6 practice exams, 3 exam simulators.
+  **Four lessons are played in a web UI** (Grafana, AWS Console, Argo CD, Prometheus); their reference solutions
+  are the CLI or curl calls the UI makes, and each `explain` names that call, so the tests replay them.
+- **Simulator, new since Checkpoint 9:** `argocd account update-password` (the UI's *Update password*); Prometheus
+  `/api/v1/targets` and `/api/v1/status/runtimeinfo` (shared `obs/targets.ts` with the Target health page);
+  seeded AWS resources are made as the account (a read-only learner can start with them) and other Regions get
+  their default VPC (`addDefaultVpc`); checks `awsResource` kind `user` and `argoPassword`; sandbox presets in
+  `src/game/sandboxPresets.ts`. Totals: 236 terminal commands, 57 Kubernetes kinds, 52 Terraform resource types, 20
+  apt packages (`docs/CATALOG.md`).
+- **Engineering:** about 2083 tests; first load 277 of 300 kB. Each new lesson was played in a real browser on a
+  desktop and a phone.
+
+### 2. Known gaps
+
+- **Owner's launch to-dos are still open** (Checkpoint 7 §3): merge, Netlify/CI, GoatCounter, `npm run check:links`.
+- **Web UIs are subsets** (Checkpoint 9 §2 still applies): no AWS Console pages for RDS, Lambda, ELB/ASG, SNS or
+  Logs; no Argo CD Settings or ApplicationSets; no Grafana alerting; no Prometheus TSDB status.
+- **Error texts from the YAML parser** are the JavaScript library's ("Implicit keys need to be on a single line"),
+  not Go's ("could not find expected ':'"), e.g. in a failed Prometheus reload.
+- **The "protected" repository** in the Argo CD boss is part of the story only; nothing enforces it.
+- **Browser verification is still manual** (Playwright scripts in the session scratchpad, not in the repository).
+- Everything in Checkpoint 7 §2 (AWS services not simulated, no prose review, PostgreSQL subset) still applies.
+
+### 3. Must-haves before going public
+
+Unchanged: Checkpoint 7 §3 and Checkpoint 9 §3. Add: play the first mission of each new lesson once on the deployed
+site (*The AWS Management Console*, *Argo CD in the browser*, *The Prometheus web UI*), on a desktop and on a phone,
+and open one sandbox preset.
+
+### 4. Direction
+
+1. **Launch** (Checkpoint 7 §4). Screenshot for LinkedIn: a web-UI lesson with the terminal and the console side by
+   side.
+2. **Recommended next body of work: more web UIs on simulators that already exist**, each with its own lesson,
+   kept apart from "as code": **Headlamp / Kubernetes Dashboard** first (reads the cluster that already exists;
+   the CKA learners' most-used UI), then the **Vault UI**, a **forge UI** (pull requests and Actions runs for the CI
+   lessons) and **log search over Loki**. Each is a page-model module, one lazy renderer and one lesson.
+3. **An e2e suite in CI** for the web UIs (the Playwright checks from steps 77–86, moved into the repository), so
+   layout regressions are caught without a manual pass.
+4. Then the earlier options: SRE/Platform depth (an "incident week" capstone, a practice exam from their lessons),
+   Cloud part 3 (Route 53 + ACM, KMS, VPC endpoints), optional cloud save (Checkpoint 8 §4) when the counter asks
+   for it.
+
+---
+
 ## Checkpoint 9 — 2026-12-06, after step 82 (branch `claude/adoring-cray-kwebc6`, web interfaces)
 
 The owner asked for **real web interfaces** next to the "as code" lessons, kept apart from them ("Grafana or Zabbix
@@ -49,7 +115,7 @@ simulated network and four web UIs that read and write the same simulated state 
   say "not simulated"; no alarm creation, no RDS/Lambda/ELB pages beyond target health); Argo CD has no Settings
   pages (repositories, clusters, projects), no ApplicationSets, no SSO; Grafana has no alerting, users/teams or
   plugins; Prometheus has no TSDB status page.
-- **Only one lesson is built around a web UI** (Grafana). The AWS Console and Argo CD can solve existing missions
+- ✅ *Done in steps 84–86 (Checkpoint 10).* **Only one lesson is built around a web UI** (Grafana). The AWS Console and Argo CD can solve existing missions
   but no lesson teaches them yet.
 - **Browser verification is manual** (Playwright scripts in the session scratchpad, not in the repository).
 - Everything in Checkpoint 7 §2 (AWS services not simulated, no prose review, PostgreSQL subset) still applies.
@@ -64,7 +130,7 @@ Add: open each web UI once on the deployed site (Grafana lesson; the AWS Console
 
 1. **Launch** (as Checkpoint 7 §4) — the web UIs make a good LinkedIn screenshot: "the terminal and the console,
    side by side, on a simulated cloud".
-2. **Recommended next body of work: lessons played in the web UIs already built**, kept apart from the "as code"
+2. ✅ *Done in steps 83–86 (Checkpoint 10).* **Recommended next body of work: lessons played in the web UIs already built**, kept apart from the "as code"
    lessons like *Dashboards with Grafana*: an AWS Console lesson (launch and secure a server, find the open
    security group, read the bill), an Argo CD UI lesson (create, sync, spot drift in the diff, roll back), a
    Prometheus UI lesson (explore metrics, read alerts and target errors). Small steps: content plus a few checks

@@ -4,13 +4,14 @@ A one-page view to continue from, in a new chat or on your own. For the to-do li
 merge see `docs/AFTER_MERGE.md`; for how the code is organised see `CLAUDE.md`; for the history of each
 step see `README.md`.
 
-## 1. Where the project stands (December 2026, after step 82)
+## 1. Where the project stands (December 2026, after step 87)
 
 A free, fully client-side learning platform: DevOps, SRE, Platform, Cloud and ML Engineer roadmaps on one
 shared library of lessons, practised in simulated tools with Duolingo-style progression. No backend, no
 account, no runtime API cost; static hosting on Netlify. Launch-ready since step 45. Since steps 77–81 a
 🌐 Browser view next to the terminal opens real web interfaces on the simulated machines: Prometheus, Grafana,
-the AWS Console and Argo CD, which read and change the same state as the command line.
+the AWS Console and Argo CD, which read and change the same state as the command line; each has a lesson played
+in it (steps 79 and 84–86), and the Sandbox opens ready-made machines (step 83).
 
 - **Everything it contains and simulates** — roadmaps and lessons, projects and exams, every command, AWS
   service, Terraform resource, Kubernetes kind and package: [CATALOG.md](CATALOG.md) (generated from the code).
@@ -52,16 +53,18 @@ What is thinner, in order of impact:
   DynamoDB, SQS (✅ RDS, Lambda, ALB + Auto Scaling, CloudWatch in steps 68–73); RDS is PostgreSQL only; the
   Lambda Python subset has no class definitions (except exceptions), `with` or sets; IAM resource policies (bucket policies) don't take part in IAM decisions; IAM conditions only
   know `aws:RequestedRegion`, `aws:username` and `aws:PrincipalTag/*`.
-- **Web UIs (steps 77–81):** AWS Console pages for RDS, Lambda, ELB/ASG, SNS and Logs (other services say
+- **Web UIs (steps 77–86):** AWS Console pages for RDS, Lambda, ELB/ASG, SNS and Logs (other services say
   "not simulated"), alarm creation in the console; Argo CD Settings (repositories, clusters, projects),
   ApplicationSets; Grafana alerting, users and teams; Prometheus TSDB status. Playwright checks of the UIs live
-  outside the repository (an e2e suite in CI would catch layout regressions).
+  outside the repository (an e2e suite in CI would catch layout regressions). YAML errors show the JavaScript
+  parser's text, not Go's. Not built yet: Headlamp/Kubernetes Dashboard, Vault UI, a forge UI, log search over Loki.
 - **TLS:** certbot/ACME for nginx on servers, DNS-01, GRPCRoute/TLSRoute.
 
 ## 4. Larger options (for more users and more roadmaps)
 
 - **Azure and GCP** next to AWS (one API module per cloud used by its CLI and by Terraform), **Pulumi**.
-- **A sandbox with presets** ("a broken cluster", "3 servers and a load balancer").
+- ✅ **A sandbox with presets** (step 83: Linux + Docker, Prometheus + Grafana, AWS, Kubernetes + Argo CD; more
+  presets such as "a broken cluster" are one entry each in `src/game/sandboxPresets.ts`).
 - **A mistake journal** (every failed check and its fix, feeding recall challenges).
 - **A lesson editor in the app** (YAML with live validation and "play the reference solution").
 - **Accessibility pass and translations; optional sync** (GitHub Gist or a cloud-drive file, no server).
@@ -71,18 +74,17 @@ What is thinner, in order of impact:
 
 ## 5. Recommended next job
 
-Steps 44–82 are done: launch-ready, DevQuest name and counter, the shared library, four role roadmaps on
-top of DevOps (SRE, Platform, Cloud, ML), Cloud part 2 (the application tier and the three-tier
-capstone), the catalog, and web interfaces (Prometheus, Grafana with its own lesson, the AWS Console, Argo CD).
+Steps 44–87 are done: launch-ready, DevQuest name and counter, the shared library, four role roadmaps on
+top of DevOps (SRE, Platform, Cloud, ML), Cloud part 2, the catalog, four web interfaces (Prometheus, Grafana, the
+AWS Console, Argo CD), a lesson played in each of them, and sandbox presets.
 **Recommended next: launch** — merge, check Netlify, CI and the counter, run `npm run check:links`, play one
-"Start here" path per role and open each web UI once, then post on LinkedIn: "one app, five career paths — the
-terminal and the console side by side".
+"Start here" path per role and the first mission of each web-UI lesson, then post on LinkedIn: "one app, five
+career paths — the terminal and the console side by side".
 
-**Next body of work, recommended: lessons played in the web UIs already built**, apart from the "as code"
-lessons, like *Dashboards with Grafana*: the AWS Console (launch and secure a server, find the open security group,
-read the bill), Argo CD (create, sync, spot drift, roll back), the Prometheus UI (explore, alerts, target errors)
-— content and a few checks, no new simulator. Then more web UIs on existing simulators:
-Kubernetes Dashboard/Headlamp, Vault UI, a forge UI for pull requests and Actions runs, log search over Loki.
+**Next body of work, recommended: more web UIs on existing simulators, each with its own lesson** (apart from the
+"as code" lessons): Headlamp/Kubernetes Dashboard first (the cluster already exists), then the Vault UI, a forge UI
+for pull requests and Actions runs, and log search over Loki. Move the Playwright checks into an e2e suite in CI
+along the way.
 
 **Then let the counter decide.** If people come back on other devices: **optional cloud save**
 (never required to play): sign in with GitHub or Google through Supabase, one `progress` row per learner
