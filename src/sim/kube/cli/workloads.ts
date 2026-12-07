@@ -10,6 +10,7 @@ import type { J, KObj } from '../types';
 import { createExtra, CREATE_EXTRA_FLAGS, setCreator } from './admin';
 import { kubectlSetSelector } from './patch';
 import { runAdmission } from '../extensions';
+import { createToken, DEFAULT_TOKEN_SECONDS, parseGoDuration, TokenError } from '../tokens';
 import { KustomizeError, kustomizeBuild, kustomizeYaml } from '../kustomize';
 import { authorize, findOne, Flags, groupResource, KCtx, KubectlError, listFor, namespaceOf, parseFlags, resolveResource, targets } from './common';
 
@@ -236,7 +237,7 @@ function literalPairs(k: KCtx, f: Flags, decode: boolean): Record<string, string
 export function kubectlCreate(k: KCtx, argv: string[]): number {
   const f = parseFlags('create', argv, {
     bool: ['R', 'recursive', 'save-config'],
-    value: ['f', 'filename', 'o', 'output', 'dry-run', 'image', 'replicas', 'port', 'from-literal', 'from-file', 'from-env-file', 'cert', 'key', 'tcp', 'node-port', 'type', 'schedule', 'restart', 'from', ...CREATE_EXTRA_FLAGS],
+    value: ['f', 'filename', 'o', 'output', 'dry-run', 'image', 'replicas', 'port', 'from-literal', 'from-file', 'from-env-file', 'cert', 'key', 'tcp', 'node-port', 'type', 'schedule', 'restart', 'from', 'duration', ...CREATE_EXTRA_FLAGS],
     alias: { f: 'filename', o: 'output', R: 'recursive', r: 'replicas' },
   });
   if (f.flags['dry-run'] === true) f.flags['dry-run'] = 'client';
@@ -293,6 +294,21 @@ export function kubectlCreate(k: KCtx, argv: string[]): number {
       if (!a2) throw new KubectlError('error: exactly one NAME is required, got 0');
       const data = Object.fromEntries(Object.entries(literalPairs(k, f, false)).map(([key, v]) => [key, btoa(unescape(encodeURIComponent(v)))]));
       return dumpOrCreate(k, f, { apiVersion: 'v1', data, kind: 'Secret', metadata: { creationTimestamp: null, ...nsMeta(a2) } });
+    }
+    case 'token': {
+      if (!a1) throw new KubectlError(`error: accepts 1 arg(s), received 0\nSee 'kubectl create token -h' for help and examples`);
+      const ns = namespaceOf(k, f);
+      const raw = f.flags.duration as string | undefined;
+      const seconds = raw === undefined ? DEFAULT_TOKEN_SECONDS : parseGoDuration(raw);
+      if (seconds === undefined) throw new KubectlError(`error: invalid argument "${raw}" for "--duration" flag: time: invalid duration "${raw}"`);
+      authorize(k, 'create', resourceFor('serviceaccounts')!, ns, a1, 'token');
+      try {
+        k.out(createToken(k.ks, ns, a1, k.now, seconds || DEFAULT_TOKEN_SECONDS) + '\n');
+      } catch (e) {
+        if (e instanceof TokenError) throw new KubectlError(e.message);
+        throw e;
+      }
+      return 0;
     }
     case 'namespace':
     case 'ns':
@@ -479,8 +495,20 @@ export function kubectlDelete(k: KCtx, argv: string[]): number {
         }
       } else if (f.flags.all || f.flags.selector || f.flags['field-selector']) {
         authorize(k, 'list', res, ns);
-        for (const o of listFor(k, res, f)) victims.push({ res, obj: o });
-        if (!victims.length) k.err(`No resources found\n`);
+        const found = listFor(k, res, f);
+        for (const o of found) {
+          // kubectl deletes what it listed one by one: each delete is authorized on its own.
+          try {
+            authorize(k, 'delete', res, o.metadata.namespace ?? ns, o.metadata.name);
+          } catch (e) {
+            if (!(e instanceof KubectlError)) throw e;
+            k.err(e.message + '\n');
+            code = 1;
+            continue;
+          }
+          victims.push({ res, obj: o });
+        }
+        if (!found.length) k.err(`No resources found\n`);
       } else throw new KubectlError(`error: resource(s) were provided, but no name was specified`);
     }
   }

@@ -1,5 +1,6 @@
 import { argoCommands } from '../argocd';
 import { wireArgoWeb } from '../argocd/web';
+import { wireHeadlampWeb } from '../headlamp/web';
 import { ciCommands, setRunnerShellFactory } from '../ci';
 import { createShell } from '../core';
 import { helmCommands } from '../helm';
@@ -16,6 +17,7 @@ registerPack('kube', [...kubeCommands, ...helmCommands, ...ciCommands, ...argoCo
 wireCertManager();
 wireGatewayApi();
 wireArgoWeb();
+wireHeadlampWeb();
 
 // Commands inside pods (shell images, kubectl exec) and on CI runner machines run through the same shell.
 setPodShellFactory((state) => createShell(state));

@@ -210,6 +210,13 @@ export function clusterSpec(name: string, workers: number, subnet: number): Clus
 /** Behaviour of the system images the cluster itself runs. */
 export const SYSTEM_IMAGES: Record<string, AppSpec> = {
   'quay.io/argoproj/argocd:v2.13.1': { listen: [8080, 8081, 8082, 7000, 9001], http: { '/healthz': { body: 'ok' } }, logs: ['time="2026-11-03T09:00:00Z" level=info msg="ArgoCD API Server is starting" built="2024-11-20T17:00:00Z" commit=af54ef8db5adfa77a08d4d05b1e3f2a2a20d8e48 namespace=argocd port=8080 version=v2.13.1+af54ef8'], memMi: 120, cpuM: 6 },
+  'ghcr.io/headlamp-k8s/headlamp:v0.36.0': {
+    listen: [4466],
+    http: { '/': { body: '<!doctype html><html lang="en"><head><meta charset="utf-8"/><title>Headlamp</title></head><body><noscript>You need to enable JavaScript to run this app.</noscript><div id="root"></div></body></html>\n' } },
+    logs: ['{"level":"info","source":"/headlamp/backend/cmd/headlamp.go","line":312,"time":"2026-11-03T09:00:00Z","message":"Creating in-cluster config"}', '{"level":"info","source":"/headlamp/backend/cmd/headlamp.go","line":1047,"time":"2026-11-03T09:00:00Z","message":"Listen addr: 0.0.0.0:4466"}', '{"level":"info","source":"/headlamp/backend/cmd/headlamp.go","line":1052,"time":"2026-11-03T09:00:00Z","message":"Serving on port 4466"}'],
+    memMi: 28,
+    cpuM: 1,
+  },
   'ghcr.io/dexidp/dex:v2.41.1': { listen: [5556, 5557], logs: ['time="2026-11-03T09:00:00Z" level=info msg="listening (http) on 0.0.0.0:5556"'], memMi: 20, cpuM: 1 },
   'public.ecr.aws/docker/library/redis:7.0.15-alpine': { listen: [6379], logs: ['1:M 03 Nov 2026 09:00:00.000 * Ready to accept connections tcp'], memMi: 8, cpuM: 2 },
   'docker.io/bitnami/nginx:1.27.2-debian-12-r2': {

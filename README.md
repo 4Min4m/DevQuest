@@ -889,6 +889,17 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
 - **Handover (step 87, Checkpoint 10):** `docs/CHECKPOINT.md` records the web-UI lessons (steps 83–86), their gaps
   and the direction (launch, then more web UIs with a lesson each, starting with Headlamp); `docs/ROADMAP.md`,
   `docs/AFTER_MERGE.md` and `docs/NEXT_SESSION_PROMPT.md` are updated.
+- **Headlamp simulator (step 88, plan for steps 88–96: more web UIs, each with a lesson):** Headlamp, the
+  Kubernetes SIG UI web UI, as a chart in the offline Helm repo (`helm repo add headlamp
+  https://kubernetes-sigs.github.io/headlamp/`; ServiceAccount bound to `cluster-admin`, Deployment on port 4466,
+  Service on 80, upstream's NOTES). `kubectl create token SA [--duration]` issues bound ServiceAccount tokens
+  (expire, die with their account) and `kubectl --token` uses one. The Headlamp pod (`src/sim/headlamp/`) answers
+  `/clusters/main/...` as a Kubernetes API proxy with the token's identity (reads check RBAC; writes run kubectl's
+  own scale/patch/replace/create/delete code, so permissions and errors match; `Status` objects;
+  SelfSubjectAccessReview) and the UI's page models at `/c/main/...` (overview, list pages per kind with the
+  namespace filter, detail pages with containers, related pods, events, YAML and which buttons the token may use).
+  Fixes found on the way: `kubectl port-forward svc/...` resolves a named `targetPort` through the pod's ports, and
+  `kubectl delete --all`/`-l` authorizes `delete` on each object (it only checked `list`).
 
 ### Roadmap (from the knowledge vault)
 
