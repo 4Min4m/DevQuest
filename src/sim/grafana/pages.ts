@@ -2,7 +2,9 @@
 import type { WebPage } from '../browser';
 import type { SimState } from '../state';
 import type { Viewer } from './api';
-import { computeVariables, panelData, SUPPORTED_DS, timeRange, type VarView } from './query';
+import { parseLogQL } from '../obs/logql';
+import { type LogsVolume, logsVolume } from './loki';
+import { computeVariables, LOKI_LINE_LIMIT, panelData, SUPPORTED_DS, timeRange, type VarView } from './query';
 import { GRAFANA_VERSION, type DashboardModel, type DataSource, type GrafanaState, type Panel, type Role } from './types';
 import { rangeLabel, type PanelData } from './units';
 
@@ -42,7 +44,7 @@ export type GrafanaPage = WebPage & { app: 'grafana'; user: { login: string; nam
     | { page: 'datasources'; list: DsSummary[] }
     | { page: 'datasource-new'; types: { type: string; name: string; description: string; simulated: boolean }[] }
     | { page: 'datasource-edit'; ds: DsSummary & { provisioned?: string } }
-    | { page: 'explore'; datasources: DsSummary[]; ds?: string; expr: string; time: { from: string; to: string; label: string; fromMs: number; toMs: number }; data?: PanelData }
+    | { page: 'explore'; datasources: DsSummary[]; ds?: string; expr: string; time: { from: string; to: string; label: string; fromMs: number; toMs: number }; data?: PanelData; lineLimit?: number; volume?: LogsVolume }
     | { page: 'denied'; message: string }
     | { page: 'notfound'; message: string }
   );
@@ -150,7 +152,7 @@ export function grafanaPage(state: SimState, db: GrafanaState, v: Viewer, path: 
     const ds = db.datasources.find((x) => x.uid === params.get('ds')) ?? usable.find((x) => x.isDefault) ?? usable[0];
     const expr = params.get('expr') ?? '';
     const time = timeRange(state, { title: '', time: { from: 'now-1h', to: 'now' } }, params);
-    const panel: Panel = { id: 1, type: ds?.type === 'loki' ? 'logs' : 'timeseries', title: '', gridPos: { x: 0, y: 0, w: 24, h: 8 }, datasource: ds ? { uid: ds.uid } : null, targets: [{ refId: 'A', expr }] };
+    const panel: Panel = { id: 1, type: ds?.type === 'loki' && isLogQuery(expr) ? 'logs' : 'timeseries', title: '', gridPos: { x: 0, y: 0, w: 24, h: 8 }, datasource: ds ? { uid: ds.uid } : null, targets: [{ refId: 'A', expr }] };
     return {
       ...base,
       title: 'Explore - Grafana',
@@ -159,8 +161,20 @@ export function grafanaPage(state: SimState, db: GrafanaState, v: Viewer, path: 
       ds: ds?.uid,
       expr,
       time: { from: time.from, to: time.to, label: rangeLabel(time.from, time.to), fromMs: time.fromMs, toMs: time.toMs },
-      ...(ds && expr.trim() ? { data: panelData(state, db, panel, {}, time.fromMs, time.toMs, 200) } : {}),
+      ...(ds && expr.trim() ? exploreData(state, db, ds, panel, expr, time.fromMs, time.toMs) : {}),
     };
   }
   return { ...base, title: 'Page not found - Grafana', page: 'notfound', message: `Page not found: ${path}` };
+}
+
+/** A LogQL log query (lines), not a metric query; a query that does not parse is shown as logs, with Loki's error. */
+function isLogQuery(expr: string): boolean {
+  try { return !parseLogQL(expr).metric; } catch { return true; }
+}
+
+/** Explore's results: the query, and for a Loki log query the logs volume over the whole range and the line limit. */
+function exploreData(state: SimState, db: GrafanaState, ds: DataSource, panel: Panel, expr: string, from: number, to: number) {
+  const data = panelData(state, db, panel, {}, from, to, 200);
+  if (ds.type !== 'loki' || !data.logs || data.error) return { data };
+  return { data, lineLimit: LOKI_LINE_LIMIT, volume: logsVolume(state, ds, expr, from, to) };
 }

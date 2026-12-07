@@ -3374,6 +3374,188 @@ body {
   margin-bottom: 8px;
 }
 
+.graf-explore-tools {
+  margin-bottom: 6px;
+}
+
+.graf-labelbrowser {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  background: var(--g-panel);
+  border: 1px solid var(--g-border);
+}
+
+.graf-labelbrowser h4 {
+  margin: 6px 0 4px;
+  font-weight: 500;
+  color: #fff;
+}
+
+.graf-chips,
+.graf-labelcols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.graf-labelcols {
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.graf-labelcol ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  max-height: 160px;
+  overflow: auto;
+}
+
+.graf .graf-labelbrowser button.on {
+  background: var(--g-blue);
+  color: #fff;
+}
+
+.graf-selector {
+  padding: 4px 6px;
+  background: var(--g-bg);
+  border: 1px solid var(--g-border);
+  overflow-wrap: anywhere;
+}
+
+.graf-volume {
+  margin: 0;
+}
+
+.graf-volume svg {
+  width: 100%;
+  height: 90px;
+  display: block;
+  border-bottom: 1px solid var(--g-border);
+}
+
+.graf-volume figcaption {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.graf-legend {
+  margin-right: 10px;
+}
+
+.graf-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 4px;
+  vertical-align: middle;
+}
+
+.graf-explore-logs {
+  margin-top: 8px;
+}
+
+.graf-logopts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--g-border);
+  font-size: 12px;
+}
+
+.graf-common {
+  margin: 4px 8px;
+  font-size: 12px;
+  color: var(--g-muted);
+}
+
+.graf-logrows {
+  padding: 4px 8px;
+}
+
+.graf .graf-logrow {
+  all: unset;
+  display: block;
+  width: 100%;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.graf-logrow:hover,
+.graf-logrow:focus-visible {
+  background: rgba(204, 204, 220, 0.07);
+}
+
+.graf-logrow > * + * {
+  margin-left: 8px;
+}
+
+.graf-logrows.nowrap li {
+  overflow-wrap: normal;
+}
+
+.graf-logrows.nowrap .graf-logrow {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.graf-logrow .pre {
+  white-space: pre-wrap;
+  display: block;
+}
+
+.graf-ulabels {
+  color: #6e9fff;
+}
+
+.graf-dupes {
+  padding: 0 4px;
+  border-radius: 8px;
+  background: rgba(110, 159, 255, 0.25);
+  font-size: 11px;
+}
+
+.graf-logs li.graf-logdetails {
+  border-left: 3px solid transparent;
+  padding: 4px 0 8px 12px;
+}
+
+.graf-logdetails table {
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.graf-logdetails th,
+.graf-logdetails td {
+  padding: 1px 8px 1px 0;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.graf-logdetails th[colspan] {
+  padding-top: 6px;
+  color: #fff;
+  font-weight: 500;
+}
+
+.graf-filterbtns {
+  white-space: nowrap;
+}
+
+.graf .graf-filterbtns button {
+  padding: 0 3px;
+  font-size: 11px;
+  background: none;
+  border: 1px solid transparent;
+}
+
+.graf-filterbtns button:hover {
+  border-color: var(--g-border);
+}
+
 .graf-thresholds {
   list-style: none;
   margin: 0 0 6px;

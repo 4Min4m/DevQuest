@@ -948,6 +948,15 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   vanished right after Initialize; a page reached by redirects now stays at its final URL, as in a real browser), the
   Secrets list hid mounts the token only had deep rules in, and LIST was checked without Vault's trailing slash
   (`secret/metadata/shop/*` could not list `shop/`).
+- **Loki in Grafana Explore (step 94):** a LogQL engine of its own (`src/sim/obs/logql.ts`): line filters with `or` and
+  `(?i)`, `json`/`logfmt`/`pattern`/`regexp` parsers, label filters (`and`/`or`, durations and bytes, `__error__`),
+  `line_format`/`label_format`, `keep`/`drop`, `decolorize`, `detected_level`, range aggregations with `unwrap`
+  (`duration()`/`bytes()`, quantiles), `sum/avg/max/min/count/topk/bottomk` by/without, arithmetic and comparisons
+  (`bool`), pipeline errors for metric queries, left-open windows as in Loki. Loki's label endpoints are scoped by time and
+  `query`; query_range has the 11,000-points limit. Grafana: the label browser's resource API, a logs volume by level over
+  the whole range, the 1000-line limit. Explore UI: label browser (names → values → selector), stacked volume bars,
+  Time / Unique labels / Wrap / Prettify JSON / Dedup / order options, common labels, row details with detected fields
+  and "Filter for value" / "Filter out value". e2e on a desktop and a phone.
 
 ### Roadmap (from the knowledge vault)
 

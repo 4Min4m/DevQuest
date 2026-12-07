@@ -9,6 +9,8 @@ import type { DashboardModel, DataSource, DsRef, GrafanaState, Panel, Variable }
 import { parseTime, type LogRow, type PanelData, type SeriesData } from './units';
 
 export const SUPPORTED_DS = ['prometheus', 'loki'];
+/** Grafana's default maximum number of lines a Loki log query returns ("Line limit"). */
+export const LOKI_LINE_LIMIT = 1000;
 
 /** The data source a panel or query points at; undefined if there is none by that reference. */
 export function resolveDs(db: GrafanaState, ref: DsRef | undefined, vars: VarValues = {}): { ds?: DataSource; ref: string } {
@@ -71,7 +73,7 @@ export function intervalFor(ds: DataSource | undefined, from: number, to: number
 type Fetch = { ok: true; data: unknown } | { ok: false; error: string };
 
 /** An HTTP request from Grafana's server to a data source, with Go's error texts. */
-function dsRequest(state: SimState, ds: DataSource, method: 'GET' | 'POST', path: string, form?: Record<string, string>): Fetch {
+export function dsRequest(state: SimState, ds: DataSource, method: 'GET' | 'POST', path: string, form?: Record<string, string>): Fetch {
   const base = ds.url.replace(/\/$/, '');
   const full = `${base}${path}`;
   const goUrl = method === 'GET' && form ? `${full}?${new URLSearchParams(form)}` : full;
@@ -143,7 +145,7 @@ export function runQuery(state: SimState, q: QueryInput, from: number, to: numbe
     return { series: rows.map((x) => ({ name: legend(q.legendFormat, x.metric, q.expr), labels: x.metric, points: x.values.map(([t, v]) => [t, Number(v)] as [number, number]) })) };
   }
   if (q.ds.type === 'loki') {
-    const r = dsRequest(state, q.ds, 'GET', '/loki/api/v1/query_range', { query: q.expr, start: `${start}000000000`, end: `${end}000000000`, limit: '1000', step: String(step), direction: 'backward' });
+    const r = dsRequest(state, q.ds, 'GET', '/loki/api/v1/query_range', { query: q.expr, start: `${start}000000000`, end: `${end}000000000`, limit: String(LOKI_LINE_LIMIT), step: String(step), direction: 'backward' });
     if (!r.ok) return { series: [], error: r.error };
     const data = (r.data as { data?: { resultType?: string; result?: unknown } }).data;
     if (data?.resultType === 'streams') {

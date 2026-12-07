@@ -8,6 +8,7 @@ import type { SimState } from '../state';
 import { appHandlers } from '../systemd/hooks';
 import { glog, syncDashboards, uidFor } from './config';
 import { dashUrl, dsJson, grafanaPage, slugify } from './pages';
+import { dsResource } from './loki';
 import { healthCheck, intervalFor, interpolate, resolveDs, runQuery, type VarValues } from './query';
 import { GRAFANA_COMMIT, GRAFANA_VERSION, type DashboardModel, type DataSource, type GrafanaState, type GrafanaUser, type Role } from './types';
 import { parseTime, type PanelData } from './units';
@@ -66,8 +67,16 @@ function body(req: Req): Record<string, unknown> {
 
 const canWrite = (v: Viewer) => v.role === 'Admin' || v.role === 'Editor';
 
-function datasourceApi(state: SimState, db: GrafanaState, v: Viewer, req: Req, path: string): HttpResult | undefined {
+function datasourceApi(state: SimState, db: GrafanaState, v: Viewer, req: Req, path: string, params: URLSearchParams): HttpResult | undefined {
   if (!path.startsWith('/api/datasources')) return undefined;
+  // A data source's resources (Loki's labels for the label browser) need only the right to query it.
+  const res = /^\/api\/datasources\/uid\/([^/]+)\/resources\/(.+)$/.exec(path);
+  if (res && req.method === 'GET') {
+    const ds = db.datasources.find((d) => d.uid === decodeURIComponent(res[1]));
+    if (!ds) return msg('Data source not found', 404);
+    const r = dsResource(state, ds, res[2], params);
+    return json(r.body, r.status);
+  }
   if (v.role !== 'Admin') return denied(req.method === 'GET' ? 'datasources:read' : 'datasources:write');
   const find = (key: string, by: 'uid' | 'name' | 'id') => db.datasources.find((d) => (by === 'id' ? String(d.id) === key : d[by] === decodeURIComponent(key)));
   if (path === '/api/datasources') {
@@ -276,7 +285,7 @@ export function handle(state: SimState, req: Req): HttpResult {
   if (path.startsWith('/api/')) {
     if (!who) return unauthorized();
     if (path === '/api/ds/query' && req.method === 'POST') return dsQuery(state, db, req);
-    return userApi(state, who, req, path) ?? datasourceApi(state, db, who, req, path) ?? dashboardApi(state, db, who, req, path, params) ?? json({ message: 'Not found' }, 404);
+    return userApi(state, who, req, path) ?? datasourceApi(state, db, who, req, path, params) ?? dashboardApi(state, db, who, req, path, params) ?? json({ message: 'Not found' }, 404);
   }
   if (!UI.test(path)) return { kind: 'response', res: { status: 404, body: '404 page not found\n', headers: { 'Content-Type': 'text/plain; charset=utf-8' } } };
   if (path === '/login') {

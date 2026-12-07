@@ -57,7 +57,9 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
      patch-and-transform, claims, `crossplane beta trace`); loaded by the `ops` pack (needs kube + cloud).
    - `obs/` metric **models** (computed on demand; phases can depend on live state via predicates so
      fixes show in metrics), PromQL engine, Prometheus rules/alerts/HTTP API (`targets.ts` = scrape targets for `/api/v1/targets` and the Target health page; 31 days of model history; ranges over 8 h are sampled at most ~2000 points), promtool, amtool, Loki +
-     LogQL + logcli · `security/` X.509 + openssl + curl TLS verification, trivy (+ offline vulndb),
+     LogQL + logcli (`logql.ts` = the LogQL engine: line filters, parsers json/logfmt/pattern/regexp, label filters with
+     `__error__`, line/label_format, keep/drop, `detected_level`, range aggregations incl. `unwrap`, vector aggregations,
+     topk, binary ops; `logs.ts` = Loki's HTTP API, label endpoints scoped by time and `query`) · `security/` X.509 + openssl + curl TLS verification, trivy (+ offline vulndb),
      gitleaks, ufw, sshd; `sbom.ts` (syft, trivy SBOMs), `cosign.ts` (keys, signatures and attestations on the registry by digest).
    - `ml/` training scripts (`trainer.ts` reads a scikit-learn script and fits a real small model to the
      CSV), MLflow tracking stores + registry + REST API (`server.ts`), `mlflow` CLI, model server program
@@ -103,6 +105,8 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
      `state.grafana` = grafana.db; `api.ts` = login/sessions + REST API (datasources, health, `/api/ds/query`,
      dashboards, folders, search, user password; Basic auth for curl); `query.ts` = data sources, variables,
      macros, queries to Prometheus `query_range` / Loki over the simulated network (Go error texts);
+     `loki.ts` = the label browser's `/api/datasources/uid/<uid>/resources/...` proxy and Explore's logs volume by level;
+     `logrows.ts` = row levels, detected fields, dedup, "Filter for/out value" query edits (shared with the UI);
      `pages.ts` = page models; `units.ts` = units/reducers/thresholds shared with the UI; `cli.ts` =
      `grafana cli admin reset-admin-password`. UI: `src/ui/browser/apps/grafana/`.
    - **Packs:** `src/sim/core.ts` is the always-loaded core (`createShell`); `registry.ts` lists the packs

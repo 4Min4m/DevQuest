@@ -1,8 +1,5 @@
 import { useEffect, useState } from 'react';
-import { QUICK_RANGES } from '../../../../sim/grafana/units';
-import { LinePlot } from '../../../views/LinePlot';
-import { dsLabel, Notice, type Ctx, type Of } from './common';
-import { PanelView } from './PanelView';
+import { Notice, type Ctx, type Of } from './common';
 
 /** The login page, then Grafana's "Update your password" step while the password is still the default. */
 export function Login({ p, ctx }: { p: Of<'login'>; ctx: Ctx }) {
@@ -330,88 +327,6 @@ export function EditDataSource({ p, ctx }: { p: Of<'datasource-edit'>; ctx: Ctx 
           </>
         )}
       </div>
-    </div>
-  );
-}
-
-export function Explore({ p, ctx }: { p: Of<'explore'>; ctx: Ctx }) {
-  const [expr, setExpr] = useState(p.expr);
-  useEffect(() => setExpr(p.expr), [p.expr]);
-  const ds = p.datasources.find((d) => d.uid === p.ds);
-  const go = (patch: { ds?: string; expr?: string; from?: string }) => {
-    const q = new URLSearchParams({ ds: patch.ds ?? p.ds ?? '', expr: patch.expr ?? expr, from: patch.from ?? p.time.from, to: 'now' });
-    ctx.navigate(`/explore?${q}`);
-  };
-  return (
-    <div className="graf-page">
-      <div className="graf-toolbar">
-        <h2>Explore</h2>
-        <select aria-label="Data source" value={p.ds ?? ''} onChange={(e) => go({ ds: e.target.value, expr: '' })}>
-          {!ds && <option value="">No data source</option>}
-          {p.datasources.map((d) => (
-            <option key={d.uid} value={d.uid}>
-              {dsLabel(d)}
-            </option>
-          ))}
-        </select>
-        <span className="graf-spacer" />
-        <select aria-label="Time range" value={QUICK_RANGES.some(([f]) => f === p.time.from) ? p.time.from : ''} onChange={(e) => go({ from: e.target.value })}>
-          {!QUICK_RANGES.some(([f]) => f === p.time.from) && <option value="">{p.time.label}</option>}
-          {QUICK_RANGES.map(([f, l]) => (
-            <option key={f} value={f}>
-              {l}
-            </option>
-          ))}
-        </select>
-      </div>
-      {!ds ? (
-        <Notice kind="info">Add a Prometheus or Loki data source in Connections → Data sources first.</Notice>
-      ) : (
-        <form
-          className="graf-explore-q"
-          onSubmit={(e) => {
-            e.preventDefault();
-            go({});
-          }}
-        >
-          <textarea
-            aria-label="Query"
-            className="mono"
-            rows={2}
-            spellCheck={false}
-            value={expr}
-            placeholder={ds.type === 'loki' ? '{app="checkout"} |= "error"' : 'rate(http_requests_total[5m])'}
-            onChange={(e) => setExpr(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && e.shiftKey) {
-                e.preventDefault();
-                go({});
-              }
-            }}
-          />
-          <button type="submit" className="primary">
-            Run query
-          </button>
-        </form>
-      )}
-      {p.data &&
-        (p.data.error ? (
-          <Notice kind="error">{p.data.error}</Notice>
-        ) : p.data.logs ? (
-          <PanelView panel={{ id: 1, type: 'logs', title: `Logs (${p.data.logs.length})`, gridPos: { x: 0, y: 0, w: 24, h: 10 } }} data={p.data} time={p.time} />
-        ) : (
-          <>
-            <section className="graf-panel">
-              <header className="graf-panel-head">
-                <h4>Graph</h4>
-              </header>
-              <div className="graf-panel-body">
-                {p.data.series.length ? <LinePlot data={{ series: p.data.series.slice(0, 8).map((s) => ({ label: s.name, points: s.points })), hidden: Math.max(0, p.data.series.length - 8) }} end={p.time.toMs / 1000} range={(p.time.toMs - p.time.fromMs) / 1000} label={`Graph of ${p.expr}`} /> : <p className="graf-nodata">No data</p>}
-              </div>
-            </section>
-            <PanelView panel={{ id: 2, type: 'table', title: 'Table', gridPos: { x: 0, y: 0, w: 24, h: 6 } }} data={p.data} time={p.time} />
-          </>
-        ))}
     </div>
   );
 }
