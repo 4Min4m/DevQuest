@@ -75,6 +75,19 @@ appHandlers.loki = (state, req) => {
     try {
       if (parsed.log) {
         const r = runLogQL(state, q, { since: (end - start) / 1000, limit, forward, at: end });
+        // Loki 3's categorize-labels encoding (what Grafana asks for): streams keyed by their indexed labels, each
+        // line with the labels the pipeline parsed and its structured metadata.
+        if (/categorize-labels/i.test(req.headers?.['x-loki-response-encoding-flags'] ?? '')) {
+          const byStream = new Map<string, { stream: Labels; values: [string, string, { structuredMetadata?: Labels; parsed?: Labels }][] }>();
+          for (const l of r.streams ?? []) {
+            const kept = Object.fromEntries(Object.entries(l.stream).filter(([k, v]) => l.labels[k] === v));
+            const parsed = Object.fromEntries(Object.entries(l.labels).filter(([k]) => !(k in kept)));
+            const k = JSON.stringify(Object.entries(kept).sort());
+            if (!byStream.has(k)) byStream.set(k, { stream: kept, values: [] });
+            byStream.get(k)!.values.push([ns(l.t), l.line, { ...(Object.keys(l.meta).length ? { structuredMetadata: l.meta } : {}), ...(Object.keys(parsed).length ? { parsed } : {}) }]);
+          }
+          return lokiJson({ status: 'success', data: { resultType: 'streams', encodingFlags: ['categorize-labels'], result: [...byStream.values()] } });
+        }
         const streams = new Map<string, { stream: Labels; values: [string, string][] }>();
         for (const l of r.streams ?? []) {
           const k = JSON.stringify(Object.entries(l.labels).sort());

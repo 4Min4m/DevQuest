@@ -73,14 +73,14 @@ export function intervalFor(ds: DataSource | undefined, from: number, to: number
 type Fetch = { ok: true; data: unknown } | { ok: false; error: string };
 
 /** An HTTP request from Grafana's server to a data source, with Go's error texts. */
-export function dsRequest(state: SimState, ds: DataSource, method: 'GET' | 'POST', path: string, form?: Record<string, string>): Fetch {
+export function dsRequest(state: SimState, ds: DataSource, method: 'GET' | 'POST', path: string, form?: Record<string, string>, headers: Record<string, string> = {}): Fetch {
   const base = ds.url.replace(/\/$/, '');
   const full = `${base}${path}`;
   const goUrl = method === 'GET' && form ? `${full}?${new URLSearchParams(form)}` : full;
   if (!/^https?:\/\//.test(base)) return { ok: false, error: `${method === 'POST' ? 'Post' : 'Get'} "${goUrl}": unsupported protocol scheme ""` };
   const req = parseUrl(goUrl, method);
   if (!req) return { ok: false, error: `parse "${base}": invalid URL` };
-  req.headers = { 'user-agent': 'Grafana/11.3.0', accept: 'application/json' };
+  req.headers = { 'user-agent': 'Grafana/11.3.0', accept: 'application/json', ...headers };
   if (method === 'POST' && form) {
     req.body = new URLSearchParams(form).toString();
     req.headers['content-type'] = 'application/x-www-form-urlencoded';
@@ -145,12 +145,20 @@ export function runQuery(state: SimState, q: QueryInput, from: number, to: numbe
     return { series: rows.map((x) => ({ name: legend(q.legendFormat, x.metric, q.expr), labels: x.metric, points: x.values.map(([t, v]) => [t, Number(v)] as [number, number]) })) };
   }
   if (q.ds.type === 'loki') {
-    const r = dsRequest(state, q.ds, 'GET', '/loki/api/v1/query_range', { query: q.expr, start: `${start}000000000`, end: `${end}000000000`, limit: String(LOKI_LINE_LIMIT), step: String(step), direction: 'backward' });
+    const r = dsRequest(state, q.ds, 'GET', '/loki/api/v1/query_range', { query: q.expr, start: `${start}000000000`, end: `${end}000000000`, limit: String(LOKI_LINE_LIMIT), step: String(step), direction: 'backward' }, { 'x-loki-response-encoding-flags': 'categorize-labels' });
     if (!r.ok) return { series: [], error: r.error };
     const data = (r.data as { data?: { resultType?: string; result?: unknown } }).data;
     if (data?.resultType === 'streams') {
       const logs: LogRow[] = [];
-      for (const s of (data.result as { stream: Record<string, string>; values: [string, string][] }[]) ?? []) for (const [t, line] of s.values) logs.push({ t: Math.round(Number(t) / 1e6), labels: s.stream, line });
+      type Cat = { structuredMetadata?: Record<string, string>; parsed?: Record<string, string> };
+      for (const s of (data.result as { stream: Record<string, string>; values: [string, string, Cat?][] }[]) ?? [])
+        for (const [t, line, cat] of s.values) {
+          const types: NonNullable<LogRow['labelTypes']> = {};
+          for (const k of Object.keys(s.stream)) types[k] = 'I';
+          for (const k of Object.keys(cat?.parsed ?? {})) types[k] = 'P';
+          for (const k of Object.keys(cat?.structuredMetadata ?? {})) types[k] = 'S';
+          logs.push({ t: Math.round(Number(t) / 1e6), labels: { ...s.stream, ...cat?.structuredMetadata, ...cat?.parsed }, line, ...(cat ? { labelTypes: types } : {}) });
+        }
       logs.sort((a, b) => b.t - a.t);
       return { series: [], logs };
     }

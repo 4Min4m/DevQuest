@@ -215,6 +215,11 @@ export type Check = CheckBase &
     | { type: 'tfNoChanges'; dir: string }
     /** The PromQL query in `file` returns the same series (labels) and values as `reference`. */
     | { type: 'promqlMatches'; file: string; reference: string; tolerance?: number }
+    /**
+     * The LogQL query in `file` gives the same answer as `reference`: for a log query the same lines over the last
+     * `since` seconds (default 3600), for a metric query the same series and values (within `tolerance`).
+     */
+    | { type: 'logqlMatches'; file: string; reference: string; since?: number; tolerance?: number }
     /** A Grafana data source (by name / type / URL / default); `healthy` runs Grafana's Save & test. */
     | { type: 'grafanaDatasource'; name?: string; dsType?: string; url?: string; isDefault?: boolean; healthy?: boolean }
     /**

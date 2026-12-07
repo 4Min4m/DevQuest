@@ -1,5 +1,6 @@
 /** Validator checks for observability and security missions. */
 import { activeAlerts, amAlerts, promQuery } from '../sim/obs';
+import { allLines, runLogQL } from '../sim/obs/logql';
 import { reach } from '../sim/machines';
 import { sshdEffective } from '../sim/security/hardening';
 import { secretFindings } from '../sim/security/gitleaks';
@@ -18,7 +19,7 @@ import { getObj, resourceFor } from '../sim/kube/cluster';
 import { reconcile } from '../sim/kube/controllers';
 import { syncKinds } from '../sim/kube/extensions';
 
-export type OpsCheck = Extract<Check, { type: 'promqlMatches' | 'alertState' | 'ruleLoaded' | 'trivyClean' | 'configClean' | 'secretsClean' | 'awsKey' | 'reachable' | 'sshdSetting' | 'certFile' | 'imageSigned' | 'crossplaneReady' }>;
+export type OpsCheck = Extract<Check, { type: 'promqlMatches' | 'logqlMatches' | 'alertState' | 'ruleLoaded' | 'trivyClean' | 'configClean' | 'secretsClean' | 'awsKey' | 'reachable' | 'sshdSetting' | 'certFile' | 'imageSigned' | 'crossplaneReady' }>;
 
 
 const rootVfs = (s: SimState) => new Vfs(s.fs, { name: 'root', groups: ['root'] });
@@ -36,6 +37,17 @@ function vectorOf(state: SimState, q: string): Map<string, number> | null {
     if (v.type === 'scalar') return new Map([['{}', v.v]]);
     if (v.type !== 'vector') return null;
     return new Map(v.v.map((s) => [JSON.stringify(Object.entries(s.labels).filter(([k]) => k !== '__name__').sort()), s.value]));
+  } catch {
+    return null;
+  }
+}
+
+/** A LogQL answer as comparable keys: lines (time + text) or series (labels → value). */
+function logqlAnswer(state: SimState, q: string, since: number): { lines?: Set<string>; vector?: Map<string, number> } | null {
+  try {
+    const r = runLogQL(state, q, { since, limit: Number.MAX_SAFE_INTEGER, lines: allLines(state) });
+    if (r.streams) return { lines: new Set(r.streams.map((s) => `${s.t} ${s.line}`)) };
+    return { vector: new Map((r.vector ?? []).map((s) => [JSON.stringify(Object.entries(s.labels).sort()), s.value])) };
   } catch {
     return null;
   }
@@ -66,6 +78,24 @@ export function evaluateOps(check: OpsCheck, state: SimState): boolean {
       const tol = check.tolerance ?? 0.02;
       for (const [k, v] of want) {
         const g = got.get(k);
+        if (g === undefined || Math.abs(g - v) > Math.max(1e-9, Math.abs(v) * tol)) return false;
+      }
+      return true;
+    }
+    case 'logqlMatches': {
+      const text = read(state, check.file);
+      if (text === null) return false;
+      const q = text.split('\n').filter((l) => !l.trim().startsWith('#')).join(' ').trim();
+      if (!q) return false;
+      const since = check.since ?? 3600;
+      const got = logqlAnswer(state, q, since);
+      const want = logqlAnswer(state, check.reference, since);
+      if (!got || !want) return false;
+      if (want.lines) return !!got.lines && want.lines.size > 0 && got.lines.size === want.lines.size && [...want.lines].every((l) => got.lines!.has(l));
+      if (!got.vector || got.vector.size !== want.vector!.size || !want.vector!.size) return false;
+      const tol = check.tolerance ?? 0.02;
+      for (const [k, v] of want.vector!) {
+        const g = got.vector.get(k);
         if (g === undefined || Math.abs(g - v) > Math.max(1e-9, Math.abs(v) * tol)) return false;
       }
       return true;
@@ -153,6 +183,8 @@ export function describeOps(check: OpsCheck): string {
       return `${check.kind} \`${check.name}\` should be ${check.ready === false ? 'not ready' : 'Synced and Ready'}`;
     case 'promqlMatches':
       return `the query in \`${check.file}\` should return the right series and values`;
+    case 'logqlMatches':
+      return `the LogQL query in \`${check.file}\` should return the right ${/^\s*\{/.test(check.reference) ? 'lines' : 'series and values'}`;
     case 'alertState':
       return `alert \`${check.name}\`${check.labels ? ` (${Object.entries(check.labels).map(([k, v]) => `${k}=${v}`).join(', ')})` : ''} should be ${check.state === 'active' ? 'pending or firing' : check.state ?? 'firing'}`;
     case 'ruleLoaded':

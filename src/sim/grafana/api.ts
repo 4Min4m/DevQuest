@@ -157,7 +157,7 @@ function dsQuery(state: SimState, db: GrafanaState, req: Req): HttpResult {
 
 /** Data frames as Grafana's API returns them. */
 function framesOf(refId: string, d: PanelData): unknown[] {
-  if (d.logs) return [{ schema: { refId, meta: { type: 'log-lines', typeVersion: [0, 0] }, fields: [{ name: 'labels', type: 'other' }, { name: 'Time', type: 'time' }, { name: 'Line', type: 'string' }] }, data: { values: [d.logs.map((l) => l.labels), d.logs.map((l) => l.t), d.logs.map((l) => l.line)] } }];
+  if (d.logs) return [{ schema: { refId, meta: { type: 'log-lines', typeVersion: [0, 0] }, fields: [{ name: 'labels', type: 'other' }, { name: 'Time', type: 'time' }, { name: 'Line', type: 'string' }, { name: 'labelTypes', type: 'other' }] }, data: { values: [d.logs.map((l) => l.labels), d.logs.map((l) => l.t), d.logs.map((l) => l.line), d.logs.map((l) => l.labelTypes ?? null)] } }];
   return d.series.map((s) => ({ schema: { refId, meta: { type: 'timeseries-multi', typeVersion: [0, 1] }, fields: [{ name: 'Time', type: 'time' }, { name: 'Value', type: 'number', labels: s.labels, config: { displayNameFromDS: s.name } }] }, data: { values: [s.points.map((p) => p[0] * 1000), s.points.map((p) => p[1])] } }));
 }
 

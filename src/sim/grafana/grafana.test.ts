@@ -193,6 +193,11 @@ describe('grafana-server', () => {
     expect(p.lineLimit).toBe(1000);
     expect(p.volume?.levels.map((l) => l.level)).toEqual(['error', 'info']);
     expect(p.volume?.total).toBe(p.data?.logs?.length);
+    // Loki's categorize-labels encoding: indexed stream labels, parsed labels and structured metadata apart.
+    const parsed = page(browse(t.state, `http://localhost:3000/explore?ds=loki&expr=${encodeURIComponent('{app="checkout"} | logfmt')}&from=now-15m`));
+    const row = parsed.page === 'explore' ? parsed.data?.logs?.find((l) => l.labels.level === 'error') : undefined;
+    expect(row?.labels).toMatchObject({ app: 'checkout', level: 'error', msg: 'payment timeout', detected_level: 'error' });
+    expect(row?.labelTypes).toEqual({ app: 'I', level: 'P', msg: 'P', detected_level: 'S' });
     // A metric query draws a graph, without a volume.
     const m = page(browse(t.state, `http://localhost:3000/explore?ds=loki&expr=${encodeURIComponent('sum by (level) (count_over_time({app="checkout"} | logfmt [5m]))')}`));
     expect(m.page === 'explore' && !m.volume && m.data?.series.map((s) => s.labels.level).sort()).toEqual(['error', 'info']);

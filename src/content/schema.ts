@@ -227,6 +227,7 @@ function checkCheck(c: unknown, where: string, p: Problems): void {
       needs('dir');
       break;
     case 'promqlMatches':
+    case 'logqlMatches':
       needs('file');
       needs('reference');
       break;

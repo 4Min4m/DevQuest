@@ -147,15 +147,23 @@ export function LogsView({ logs, lineLimit, expr, run }: { logs: LogRow[]; lineL
 }
 
 function LogDetails({ row, level, expr, run }: { row: LogRow; level: LogLevel; expr: string; run: (expr: string) => void }) {
+  const types = row.labelTypes;
+  const typeOf = (k: string) => types?.[k] ?? 'I';
   const parsed = parseFields(row.line);
   const fields = parsed ? Object.entries(parsed.fields).filter(([k]) => !(k in row.labels)) : [];
-  const line = (k: string, v: string, p?: 'json' | 'logfmt') => (
+  const groups: [title: string, entries: [string, string][], kind?: 'json' | 'logfmt' | 'label'][] = [
+    ['Indexed labels', Object.entries(row.labels).filter(([k]) => typeOf(k) === 'I')],
+    ['Parsed fields', Object.entries(row.labels).filter(([k]) => typeOf(k) === 'P'), 'label'],
+    ['Structured metadata', Object.entries(row.labels).filter(([k]) => typeOf(k) === 'S'), 'label'],
+    [`Detected fields${parsed ? ` (${parsed.parser})` : ''}`, fields, parsed?.parser],
+  ];
+  const line = (k: string, v: string, kind?: 'json' | 'logfmt' | 'label') => (
     <tr key={k}>
       <td className="graf-filterbtns">
-        <button type="button" title="Filter for value" aria-label={`Filter for value ${k}=${v}`} onClick={() => run(filterQuery(expr, k, v, '=', p))}>
+        <button type="button" title="Filter for value" aria-label={`Filter for value ${k}=${v}`} onClick={() => run(filterQuery(expr, k, v, '=', kind))}>
           🔍+
         </button>
-        <button type="button" title="Filter out value" aria-label={`Filter out value ${k}=${v}`} onClick={() => run(filterQuery(expr, k, v, '!=', p))}>
+        <button type="button" title="Filter out value" aria-label={`Filter out value ${k}=${v}`} onClick={() => run(filterQuery(expr, k, v, '!=', kind))}>
           🔍−
         </button>
       </td>
@@ -167,16 +175,16 @@ function LogDetails({ row, level, expr, run }: { row: LogRow; level: LogLevel; e
     <li className="graf-logdetails">
       <table>
         <tbody>
-          <tr>
-            <th colSpan={3}>Log labels</th>
-          </tr>
-          {Object.entries(row.labels).map(([k, v]) => line(k, v))}
-          {fields.length > 0 && (
-            <tr>
-              <th colSpan={3}>Fields{parsed ? ` (detected: ${parsed.parser})` : ''}</th>
-            </tr>
-          )}
-          {parsed && fields.map(([k, v]) => line(k, v, parsed.parser))}
+          {groups
+            .filter(([, entries]) => entries.length)
+            .map(([title, entries, kind]) => (
+              <Fragment key={title}>
+                <tr>
+                  <th colSpan={3}>{title}</th>
+                </tr>
+                {entries.map(([k, v]) => line(k, v, kind))}
+              </Fragment>
+            ))}
           <tr>
             <th colSpan={3}>
               Level <span className="mono" style={{ color: LEVEL_COLORS[level] }}>{level}</span>

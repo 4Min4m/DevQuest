@@ -32,5 +32,7 @@ describe('Grafana logs view helpers', () => {
     expect(filterQuery('{app="checkout"}', 'level', 'error', '=', 'logfmt')).toBe('{app="checkout"} | logfmt | level="error"');
     expect(filterQuery('{app="checkout"} | json | level="error"', 'path', '/pay', '!=', 'json')).toBe('{app="checkout"} | json | level="error" | path!="/pay"');
     expect(filterQuery('', 'app', 'x', '=')).toBe('{app="x"}');
+    expect(filterQuery('{app="checkout"} | json | upstream="payments"', 'status', '503', '=', 'label')).toBe('{app="checkout"} | json | upstream="payments" | status="503"');
+    expect(filterQuery('{env="prod"}', 'detected_level', 'error', '!=', 'label')).toBe('{env="prod"} | detected_level!="error"');
   });
 });

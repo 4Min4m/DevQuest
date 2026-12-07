@@ -96,11 +96,15 @@ function selectorAt(expr: string): { start: number; end: number; matchers: strin
 }
 
 /**
- * "Filter for value" / "Filter out value" on a row's detail: a stream label changes the selector (replacing
- * that label's own matcher); a parsed field adds the parser if the query has none, then a label filter.
+ * "Filter for value" / "Filter out value" on a row's detail: a stream label (`kind` left out) changes the selector,
+ * replacing that label's own matcher; a label the query already has (parsed, or structured metadata like
+ * `detected_level`) gets a label filter (`label`); a field detected in the line adds its parser if the query has
+ * none, then the filter.
  */
-export function filterQuery(expr: string, key: string, value: string, op: '=' | '!=', parsed?: 'json' | 'logfmt'): string {
+export function filterQuery(expr: string, key: string, value: string, op: '=' | '!=', kind?: 'json' | 'logfmt' | 'label'): string {
   const m = `${key}${op}${quote(value)}`;
+  if (kind === 'label') return `${expr.trim()} | ${m}`;
+  const parsed = kind;
   if (!parsed) {
     const sel = selectorAt(expr);
     if (!sel) return `{${m}}`;

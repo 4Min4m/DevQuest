@@ -1,0 +1,488 @@
+id: loki-explore
+title: Logs in Grafana Explore
+branch: logs-explore
+prerequisites: [grafana-dashboards]
+sources:
+  - 09-Observability/03-Logging
+  - written for DevQuest (Loki 3 + LogQL in Grafana 11 Explore, played in the Browser view)
+reading:
+  - title: Logs in Explore
+    url: https://grafana.com/docs/grafana/latest/explore/logs-integration/
+  - title: LogQL log queries
+    url: https://grafana.com/docs/loki/latest/query/log_queries/
+  - title: LogQL metric queries
+    url: https://grafana.com/docs/loki/latest/query/metric_queries/
+  - title: Loki labels (stream labels vs. parsed fields)
+    url: https://grafana.com/docs/loki/latest/get-started/labels/
+theory: |
+  **Loki** stores log lines the way Prometheus stores samples: in **streams**, each named by a small set
+  of **labels** (`{app="checkout", env="prod"}`). Only the labels are indexed; the lines themselves are
+  searched when you ask. Grafana's **Explore** page is where you ask: pick the `Loki` data source, write a
+  **LogQL** query, and read the lines. In this lesson you work there: open the 🌐 **Browser** next to the
+  terminal, 📊 Grafana, **Explore**.
+
+  **A log query is a selector, then a pipeline.**
+
+  ```
+  {app="checkout"}  |= "payment"  | json  | upstream="payments"  | line_format "{{.msg}}"
+   stream selector   line filter   parser  label filter            formatting
+  ```
+
+  The selector chooses streams (by indexed labels; at least one matcher must not be empty-compatible). Every
+  stage after it runs line by line: `|=` / `!=` / `|~` / `!~` keep lines containing (or matching) text,
+  `| json` and `| logfmt` turn the fields of a line into labels, and then `| level="error"`, `| took > 1s`
+  or `| status=~"5.."` filter on them. A field is **not** a stream label: `{app="checkout", level="error"}`
+  finds nothing when `level` lives inside the JSON.
+
+  **What Explore adds around the query**
+
+  | Part | What it is for |
+  |---|---|
+  | **Label browser** | Pick label names, then values; it builds the selector (`{app=~"a\|b"}`) |
+  | **Logs volume** | Lines per level over the **whole** range, as stacked bars: when did errors start? |
+  | **Line limit** | Only the newest **1000** lines are fetched; the volume still counts them all |
+  | **Options** | Time, Unique labels, Wrap lines, Prettify JSON, **Dedup**, Newest/**Oldest first** |
+  | **Log details** | Click a line: its labels and the **fields** Grafana detects (JSON or logfmt) |
+  | **Filter for / out value** | 🔍+ / 🔍− on a detail: a stream label edits the selector; a field adds `\| json` (or `\| logfmt`) and `\| key="value"` |
+
+  **From lines to numbers.** Wrap a log query in a range aggregation and it becomes a **metric query**:
+  `count_over_time({app="checkout"} | json | level="error" [5m])` counts lines, `rate(...)` per second,
+  `sum by (upstream) (...)` groups them. With `| unwrap` a field's value becomes the sample:
+  `quantile_over_time(0.99, {app="payments"} | logfmt | unwrap duration(took) [10m]) by (path)` is a p99
+  latency straight from the logs (`duration()` reads `180ms` or `2.4s`; a plain `unwrap took` cannot).
+
+  **When a parser fails.** A line that is not JSON gets the label `__error__="JSONParserErr"` instead of
+  being dropped. A log query still shows it; a **metric** query refuses to run if such a line reaches the
+  aggregation (`pipeline error: 'JSONParserErr'`). Drop those lines with `| __error__=""`. A label filter
+  after the parser drops them too (a line that failed to parse has no `level`), which is why
+  `| json | level="error"` works where `|= "error" | json` fails.
+
+  **`detected_level`.** Loki 3 works out each line's level (a `level` field, or a word like `ERROR`) and
+  keeps it as structured metadata: `{env="prod"} | detected_level="error"` finds errors across apps whatever
+  their log format, and `sum by (detected_level) (...)` groups by it.
+learn:
+  concept: |
+    Explore draws its pages from Loki's HTTP API, the same one `logcli` calls: `/loki/api/v1/query_range`
+    for the lines and the volume, `/loki/api/v1/labels` and `.../label/<name>/values` for the label
+    browser. So every query you build in the browser can be tried in the terminal with `logcli query`,
+    and the other way round.
+  example:
+    intro: Checkout writes JSON lines; some orders fail at an upstream service.
+    initialState:
+      observability:
+        logs:
+          - labels: { app: checkout, env: prod }
+            repeat:
+              every: 20
+              from: -1800
+              lines:
+                - '{"level":"info","msg":"order placed","order":"A-{n}","ms":118}'
+                - '{"level":"error","msg":"payment failed","order":"A-{n}","status":503,"upstream":"payments"}'
+                - '{"level":"error","msg":"out of stock","order":"A-{n}","status":409,"upstream":"inventory"}'
+                - '{"level":"info","msg":"order placed","order":"A-{n}","ms":97}'
+    steps:
+      - cmd: logcli query --quiet --since 5m --limit 3 '{app="checkout"}'
+        output: |-
+          2026-11-03T09:00:00Z {} {"level":"error","msg":"out of stock","order":"A-1090","status":409,"upstream":"inventory"}
+          2026-11-03T08:59:40Z {} {"level":"error","msg":"payment failed","order":"A-1089","status":503,"upstream":"payments"}
+          2026-11-03T08:59:20Z {} {"level":"info","msg":"order placed","order":"A-1088","ms":118}
+        note: The newest lines first, like Explore's default order.
+      - cmd: logcli query --quiet --since 30m --limit 3 '{app="checkout"} | json | upstream="payments"'
+        output: |-
+          2026-11-03T08:59:40Z {order="A-1089"} {"level":"error","msg":"payment failed","order":"A-1089","status":503,"upstream":"payments"}
+          2026-11-03T08:58:20Z {order="A-1085"} {"level":"error","msg":"payment failed","order":"A-1085","status":503,"upstream":"payments"}
+          2026-11-03T08:57:00Z {order="A-1081"} {"level":"error","msg":"payment failed","order":"A-1081","status":503,"upstream":"payments"}
+        note: '`| json` turns the fields into labels; the label filter keeps one upstream.'
+      - cmd: logcli query --quiet --since 30m 'sum by (upstream) (count_over_time({app="checkout"} | json | level="error" [30m]))'
+        output: |-
+          {upstream="payments"} => 23
+          {upstream="inventory"} => 23
+        note: A metric query; Explore draws it as a graph.
+  cheatsheet:
+    - cmd: '{app="checkout"} |= "timeout"'
+      does: lines of a stream that contain a text
+    - cmd: '{app="checkout"} | json | level="error"'
+      does: parse JSON fields, then filter on one
+    - cmd: '{env="prod"} | detected_level="error"'
+      does: errors across apps, whatever their format
+    - cmd: 'sum by (app) (count_over_time({env="prod"} |= "error" [5m]))'
+      does: matching lines per app (a metric query)
+    - cmd: 'quantile_over_time(0.99, {app="x"} | logfmt | unwrap duration(took) [10m]) by (path)'
+      does: a p99 from a duration field
+    - cmd: '| __error__=""'
+      does: drop lines the parser could not read
+    - cmd: logcli query --since 1h 'QUERY'
+      does: the same query from the terminal
+  mistakes:
+    - mistake: "Putting a JSON field in the selector: `{app=\"checkout\", level=\"error\"}`."
+      fix: The selector only knows stream labels. Parse first, then filter `| json | level="error"`.
+    - mistake: Scrolling to the bottom of the list for the first error when the line limit was reached.
+      fix: The list holds only the newest 1000 lines. Read the logs volume, narrow the query, then sort Oldest first.
+    - mistake: "`unwrap took` on values like `180ms`."
+      fix: "`unwrap duration(took)` (or `bytes(...)` for sizes); a plain unwrap wants a number."
+    - mistake: "A metric query fails with `pipeline error: 'JSONParserErr'` and you give up on the parser."
+      fix: Some lines are not JSON; add `| __error__=""` after the parser (or a label filter that they can't pass).
+missions:
+  - id: lex-which
+    title: Which app is failing?
+    type: guided
+    prompt: |
+      The shop's support inbox says "search is broken... or maybe checkout?". Grafana runs at
+      `http://localhost:3000` (log in as `admin` / `admin`, you may skip the new password) with a **Loki**
+      data source. All the shop's apps log to Loki with the label `env="prod"`.
+
+      In **Explore**, find the **one app** that has been logging **errors** in the last hour, and write its
+      name (the value of its `app` label) to `~/incident/app.txt`.
+    initialState:
+      observability:
+        logs: &prod
+          - labels: { app: catalog, env: prod }
+            repeat: { every: 5, from: -7200, lines: ['level=info method=GET path=/products/{n} status=200 took=14ms', 'level=info method=GET path=/products status=200 took=31ms', 'level=debug msg="cache hit" key=sku-{n}'] }
+          - labels: { app: checkout, env: prod }
+            repeat: { every: 10, from: -7200, lines: ['{"level":"info","msg":"order placed","order":"A-{n}","ms":118}', '{"level":"info","msg":"cart updated","cart":"C-{n}"}'] }
+          - labels: { app: payments, env: prod }
+            repeat: { every: 15, from: -7200, lines: ['level=info method=POST path=/charge status=200 took=180ms', 'level=info method=GET path=/status status=200 took=4ms', 'level=warn msg="slow bank response" took=900ms'] }
+          - labels: { app: search, env: prod }
+            repeat: { every: 8, from: -7200, lines: ['level=info msg="query served" q=shoes hits=42 took=22ms', 'level=info msg="query served" q=socks hits=7 took=18ms'] }
+          - labels: { app: search, env: prod }
+            repeat: { every: 10, from: -2400, lines: ['level=error msg="query failed" err="index shard 3 unavailable" q=shoes'] }
+      grafana: &grafana
+        datasources:
+          - { name: Loki, uid: loki, type: loki, url: "http://localhost:3100", isDefault: true }
+      files:
+        /home/student/incident/README: "Notes for the current incident go in this directory.\n"
+    hints:
+      - text: "Explore → data source Loki → **Label browser** → `env` → `prod` → **Show logs**. The volume bars are coloured by level: red is error."
+        cost: 5
+      - text: "Too many lines to read: ask for the errors only, `{env=\"prod\"} | detected_level=\"error\"`, and look at the `app` label (click a line for its details)."
+        cost: 5
+      - text: "`echo search > ~/incident/app.txt`"
+        cost: 10
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/incident/app.txt
+          text: search
+        - type: not
+          check: { type: fileContains, path: /home/student/incident/app.txt, regex: "catalog|checkout|payments" }
+          message: Only the app that logs errors belongs in the file.
+    xp: 50
+    par: 3
+    solution:
+      - logcli query --quiet --since 1h --limit 3 '{env="prod"} | detected_level="error"'
+      - echo search > incident/app.txt
+    explain: |
+      `{env="prod"}` over the last hour is more than the 1000-line limit, so the list alone could not show
+      everything; the **logs volume** above it counts every line and showed red (error) bars appearing about
+      40 minutes ago. `| detected_level="error"` keeps only those, whatever each app's log format, and every
+      one of them carries `app="search"`. The warnings from payments are yellow: worth a look later, but not
+      errors.
+
+  - id: lex-filter
+    title: Only the lines that matter
+    type: guided
+    prompt: |
+      Checkout logs JSON. Some orders fail, at different upstream services and for different reasons.
+      The payments team asks for "a link to **our** failures, the 503s only".
+
+      Build a log query that returns **exactly the checkout lines where the `upstream` is `payments` and the
+      `status` is `503`**, and save it (one line) to `~/incident/payments-503.logql`.
+    initialState:
+      observability:
+        logs:
+          - labels: { app: checkout, env: prod }
+            repeat: { every: 10, from: -7200, lines: ['{"level":"info","msg":"order placed","order":"A-{n}","ms":118}', '{"level":"info","msg":"cart updated","cart":"C-{n}"}'] }
+          - labels: { app: checkout, env: prod }
+            repeat: { every: 30, from: -3600, lines: ['{"level":"error","msg":"payment failed","order":"B-{n}","status":503,"upstream":"payments"}', '{"level":"error","msg":"card declined","order":"B-{n}","status":402,"upstream":"payments"}', '{"level":"error","msg":"out of stock","order":"B-{n}","status":409,"upstream":"inventory"}'] }
+      grafana: *grafana
+      files:
+        /home/student/incident/README: "Notes for the current incident go in this directory.\n"
+    hints:
+      - text: "Run `{app=\"checkout\"}`, click a `payment failed` line, and press 🔍+ (**Filter for value**) next to `upstream`, then next to `status`. Explore adds `| json` and the filters."
+        cost: 5
+      - text: "The query: `{app=\"checkout\"} | json | upstream=\"payments\" | status=\"503\"`. Copy it from the Query box."
+        cost: 5
+      - text: "`echo '{app=\"checkout\"} | json | upstream=\"payments\" | status=\"503\"' > ~/incident/payments-503.logql`"
+        cost: 10
+    validator:
+      checks:
+        - type: logqlMatches
+          file: /home/student/incident/payments-503.logql
+          reference: '{app="checkout"} | json | upstream="payments" | status="503"'
+    xp: 60
+    par: 3
+    solution:
+      - logcli query --quiet --since 1h --limit 2 '{app="checkout"} | json | upstream="payments"'
+      - echo '{app="checkout"} | json | upstream="payments" | status="503"' > incident/payments-503.logql
+    explain: |
+      `upstream` and `status` are fields **inside** the line, not stream labels, so they can't go in the
+      selector: `| json` turns them into labels first, then each `| key="value"` keeps the lines that match.
+      Filtering only on `upstream="payments"` would have kept the 402 *card declined* lines too, which are
+      the customer's bank saying no, not a payments outage. 🔍+ on a field writes exactly these stages for
+      you; 🔍− writes `!=`.
+
+  - id: lex-count
+    title: Lines into numbers
+    type: guided
+    prompt: |
+      For the incident review you need numbers, not lines: **how many error lines each app logged in the
+      last 15 minutes**. The apps don't share a log format (JSON and logfmt).
+
+      Write a LogQL **metric query** that returns one series per `app` with that count, and save it to
+      `~/incident/errors.logql`.
+    initialState:
+      observability:
+        logs:
+          - labels: { app: catalog, env: prod }
+            repeat: { every: 5, from: -7200, lines: ['level=info method=GET path=/products status=200 took=31ms', 'level=info method=GET path=/products/{n} status=200 took=14ms', 'level=info method=GET path=/products status=200 took=28ms', 'level=error msg="price lookup failed" sku=sku-{n}'] }
+          - labels: { app: checkout, env: prod }
+            repeat: { every: 10, from: -7200, lines: ['{"level":"info","msg":"order placed","order":"A-{n}","ms":118}', '{"level":"error","msg":"payment failed","order":"A-{n}","status":503,"upstream":"payments"}', '{"level":"info","msg":"cart updated","cart":"C-{n}"}'] }
+          - labels: { app: search, env: prod }
+            repeat: { every: 8, from: -7200, lines: ['level=info msg="query served" q=shoes hits=42 took=22ms'] }
+      grafana: *grafana
+      files:
+        /home/student/incident/README: "Notes for the current incident go in this directory.\n"
+    hints:
+      - text: "Start with the lines: `{env=\"prod\"} | detected_level=\"error\"`. It works for JSON and logfmt alike."
+        cost: 5
+      - text: "Count them over 15 minutes and keep the app: `sum by (app) (count_over_time(... [15m]))`."
+        cost: 5
+      - text: "`echo 'sum by (app) (count_over_time({env=\"prod\"} | detected_level=\"error\" [15m]))' > ~/incident/errors.logql`"
+        cost: 10
+    validator:
+      checks:
+        - type: logqlMatches
+          file: /home/student/incident/errors.logql
+          reference: 'sum by (app) (count_over_time({env="prod"} | detected_level="error" [15m]))'
+    xp: 60
+    par: 3
+    solution:
+      - echo 'sum by (app) (count_over_time({env="prod"} | detected_level="error" [15m]))' > incident/errors.logql
+      - logcli query --quiet "$(cat incident/errors.logql)"
+    explain: |
+      `count_over_time(... [15m])` turns each stream's lines into a number, and `sum by (app)` adds the
+      streams of each app together: catalog logged about 45 error lines, checkout about 30, search none (so
+      it has no series at all). `detected_level` let one query cover both formats. `| json | level="error"`
+      would have been quietly wrong: catalog's logfmt lines fail the JSON parser, have no `level` label, and
+      the filter drops them, so catalog would have shown no errors at all. In Explore a metric query is drawn
+      as a graph and a table, like a Prometheus query.
+
+  - id: lex-slow
+    title: The slow endpoint
+    type: guided
+    prompt: |
+      Payments has no latency metrics yet, but every request is logged in logfmt with how long it `took`
+      (`took=180ms`, `took=2.4s`). Customers say *something* in payments is slow.
+
+      1. Save a LogQL query that gives the **p99 of `took` per `path`** over the last **10 minutes** to
+         `~/incident/p99.logql`.
+      2. Write the **slowest path** to `~/incident/slow.txt`.
+    initialState:
+      observability:
+        logs:
+          - labels: { app: payments, env: prod }
+            repeat: { every: 6, from: -7200, lines: ['level=info method=POST path=/charge status=200 took=180ms', 'level=info method=POST path=/charge status=200 took=210ms', 'level=info method=GET path=/status status=200 took=4ms'] }
+          - labels: { app: payments, env: prod }
+            repeat: { every: 40, from: -7200, lines: ['level=info method=POST path=/refund status=200 took=2.4s', 'level=info method=POST path=/refund status=200 took=1.9s'] }
+      grafana: *grafana
+      files:
+        /home/student/incident/README: "Notes for the current incident go in this directory.\n"
+    hints:
+      - text: "`| logfmt` turns `took` into a label; `| unwrap duration(took)` makes its value the sample (a plain `unwrap took` can't read `180ms`)."
+        cost: 5
+      - text: "`quantile_over_time(0.99, {app=\"payments\"} | logfmt | unwrap duration(took) [10m]) by (path)`. Run it in Explore and read the table."
+        cost: 5
+      - text: "Save the query, then `echo /refund > ~/incident/slow.txt`."
+        cost: 10
+    validator:
+      checks:
+        - type: logqlMatches
+          file: /home/student/incident/p99.logql
+          reference: 'quantile_over_time(0.99, {app="payments"} | logfmt | unwrap duration(took) [10m]) by (path)'
+        - type: fileContains
+          path: /home/student/incident/slow.txt
+          text: /refund
+        - type: not
+          check: { type: fileContains, path: /home/student/incident/slow.txt, regex: "/charge|/status" }
+          message: Only the slowest path belongs in slow.txt.
+    xp: 70
+    par: 4
+    solution:
+      - echo 'quantile_over_time(0.99, {app="payments"} | logfmt | unwrap duration(took) [10m]) by (path)' > incident/p99.logql
+      - logcli query --quiet "$(cat incident/p99.logql)"
+      - echo /refund > incident/slow.txt
+    explain: |
+      `unwrap duration(took)` turned every line into a sample in seconds, and `quantile_over_time(0.99, ...)
+      by (path)` gave one p99 per path: **/refund ≈ 2.4 s**, /charge ≈ 0.21 s, /status 0.004 s. Refunds are
+      rare (one line in fifteen), so an average over all payments would have hidden them. Logs make a fine
+      first source of latency numbers; for an alert you would still want a histogram metric in Prometheus.
+
+  - id: lex-first
+    title: When did it start?
+    type: free
+    prompt: |
+      Search started failing a while ago. The team wants to know **what changed just before**.
+
+      Find the **very first** failed search request: write its request id (the `req` field) to
+      `~/incident/first.txt`, and the **version** that was deployed just before it to
+      `~/incident/version.txt`.
+    initialState:
+      observability:
+        logs:
+          - labels: { app: search, env: prod }
+            repeat: { every: 8, from: -7200, lines: ['level=info msg="query served" q=shoes hits=42 took=22ms req=s{n}', 'level=info msg="query served" q=socks hits=7 took=18ms req=t{n}'] }
+          - labels: { app: search, env: prod }
+            lines:
+              - { at: -5400, line: 'level=info msg="deployed" version=2.7.3 by=ci' }
+              - { at: -2430, line: 'level=info msg="deployed" version=2.8.0 by=ci' }
+              - { at: -2400, line: 'level=error msg="query failed" err="index shard 3 unavailable" q=boots req=7f3a91' }
+          - labels: { app: search, env: prod }
+            repeat: { every: 10, from: -2390, lines: ['level=error msg="query failed" err="index shard 3 unavailable" q=shoes req=e{n}'] }
+      grafana: *grafana
+      files:
+        /home/student/incident/README: "Notes for the current incident go in this directory.\n"
+    hints: []
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/incident/first.txt
+          text: 7f3a91
+        - type: fileContains
+          path: /home/student/incident/version.txt
+          text: 2.8.0
+        - type: not
+          check: { type: fileContains, path: /home/student/incident/version.txt, text: 2.7.3 }
+          message: version.txt should hold the version deployed just before the first error.
+    xp: 80
+    par: 4
+    solution:
+      - logcli query --quiet --since 2h --forward --limit 1 '{app="search"} | detected_level="error"'
+      - logcli query --quiet --since 2h '{app="search"} |= "deployed"'
+      - echo 7f3a91 > incident/first.txt
+      - echo 2.8.0 > incident/version.txt
+    explain: |
+      The logs volume of `{app="search"}` showed where the red began, about 40 minutes ago. Keeping only the
+      errors (`| detected_level="error"`) and switching the display to **Oldest first** put request `7f3a91`
+      at the top; it failed 30 seconds after `deployed version=2.8.0` (`|= "deployed"` finds every deploy).
+      "What changed just before?" is the first question of any incident, and a deploy line in the logs is the
+      cheapest way to answer it. `logcli --forward` asks Loki for the oldest lines first, the same as
+      Explore's sort order on a short list.
+
+  - id: lex-check
+    title: "Knowledge check: logs in Explore"
+    type: quiz
+    prompt: Five questions about Loki, LogQL and Explore.
+    xp: 40
+    questions:
+      - kind: single
+        prompt: Explore shows 1000 lines, but the logs volume above them counts 3200. Why?
+        options:
+          - Loki dropped 2200 lines
+          - Explore fetches at most 1000 lines (the line limit); the volume counts every line in the range
+          - The volume counts each line three times
+          - The other lines are debug lines and are hidden
+        answer: 1
+      - kind: single
+        prompt: "Checkout logs JSON with a `level` field. Why does `{app=\"checkout\", level=\"error\"}` find nothing?"
+        options:
+          - "`level` is a field inside the line, not a stream label: use `{app=\"checkout\"} | json | level=\"error\"`"
+          - Loki ignores levels
+          - "The selector needs `=~` instead of `=`"
+          - The line limit is too low
+        answer: 0
+      - kind: single
+        prompt: "`sum(count_over_time({app=\"checkout\"} | json [5m]))` fails with `pipeline error: 'JSONParserErr'`. What helps?"
+        options:
+          - Use logfmt instead
+          - "Add `| __error__=\"\"` after `| json` to drop the lines that are not JSON"
+          - Increase the range to 1h
+          - Restart Loki
+        answer: 1
+      - kind: single
+        prompt: "Lines carry `took=180ms`. Which turns that into a number for `quantile_over_time`?"
+        options:
+          - "`| logfmt | unwrap took`"
+          - "`| logfmt | unwrap duration(took)`"
+          - "`| line_format \"{{.took}}\"`"
+          - "`| took > 0`"
+        answer: 1
+      - kind: single
+        prompt: You press 🔍+ (Filter for value) next to the detected field `upstream=payments` of a JSON line. What happens to the query?
+        options:
+          - "`upstream=\"payments\"` is added to the stream selector"
+          - "`| json | upstream=\"payments\"` is appended (the parser only if missing)"
+          - The line is pinned to the top
+          - Nothing; detected fields are read-only
+        answer: 1
+
+  - id: boss-lex-panic
+    title: "Boss: checkout fails quietly"
+    type: boss
+    prompt: |
+      🌙 02:40. Orders fail, but nobody knows where. And Grafana's **Loki** data source has stopped
+      working since "someone moved Loki". Loki still runs on this machine, port 3100.
+
+      1. Make the `Loki` data source in Grafana work again (log in as `admin` / `admin`).
+      2. Write the **upstream** behind most of checkout's errors in the last 15 minutes to
+         `~/incident/upstream.txt`.
+      3. Save a metric query that counts checkout's **error lines per `upstream`** over the last 15
+         minutes to `~/incident/failures.logql`. (Checkout's lines are JSON, mostly.)
+      4. Save a dashboard titled `Checkout logs` with a **Logs** panel, for the next on-call.
+    initialState:
+      observability:
+        logs:
+          - labels: { app: checkout, env: prod }
+            repeat: { every: 10, from: -7200, lines: ['{"level":"info","msg":"order placed","order":"A-{n}","ms":118}', '{"level":"info","msg":"cart updated","cart":"C-{n}"}'] }
+          - labels: { app: checkout, env: prod }
+            repeat: { every: 120, from: -7200, lines: ['{"level":"error","msg":"payment failed","order":"P-{n}","status":503,"upstream":"payments"}'] }
+          - labels: { app: checkout, env: prod }
+            repeat: { every: 6, from: -1500, lines: ['{"level":"error","msg":"stock check timed out","order":"I-{n}","status":504,"upstream":"inventory"}'] }
+          - labels: { app: checkout, env: prod }
+            repeat: { every: 300, from: -3600, lines: ['panic: runtime error: invalid memory address or nil pointer dereference [recovered]'] }
+      grafana:
+        datasources:
+          - { name: Loki, uid: loki, type: loki, url: "http://loki:3100", isDefault: true }
+      files:
+        /home/student/incident/README: "Notes for the current incident go in this directory.\n"
+    hints: []
+    validator:
+      checks:
+        - type: grafanaDatasource
+          name: Loki
+          healthy: true
+        - type: fileContains
+          path: /home/student/incident/upstream.txt
+          text: inventory
+        - type: not
+          check: { type: fileContains, path: /home/student/incident/upstream.txt, text: payments }
+          message: Only the upstream behind most errors belongs in upstream.txt.
+        - type: logqlMatches
+          file: /home/student/incident/failures.logql
+          reference: 'sum by (upstream) (count_over_time({app="checkout"} | json | __error__="" | level="error" [15m]))'
+        - type: grafanaDashboard
+          title: Checkout logs
+          panels:
+            - type: logs
+    xp: 150
+    par: 7
+    solution:
+      - |
+        curl -s -u admin:admin -X PUT -H 'Content-Type: application/json' -d '{"name":"Loki","type":"loki","url":"http://localhost:3100"}' localhost:3000/api/datasources/uid/loki
+      - curl -s -u admin:admin localhost:3000/api/datasources/uid/loki/health
+      - echo 'sum by (upstream) (count_over_time({app="checkout"} | json | __error__="" | level="error" [15m]))' > incident/failures.logql
+      - logcli query --quiet "$(cat incident/failures.logql)"
+      - echo inventory > incident/upstream.txt
+      - |
+        curl -s -u admin:admin -H 'Content-Type: application/json' -d '{"dashboard":{"title":"Checkout logs","panels":[{"id":1,"type":"logs","title":"Checkout errors","gridPos":{"x":0,"y":0,"w":24,"h":10},"datasource":{"type":"loki","uid":"loki"},"targets":[{"refId":"A","expr":"{app=\"checkout\"} | json | __error__=\"\" | level=\"error\""}]}]},"folderUid":""}' localhost:3000/api/dashboards/db
+    explain: |
+      The data source pointed at `http://loki:3100`, a name that resolves nowhere; Save & test showed Go's
+      `no such host`. Loki was on `localhost:3100` all along. In Explore, checkout's volume turned red about
+      25 minutes ago, and the error lines' details showed `upstream=inventory` with 504 timeouts, far more than
+      the occasional payments 503.
+
+      Checkout also writes plain-text **panic** lines, which the JSON parser can't read. Start from the
+      lines with `|= "error"` (a panic says "runtime error") and `sum by (upstream) (count_over_time({app="checkout"}
+      |= "error" | json [15m]))` fails with `pipeline error: 'JSONParserErr'`. `| __error__=""` drops them
+      explicitly; `| level="error"` after the parser drops them too, since they have no `level`. The panics
+      are worth a look on their own (`|= "panic"`), but they can't be counted per upstream. The dashboard
+      keeps the search for the next person on call.

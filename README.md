@@ -957,6 +957,17 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   the whole range, the 1000-line limit. Explore UI: label browser (names → values → selector), stacked volume bars,
   Time / Unique labels / Wrap / Prettify JSON / Dedup / order options, common labels, row details with detected fields
   and "Filter for value" / "Filter out value". e2e on a desktop and a phone.
+- **Loki Explore lesson (step 95):** lesson 68 `loki-explore` "Logs in Grafana Explore" (branch `logs-explore`, after
+  `grafana-dashboards`; also on the SRE roadmap's Observability branch and its "Start here"): which app is failing (logs
+  volume, `detected_level`), only the lines that matter (Filter for value), errors per app as a metric query, the slow
+  endpoint (a p99 from `unwrap duration(took)`), the first error after a deploy (free), a quiz, and the boss (a data
+  source pointing at a host that doesn't exist, plain-text panic lines among JSON, a Logs panel for the next on-call).
+  New check `logqlMatches`: a saved LogQL query returns the same lines, or the same series and values, as the reference.
+  Played in a real browser on a desktop and a phone, which found that after one "Filter for value" the next one put a
+  parsed field into the stream selector: Loki now answers Grafana with the `categorize-labels` encoding (indexed,
+  parsed and structured-metadata labels apart, as Loki 3 does) and the row details group labels that way. It also
+  found a wrong claim in the boss draft: `| json | level="error"` does not fail on unparsable lines (the filter drops
+  them), only `|= "error" | json` does; the theory and explains now say so.
 
 ### Roadmap (from the knowledge vault)
 

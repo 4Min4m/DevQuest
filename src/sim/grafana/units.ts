@@ -14,6 +14,8 @@ export interface LogRow {
   t: number;
   labels: Record<string, string>;
   line: string;
+  /** Where each label came from (Loki's categorize-labels): I = indexed stream label, P = parsed, S = structured metadata. */
+  labelTypes?: Record<string, 'I' | 'P' | 'S'>;
 }
 
 /** What a panel's queries returned. */
@@ -209,8 +211,8 @@ export function framesToData(res: unknown, ok: boolean, fallbackError = 'Query f
     for (const f of r.frames ?? []) {
       const names = f.schema.fields.map((x) => x.name);
       if (names.includes('Line')) {
-        const [labels, times, lines] = f.data.values as [Record<string, string>[], number[], string[]];
-        out.logs = [...(out.logs ?? []), ...times.map((t, i) => ({ t, labels: labels[i] ?? {}, line: lines[i] }))];
+        const [labels, times, lines, types] = f.data.values as [Record<string, string>[], number[], string[], (LogRow['labelTypes'] | undefined)[]?];
+        out.logs = [...(out.logs ?? []), ...times.map((t, i) => ({ t, labels: labels[i] ?? {}, line: lines[i], ...(types?.[i] ? { labelTypes: types[i] } : {}) }))];
         continue;
       }
       const [times, values] = f.data.values as [number[], number[]];

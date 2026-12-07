@@ -449,7 +449,8 @@ export function apply(q: LogQuery, l: LogLine): Applied | null {
 }
 
 export interface LogResult {
-  streams?: { labels: Labels; t: number; line: string; meta: Labels }[];
+  /** `stream` = the line's own (indexed) stream labels; `labels` = after the pipeline. */
+  streams?: { labels: Labels; t: number; line: string; meta: Labels; stream: Labels }[];
   vector?: { labels: Labels; value: number }[];
 }
 
@@ -578,7 +579,7 @@ export function runLogQL(state: SimState, src: string, opts: { since: number; li
     for (const l of lines) {
       if (l.t < from) continue;
       const r = apply(p.log, l);
-      if (r) hits.push({ labels: r.labels, t: l.t, line: r.line, meta: r.meta });
+      if (r) hits.push({ labels: r.labels, t: l.t, line: r.line, meta: r.meta, stream: l.labels });
     }
     const ordered = opts.forward ? hits : hits.reverse();
     return { streams: ordered.slice(0, opts.limit) };
