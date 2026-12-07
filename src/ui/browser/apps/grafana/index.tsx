@@ -1,7 +1,8 @@
 import type { GrafanaPage } from '../../../../sim/grafana/pages';
 import type { AppPageProps } from '../../Browser';
 import { Dashboard } from './Dashboard';
-import { Dashboards, DataSources, EditDataSource, Explore, Home, Login, NewDataSource } from './Pages';
+import { Explore } from './Explore';
+import { Dashboards, DataSources, EditDataSource, Home, Login, NewDataSource } from './Pages';
 
 /** Grafana's web UI, drawn from the page models grafana-server sends; saves go through its HTTP API. */
 export default function Grafana({ page: raw, url, navigate, api }: AppPageProps) {

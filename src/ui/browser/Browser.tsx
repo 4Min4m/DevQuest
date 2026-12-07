@@ -12,8 +12,11 @@ export interface AppPageProps {
    * Call the app's HTTP API with the browser's cookies (JSON body). Anything but GET changes the machine, unless
    * `read`. `wait` lets that many seconds of simulated time pass first (a live UI watching a rollout).
    */
-  api: (method: string, path: string, body?: unknown, opts?: { read?: boolean; wait?: number }) => ApiResult;
+  api: (method: string, path: string, body?: unknown, opts?: ApiOpts) => ApiResult;
 }
+
+/** `headers`: what the page's script adds to the request itself (Vault's X-Vault-Token). */
+export type ApiOpts = { read?: boolean; wait?: number; headers?: Record<string, string> };
 
 /** Renderers by app id, loaded the first time one of their pages is shown. */
 const RENDERERS: Record<string, ComponentType<AppPageProps>> = {
@@ -21,6 +24,8 @@ const RENDERERS: Record<string, ComponentType<AppPageProps>> = {
   grafana: lazy(() => import('./apps/grafana')),
   'aws-console': lazy(() => import('./apps/aws')),
   argocd: lazy(() => import('./apps/argocd')),
+  headlamp: lazy(() => import('./apps/headlamp')),
+  vault: lazy(() => import('./apps/vault')),
 };
 
 interface Props {
@@ -42,6 +47,12 @@ export default function Browser({ state, tick, onChange }: Props) {
   const result = useMemo(() => browse(state, url), [state, url, tick, reloads]);
   const [draft, setDraft] = useState(result.url);
   useEffect(() => setDraft(result.url), [result.url]);
+  // Like a real browser, a page reached through redirects stays at its final URL: reloading it (or the re-fetch after
+  // a command or a click) must not follow the old redirects again from the start.
+  useEffect(() => {
+    if (result.url !== url) setHistory((h) => h.map((u, i) => (i === index ? result.url : u)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result.url]);
 
   const navigate = (to: string) => {
     let next: string;
@@ -58,9 +69,9 @@ export default function Browser({ state, tick, onChange }: Props) {
     setIndex(index + 1);
   };
 
-  const api = (method: string, path: string, body?: unknown, opts: { read?: boolean; wait?: number } = {}): ApiResult => {
+  const api = (method: string, path: string, body?: unknown, opts: ApiOpts = {}): ApiResult => {
     if (opts.wait) state.clock += opts.wait * 1000;
-    const r = apiCall(state, result.url, method, path, body);
+    const r = apiCall(state, result.url, method, path, body, opts.headers);
     if (method.toUpperCase() !== 'GET' && !opts.read) {
       state.clock += 1000; // like a command: the click takes a second of simulated time
       onChange?.();

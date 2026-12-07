@@ -1,4 +1,5 @@
-/** An offline chart repository (a trimmed-down bitnami/nginx), so `helm repo add` + `install` work without a network. */
+/** Offline chart repositories (a trimmed-down bitnami/nginx, Headlamp), so `helm repo add` + `install` work without a network. */
+import { headlampChartFiles, HEADLAMP_IMAGE, HEADLAMP_REPO_URL, HEADLAMP_VERSION } from '../headlamp/chart';
 
 export interface RepoChart {
   name: string;
@@ -10,6 +11,7 @@ export interface RepoChart {
 
 export const KNOWN_REPOS: Record<string, string> = {
   bitnami: 'https://charts.bitnami.com/bitnami',
+  headlamp: HEADLAMP_REPO_URL,
 };
 
 const nginxFiles = (version: string, appVersion: string, revision: string): Record<string, string> => ({
@@ -256,7 +258,8 @@ export const REPO_CHARTS: Record<string, RepoChart[]> = {
     { name: 'nginx', version: '18.2.4', appVersion: '1.27.2', description: 'NGINX Open Source is a web server that can be also used as a reverse proxy, load balancer, and HTTP cache. Recommended for high-demanding sites due to its ability to provide faster content.', files: nginxFiles('18.2.4', '1.27.2', 'r2') },
     { name: 'nginx', version: '18.1.0', appVersion: '1.27.1', description: 'NGINX Open Source is a web server that can be also used as a reverse proxy, load balancer, and HTTP cache. Recommended for high-demanding sites due to its ability to provide faster content.', files: nginxFiles('18.1.0', '1.27.1', 'r5') },
   ],
+  headlamp: [{ name: 'headlamp', version: HEADLAMP_VERSION, appVersion: HEADLAMP_VERSION, description: 'Headlamp is an easy-to-use and extensible Kubernetes web UI.', files: headlampChartFiles }],
 };
 
 /** The images the repo charts use (registered with the cluster's registry). */
-export const REPO_IMAGES = ['docker.io/bitnami/nginx:1.27.2-debian-12-r2', 'docker.io/bitnami/nginx:1.27.1-debian-12-r5'];
+export const REPO_IMAGES = ['docker.io/bitnami/nginx:1.27.2-debian-12-r2', 'docker.io/bitnami/nginx:1.27.1-debian-12-r5', HEADLAMP_IMAGE];

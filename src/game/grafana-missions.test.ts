@@ -86,4 +86,21 @@ describe('Grafana checks', () => {
     });
     expect(passes(s, { type: 'grafanaDashboard', title: 'D', healthy: true })).toBe(false);
   });
+
+  it('logqlMatches compares a saved LogQL query’s lines or series with the reference', () => {
+    const s = new MissionSession({ id: 'l', title: 'l', type: 'guided', prompt: 'p', hints: [], xp: 1, par: 9, solution: [], validator: { checks: [] }, initialState: { observability: { logs: [{ labels: { app: 'checkout' }, repeat: { every: 30, from: -1800, lines: ['level=info msg=ok', 'level=error msg="payment failed" upstream=payments', 'level=error msg="no stock" upstream=inventory'] } }] } } });
+    const lines: Check = { type: 'logqlMatches', file: '/home/student/q.logql', reference: '{app="checkout"} | logfmt | upstream="payments"' };
+    const metric: Check = { type: 'logqlMatches', file: '/home/student/m.logql', reference: 'sum by (upstream) (count_over_time({app="checkout"} | logfmt | level="error" [15m]))' };
+    expect(passes(s, lines)).toBe(false);
+    s.run(`echo '{app="checkout"} |= "payment failed"' > q.logql`);
+    expect(passes(s, lines)).toBe(true);
+    s.run(`echo '{app="checkout"} |= "level=error"' > q.logql`);
+    expect(passes(s, lines)).toBe(false);
+    s.run(`echo 'sum(count_over_time({app="checkout"} |= "error" [15m]))' > m.logql`);
+    expect(passes(s, metric)).toBe(false);
+    s.run(`printf '# per upstream\nsum by (upstream) (\n  count_over_time({app="checkout"} | logfmt | level="error" [15m])\n)\n' > m.logql`);
+    expect(passes(s, metric)).toBe(true);
+    s.run(`echo 'sum by (upstream) (count_over_time({app="checkout"} | json [15m]))' > m.logql`);
+    expect(passes(s, metric)).toBe(false);
+  });
 });

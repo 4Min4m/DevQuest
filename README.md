@@ -889,6 +889,89 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
 - **Handover (step 87, Checkpoint 10):** `docs/CHECKPOINT.md` records the web-UI lessons (steps 83–86), their gaps
   and the direction (launch, then more web UIs with a lesson each, starting with Headlamp); `docs/ROADMAP.md`,
   `docs/AFTER_MERGE.md` and `docs/NEXT_SESSION_PROMPT.md` are updated.
+- **Headlamp simulator (step 88, plan for steps 88–96: more web UIs, each with a lesson):** Headlamp, the
+  Kubernetes SIG UI web UI, as a chart in the offline Helm repo (`helm repo add headlamp
+  https://kubernetes-sigs.github.io/headlamp/`; ServiceAccount bound to `cluster-admin`, Deployment on port 4466,
+  Service on 80, upstream's NOTES). `kubectl create token SA [--duration]` issues bound ServiceAccount tokens
+  (expire, die with their account) and `kubectl --token` uses one. The Headlamp pod (`src/sim/headlamp/`) answers
+  `/clusters/main/...` as a Kubernetes API proxy with the token's identity (reads check RBAC; writes run kubectl's
+  own scale/patch/replace/create/delete code, so permissions and errors match; `Status` objects;
+  SelfSubjectAccessReview) and the UI's page models at `/c/main/...` (overview, list pages per kind with the
+  namespace filter, detail pages with containers, related pods, events, YAML and which buttons the token may use).
+  Fixes found on the way: `kubectl port-forward svc/...` resolves a named `targetPort` through the pod's ports, and
+  `kubectl delete --all`/`-l` authorizes `delete` on each object (it only checked `list`).
+- **Headlamp UI (step 89):** the 🔦 Headlamp renderer in the 🌐 Browser (`src/ui/browser/apps/headlamp/`, its own lazy
+  chunk with its own stylesheet): token sign-in, the namespace filter (pick, or type one when the token may not list
+  namespaces), cluster overview (pods, deployments, nodes, warning events), list pages for 27 kinds in Headlamp's
+  sidebar sections, detail pages (metadata, fields, containers with their last state, conditions, data with masked
+  secret values, RBAC rules, related pods, events) and the actions the token may use: Logs (container, lines, *Show
+  previous*), Scale, Restart (the `restartedAt` patch), Edit (YAML, PUT) and Delete. While pods are on their way the
+  page watches them (2 s of simulated time per poll, with Pause). New sandbox preset **Kubernetes + Headlamp**
+  (`#/sandbox/headlamp`): a shop namespace with a crash-looping worker and Headlamp installed. Played in a real
+  browser on a desktop and a phone (sign in, find the crashing pod, read its logs, scale to 3); first load unchanged
+  (277 kB).
+- **Headlamp lesson (step 90):** lesson 66 `headlamp-ui`, *Kubernetes in the browser (Headlamp)* (new branch `k8s-ui`
+  on the Kubernetes track, after RBAC & Helm; also on the Platform roadmap's access branch and its "Start here"):
+  install Headlamp with Helm and sign in with a ServiceAccount token, find why a worker crash-loops (last state, logs
+  with *Show previous*) and fix it with Edit, Scale and Restart before a sale, a read-only `view` login for support
+  in one namespace, a quiz, and the Friday boss (an image that was never pushed, Headlamp's own account moved off
+  cluster-admin through the chart (delete the binding first: `roleRef` is immutable), an `edit` login for on call).
+  New check `kubeToken` (a token from `kubectl create token` is still valid). Played in a real browser on a desktop
+  and a phone.
+- **End-to-end tests (step 91):** a Playwright suite in the repo (`e2e/`, `playwright.config.ts`, `npm run e2e`) that
+  plays every web UI in Chromium against the production build: Prometheus (query, graph, the firing alert, targets),
+  Grafana (wrong password, first login with a new password, data sources, Explore), the AWS Console (lab sign-in, a CLI
+  bucket in S3, a bucket created in the console seen by the CLI), Argo CD (wrong password, sync a new app until
+  Healthy, drift → REFRESH → DIFF → SYNCHRONIZE), Headlamp (bad token, crash-loop logs, Scale; a `view` token without
+  Delete and without other namespaces) and a first mission; five of them also run on a phone. Every test fails if the page asks for a host
+  other than its own (the counter is opted out). CI runs it as its own job (report uploaded on failure), skips
+  changes to docs, notes, drafts, Markdown outside `src/`, licences and hosting config, and cancels a run when a newer
+  push arrives; Netlify skips its build for e2e-only changes. Found on the way: Argo CD's Applications page didn't
+  update while an app was rolling out (it now watches, like the app page).
+- **Vault UI (step 92):** Vault's web UI at `http://<server>:8200/ui/` in the 🌐 Browser, for every Vault server
+  (bookmark per server). Its pages come from the same `/v1` API as the CLI and curl, called as the signed-in token,
+  so policies decide what shows: initialize (key shares, threshold, keys + root token), unseal with key portions
+  (progress, Reset), sign in with a token, a username or an AppRole; dashboard, secrets engines (enable/disable KV v1/v2),
+  KV v2 list → secret (masked values, JSON view, create a new version, version history, delete/undelete/destroy,
+  permanently delete), KV v1, ACL policies (view, edit, create, delete), auth methods (enable userpass/AppRole, users and
+  roles), Seal Vault and Log out. A reader sees "permission denied" on paths outside their policy and no write buttons.
+  Sealing from the terminal sends the open UI to the unseal page. New sandbox preset `vault` (KV secrets with two
+  versions, a `shop-read` policy, user `ana`). e2e on a desktop and a phone (token sign-in, new version seen by the CLI;
+  userpass reader; seal → unseal in the UI). Also: userpass `LIST users`.
+- **Vault UI lesson (step 93):** lesson 67 `vault-ui` "Vault in the browser" (branch `secrets-ui`, after `secrets-vault`;
+  also on the Platform roadmap's secrets branch and its "Start here"): initialize a new server (5 shares, threshold 3)
+  and unseal it in the UI, rotate a password as a new KV version, undelete a deleted version and destroy a leaked one,
+  a metadata-only `support` policy with a userpass login, a quiz, and the 3 a.m. boss (sealed after a reboot, keys in a
+  break-glass file, an app policy written for a CLI path, a contractor's admin login). Checks: `vaultSecret` gained
+  `version` + `deleted`/`destroyed`, `vaultStatus` gained `shares`/`threshold`, new `vaultUser`. Played in a real browser
+  on a desktop and a phone, which found three bugs: the browser re-followed old redirects on every refresh (the keys
+  vanished right after Initialize; a page reached by redirects now stays at its final URL, as in a real browser), the
+  Secrets list hid mounts the token only had deep rules in, and LIST was checked without Vault's trailing slash
+  (`secret/metadata/shop/*` could not list `shop/`).
+- **Loki in Grafana Explore (step 94):** a LogQL engine of its own (`src/sim/obs/logql.ts`): line filters with `or` and
+  `(?i)`, `json`/`logfmt`/`pattern`/`regexp` parsers, label filters (`and`/`or`, durations and bytes, `__error__`),
+  `line_format`/`label_format`, `keep`/`drop`, `decolorize`, `detected_level`, range aggregations with `unwrap`
+  (`duration()`/`bytes()`, quantiles), `sum/avg/max/min/count/topk/bottomk` by/without, arithmetic and comparisons
+  (`bool`), pipeline errors for metric queries, left-open windows as in Loki. Loki's label endpoints are scoped by time and
+  `query`; query_range has the 11,000-points limit. Grafana: the label browser's resource API, a logs volume by level over
+  the whole range, the 1000-line limit. Explore UI: label browser (names → values → selector), stacked volume bars,
+  Time / Unique labels / Wrap / Prettify JSON / Dedup / order options, common labels, row details with detected fields
+  and "Filter for value" / "Filter out value". e2e on a desktop and a phone.
+- **Loki Explore lesson (step 95):** lesson 68 `loki-explore` "Logs in Grafana Explore" (branch `logs-explore`, after
+  `grafana-dashboards`; also on the SRE roadmap's Observability branch and its "Start here"): which app is failing (logs
+  volume, `detected_level`), only the lines that matter (Filter for value), errors per app as a metric query, the slow
+  endpoint (a p99 from `unwrap duration(took)`), the first error after a deploy (free), a quiz, and the boss (a data
+  source pointing at a host that doesn't exist, plain-text panic lines among JSON, a Logs panel for the next on-call).
+  New check `logqlMatches`: a saved LogQL query returns the same lines, or the same series and values, as the reference.
+  Played in a real browser on a desktop and a phone, which found that after one "Filter for value" the next one put a
+  parsed field into the stream selector: Loki now answers Grafana with the `categorize-labels` encoding (indexed,
+  parsed and structured-metadata labels apart, as Loki 3 does) and the row details group labels that way. It also
+  found a wrong claim in the boss draft: `| json | level="error"` does not fail on unparsable lines (the filter drops
+  them), only `|= "error" | json` does; the theory and explains now say so.
+- **Handover (step 96, Checkpoint 11):** `docs/CHECKPOINT.md` records steps 88–95 (Headlamp, the e2e suite, the Vault
+  UI, Loki in Explore, a lesson for each UI), their gaps and the direction (launch; then a forge UI, Grafana alerting
+  and one e2e test per web-UI lesson); `docs/ROADMAP.md`, `docs/AFTER_MERGE.md` and `docs/NEXT_SESSION_PROMPT.md`
+  are updated.
 
 ### Roadmap (from the knowledge vault)
 

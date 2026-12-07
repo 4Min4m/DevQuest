@@ -1,0 +1,506 @@
+id: vault-ui
+title: Vault in the browser
+branch: secrets-ui
+prerequisites: [secrets-vault]
+sources:
+  - 10-Security/03-Secrets-Management
+  - written for DevQuest (Vault's web UI, played in the Browser view)
+reading:
+  - title: Vault UI
+    url: https://developer.hashicorp.com/vault/docs/configuration/ui
+  - title: KV secrets engine, version 2 (versions, delete, destroy)
+    url: https://developer.hashicorp.com/vault/docs/secrets/kv/kv-v2
+  - title: Seal and unseal
+    url: https://developer.hashicorp.com/vault/docs/concepts/seal
+  - title: Userpass auth method
+    url: https://developer.hashicorp.com/vault/docs/auth/userpass
+  - title: Policies
+    url: https://developer.hashicorp.com/vault/docs/concepts/policies
+theory: |
+  Most people who read a secret from Vault never type `vault kv get`: a developer checking which password
+  the staging app uses, a DBA rotating one, support looking up when a key last changed. They use Vault's
+  **web UI**. It ships inside the server (`ui = true` in the server config; a dev server has it on) at
+  **`$VAULT_ADDR/ui/`**. In this lesson you work in it: open the 🌐 **Browser** next to the terminal.
+
+  **The UI is one more client of the HTTP API.** Every page is a `/v1/...` request and every button is
+  another, sent with the token you signed in with in an `X-Vault-Token` header — exactly what the CLI
+  and `curl` send. So the UI can never do more than the token's **policies** allow: a path you may not
+  read shows `permission denied`, a button you may not use is not shown, and the *Policies* and *Access*
+  menus disappear for a token that can't list them. The token lives in the browser's storage until you
+  **Log out** or it expires.
+
+  **Before anyone can sign in**, the server must be initialized and unsealed:
+
+  | Page | What it does | CLI |
+  |---|---|---|
+  | Initialize | choose key **shares** and **threshold**; shows the unseal keys and the **root token** once | `vault operator init` |
+  | Unseal | one key portion at a time until the threshold is reached (*Reset* starts over) | `vault operator unseal` |
+  | Sign in | Token, **Username** (userpass), **AppRole**…; *Advanced* for a non-default mount path | `vault login` |
+  | Seal Vault (user menu) | seals it again (needs `sudo` on `sys/seal`) | `vault operator seal` |
+
+  Vault does not keep the unseal keys: the Initialize page is the only time you see them. Hand them to
+  different people, and revoke the root token once you have other admins.
+
+  **KV version 2 in the UI.** A secret page shows the current version (values masked until you click
+  the eye; *JSON* shows the raw data); *Create new version* saves the whole form as the next version;
+  *Version History* lists every version. Three ways to remove data, from mild to final:
+
+  | Button | Effect | Undo? | CLI |
+  |---|---|---|---|
+  | **Delete** | marks a version deleted (soft) | **Undelete** | `vault kv delete` / `kv undelete -versions=N` |
+  | **Destroy** | wipes one version's data for good | no | `vault kv destroy -versions=N` |
+  | **Permanently delete** | deletes the metadata: every version and the history | no | `vault kv metadata delete` |
+
+  A leaked value is *destroyed* (not just deleted): a deleted version can still be read back by anyone
+  allowed to undelete it.
+
+  **Access and policies.** *Access → Auth Methods* enables sign-in methods (userpass for people,
+  AppRole for machines) and manages their users and roles; *Policies* edits ACL policies in HCL. The
+  KV v2 rule still applies: policies are written for API paths (`secret/data/...` for values,
+  `secret/metadata/...` for the list and version history), not the CLI's `secret/...`.
+learn:
+  concept: |
+    Vault's web UI turns the HTTP API into pages: initialize and unseal a server, sign in, browse
+    secrets engines, read and version KV secrets, and manage policies and logins. It sends each request
+    with your token, so what you see is decided by your policies, not by the UI. Anything you do there
+    you can check from the terminal, because the CLI talks to the same API.
+  example:
+    intro: A Vault server with KV secrets, a read-only policy `shop-read` and a userpass login `ana`. The terminal shows what the UI shows.
+    initialState:
+      vault:
+        servers:
+          - { addr: "vault.internal:8200", sealed: false, env: token }
+    setup:
+      - vault secrets enable -path=secret kv-v2
+      - vault kv put secret/shop/db username=shop password=Sh0p-db-2026
+      - vault kv put secret/shop/db username=shop password=Sh0p-db-2027
+      - vault kv put secret/billing/smtp user=billing password=smtp-pass
+      - printf 'path "secret/data/shop/*" {\n  capabilities = ["read"]\n}\npath "secret/metadata/shop/*" {\n  capabilities = ["read", "list"]\n}\n' | vault policy write shop-read -
+      - vault auth enable userpass
+      - vault write auth/userpass/users/ana password=readonly-pw token_policies=shop-read
+    steps:
+      - cmd: curl -s -o /dev/null -w '%{http_code}\n' $VAULT_ADDR/ui/
+        output: |-
+          307
+        note: The UI is served by Vault itself; `/ui/` redirects to the dashboard (or to sign-in). The 🌐 Browser has a 🔐 Vault bookmark for it.
+      - cmd: vault kv metadata get secret/shop/db
+        output: |-
+          ====== Metadata Path ======
+          secret/metadata/shop/db
+
+          ========== Metadata ==========
+          Key                     Value
+          ---                     -----
+          cas_required            false
+          created_time            2026-11-03T09:00:02.000000Z
+          current_version         2
+          custom_metadata         <nil>
+          delete_version_after    0s
+          max_versions            0
+          oldest_version          0
+          updated_time            2026-11-03T09:00:03.000000Z
+
+          ====== Version 1 ======
+          Key              Value
+          ---              -----
+          created_time     2026-11-03T09:00:02.000000Z
+          deletion_time    n/a
+          destroyed        false
+
+          ====== Version 2 ======
+          Key              Value
+          ---              -----
+          created_time     2026-11-03T09:00:03.000000Z
+          deletion_time    n/a
+          destroyed        false
+        note: The secret's Version History page, from the terminal.
+      - cmd: ANA=$(curl -s -X POST -d '{"password":"readonly-pw"}' $VAULT_ADDR/v1/auth/userpass/login/ana | jq -r .auth.client_token)
+        output: ''
+        note: The same call the UI's sign-in form makes when you choose Username.
+      - cmd: VAULT_TOKEN=$ANA vault token capabilities secret/data/shop/db
+        output: |-
+          read
+      - cmd: VAULT_TOKEN=$ANA vault token capabilities secret/data/billing/smtp
+        output: |-
+          deny
+        note: Signed in as ana, the UI shows `shop/` values but `permission denied` for billing, and no write buttons.
+  cheatsheet:
+    - cmd: $VAULT_ADDR/ui/
+      does: Vault's web UI (served by the server, `ui = true`)
+    - cmd: vault operator init -key-shares=5 -key-threshold=3
+      does: what the Initialize page does (keys and root token shown once)
+    - cmd: vault kv metadata get secret/PATH
+      does: the Version History page
+    - cmd: vault kv undelete -versions=N secret/PATH
+      does: Undelete a soft-deleted version
+    - cmd: vault kv destroy -versions=N secret/PATH
+      does: Destroy one version for good
+    - cmd: vault token capabilities secret/data/PATH
+      does: what the signed-in token may do on a path (which buttons the UI shows)
+  mistakes:
+    - mistake: Closing the Initialize page without keeping the unseal keys and root token.
+      fix: They are shown once and Vault doesn't store them. Copy them before you continue.
+    - mistake: Deleting a version whose value leaked.
+      fix: Delete can be undone by anyone allowed to undelete. Destroy that version, and rotate the secret.
+    - mistake: '"Permanently delete" to remove one bad version.'
+      fix: It removes every version and the history. Use Destroy on the one version.
+    - mistake: A policy for `secret/shop/*` that shows nothing in the UI.
+      fix: KV v2 policies use API paths, `secret/data/shop/*` for values and `secret/metadata/shop/*` for lists and history.
+    - mistake: Everyone signs in to the UI with the root token.
+      fix: Give people their own userpass (or OIDC) login with a policy for their paths.
+missions:
+  - id: vui-init
+    title: A brand-new Vault
+    type: guided
+    prompt: |
+      The new Vault server **`vault.internal:8200`** has just been installed and is not initialized yet.
+
+      In the 🌐 Browser (🔐 Vault), **initialize** it with **5** key shares and a threshold of **3**, keep
+      the keys and the root token, **unseal** it and **sign in** with the root token.
+    initialState:
+      vault:
+        servers:
+          - { addr: "vault.internal:8200", initialized: false, env: true }
+    hints:
+      - text: "🌐 Browser → 🔐 Vault opens the Initialize page: Key shares 5, Key threshold 3 → Initialize."
+        cost: 5
+      - text: "Copy the keys before you press Continue to Unseal: Vault shows them only once. Enter three of them, one at a time."
+        cost: 5
+      - text: "Sign in with Method Token and the Initial root token."
+        cost: 5
+    validator:
+      checks:
+        - type: vaultStatus
+          server: "vault.internal:8200"
+          initialized: true
+          shares: 5
+          threshold: 3
+        - type: vaultStatus
+          server: "vault.internal:8200"
+          sealed: false
+    xp: 50
+    par: 4
+    solution:
+      - vault operator init -key-shares=5 -key-threshold=3 > ~/vault-keys.txt
+      - for i in 1 2 3; do vault operator unseal $(awk "/Unseal Key $i:/ {print \$NF}" ~/vault-keys.txt) > /dev/null; done
+      - vault status | grep -E 'Initialized|Sealed'
+    explain: |
+      Initialize asked the server to make a root key, split it into 5 shares with Shamir's secret sharing
+      (any 3 rebuild it) and create the first **root token** — `PUT /v1/sys/init`, the same call as
+      `vault operator init`. Each Unseal was `PUT /v1/sys/unseal` with one share; at the third the server
+      rebuilt the key, decrypted its storage and unsealed. Then the sign-in form checked the token
+      (`GET /v1/auth/token/lookup-self`) and kept it in the browser. In a real team the five keys go to five
+      people, and the root token is revoked once admins have their own logins.
+
+  - id: vui-rotate
+    title: Rotate the database password
+    type: guided
+    prompt: |
+      The DBA has just changed the shop database password to **`Sh0p-db-2028`**. The apps read it from
+      Vault, at **`secret/shop/db`** (KV v2).
+
+      Sign in to the Vault UI with the root token (it is in `~/vault-keys.txt`, and in `$VAULT_TOKEN`) and save
+      the new password as a **new version** of `secret/shop/db`, keeping `username` as it is. Then look at
+      the version history.
+    initialState: &shop
+      vault:
+        servers:
+          - { addr: "vault.internal:8200", sealed: false, env: token, keysFile: /home/student/vault-keys.txt }
+      setup:
+        - vault secrets enable -path=secret kv-v2
+        - vault kv put secret/shop/db username=shop password=Sh0p-db-2026
+        - vault kv put secret/shop/db username=shop password=Sh0p-db-2027
+        - vault kv put secret/shop/stripe api_key=sk_test_not_a_real_key
+        - vault kv put secret/billing/smtp user=billing password=smtp-pass
+        - printf 'path "secret/data/shop/*" {\n  capabilities = ["read"]\n}\npath "secret/metadata/shop/*" {\n  capabilities = ["read", "list"]\n}\n' | vault policy write shop-read -
+    hints:
+      - text: "Sign in with Method Token. Secrets Engines → secret/ → shop/ → db."
+        cost: 5
+      - text: "Create new version +: the form keeps both keys; change only the password value, then Save."
+        cost: 5
+    validator:
+      checks:
+        - type: vaultSecret
+          server: "vault.internal:8200"
+          path: secret/shop/db
+          key: password
+          value: Sh0p-db-2028
+          minVersions: 3
+        - type: vaultSecret
+          server: "vault.internal:8200"
+          path: secret/shop/db
+          key: username
+          value: shop
+    xp: 50
+    par: 3
+    solution:
+      - vault kv patch secret/shop/db password=Sh0p-db-2028
+      - vault kv metadata get secret/shop/db
+    explain: |
+      *Create new version* sent the whole form (`username` and `password`) as `POST /v1/secret/data/shop/db`,
+      and KV v2 stored it as version 3; versions 1 and 2 are still there under *Version History*, so a bad
+      rotation can be rolled back. From the CLI, `vault kv patch` changes one key and keeps the others;
+      `vault kv put` with only `password=` would have dropped `username` from the new version — the most
+      common rotation mistake.
+
+  - id: vui-versions
+    title: Undelete one, destroy another
+    type: guided
+    prompt: |
+      Two problems this morning:
+
+      - A cleanup script **deleted** the current version of **`secret/shop/stripe`** by mistake, and checkout
+        can't read its API key. Bring it back.
+      - Version **1** of **`secret/billing/smtp`** holds a password that was pasted into a public ticket.
+        Billing already uses version 2 (a new password). Make sure version 1 can **never** be read again,
+        and keep version 2.
+    initialState:
+      vault:
+        servers:
+          - { addr: "vault.internal:8200", sealed: false, env: token, keysFile: /home/student/vault-keys.txt }
+      setup:
+        - vault secrets enable -path=secret kv-v2
+        - vault kv put secret/shop/db username=shop password=Sh0p-db-2027
+        - vault kv put secret/shop/stripe api_key=sk_test_not_a_real_key
+        - vault kv put secret/billing/smtp user=billing password=smtp-pass
+        - vault kv put secret/billing/smtp user=billing password=smtp-pass-2
+        - vault kv delete secret/shop/stripe
+    hints:
+      - text: "secret/ → shop/ → stripe says the version was deleted: use Undelete."
+        cost: 5
+      - text: "secret/ → billing/ → smtp → Version History → Version 1, then Destroy (not Delete, not Permanently delete)."
+        cost: 5
+    validator:
+      checks:
+        - type: vaultSecret
+          server: "vault.internal:8200"
+          path: secret/shop/stripe
+          key: api_key
+          value: sk_test_not_a_real_key
+        - type: vaultSecret
+          server: "vault.internal:8200"
+          path: secret/billing/smtp
+          version: 1
+          destroyed: true
+        - type: vaultSecret
+          server: "vault.internal:8200"
+          path: secret/billing/smtp
+          key: password
+          value: smtp-pass-2
+    xp: 60
+    par: 3
+    solution:
+      - vault kv undelete -versions=1 secret/shop/stripe
+      - vault kv destroy -versions=1 secret/billing/smtp
+      - vault kv metadata get secret/billing/smtp
+    explain: |
+      A KV v2 **delete** only sets a `deletion_time` on the version: the data stays, which is why
+      **Undelete** (`POST /v1/secret/undelete/shop/stripe`) brought the API key back. **Destroy**
+      (`PUT /v1/secret/destroy/billing/smtp` with `versions: [1]`) wiped that version's data; its history
+      now says `destroyed: true` and no one can read or undelete it. *Permanently delete* would have
+      removed version 2 as well, and the history with it. The leaked password must also be changed where
+      it is used — version 2 already did that.
+
+  - id: vui-support
+    title: A login for support
+    type: guided
+    prompt: |
+      Support wants to see **which secrets exist under `shop/`** and when they changed (the list and the
+      version history), but must **never see the values**, and nothing outside `shop/`.
+
+      In the UI:
+      1. Write an ACL policy **`support`** that allows `read` and `list` on **`secret/metadata/shop/*`** only.
+      2. Enable the **userpass** auth method.
+      3. Create the user **`sam`** with the password **`support-2026`** and the policy `support`.
+
+      Then log out and sign in as `sam` to see what support sees.
+    initialState: *shop
+    hints:
+      - text: "Policies → Create ACL policy +, name support: `path \"secret/metadata/shop/*\" { capabilities = [\"read\", \"list\"] }`."
+        cost: 5
+      - text: "Access → Enable new method + → Username & Password (userpass)."
+        cost: 5
+      - text: "Access → userpass/ → Create user +: sam, support-2026, policies support. Then user menu → Log out, Method Username. As sam, type shop/ in secret/'s filter."
+        cost: 5
+    validator:
+      checks:
+        - type: vaultUser
+          server: "vault.internal:8200"
+          user: sam
+          password: support-2026
+          policies: [support]
+        - type: vaultCan
+          server: "vault.internal:8200"
+          policies: [support]
+          path: secret/metadata/shop/db
+          capability: read
+        - type: vaultCan
+          server: "vault.internal:8200"
+          policies: [support]
+          path: secret/metadata/shop/
+          capability: list
+        - type: vaultCan
+          server: "vault.internal:8200"
+          policies: [support]
+          path: secret/data/shop/db
+          capability: read
+          allowed: false
+        - type: vaultCan
+          server: "vault.internal:8200"
+          policies: [support]
+          path: secret/metadata/billing/smtp
+          capability: read
+          allowed: false
+    xp: 60
+    par: 5
+    solution:
+      - printf 'path "secret/metadata/shop/*" {\n  capabilities = ["read", "list"]\n}\n' | vault policy write support -
+      - vault auth enable userpass
+      - vault write auth/userpass/users/sam password=support-2026 token_policies=support
+      - vault login -method=userpass username=sam password=support-2026 > /dev/null
+      - vault kv metadata get secret/shop/db
+    explain: |
+      Signed in as `sam`, the UI still listed the `secret/` engine (the token has a rule inside it), but
+      opening it said `permission denied`: listing the top of the engine is `LIST secret/metadata/`, and
+      the policy starts at `shop/`. Typing `shop/` in the filter opened the folder — `LIST
+      secret/metadata/shop/` is allowed — and each secret's *Version History* worked, as those are
+      `secret/metadata/...` requests too. The secret's values (`secret/data/shop/db`) said `permission
+      denied`, and `billing/` was out of reach. There
+      were no *Policies* or *Access* menus and no write buttons: the UI hides what the token cannot do,
+      but the server is what refuses it. KV v2 splits values (`data/`) from history (`metadata/`), so a
+      policy can give one without the other.
+
+  - id: vui-check
+    title: Knowledge check
+    type: quiz
+    prompt: What the UI is, and what it can't change.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: A user signed in to the Vault UI sees "permission denied" on a secret. What decides that?
+        options:
+          - The UI's own user settings
+          - The policies of the token they signed in with, checked by the server on the /v1 request
+          - Whether they use the CLI or the browser
+          - The secret's version
+        answer: 1
+      - kind: single
+        prompt: A password leaked from version 4 of a KV v2 secret. What do you do in the UI?
+        options:
+          - Delete version 4
+          - Permanently delete the secret
+          - Destroy version 4, and rotate the password (a new version with a new value)
+          - Nothing, Vault encrypts it
+        answer: 2
+      - kind: single
+        prompt: You closed the Initialize page without copying the unseal keys. Can Vault show them again?
+        options:
+          - Yes, on the Unseal page
+          - Yes, with the root token
+          - No, Vault doesn't store them; without the threshold of keys it can't be unsealed after the next seal
+          - Yes, in the server's log
+        answer: 2
+      - kind: single
+        prompt: Your policy has `path "secret/shop/*" { capabilities = ["read"] }` on a KV v2 mount. What does the UI show?
+        options:
+          - Every shop secret
+          - Nothing useful; KV v2 needs secret/data/shop/* for values and secret/metadata/shop/* for lists
+          - Only the list of secrets
+          - An error in the policy editor
+        answer: 1
+      - kind: single
+        prompt: What does Create new version send?
+        options:
+          - Only the keys you changed
+          - The whole form as the next version; earlier versions stay in the history
+          - A patch to the current version, which is overwritten
+          - A new secret at a new path
+        answer: 1
+
+  - id: boss-vui-sealed
+    title: "Boss: 3 a.m., Vault is sealed"
+    type: boss
+    prompt: |
+      🚨 03:00. The Vault host rebooted after a kernel update, and **every app that reads secrets is
+      failing**: Vault is **sealed**. The unseal keys and root token are in the break-glass file
+      **`~/vault-keys.txt`** (this shell has no `VAULT_TOKEN`).
+
+      While you are in there, two issues from last week's review:
+      - The shop app's token (`~/shop/app-token`, policy **`shop-app`**) has never been able to read
+        **`secret/shop/db`** — the team has been using the root token instead. Make it **read** that secret
+        (and nothing more: no writes, no `billing/`). The app keeps its token.
+      - The contractor **`jo`** left on Friday, but their userpass login still works, with the **`admin`**
+        policy. Remove it (the other logins stay).
+
+      Do it in the browser, or the terminal, or both.
+    initialState:
+      vault:
+        servers:
+          - { addr: "vault.internal:8200", sealed: false, env: token, keysFile: /home/student/vault-keys.txt }
+      setup:
+        - vault secrets enable -path=secret kv-v2
+        - vault kv put secret/shop/db username=shop password=Sh0p-db-2027
+        - vault kv put secret/billing/smtp user=billing password=smtp-pass
+        - printf 'path "secret/shop/*" {\n  capabilities = ["read"]\n}\n' | vault policy write shop-app -
+        - printf 'path "*" {\n  capabilities = ["create", "read", "update", "delete", "list", "sudo"]\n}\n' | vault policy write admin -
+        - printf 'path "secret/data/shop/*" {\n  capabilities = ["read"]\n}\n' | vault policy write shop-read -
+        - vault auth enable userpass
+        - vault write auth/userpass/users/jo password=jo-contractor token_policies=admin
+        - vault write auth/userpass/users/ana password=readonly-pw token_policies=shop-read
+        - mkdir -p ~/shop
+        - vault token create -policy=shop-app -field=token > ~/shop/app-token
+        - vault operator seal
+        - unset VAULT_TOKEN
+    hints: []
+    validator:
+      checks:
+        - type: vaultStatus
+          server: "vault.internal:8200"
+          sealed: false
+        - type: vaultCan
+          server: "vault.internal:8200"
+          tokenFile: /home/student/shop/app-token
+          path: secret/data/shop/db
+          capability: read
+        - type: vaultCan
+          server: "vault.internal:8200"
+          tokenFile: /home/student/shop/app-token
+          path: secret/data/shop/db
+          capability: update
+          allowed: false
+        - type: vaultCan
+          server: "vault.internal:8200"
+          tokenFile: /home/student/shop/app-token
+          path: secret/data/billing/smtp
+          capability: read
+          allowed: false
+        - type: vaultUser
+          server: "vault.internal:8200"
+          user: jo
+          exists: false
+        - type: vaultUser
+          server: "vault.internal:8200"
+          user: ana
+          policies: [shop-read]
+    xp: 150
+    par: 7
+    solution:
+      - for i in 1 2 3; do vault operator unseal $(awk "/Unseal Key $i:/ {print \$NF}" ~/vault-keys.txt) > /dev/null; done
+      - export VAULT_TOKEN=$(awk '/Initial Root Token/ {print $NF}' ~/vault-keys.txt)
+      - vault policy read shop-app
+      - printf 'path "secret/data/shop/*" {\n  capabilities = ["read"]\n}\n' | vault policy write shop-app -
+      - vault delete auth/userpass/users/jo
+      - VAULT_TOKEN=$(cat ~/shop/app-token) vault kv get -field=username secret/shop/db
+    explain: |
+      **Sealed:** after a restart Vault has its encrypted storage but not the key to read it; the UI
+      showed only the Unseal page until three key portions were in. Nothing was lost — and nothing
+      could be read until then, which is why every app failed at once. Auto-unseal (a cloud KMS or an HSM)
+      avoids the 3 a.m. call in production.
+
+      **The app's token:** the policy said `secret/shop/*`, a CLI path. On a KV v2 mount the values are
+      at `secret/data/shop/*`, so the policy matched nothing. Editing the policy fixed the token the app
+      already has: a token carries policy *names*, and Vault reads the policy on every request.
+
+      **The contractor:** deleting the user (Access → userpass → jo → Delete, or
+      `vault delete auth/userpass/users/jo`) stops new logins. Tokens jo already holds stay valid until
+      they expire, so in real life you would also revoke them (`vault lease revoke -prefix auth/userpass/login/jo`).

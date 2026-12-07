@@ -327,7 +327,10 @@ function uiPage(host: SimState, ks: KubeState, url: URL, user: string | undefine
   }
   if (!user) return redirect(`/login?return_url=${encodeURIComponent(url.toString())}`);
   if (path === '/' || path === '/applications') {
-    return page({ ...base, page: 'apps', title: 'Applications Tiles - Argo CD', apps: listObjs(ks, 'Application').map(summaryOf), repos: Object.keys(host.git?.remotes ?? {}), namespaces: listObjs(ks, 'Namespace').map((n) => n.metadata.name) });
+    const apps = listObjs(ks, 'Application').map(summaryOf);
+    // The list updates live too: watched while an app is progressing, syncing or being deleted.
+    const progressing = apps.some((a) => a.health === 'Progressing' || a.operation?.phase === 'Running' || a.deleting);
+    return page({ ...base, page: 'apps', title: 'Applications Tiles - Argo CD', apps, progressing, repos: Object.keys(host.git?.remotes ?? {}), namespaces: listObjs(ks, 'Namespace').map((n) => n.metadata.name) });
   }
   const one = /^\/applications\/([^/]+)$/.exec(path);
   if (one) return redirect(`/applications/argocd/${one[1]}${url.search}`);

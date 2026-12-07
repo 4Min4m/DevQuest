@@ -59,6 +59,8 @@ paths:
         note: The same Prometheus in its web UI — targets, graphs, rules and a failed reload.
       - lesson: grafana-dashboards
         note: Dashboards in Grafana's web UI, and getting back into a Grafana nobody can log in to.
+      - lesson: loki-explore
+        note: Logs in Grafana Explore — LogQL, the logs volume, and numbers (even a p99) straight from log lines.
       - lesson: sre-slos
         note: The heart of the role — SLIs, recording rules, burn-rate alerts and error budgets.
       - lesson: security

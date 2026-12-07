@@ -198,7 +198,14 @@ export function kubectlPortForward(k: KCtx, argv: string[]): number {
     if (svc) {
       const sp = (svc.spec.ports ?? []).find((p: { port: number }) => p.port === remote);
       if (!sp) throw new KubectlError(`error: Service ${svc.metadata.name} does not have a service port ${remote}`);
-      remote = typeof sp.targetPort === 'number' ? sp.targetPort : remote;
+      if (typeof sp.targetPort === 'number') remote = sp.targetPort;
+      else if (typeof sp.targetPort === 'string' && /^\d+$/.test(sp.targetPort)) remote = Number(sp.targetPort);
+      else if (typeof sp.targetPort === 'string') {
+        // A named target port is looked up in the pod's containers, as kubectl does.
+        const named = (pod.spec.containers ?? []).flatMap((c: { ports?: { name?: string; containerPort: number }[] }) => c.ports ?? []).find((p: { name?: string }) => p.name === sp.targetPort);
+        if (!named) throw new KubectlError(`error: Pod '${pod.metadata.name}' does not have a named port '${sp.targetPort}'`);
+        remote = named.containerPort;
+      }
     }
     if (k.ctx.state.processes.some((p) => p.ports?.includes(local)) || (k.ctx.state.docker?.containers ?? []).some((c) => c.status === 'running' && c.ports.some((b) => b.hostPort === local))) {
       throw new KubectlError(`Unable to listen on port ${local}: Listeners failed to create with the following errors: [unable to create listener: Error listen tcp4 127.0.0.1:${local}: bind: address already in use unable to create listener: Error listen tcp6 [::1]:${local}: bind: address already in use]\nerror: unable to listen on any of the requested ports: [{${local} ${remote}}]`);

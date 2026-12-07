@@ -136,6 +136,8 @@ describe('vault', () => {
     expect(t.run(`vault operator unseal ${keys[2]}`).out).toContain('Sealed          false');
     expect(t.run('vault status').code).toBe(0);
     expect(check({ type: 'vaultStatus', server: ADDR, sealed: false }, t)).toBe(true);
+    expect(check({ type: 'vaultStatus', server: ADDR, initialized: true, shares: 3, threshold: 2 }, t)).toBe(true);
+    expect(check({ type: 'vaultStatus', server: ADDR, initialized: true, shares: 5, threshold: 3 }, t)).toBe(false);
     expect(t.run('vault operator seal').err).toContain('* permission denied');
     expect(t.run(`vault login ${root}`).out).toContain('token_duration       ∞');
     expect(t.run('vault operator seal').out).toBe('Success! Vault is sealed.\n');
@@ -164,5 +166,33 @@ describe('vault', () => {
     expect(text.match(/Unseal Key \d/g)).toHaveLength(5);
     t.setup(...[...text.matchAll(/Unseal Key \d: (\S+)/g)].slice(0, 3).map((m) => `vault operator unseal ${m[1]} > /dev/null`));
     expect(t.run('vault status').code).toBe(0);
+  });
+
+  it('checks versions (deleted, destroyed) and userpass logins', () => {
+    const t = dev();
+    t.run('vault kv put secret/smtp password=one');
+    t.run('vault kv put secret/smtp password=two');
+    const v1 = (x: Partial<Extract<PlatformCheck, { type: 'vaultSecret' }>>) => check({ type: 'vaultSecret', server: ADDR, path: 'secret/smtp', ...x }, t);
+    expect(v1({ version: 1, destroyed: true })).toBe(false);
+    expect(v1({ version: 1, deleted: false, destroyed: false, key: 'password' })).toBe(true);
+    t.run('vault kv delete secret/smtp');
+    expect(v1({ key: 'password' })).toBe(false);
+    expect(v1({ version: 2, deleted: true })).toBe(true);
+    t.run('vault kv undelete -versions=2 secret/smtp');
+    expect(v1({ key: 'password', value: 'two', minVersions: 2 })).toBe(true);
+    t.run('vault kv destroy -versions=1 secret/smtp');
+    expect(v1({ version: 1, destroyed: true })).toBe(true);
+    expect(v1({ key: 'password', value: 'two' })).toBe(true);
+
+    const user = (x: Partial<Extract<PlatformCheck, { type: 'vaultUser' }>>) => check({ type: 'vaultUser', server: ADDR, user: 'sam', ...x }, t);
+    expect(user({})).toBe(false);
+    expect(user({ exists: false })).toBe(true);
+    t.run('vault auth enable userpass');
+    t.run('vault write auth/userpass/users/sam password=pw token_policies=support');
+    expect(user({ policies: ['support'], password: 'pw' })).toBe(true);
+    expect(user({ password: 'other' })).toBe(false);
+    expect(user({ exists: false })).toBe(false);
+    t.run('vault delete auth/userpass/users/sam');
+    expect(user({ exists: false })).toBe(true);
   });
 });

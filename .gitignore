@@ -8,3 +8,5 @@ coverage
 /public/pyodide/
 /.cache/
 *.tsbuildinfo
+test-results/
+playwright-report/

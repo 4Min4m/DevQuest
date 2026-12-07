@@ -48,6 +48,8 @@ paths:
         note: Sharing a cluster fairly — the start of multi-tenancy.
       - lesson: k8s-ingress-netpol
       - lesson: k8s-rbac-helm
+      - lesson: headlamp-ui
+        note: The cluster in a web UI — and why each team signs in with its own, smaller token.
       - lesson: kustomize
         note: One base, many environments — the shape of a golden path.
       - lesson: k8s-security
@@ -72,6 +74,8 @@ paths:
       - lesson: observability
       - lesson: security
       - lesson: secrets-vault
+      - lesson: vault-ui
+        note: The same Vault in its web UI — and what a policy shows or hides there.
       - lesson: platform-crossplane
         note: Self-service infrastructure behind one claim — what a platform offers its users.
       - lesson: system-design

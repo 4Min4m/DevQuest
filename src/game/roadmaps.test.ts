@@ -27,7 +27,7 @@ describe('roadmaps', () => {
   });
 
   it('group the lessons by content folder', () => {
-    expect(lessonsOf('devops')).toHaveLength(65);
+    expect(lessonsOf('devops')).toHaveLength(68);
     expect(lessons.every((l) => ROADMAPS.some((r) => r.id === l.roadmap))).toBe(true);
     expect(lessonsOf('sre').map((l) => l.id)).toEqual(['sre-slos', 'sre-oncall']);
     const ml = ROADMAPS.find((r) => r.id === 'ml-engineer')!;

@@ -179,6 +179,35 @@ describe('grafana-server', () => {
     expect(apiCall(t.state, 'http://localhost:3000/', 'POST', '/api/dashboards/db', { dashboard: { title: 'x' } })).toMatchObject({ status: 403, error: expect.stringContaining('dashboards:write') });
   });
 
+  it('Explore with Loki: the label browser’s resource calls, the logs volume by level and the line limit', () => {
+    const t = lab({ provision: true });
+    login(t);
+    const res = (path: string) => apiCall(t.state, 'http://localhost:3000/', 'GET', `/api/datasources/uid/loki/resources/${path}`, undefined, undefined);
+    expect(res('labels')).toMatchObject({ ok: true, data: ['app'] });
+    expect(res(`label/app/values?query=${encodeURIComponent('{app="checkout"}')}`)).toMatchObject({ ok: true, data: ['checkout'] });
+    expect(res(`label/app/values?query=${encodeURIComponent('{app="nope"}')}`)).toMatchObject({ ok: true, data: [] });
+    expect(res('label/app/values?query=%7Bapp%3D~%22.*%22%7D')).toMatchObject({ ok: false, status: 500, error: expect.stringContaining('queries require at least one regexp') });
+    expect(apiCall(t.state, 'http://localhost:3000/', 'GET', '/api/datasources/uid/prom/resources/labels')).toMatchObject({ ok: false, status: 404 });
+    const p = page(browse(t.state, `http://localhost:3000/explore?ds=loki&expr=${encodeURIComponent('{app="checkout"}')}&from=now-15m`));
+    if (p.page !== 'explore') throw new Error(p.page);
+    expect(p.lineLimit).toBe(1000);
+    expect(p.volume?.levels.map((l) => l.level)).toEqual(['error', 'info']);
+    expect(p.volume?.total).toBe(p.data?.logs?.length);
+    // Loki's categorize-labels encoding: indexed stream labels, parsed labels and structured metadata apart.
+    const parsed = page(browse(t.state, `http://localhost:3000/explore?ds=loki&expr=${encodeURIComponent('{app="checkout"} | logfmt')}&from=now-15m`));
+    const row = parsed.page === 'explore' ? parsed.data?.logs?.find((l) => l.labels.level === 'error') : undefined;
+    expect(row?.labels).toMatchObject({ app: 'checkout', level: 'error', msg: 'payment timeout', detected_level: 'error' });
+    expect(row?.labelTypes).toEqual({ app: 'I', level: 'P', msg: 'P', detected_level: 'S' });
+    // A metric query draws a graph, without a volume.
+    const m = page(browse(t.state, `http://localhost:3000/explore?ds=loki&expr=${encodeURIComponent('sum by (level) (count_over_time({app="checkout"} | logfmt [5m]))')}`));
+    expect(m.page === 'explore' && !m.volume && m.data?.series.map((s) => s.labels.level).sort()).toEqual(['error', 'info']);
+    // Loki's errors come back as the query's error.
+    const bad = page(browse(t.state, `http://localhost:3000/explore?ds=loki&expr=${encodeURIComponent('{app="checkout"} | json')}`));
+    expect(bad.page === 'explore' && bad.data?.logs?.[0].labels.__error__).toBe('JSONParserErr');
+    const badMetric = page(browse(t.state, `http://localhost:3000/explore?ds=loki&expr=${encodeURIComponent('count_over_time({app="checkout"} | json [5m])')}`));
+    expect(badMetric.page === 'explore' && badMetric.data?.error).toContain("pipeline error: 'JSONParserErr'");
+  });
+
   it('password change after login and logout', () => {
     const t = lab();
     login(t);

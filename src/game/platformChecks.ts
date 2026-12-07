@@ -46,15 +46,19 @@ export function evaluatePlatform(check: PlatformCheck, state: SimState): boolean
   if (!s) return false;
   switch (check.type) {
     case 'vaultStatus':
-      return (check.sealed === undefined || s.sealed === check.sealed) && (check.initialized === undefined || s.initialized === check.initialized);
+      return (check.sealed === undefined || s.sealed === check.sealed) && (check.initialized === undefined || s.initialized === check.initialized) && (check.shares === undefined || (s.initialized && s.shares === check.shares)) && (check.threshold === undefined || (s.initialized && s.threshold === check.threshold));
     case 'vaultSecret': {
       const mount = Object.keys(s.mounts).filter((m) => check.path.startsWith(m)).sort((a, b) => b.length - a.length)[0];
       if (!mount) return false;
       const e = s.kv[mount]?.[check.path.slice(mount.length)];
-      const v = e?.versions[e.versions.length - 1];
-      if (!v || v.deleted || v.destroyed || !(check.key in v.data)) return false;
-      if (check.value !== undefined && v.data[check.key] !== check.value) return false;
-      return (e!.versions.length) >= (check.minVersions ?? 1);
+      if (!e || e.versions.length < (check.minVersions ?? 1)) return false;
+      const v = e.versions[(check.version ?? e.versions.length) - 1];
+      if (!v) return false;
+      if (check.version !== undefined && (check.deleted !== undefined || check.destroyed !== undefined))
+        return check.destroyed ? !!v.destroyed : !v.destroyed && !!v.deleted === !!check.deleted && (check.key === undefined || check.key in v.data);
+      if (v.deleted || v.destroyed) return false;
+      if (check.key !== undefined && !(check.key in v.data)) return false;
+      return check.value === undefined || (check.key !== undefined && v.data[check.key] === check.value);
     }
     case 'vaultCan': {
       let policies = check.policies;
@@ -70,6 +74,11 @@ export function evaluatePlatform(check: PlatformCheck, state: SimState): boolean
     case 'vaultAppRole': {
       const r = s.approles[check.role];
       return !!r && (check.policies ?? []).every((p) => r.policies.includes(p));
+    }
+    case 'vaultUser': {
+      const u = s.users[check.user];
+      const ok = !!u && Object.values(s.auth).some((a) => a.type === 'userpass') && (check.policies ?? []).every((p) => u.policies.includes(p)) && (check.password === undefined || u.password === check.password);
+      return check.exists === false ? !u : ok;
     }
   }
   return false;
@@ -120,15 +129,19 @@ export function describePlatform(check: PlatformCheck): string {
     case 'kafkaGroup':
       return `consumer group \`${check.group}\` on \`${check.topic}\` should have lag ${check.lag ?? `${check.minLag ?? 0}..${check.maxLag ?? '∞'}`}`;
     case 'vaultStatus':
-      return `Vault at ${check.server} should be ${check.sealed === false ? 'unsealed' : check.sealed ? 'sealed' : check.initialized ? 'initialized' : 'in the right state'}`;
+      return `Vault at ${check.server} should be ${check.sealed === false ? 'unsealed' : check.sealed ? 'sealed' : check.initialized ? (check.shares ? `initialized with ${check.threshold ?? '?'} of ${check.shares} key shares` : 'initialized') : 'in the right state'}`;
     case 'vaultSecret':
-      return `the secret \`${check.path}\` should have \`${check.key}\`${check.value !== undefined ? ` = ${check.value}` : ''}`;
+      if (check.version !== undefined && (check.deleted !== undefined || check.destroyed !== undefined))
+        return `version ${check.version} of \`${check.path}\` should be ${check.destroyed ? 'destroyed' : check.deleted ? 'deleted' : 'readable'}`;
+      return `the secret \`${check.path}\` should have \`${check.key ?? 'data'}\`${check.value !== undefined ? ` = ${check.value}` : ''}`;
     case 'vaultCan':
       return `${check.tokenFile ? `the token in ${check.tokenFile}` : check.policies ? `policies ${check.policies.join(', ')}` : 'the token'} should ${check.allowed === false ? 'not ' : ''}be allowed to ${check.capability} \`${check.path}\``;
     case 'pgQuery':
       return `\`${check.sql}\` in database ${check.db} on ${check.host} should return ${check.expect}`;
     case 'pgConnect':
       return `${check.user} should ${check.allowed === false ? 'not ' : ''}be able to connect to database ${check.db} on ${check.host}${check.from ? ` from ${check.from}` : ''}`;
+    case 'vaultUser':
+      return check.exists === false ? `the Vault login \`${check.user}\` should be gone` : `the Vault login \`${check.user}\` (userpass) should exist${check.policies ? ` with policies ${check.policies.join(', ')}` : ''}`;
     case 'vaultAppRole':
       return `the AppRole \`${check.role}\` should exist${check.policies ? ` with policies ${check.policies.join(', ')}` : ''}`;
   }

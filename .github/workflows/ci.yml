@@ -1,23 +1,35 @@
 name: CI
 
-# Documentation-only changes don't run the tests (nothing the app is built from changed).
+# Only changes to what the app is built or tested from run CI: documentation, notes, drafts, Markdown outside
+# src/, licences and hosting config don't (Netlify skips its build for those too, see netlify.toml).
 on:
   push:
-    paths-ignore:
-      - 'docs/**'
-      - 'README.md'
-      - 'CLAUDE.md'
-      - 'LICENSE'
-      - 'LICENSE-CONTENT.md'
-      - 'drafts/**'
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!notes/**'
+      - '!drafts/**'
+      - '!**/*.md'
+      - 'src/**/*.md' # app content (About, author pages): last match wins
+      - '!LICENSE'
+      - '!netlify.toml'
+      - '!.gitignore'
   pull_request:
-    paths-ignore:
-      - 'docs/**'
-      - 'README.md'
-      - 'CLAUDE.md'
-      - 'LICENSE'
-      - 'LICENSE-CONTENT.md'
-      - 'drafts/**'
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!notes/**'
+      - '!drafts/**'
+      - '!**/*.md'
+      - 'src/**/*.md' # app content (About, author pages): last match wins
+      - '!LICENSE'
+      - '!netlify.toml'
+      - '!.gitignore'
+
+# A newer push to the same branch cancels the run that is still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -41,3 +53,28 @@ jobs:
           REQUIRE_PYODIDE: '1'
       - run: npm run build
       - run: node scripts/check-bundle.mjs
+
+  # The web UIs in the 🌐 Browser, played in Chromium against the production build (e2e/).
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

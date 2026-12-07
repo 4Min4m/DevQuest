@@ -15,6 +15,7 @@ import { settle } from './controllers';
 import { KubectlError, kctx } from './cli/common';
 import { impersonate, kubectlAuth, kubectlAutoscale, kubectlCordon, kubectlDrain, kubectlTaint, takeImpersonation } from './cli/admin';
 import { ADMIN } from './rbac';
+import { tokenIdentity } from './tokens';
 import { kubectlPatch } from './cli/patch';
 import { runnerClusterAccess } from '../ci/access';
 import { kubectlDescribe, kubectlGet } from './cli/get';
@@ -110,7 +111,7 @@ export const kubectl: CommandDef = {
     while (all.length && all[0].startsWith('-') && !['-h', '--help'].includes(all[0])) {
       const f = all.shift()!;
       lead.push(f);
-      if (['-n', '--namespace', '--kubeconfig', '--cluster', '--user', '-s', '--server', '--as', '--as-group', '--request-timeout', '-v'].includes(f) && all.length) lead.push(all.shift()!);
+      if (['-n', '--namespace', '--kubeconfig', '--cluster', '--user', '-s', '--server', '--as', '--as-group', '--token', '--request-timeout', '-v'].includes(f) && all.length) lead.push(all.shift()!);
     }
     const [sub, ...afterSub] = all;
     // ...at the end, but before a `--` (kubectl -n x exec pod -- cmd; kubectl -n x rollout status ...).
@@ -153,15 +154,44 @@ export const kubectl: CommandDef = {
   },
 };
 
+/** kubectl's global --token flag (a bearer token instead of the kubeconfig's credentials). */
+function takeToken(args: string[]): { args: string[]; token?: string } {
+  const out: string[] = [];
+  let token: string | undefined;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--') {
+      out.push(...args.slice(i));
+      break;
+    }
+    const m = /^--token(?:=(.*))?$/.exec(a);
+    if (!m) {
+      out.push(a);
+      continue;
+    }
+    token = m[1] ?? args[++i];
+    if (token === undefined) throw new KubectlError('error: flag needs an argument: --token');
+  }
+  return { args: out, token };
+}
+
 function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
       const denied = runnerClusterAccess(ctx, 'kubectl');
       if (denied) {
         ctx.err(denied + '\n');
         return 1;
       }
-      const imp = takeImpersonation(rawArgs);
+      const tok = takeToken(rawArgs);
+      const imp = takeImpersonation(tok.args);
       const args = imp.args;
-      const k = kctx(ctx, imp.as === null ? ADMIN : impersonate(imp.as, imp.groups));
+      let id = imp.as === null ? ADMIN : impersonate(imp.as, imp.groups);
+      if (tok.token !== undefined && sub !== 'config' && sub !== 'kustomize') {
+        // A bearer token replaces the kubeconfig's client certificate: the request runs as its ServiceAccount.
+        const who = tokenIdentity(clusterOf(ctx.state), tok.token, ctx.state.clock);
+        if (!who) throw new KubectlError('error: You must be logged in to the server (Unauthorized)');
+        if (imp.as === null) id = who;
+      }
+      const k = kctx(ctx, id);
       // A kubeadm cluster whose API server (or etcd) is down refuses every request.
       // kubectl kustomize only reads files: it works with the API server down.
       if (sub === 'kustomize') return kubectlKustomize(k, args);

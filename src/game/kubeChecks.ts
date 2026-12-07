@@ -1,3 +1,4 @@
+import { tokenIdentity } from '../sim/kube/tokens';
 import { gatewayRequest } from '../sim/gateway';
 import { verifyCert } from '../sim/security/tls';
 import { ingressCert } from '../sim/kube/ingresstls';
@@ -22,7 +23,7 @@ import { KUBE_CHECK_TYPES } from './checkTypes';
 
 export { KUBE_CHECK_TYPES };
 
-export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'kubeAdmission' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' | 'argoPassword' }>;
+export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'kubeAdmission' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' | 'argoPassword' | 'kubeToken' }>;
 
 
 const ns = (c: { namespace?: string }) => c.namespace ?? 'default';
@@ -226,6 +227,10 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       const req = { verb: check.verb, resource: sub ? `${info.plural}/${sub}` : info.plural, group: groupOf(info), namespace: info.namespaced ? ns(check) : undefined };
       return allowed(ks, impersonate(check.as, check.groups ?? []), req) === check.allowed;
     }
+    case 'kubeToken': {
+      const namespace = ns(check);
+      return Object.entries(ks.saTokens ?? {}).some(([token, t]) => t.ns === namespace && t.name === check.serviceAccount && !!tokenIdentity(ks, token, state.clock));
+    }
     case 'helmRelease': {
       const hist = history(ks, ns(check), check.name);
       const cur = hist[hist.length - 1];
@@ -278,6 +283,8 @@ export function describeKube(check: KubeCheck): string {
       return `Secret \`${check.name}\` should be stored ${check.encrypted === false ? 'unencrypted' : `encrypted${check.provider ? ` with ${check.provider}` : ''}`} in etcd`;
     case 'kubeAdmission':
       return `the cluster should ${check.allowed ? 'admit' : 'reject'} this ${/kind:\s*(\w+)/.exec(check.manifest)?.[1] ?? 'object'}${check.namespace ? ` in \`${check.namespace}\`` : ''}: ${/image:\s*(\S+)/.exec(check.manifest)?.[1] ?? ''}`;
+    case 'kubeToken':
+      return `a valid token for ServiceAccount \`${check.serviceAccount}\` (kubectl create token)`;
     case 'kubeCanI':
       return `\`${check.as}\`${check.groups?.length ? ` (group ${check.groups.join(', ')})` : ''} should ${check.allowed ? '' : 'NOT '}be allowed to ${check.verb} ${check.resource}${check.namespace ? ` in \`${check.namespace}\`` : ''}`;
     case 'helmRelease':
