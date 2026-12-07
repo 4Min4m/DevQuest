@@ -1,10 +1,16 @@
 # After merging `claude/adoring-cray-kwebc6` — your to-do list
 
-This branch holds plan steps 67–82 on top of `main` (steps 44–66 came from `claude/determined-hopper-k9q2ld`,
+This branch holds plan steps 67–87 on top of `main` (steps 44–66 came from `claude/determined-hopper-k9q2ld`,
 already merged). It lists everything **you** have to do or decide; you don't need to have read the chat. Work
 top to bottom; the first block takes about 20 minutes.
 
-**Newest on this branch (steps 76–82): web interfaces.** A 🌐 **Browser** view next to the terminal opens web
+**Newest on this branch (steps 83–87): lessons played in the web UIs.** The Sandbox has a *Start with* picker
+(Linux + Docker, Prometheus + Grafana, an AWS account, Kubernetes + Argo CD). Three new lessons are played in the
+🌐 Browser: *The AWS Management Console* (Cloud), *Argo CD in the browser* (DevOps and Platform) and *The Prometheus
+web UI* (DevOps and SRE). Also a terminal fix: output without a final newline (like a password from
+`base64 -d`) no longer disappears behind the prompt.
+
+**Steps 76–82: web interfaces.** A 🌐 **Browser** view next to the terminal opens web
 UIs running on the simulated machines, through the same network as curl (a stopped service or a firewall breaks
 the page as it would for real). Four apps: **Prometheus** (query, graph, alerts, targets), **Grafana** (installed
 with apt; dashboards, panel editor, variables, data sources, Explore) with a new lesson *Dashboards with Grafana*
@@ -66,8 +72,8 @@ whose IAM and VPC networking now decide like AWS.
 - [ ] **Netlify deploy previews:** docs-only changes no longer build (step 66). To stop previews for pull
       requests altogether: *Site configuration → Build & deploy → Branches and deploy contexts* → Deploy
       Previews: *None*, Branch deploys: *Deploy only the production branch*.
-- [ ] **Watch CI on `main`** (Actions tab): typecheck, about 2030 tests (with Pyodide), build and the
-      first-load budget (275 kB of 300 kB). Step 67 fixed the run that failed with every test green.
+- [ ] **Watch CI on `main`** (Actions tab): typecheck, about 2083 tests (with Pyodide), build and the
+      first-load budget (277 kB of 300 kB). Step 67 fixed the run that failed with every test green.
 - [ ] **Optional, once the repository is public:** set `REPO_PUBLIC = true` in `src/brand.ts` (reports then
       open a pre-filled GitHub issue) and create the label `learner-report` (*Issues → Labels → New label*).
 
@@ -93,6 +99,12 @@ whose IAM and VPC networking now decide like AWS.
       *AWS fundamentals*; **Projects** shows *Build a landing zone* (5 stages, all Terraform — stage 2's apply
       takes a moment: the NAT gateway). Try the two bosses ("the app that could do anything", "the server that
       can't patch").
+- [ ] **Web-UI lessons (steps 84–86)**, first mission of each, on a desktop and on a phone: *The AWS Management
+      Console* (Cloud, after *AWS fundamentals*: sign in with the lab password, change it), *Argo CD in the
+      browser* (DevOps delivery track, after *GitOps with Argo CD*: read the initial password with
+      `kubectl ... | base64 -d`, log in, change it), *The Prometheus web UI* (DevOps operations track, after
+      *Observability*: find the DOWN target). The bosses are worth one try each.
+- [ ] **Sandbox → Start with:** open the *Prometheus + Grafana* preset and click the 🔥 and Grafana bookmarks.
 - [ ] Still in **Cloud Engineer**, the three new lessons after *VPC design*: *Load balancing and Auto Scaling*
       (boss: the flapping fleet), *Managed databases with RDS* (boss: the database on the internet) and *Alarms
       and automation* (boss: the weekend bill). Then **Projects → Ship a three-tier app on AWS**: five stages;

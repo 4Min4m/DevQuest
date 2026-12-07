@@ -884,6 +884,11 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   expression browser, a quiz, and a boss: the alert that never paged because it matched `status="500"` while
   payments failed with 503. Findings go in incident notes, fixes in the rule files + a reload. New:
   `/api/v1/targets` and `/api/v1/status/runtimeinfo` (`obs/targets.ts` is shared by the API and the page).
+- **Terminal fix (after step 86):** output that does not end with a newline (a password from `base64 -d`) was
+  overwritten by the next prompt; the terminal now ends the line first (`endsMidLine`, tested).
+- **Handover (step 87, Checkpoint 10):** `docs/CHECKPOINT.md` records the web-UI lessons (steps 83–86), their gaps
+  and the direction (launch, then more web UIs with a lesson each, starting with Headlamp); `docs/ROADMAP.md`,
+  `docs/AFTER_MERGE.md` and `docs/NEXT_SESSION_PROMPT.md` are updated.
 
 ### Roadmap (from the knowledge vault)
 
