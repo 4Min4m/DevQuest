@@ -16,6 +16,7 @@ describe('path router (step 121)', () => {
     expect(parsePath('/projects/kube-platform')).toEqual({ view: 'projects', projectId: 'kube-platform' });
     expect(parsePath('/exams/cka')).toEqual({ view: 'exams', examId: 'cka' });
     expect(parsePath('/exam-sims/cka-sim')).toEqual({ view: 'exam-sim', id: 'cka-sim' });
+    expect(parsePath('/dev/components')).toEqual({ view: 'dev', page: 'components' });
     expect(parsePath('/achievements')).toEqual({ view: 'profile' });
     expect(parsePath('/achievements/first-mission')).toEqual({ view: 'profile', badge: 'first-mission' });
     expect(parsePath('/profile')).toEqual({ view: 'profile' });
@@ -26,7 +27,7 @@ describe('path router (step 121)', () => {
   });
 
   it('anything else is not found (no silent fallback to the map)', () => {
-    for (const p of ['/nonsense', '/paths/nope', '/map/x', '/privacy/x', '/lessons/a/1/extra', '/exam-sims', '/bosses', '/%E0%A4%A']) {
+    for (const p of ['/nonsense', '/paths/nope', '/map/x', '/privacy/x', '/lessons/a/1/extra', '/exam-sims', '/bosses', '/dev', '/dev/other', '/%E0%A4%A']) {
       expect(parsePath(p)).toEqual({ view: 'notfound', path: p });
     }
   });
@@ -35,7 +36,7 @@ describe('path router (step 121)', () => {
     const routes: Route[] = [
       { view: 'tree' }, { view: 'start' }, { view: 'start', roadmap: 'cloud' }, { view: 'profile' }, { view: 'profile', badge: 'b' },
       { view: 'page', page: 'license' }, { view: 'sandbox' }, { view: 'sandbox', preset: 'vault' }, { view: 'interview' },
-      { view: 'exams' }, { view: 'exams', examId: 'cka' }, { view: 'exam-sim', id: 'cka-sim' }, { view: 'projects' },
+      { view: 'exams' }, { view: 'exams', examId: 'cka' }, { view: 'exam-sim', id: 'cka-sim' }, { view: 'dev', page: 'components' }, { view: 'projects' },
       { view: 'projects', projectId: 'p' }, { view: 'review', missionId: 'x' }, { view: 'lesson', lessonId: 'a b', mission: 3 },
       { view: 'boss', missionId: 'm' },
     ];

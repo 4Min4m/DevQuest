@@ -1,0 +1,143 @@
+import { expect, test } from './fixtures';
+
+/** Step 122: the component gallery on the dev server (`/dev/components`), every component and its behaviour. */
+const bg = (page: import('@playwright/test').Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/dev/components');
+  await expect(page.getByRole('heading', { name: 'Components', level: 1 })).toBeVisible({ timeout: 60_000 });
+});
+
+test('every section renders, in both themes @phone', async ({ page }) => {
+  for (const name of ['1 · Button', '2 · Card', '3 · Tabs', '4 · Toast', '5 · Modal / sheet']) await expect(page.getByRole('heading', { name })).toBeVisible();
+  const themes = page.getByRole('radiogroup', { name: 'Theme' });
+  await themes.getByRole('radio', { name: 'Dark' }).click();
+  expect(await bg(page)).toBe('rgb(22, 19, 14)');
+  await themes.getByRole('radio', { name: 'Light' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expect(await bg(page)).toBe('rgb(243, 234, 216)');
+  // The gallery's switch is never saved.
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('devops-quest-progress') ?? '{}'));
+  expect(saved.state?.settings?.theme ?? 'system').toBe('system');
+});
+
+test('buttons: 44 px targets, focus ring, disabled does nothing, loading keeps its width', async ({ page }) => {
+  const section = page.locator('#button');
+  for (const b of await section.locator('.dq-btn').all()) {
+    const box = (await b.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+  }
+  const disabled = section.getByRole('button', { name: 'Disabled' }).first();
+  await expect(disabled).toHaveAttribute('aria-disabled', 'true');
+  await disabled.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(disabled).toBeFocused();
+  expect(await disabled.evaluate((e) => getComputedStyle(e).outlineStyle + ' ' + getComputedStyle(e).outlineWidth)).toBe('solid 3px');
+
+  const load = page.getByTestId('load-btn');
+  const before = (await load.boundingBox())!.width;
+  await load.click();
+  await expect(load).toHaveAttribute('aria-busy', 'true');
+  expect((await load.boundingBox())!.width).toBe(before);
+  await load.click(); // ignored while loading
+  await expect(load).toHaveAttribute('aria-busy', 'true');
+});
+
+test('cards: an interactive card selects, a locked one explains why', async ({ page }) => {
+  const second = page.locator('#card').getByRole('button', { name: /Interactive 2/ });
+  await second.click();
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#card .dq-card.is-locked')).toHaveAttribute('title', 'Opens after Linux basics');
+});
+
+test('tabs: arrow keys, Home and End move the selection and the focus @phone', async ({ page }) => {
+  const list = page.getByRole('tablist', { name: 'Mission panes' });
+  const tab = (name: string) => list.getByRole('tab', { name: new RegExp(`^${name}`) });
+  await tab('Terminal').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tab('Console')).toBeFocused();
+  await expect(tab('Console')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel')).toHaveText('Showing: console');
+  await page.keyboard.press('ArrowRight');
+  await expect(tab('Lesson')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('End');
+  await expect(tab('Console')).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(tab('Lesson')).toBeFocused();
+  await expect(list.getByRole('tab', { selected: false }).first()).toHaveAttribute('tabindex', '-1');
+});
+
+test('toasts: dismiss themselves after 6 s, pause while hovered, and an action toast stays @phone', async ({ page }) => {
+  await page.clock.install();
+  await page.reload();
+  const region = page.getByRole('region', { name: 'Notifications' });
+  await page.getByRole('button', { name: 'Show info' }).click();
+  const toast = region.getByRole('status');
+  await expect(toast).toContainText('Progress saved');
+  await page.clock.runFor(5_000);
+  await toast.hover();
+  await page.clock.runFor(10_000);
+  await expect(toast).toBeVisible();
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(1_300);
+  await expect(toast).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Show share (stays)' }).click();
+  await page.clock.runFor(20_000);
+  await expect(region.getByRole('status')).toContainText('Share it?');
+  await region.getByRole('button', { name: 'Dismiss' }).click();
+  await page.clock.runFor(300);
+  await expect(region.getByRole('status')).toHaveCount(0);
+});
+
+test('modal: focus stays inside, Esc and the scrim close it, focus returns to the opener', async ({ page }) => {
+  const opener = page.getByRole('button', { name: 'Open dialog' });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Reset this mission?' });
+  await expect(dialog).toBeVisible();
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement?.closest('dialog'))).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+  await expect(page.getByText('Closed by: Esc or scrim')).toBeVisible();
+
+  await opener.click();
+  await page.mouse.click(5, 5); // the scrim
+  await expect(dialog).toBeHidden();
+  await opener.click();
+  await dialog.getByRole('button', { name: 'Reset' }).click();
+  await expect(page.getByText('Closed by: Reset')).toBeVisible();
+});
+
+test('on a phone the dialog is a bottom sheet with a grab handle @phone', async ({ page }) => {
+  test.skip(test.info().project.name !== 'components-phone', 'phone layout');
+  await page.getByRole('button', { name: 'Open dialog' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Reset this mission?' });
+  await expect(dialog.locator('.dq-modal__handle')).toBeVisible();
+  await page.waitForTimeout(400); // the sheet slides up
+  const box = (await dialog.boundingBox())!;
+  const vh = page.viewportSize()!.height;
+  expect(Math.round(box.y + box.height)).toBe(vh);
+  expect(Math.round(box.width)).toBe(page.viewportSize()!.width);
+});
+
+test('a moment is an alertdialog that any key skips and that closes itself after 4 s', async ({ page }) => {
+  await page.clock.install();
+  await page.reload();
+  const play = page.getByRole('button', { name: 'Play a moment' });
+  await play.click();
+  const moment = page.getByRole('alertdialog', { name: 'Level 4' });
+  await expect(moment).toBeVisible();
+  await page.keyboard.press('x');
+  await expect(moment).toBeHidden();
+  await play.click();
+  await expect(moment).toBeVisible();
+  await page.clock.runFor(4_100);
+  await expect(moment).toBeHidden();
+  await expect(page.getByText('Closed by: moment skipped or timed out')).toBeVisible();
+});

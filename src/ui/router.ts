@@ -29,6 +29,8 @@ export type Route =
   | { view: 'lesson'; lessonId: string; mission: number }
   /** A boss fight by its mission id: resolved to its lesson and mission. */
   | { view: 'boss'; missionId: string }
+  /** Development pages (`/dev/components`, step 122): shown by the dev server only; a production build answers 404. */
+  | { view: 'dev'; page: 'components' }
   /** No such page. */
   | { view: 'notfound'; path: string };
 
@@ -68,6 +70,7 @@ export function parsePath(pathname: string): Route {
   if (a === 'exam-sims' && b) return one({ view: 'exam-sim', id: b });
   if (a === 'achievements') return one(b ? { view: 'profile', badge: b } : { view: 'profile' });
   if (a === 'sandbox') return one(b ? { view: 'sandbox', preset: b } : { view: 'sandbox' });
+  if (a === 'dev' && b === 'components') return one({ view: 'dev', page: 'components' });
   if (b !== undefined) return notFound;
   if (a === 'profile') return { view: 'profile' };
   if (a === 'interview') return { view: 'interview' };
@@ -103,6 +106,8 @@ export function routePath(r: Route): string {
       return `/lessons/${e(r.lessonId)}/${r.mission + 1}`;
     case 'boss':
       return `/bosses/${e(r.missionId)}`;
+    case 'dev':
+      return `/dev/${r.page}`;
     case 'notfound':
       return r.path;
   }

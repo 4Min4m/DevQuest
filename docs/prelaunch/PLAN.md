@@ -177,6 +177,14 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
 - [ ] **122 · Components + `/dev/components`** (L). Every component of `components.md` with all states (button,
   card, tabs, terminal frame, console panel, map node + island, toast, modal/sheet, achievement card, share
   sheet, HUD), both themes, excluded from production and the sitemap.
+  *Split:* **122a** button, card, tabs, toast, modal/sheet + the gallery; **122b** terminal frame, console panel,
+  HUD; **122c** map node + island, achievement card, share sheet.
+  - [x] *122a:* `src/ui/components/` (`Button` variants/sizes/tones, disabled = `aria-disabled`, loading with a
+    locked width; `Card` static/interactive/selected/locked; `Tabs` with roving focus, arrows/Home/End, update dot;
+    `toasts.ts` queue (6 s, pause on hover/focus, action toasts stay) + `ToastRegion`; `Modal` on `<dialog>`, Tab
+    trap, Esc/scrim, focus return, bottom sheet under 768 px, `moment` alertdialog skipped by any key, 4 s).
+    `/dev/components` (`src/ui/dev/`, behind `import.meta.env.DEV`; `check:bundle` fails if it ships; production
+    answers 404). `e2e/components.e2e.ts` runs on the dev server (Playwright projects `components`, `components-phone`).
 
 ## Phase 4 — Screens and launch features
 

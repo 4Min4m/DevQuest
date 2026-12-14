@@ -60,3 +60,8 @@ test('in-app links do not reload the page, and back and forward work', async ({ 
   await expect(page).toHaveURL(/\/privacy$/);
   expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(42);
 });
+
+test('the dev-only component gallery is not in the production build', async ({ page }) => {
+  await page.goto('/dev/components');
+  await expect(page.getByRole('heading', { name: 'Off the map.' })).toBeVisible();
+});

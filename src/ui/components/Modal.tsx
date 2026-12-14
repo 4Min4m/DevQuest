@@ -1,0 +1,119 @@
+import { KeyboardEvent, ReactNode, useEffect, useId, useRef } from 'react';
+import { cx } from './cx';
+
+/**
+ * components.md §8, on the native <dialog> (showModal): the page behind is inert, so focus stays inside; Esc and a
+ * click on the scrim close it; Tab wraps inside it (the native dialog would let it leave for the browser's own
+ * controls); focus returns to whatever opened it. Under 768 px a dialog is a bottom sheet.
+ * A `moment` (level-up, streak, badge) is an alertdialog that any key or tap skips and that closes itself after 4 s.
+ */
+export const MOMENT_MS = 4000;
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Keeps Tab inside the dialog: past the last control it wraps to the first, and back. */
+function trapTab(e: KeyboardEvent<HTMLDialogElement>) {
+  if (e.key !== 'Tab') return;
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+  if (!items.length) {
+    e.preventDefault();
+    return;
+  }
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  if (e.shiftKey && (active === first || !e.currentTarget.contains(active))) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && (active === last || !e.currentTarget.contains(active))) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+export interface ModalProps {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  kind?: 'dialog' | 'moment';
+  /** Buttons along the bottom. */
+  actions?: ReactNode;
+  children?: ReactNode;
+  className?: string;
+}
+
+export function Modal({ open, onClose, title, kind = 'dialog', actions, children, className }: ModalProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  const titleId = useId();
+  const bodyId = useId();
+  const moment = kind === 'moment';
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      d.showModal();
+    } else if (!open && d.open) {
+      d.close();
+      opener.current?.focus();
+      opener.current = null;
+    }
+  }, [open]);
+
+  // Closing on unmount too, so focus is never left on a removed element.
+  useEffect(
+    () => () => {
+      if (ref.current?.open) opener.current?.focus();
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!open || !moment) return;
+    const t = setTimeout(() => close.current(), MOMENT_MS);
+    const skip = () => close.current();
+    window.addEventListener('keydown', skip);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('keydown', skip);
+    };
+  }, [open, moment]);
+
+  return (
+    <dialog
+      ref={ref}
+      role={moment ? 'alertdialog' : undefined}
+      aria-modal="true"
+      aria-labelledby={titleId}
+      aria-describedby={children ? bodyId : undefined}
+      className={cx('dq-modal', moment ? 'dq-modal--moment' : 'dq-modal--dialog', className)}
+      onCancel={(e) => {
+        // Esc: let React decide (the dialog closes when `open` becomes false).
+        e.preventDefault();
+        close.current();
+      }}
+      onKeyDown={trapTab}
+      onClick={(e) => {
+        if (moment || e.target === e.currentTarget) close.current();
+      }}
+    >
+      <div className="dq-modal__inner">
+        {!moment && <span className="dq-modal__handle" aria-hidden="true" />}
+        <h2 id={titleId} className="dq-modal__title">
+          {title}
+        </h2>
+        {children && (
+          <div id={bodyId} className="dq-modal__body">
+            {children}
+          </div>
+        )}
+        {actions && <div className="dq-modal__actions">{actions}</div>}
+        {moment && <p className="dq-modal__skip">Press any key or tap to continue</p>}
+      </div>
+    </dialog>
+  );
+}

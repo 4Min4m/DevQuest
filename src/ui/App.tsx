@@ -25,6 +25,9 @@ const ExamView = lazy(() => import('./exam/ExamView').then((m) => ({ default: m.
 const ExamSimView = lazy(() => import('./exam/ExamSimView').then((m) => ({ default: m.ExamSimView })));
 const StartHere = lazy(() => import('./guide/StartHere').then((m) => ({ default: m.StartHere })));
 const ContentPage = lazy(() => import('./pages/ContentPage').then((m) => ({ default: m.ContentPage })));
+// The component gallery exists on the dev server only: in a production build `import.meta.env.DEV` is false and
+// the import is dropped, so `/dev/components` answers 404 there.
+const ComponentsGallery = import.meta.env.DEV ? lazy(() => import('./dev/ComponentsGallery').then((m) => ({ default: m.ComponentsGallery }))) : undefined;
 const InterviewView = lazy(() => import('./interview/InterviewView').then((m) => ({ default: m.InterviewView })));
 
 /** Views that use the whole window (terminal layouts): no footer. */
@@ -54,6 +57,7 @@ export function App() {
     route.view === 'notfound' ||
     (route.view === 'lesson' && !linked) ||
     (route.view === 'boss' && bossIndex < 0) ||
+    (route.view === 'dev' && !ComponentsGallery) ||
     (route.view === 'profile' && route.badge !== undefined && !BADGES.some((b) => b.id === route.badge));
   if (missing) {
     body = <NotFound path={window.location.pathname} />;
@@ -77,6 +81,8 @@ export function App() {
     body = <ExamSimView key={route.id} examId={route.id} />;
   } else if (route.view === 'interview') {
     body = <InterviewView />;
+  } else if (route.view === 'dev' && ComponentsGallery) {
+    body = <ComponentsGallery />;
   } else if (route.view === 'review') {
     body = <ReviewView missionId={route.missionId} />;
   } else {
