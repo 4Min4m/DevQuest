@@ -1,4 +1,4 @@
-import { EXAM_DISCLAIMER } from '../../brand';
+import { EXAM_DISCLAIMER } from '../../config/site';
 import { examPool, examsOf } from '../../game/exams';
 import { catalogOf, examSimsOf } from '../../content/catalog';
 import { navigate } from '../router';

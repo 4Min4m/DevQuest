@@ -1,5 +1,5 @@
 import authorText from '../../content/author.md?raw';
-import { AUTHOR } from '../../brand';
+import { AUTHOR } from '../../config/site';
 import { Markdown } from '../Markdown';
 
 /** Whether the author page is filled in (it and its links stay hidden until then). */

@@ -1,4 +1,4 @@
-import { APP_NAME } from '../brand';
+import { APP_NAME } from '../config/site';
 import { activeStreak, levelInfo } from '../game/progress';
 import { navigate, Route } from './router';
 import { isRoadmapId, ROADMAPS } from '../game/roadmaps';

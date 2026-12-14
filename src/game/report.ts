@@ -3,7 +3,7 @@
  * repository is private, a GitHub issue once it is public. Nothing is sent by the app; the learner
  * sees and edits the text before sending it.
  */
-import { REPO_PUBLIC, REPO_URL, REPORT_EMAIL } from '../brand';
+import { REPO_PUBLIC, REPO_URL, REPORT_EMAIL } from '../config/site';
 
 export interface ReportContext {
   /** Where the learner is, e.g. "lesson linux-basics, mission 2" or "the skill tree". */

@@ -10,3 +10,7 @@ coverage
 *.tsbuildinfo
 test-results/
 playwright-report/
+
+# Local overrides of .env (may hold secrets)
+.env.local
+.env.*.local

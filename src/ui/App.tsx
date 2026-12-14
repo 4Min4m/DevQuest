@@ -4,7 +4,7 @@ import { loadAllPacks } from '../game/packs';
 import { CapstoneList } from './capstone/CapstoneList';
 import { ExamList } from './exam/ExamList';
 import { BackupBanner } from './BackupBanner';
-import { AUTHOR } from '../brand';
+import { AUTHOR } from '../config/site';
 import { Footer } from './Footer';
 import { Header } from './Header';
 import { Profile } from './profile/Profile';

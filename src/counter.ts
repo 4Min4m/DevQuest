@@ -4,7 +4,7 @@
  * cookies, no personal data, nothing about what you typed. Off in development, when Do Not Track or
  * Global Privacy Control is on, and when the learner opts out (About page).
  */
-import { COUNTER_SCRIPT, COUNTER_URL } from './brand';
+import { COUNTER_SCRIPT, COUNTER_URL } from './config/site';
 
 export const OPT_OUT_KEY = 'devquest-no-count';
 

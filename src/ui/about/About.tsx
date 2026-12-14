@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import aboutText from '../../content/about.md?raw';
 import { isOptedOut, setOptedOut } from '../../counter';
-import { APP_NAME, APP_TAGLINE, AUTHOR, REPO_PUBLIC, REPO_URL } from '../../brand';
+import { APP_NAME, APP_TAGLINE, AUTHOR, REPO_PUBLIC, REPO_URL } from '../../config/site';
 import { navigate } from '../router';
 import { Markdown } from '../Markdown';
 import { ReportLink } from '../ReportLink';

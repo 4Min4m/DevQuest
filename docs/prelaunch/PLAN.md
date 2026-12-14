@@ -30,7 +30,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
 
 ## Phase 1 — Legal and content audit
 
-- [ ] **106 · Config module + site URL** (S). `src/config/site.ts` (name, tagline, `SITE_URL` from
+- [x] **106 · Config module + site URL** (S). *Done: `src/config/site.ts`; the default address lives in the committed `.env` (`VITE_SITE_URL`), since `src/` may not name a host; author website left empty (none known).* `src/config/site.ts` (name, tagline, `SITE_URL` from
   `import.meta.env.VITE_SITE_URL` with a default, author name/LinkedIn/website/GitHub, repo, report email,
   counter); `src/brand.ts` re-exports it. Nothing else hard-codes a URL. Test: a grep test that fails on
   `netlify.app`, `devquest.app` or `{SITE_HOST}` in `src/`.

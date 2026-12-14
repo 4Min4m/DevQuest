@@ -1,4 +1,4 @@
-import { APP_NAME, AUTHOR } from '../brand';
+import { APP_NAME, AUTHOR } from '../config/site';
 import { navigate, Route } from './router';
 import { ReportLink } from './ReportLink';
 
