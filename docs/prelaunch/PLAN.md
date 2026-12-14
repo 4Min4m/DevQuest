@@ -70,8 +70,13 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   `LICENSE-CONTENT` (CC BY-NC-SA 4.0, folders: `src/content/`, `design/` artwork?, docs prose — confirm with owner);
   `package.json` `"license": "SEE LICENSE IN LICENSE"`; README + footer say "source-available"; README note
   "Versions up to `last-mit-release` were published under MIT." Grep: no "open source" claims.
-- [ ] **114 · Monetization sweep** (S). None found in code (discovery §11); add a test that fails on
+- [x] **114 · Monetization sweep** (S). None found in code (discovery §11); add a test that fails on
   donate/sponsor/ko-fi/FUNDING.yml/ads; note in Checkpoint 12 that Checkpoint 7's "sponsorship" idea is dropped.
+  Done: `src/monetization.test.ts` scans src, public (not pyodide), index.html, README, .github, package.json,
+  netlify.toml and vite.config.ts for donate/sponsor/Ko-fi/Patreon/Buy Me a Coffee/Liberapay/Open Collective/GitHub
+  Sponsors/ad networks/affiliate links, and fails on a FUNDING.yml or a package.json `funding` field; the About
+  disclaimer ("not … sponsored by") is the one allowed use. Nothing was found. Checkpoint 12 already records the
+  drop; Checkpoint 7's line is struck through.
 - **C2 answered (2026-12-14): all recommendations accepted.** Bitnami chart text kept with attribution (F107-2);
   vendor-like console looks accepted until the step 127 restyle (F108-1…6); versions table goes on the Sources page
   (112); Node.js 20 → 22/24 in the CI lessons at the next content pass (parked, `docs/CONTENT_ROADMAP.md`);
