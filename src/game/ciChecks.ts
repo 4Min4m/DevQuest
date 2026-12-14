@@ -81,6 +81,7 @@ export function evaluateCi(check: CiCheck, state: SimState): boolean {
       if (check.requirePullRequest !== undefined && (rule.requirePullRequest !== false) !== check.requirePullRequest) return false;
       if (check.requiredApprovals !== undefined && (rule.requiredApprovals ?? 0) < check.requiredApprovals) return false;
       if (check.requiredChecks && !check.requiredChecks.every((c) => rule.requiredChecks?.includes(c))) return false;
+      if (check.notRequiredChecks?.some((c) => rule.requiredChecks?.includes(c))) return false;
       for (const k of ['dismissStaleReviews', 'strict', 'enforceAdmins'] as const) if (check[k] !== undefined && !!rule[k] !== check[k]) return false;
       return true;
     }
@@ -113,6 +114,7 @@ export function describeCi(check: CiCheck): string {
         check.requirePullRequest ? 'changes through pull requests' : '',
         check.requiredApprovals ? `${check.requiredApprovals} approving review${check.requiredApprovals === 1 ? '' : 's'}` : '',
         check.requiredChecks?.length ? `required checks ${check.requiredChecks.map((c) => `\`${c}\``).join(', ')}` : '',
+        check.notRequiredChecks?.length ? `not requiring ${check.notRequiredChecks.map((c) => `\`${c}\``).join(', ')}` : '',
         check.strict ? 'branches up to date' : '',
         check.dismissStaleReviews ? 'stale approvals dismissed' : '',
         check.enforceAdmins ? 'no admin bypass' : '',

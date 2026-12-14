@@ -440,8 +440,8 @@ export type Check = CheckBase &
      * = a user whose latest review is APPROVED/CHANGES_REQUESTED/COMMENTED (`reviewState`), `method` of a merge.
      */
     | { type: 'pullRequest'; repo: string; number?: number; head?: string; base?: string; title?: string; author?: string; state?: 'open' | 'closed' | 'merged'; method?: 'merge' | 'squash' | 'rebase'; checks?: 'pass' | 'fail' | 'pending'; review?: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | 'NONE'; reviewedBy?: string; reviewState?: 'APPROVED' | 'CHANGES_REQUESTED' | 'COMMENTED'; draft?: boolean; label?: string }
-    /** The branch has a protection rule with at least these settings. */
-    | { type: 'branchProtection'; repo: string; branch: string; requirePullRequest?: boolean; requiredApprovals?: number; requiredChecks?: string[]; dismissStaleReviews?: boolean; strict?: boolean; enforceAdmins?: boolean }
+    /** The branch has a protection rule with at least these settings; `notRequiredChecks` must not be required. */
+    | { type: 'branchProtection'; repo: string; branch: string; requirePullRequest?: boolean; requiredApprovals?: number; requiredChecks?: string[]; notRequiredChecks?: string[]; dismissStaleReviews?: boolean; strict?: boolean; enforceAdmins?: boolean }
     /** An image in the registry; `{sha}` / `{short}` / `{short8}` in `ref` stand for the head commit of `repo` (`branch`, default main). */
     | { type: 'registryImage'; ref: string; repo?: string; branch?: string; exists?: boolean }
     /** An Argo CD Application's sync / health status; `atHead` = synced to the current head of its repo's branch. */

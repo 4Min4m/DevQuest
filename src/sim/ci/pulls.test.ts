@@ -140,12 +140,28 @@ describe('gh pr checks', () => {
     expect(pending.out).toMatch(/^Some checks are still pending\n0 cancelled, 0 failing, 0 successful, 0 skipped, and 2 pending checks\n\n {3}NAME/);
     const done = w.run('gh pr checks --watch');
     expect(done.code).toBe(1);
+    expect(done.err).toBe('');
+    expect(done.out).toMatch(/^Refreshing checks status every 10 seconds\. Press Ctrl\+C to quit\.\n\n/);
     expect(done.out).toContain('Some checks were not successful\n0 cancelled, 1 failing, 1 successful, 0 skipped, and 0 pending checks');
     expect(done.out).toMatch(/\nX  CI\/test \(pull_request\)\s+\d+s\s+https:\/\/github\.com\/acme\/shop\/actions\/runs\/\d+\/job\/\d+\n✓  CI\/lint \(pull_request\)/);
     expect(w.run('gh pr checks | cat').out).toMatch(/^CI\/test \(pull_request\)\tfail\t\d+s\thttps:/);
     w.ok('printf "ok\\n" > status.txt && git commit -qam fix && git push -q');
     expect(w.run('gh pr checks --watch').code).toBe(0);
     expect(w.run('gh pr checks --required').err).toBe("no required checks reported on the 'broken' branch\n");
+  });
+
+  it('gh run list / view --json and --jq, with gh\'s field names', () => {
+    const w = world();
+    w.branch('broken', 'status.txt', 'bad\\n');
+    w.ok('gh pr create --fill && gh pr checks --watch || true');
+    const runs = JSON.parse(w.ok('gh run list --json databaseId,event,headBranch,conclusion,workflowName').out);
+    expect(runs[0]).toEqual({ databaseId: expect.any(Number), event: 'pull_request', headBranch: 'broken', conclusion: 'failure', workflowName: 'CI' });
+    expect(w.ok('gh run list -L 1 --json databaseId -q ".[0].databaseId"').out).toBe(`${runs[0].databaseId}\n`);
+    expect(w.ok(`gh run view ${runs[0].databaseId} --json status,url --jq .url`).out).toBe(`https://github.com/acme/shop/actions/runs/${runs[0].databaseId}\n`);
+    expect(w.ok('curl -s -H "Authorization: token $(gh auth token)" https://api.github.com/repos/acme/shop/pulls/1 | jq -r .head.ref').out).toBe('broken\n');
+    const bad = w.run('gh run list --json nope');
+    expect(bad.code).toBe(1);
+    expect(bad.err).toMatch(/^Unknown JSON field: "nope"\nAvailable fields:\n  attempt\n/);
   });
 
   it('says when a branch has no checks', () => {
@@ -374,6 +390,9 @@ describe('mission checks', () => {
     expect(evaluateCi({ ...pr, state: 'merged', method: 'squash' }, w.state)).toBe(true);
     expect(evaluateCi({ type: 'branchProtection', repo: SHOP, branch: 'main', requiredChecks: ['test'], requiredApprovals: 1 }, w.state)).toBe(true);
     expect(evaluateCi({ type: 'branchProtection', repo: SHOP, branch: 'main', requiredApprovals: 2 }, w.state)).toBe(false);
+    expect(evaluateCi({ type: 'branchProtection', repo: SHOP, branch: 'main', notRequiredChecks: ['build'] }, w.state)).toBe(true);
+    expect(evaluateCi({ type: 'branchProtection', repo: SHOP, branch: 'main', notRequiredChecks: ['test'] }, w.state)).toBe(false);
+    expect(describeCi({ type: 'branchProtection', repo: SHOP, branch: 'main', notRequiredChecks: ['build'] })).toBe('`main` should be protected: not requiring `build`');
     expect(describeCi({ ...pr, state: 'merged', method: 'squash', checks: 'pass' })).toBe('a pull request from `feat` should be merged (squash), checks passing');
     expect(describeCi({ type: 'branchProtection', repo: SHOP, branch: 'main', requiredChecks: ['test'], requiredApprovals: 1 })).toBe('`main` should be protected: 1 approving review, required checks `test`');
   });

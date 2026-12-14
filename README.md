@@ -1008,6 +1008,15 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   requests, a protected `main` (1 approval + the `test` check) and alex-dev's pull request whose test fails.
   `e2e/forge.e2e.ts`: review on desktop and phone, push → open → watch → merge, settings. Pull request runs are
   triggered by the pull request's author (`GITHUB_ACTOR`) when opened or reopened.
+- **Lesson "CI/CD in the browser (GitHub)" (step 100):** `github-ui` (lesson 69, Delivery track after GitHub
+  Actions; also on the Platform roadmap's CI/CD branch), played on GitHub's pages in the 🌐 Browser: review a
+  teammate's red pull request (read the job's log, request changes), open a pull request from the "had recent
+  pushes" banner and watch its checks, squash-merge and delete the branch, protect `main` (approval, stale
+  approvals dismissed, the `test` check), a quiz, and the boss "the release that can't merge" (a rotated registry
+  token: add the secret and re-run the failed jobs; a rule still requiring the renamed `build` job; approve,
+  squash). Check `branchProtection` gains `notRequiredChecks`. `gh run list/view --json/--jq` (gh's field names),
+  `gh auth token`, and `gh pr checks --watch` prints its "Refreshing…" line on stdout as gh does.
+  `learn:output --write` now finds the example's own `steps:` (not one inside a seeded workflow file).
 
 ### Roadmap (from the knowledge vault)
 

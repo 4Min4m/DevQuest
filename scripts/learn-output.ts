@@ -24,8 +24,10 @@ export function fillOutputs(text: string, replayed: ReplayedStep[]): string {
   if (start < 0) throw new Error('no top-level learn: block');
   let end = lines.findIndex((l, i) => i > start && /^\S/.test(l));
   if (end < 0) end = lines.length;
-  // Only the example's steps: the lines under `steps:` that are indented deeper than it.
-  const stepsAt = lines.findIndex((l, i) => i > start && i < end && /^\s+steps:\s*$/.test(l));
+  // Only the example's steps: the lines under the example's own `steps:` (not one inside a file it seeds).
+  const exampleAt = lines.findIndex((l, i) => i > start && i < end && /^\s+example:\s*$/.test(l));
+  const childIndent = exampleAt < 0 ? -1 : /^(\s*)/.exec(lines[exampleAt])![1].length + 2;
+  const stepsAt = lines.findIndex((l, i) => i > exampleAt && i < end && /^(\s*)steps:\s*$/.exec(l)?.[1].length === childIndent);
   if (stepsAt < 0) throw new Error('no steps: in the learn block');
   const stepsIndent = /^(\s*)/.exec(lines[stepsAt])![1].length;
   let stepsEnd = lines.findIndex((l, i) => i > stepsAt && l !== '' && /^(\s*)/.exec(l)![1].length <= stepsIndent);

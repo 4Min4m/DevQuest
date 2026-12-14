@@ -60,6 +60,8 @@ paths:
       - capstone: kube-platform
       - exam: cka
       - lesson: ci-github-actions
+      - lesson: github-ui
+        note: The same pipeline from the pull request side — checks, reviews, the merge box and branch rules on GitHub's pages.
       - lesson: pipeline-design-gitlab
       - lesson: deployment-strategies
       - lesson: gitops-argocd

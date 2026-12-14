@@ -6,7 +6,7 @@ import type { Repo } from '../git/types';
 import { ago, elapsed, iso, nextId, webUrl } from '../forge';
 import type { ForgeRepo, PullRequest } from '../forge/types';
 import type { CommandContext } from '../shell/types';
-import { GhError, parse, Parsed, table, target } from './ghcore';
+import { GhError, parse, Parsed, printJsonFields, table, target } from './ghcore';
 import {
   addReview,
   checksEnd,
@@ -124,21 +124,7 @@ function jsonFields(t: Target, pr: PullRequest, now: number): Record<string, () 
 
 /** `--json a,b` (and `--jq expr`): returns true when it printed. */
 function printJson(ctx: CommandContext, p: Parsed, objects: Record<string, () => unknown>[], single: boolean): boolean {
-  if (p.flags.json === undefined) return false;
-  const available = Object.keys(objects[0] ?? jsonFields({} as Target, {} as PullRequest, 0)).sort();
-  const wanted = typeof p.flags.json === 'string' ? p.flags.json.split(',').map((s) => s.trim()).filter(Boolean) : [];
-  if (!wanted.length) throw new GhError(`Specify one or more comma-separated fields for \`--json\`:\n  ${available.join('\n  ')}`);
-  const bad = wanted.find((w) => !available.includes(w));
-  if (bad) throw new GhError(`Unknown JSON field: "${bad}"\nAvailable fields:\n  ${available.join('\n  ')}`);
-  const rows = objects.map((o) => Object.fromEntries(wanted.map((w) => [w, o[w]()])));
-  const text = JSON.stringify(single ? rows[0] : rows, null, 2) + '\n';
-  if (typeof p.flags.jq === 'string') {
-    const code = ctx.shell.exec(['jq', '-r', p.flags.jq], text);
-    if (code !== 0) throw new GhError('', code);
-    return true;
-  }
-  ctx.out(text);
-  return true;
+  return printJsonFields(ctx, p, objects, single, Object.keys(objects[0] ?? jsonFields({} as Target, {} as PullRequest, 0)).sort());
 }
 
 // ------------------------------------------------------------------ create
@@ -351,7 +337,7 @@ function checks(ctx: CommandContext, rest: string[]): number {
   if (p.flags.watch) {
     const end = checksEnd(t.repo, pr.headSha);
     if (end > ctx.state.clock) {
-      ctx.note('Refreshing checks status every 10 seconds. Press Ctrl+C to quit.\n\n');
+      ctx.out('Refreshing checks status every 10 seconds. Press Ctrl+C to quit.\n\n');
       ctx.state.clock = end + 1000;
     }
   }

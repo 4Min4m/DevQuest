@@ -64,3 +64,21 @@ export function table(rows: string[][]): string {
   return rows.map((r) => r.map((c, i) => (i === r.length - 1 ? c : c + ' '.repeat(w[i] - [...c].length))).join('  ') + '\n').join('');
 }
 
+
+/** `--json a,b` (and `--jq expr`) over lazily computed fields: returns true when it printed. */
+export function printJsonFields(ctx: CommandContext, p: Parsed, objects: Record<string, () => unknown>[], single: boolean, available: string[]): boolean {
+  if (p.flags.json === undefined) return false;
+  const wanted = typeof p.flags.json === 'string' ? p.flags.json.split(',').map((s) => s.trim()).filter(Boolean) : [];
+  if (!wanted.length) throw new GhError(`Specify one or more comma-separated fields for \`--json\`:\n  ${available.join('\n  ')}`);
+  const bad = wanted.find((w) => !available.includes(w));
+  if (bad) throw new GhError(`Unknown JSON field: "${bad}"\nAvailable fields:\n  ${available.join('\n  ')}`);
+  const rows = objects.map((o) => Object.fromEntries(wanted.map((w) => [w, o[w]()])));
+  const text = JSON.stringify(single ? rows[0] : rows, null, 2) + '\n';
+  if (typeof p.flags.jq === 'string') {
+    const code = ctx.shell.exec(['jq', '-r', p.flags.jq], text);
+    if (code !== 0) throw new GhError('', code);
+    return true;
+  }
+  ctx.out(text);
+  return true;
+}

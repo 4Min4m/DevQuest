@@ -4,7 +4,7 @@ import type { Repo } from '../git/types';
 import type { CiJob, CiRun, ForgeRepo } from '../forge/types';
 import type { CommandContext, CommandDef } from '../shell/types';
 import { dispatchGithub, rerunGithub } from './github';
-import { GhError, parse, target, table } from './ghcore';
+import { GhError, parse, printJsonFields, target, table } from './ghcore';
 import { ghPr } from './ghpr';
 
 const ICON: Record<string, string> = { success: '✓', failure: 'X', cancelled: 'X', skipped: '-', manual: '!' };
@@ -82,19 +82,44 @@ function runLogs(run: CiRun, now: number, failedOnly: boolean, jobId?: string): 
   return out;
 }
 
+const RUN_FIELDS = ['attempt', 'conclusion', 'createdAt', 'databaseId', 'displayTitle', 'event', 'headBranch', 'headSha', 'name', 'number', 'startedAt', 'status', 'updatedAt', 'url', 'workflowName'];
+
+/** A run's fields for `--json` (gh's names). */
+function runFields(repo: ForgeRepo, run: CiRun, now: number): Record<string, () => unknown> {
+  const s = runState(run, now);
+  return {
+    attempt: () => run.attempt,
+    conclusion: () => (s.status === 'completed' ? s.conclusion ?? '' : ''),
+    createdAt: () => iso(run.createdAt),
+    databaseId: () => run.id,
+    displayTitle: () => run.title,
+    event: () => run.event,
+    headBranch: () => run.branch,
+    headSha: () => run.sha,
+    name: () => run.workflow,
+    number: () => run.number,
+    startedAt: () => iso(run.createdAt),
+    status: () => s.status,
+    updatedAt: () => iso(Math.min(now, runEnd(run))),
+    url: () => `${webUrl(repo)}/actions/runs/${run.id}`,
+    workflowName: () => run.workflow,
+  };
+}
+
 function ghRun(ctx: CommandContext, argv: string[]): number {
   const [sub, ...rest] = argv;
   const now = ctx.state.clock;
   switch (sub) {
     case 'list':
     case 'ls': {
-      const p = parse(rest, [], ['workflow', 'branch', 'limit', 'event', 'status', 'json', 'user', 'commit'], { w: 'workflow', b: 'branch', L: 'limit', e: 'event', s: 'status', u: 'user', c: 'commit' });
+      const p = parse(rest, [], ['workflow', 'branch', 'limit', 'event', 'status', 'json', 'jq', 'user', 'commit'], { w: 'workflow', b: 'branch', L: 'limit', e: 'event', s: 'status', u: 'user', c: 'commit', q: 'jq' });
       const { repo } = target(ctx, p);
       let runs = [...repo.runs].sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
       if (p.flags.workflow) runs = runs.filter((r) => r.workflow === p.flags.workflow || r.file.endsWith(`/${p.flags.workflow}`));
       if (p.flags.branch) runs = runs.filter((r) => r.branch === p.flags.branch);
       if (p.flags.event) runs = runs.filter((r) => r.event === p.flags.event);
       runs = runs.slice(0, Number(p.flags.limit ?? 20));
+      if (printJsonFields(ctx, p, runs.map((r) => runFields(repo, r, now)), false, RUN_FIELDS)) return 0;
       if (!runs.length) {
         ctx.err('no runs found\n');
         return 0;
@@ -112,10 +137,11 @@ function ghRun(ctx: CommandContext, argv: string[]): number {
       return 0;
     }
     case 'view': {
-      const p = parse(rest, ['log', 'log-failed', 'verbose', 'exit-status', 'web'], ['job', 'attempt', 'json'], { v: 'verbose', j: 'job' });
+      const p = parse(rest, ['log', 'log-failed', 'verbose', 'exit-status', 'web'], ['job', 'attempt', 'json', 'jq'], { v: 'verbose', j: 'job', q: 'jq' });
       if (p.flags.web) throw new GhError('devquest: there is no browser here; use `gh run view ID` and `--log` instead');
       const { repo } = target(ctx, p);
       const run = findRun(repo, p.args[0], ctx);
+      if (printJsonFields(ctx, p, [runFields(repo, run, now)], true, RUN_FIELDS)) return 0;
       if (p.flags.log || p.flags['log-failed']) {
         if (run.error) throw new GhError(`failed to get run log: log not found`);
         if (runState(run, now).status !== 'completed') throw new GhError(`run ${run.id} is still in progress; logs will be available when it is complete`);
@@ -315,6 +341,11 @@ export const gh: CommandDef = {
         case 'auth':
           if (rest[0] === 'status') {
             ctx.out('github.com\n  ✓ Logged in to github.com account student (keyring)\n  - Active account: true\n  - Git operations protocol: https\n  - Token: gho_************************************\n  - Token scopes: \'gist\', \'read:org\', \'repo\', \'workflow\'\n');
+            return 0;
+          }
+          if (rest[0] === 'token') {
+            // Any token works with the simulated api.github.com; this one can't be mistaken for a real one.
+            ctx.out('gho_devquest_simulated_token\n');
             return 0;
           }
           throw new GhError(`devquest: you're already logged in as student (try \`gh auth status\`)`);

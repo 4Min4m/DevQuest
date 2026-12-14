@@ -21,11 +21,11 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 5 |
-| Lessons in the shared library | 92 |
-| Guided missions | 227 |
+| Lessons in the shared library | 93 |
+| Guided missions | 231 |
 | Free missions | 44 |
-| Boss fights | 72 |
-| Knowledge checks (quizzes) | 98 |
+| Boss fights | 73 |
+| Knowledge checks (quizzes) | 99 |
 | Capstone projects | 5 (28 stages) |
 | Practice exams | 6 |
 | Exam simulators | 3 (49 tasks) |
@@ -43,7 +43,7 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-68 lessons (68 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
+69 lessons (69 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
@@ -121,6 +121,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | Lesson | Id | Missions |
 |---|---|---|
 | 🚀 CI pipelines with GitHub Actions | `ci-github-actions` | 3 guided, 1 boss, 1 quiz |
+| 🔀 CI/CD in the browser (GitHub) | `github-ui` | 4 guided, 1 boss, 1 quiz |
 | 🦊 Pipeline design with GitLab CI | `pipeline-design-gitlab` | 3 guided, 1 boss, 1 quiz |
 | 🐤 Deployment strategies | `deployment-strategies` | 3 guided, 1 boss, 1 quiz |
 | 🐙 GitOps with Argo CD | `gitops-argocd` | 3 guided, 1 boss, 1 quiz |
@@ -211,7 +212,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 
 Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.
 
-36 lessons (2 from its own folder, 34 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `cka`, `terraform`. Exam simulators: `cka-sim`.
+37 lessons (2 from its own folder, 35 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `cka`, `terraform`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind platforms. Open any time.
 
@@ -254,6 +255,7 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 | Lesson | Id | Missions |
 |---|---|---|
 | 🔁 CI pipelines with GitHub Actions | `ci-github-actions` | 3 guided, 1 boss, 1 quiz |
+| 🔁 CI/CD in the browser (GitHub) | `github-ui` | 4 guided, 1 boss, 1 quiz |
 | 🔁 Pipeline design with GitLab CI | `pipeline-design-gitlab` | 3 guided, 1 boss, 1 quiz |
 | 🔁 Deployment strategies | `deployment-strategies` | 3 guided, 1 boss, 1 quiz |
 | 🐙 GitOps with Argo CD | `gitops-argocd` | 3 guided, 1 boss, 1 quiz |
