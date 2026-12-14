@@ -151,6 +151,40 @@ the lessons link to as Further reading.
 Kafka, Istio and cert-manager docs, and older versions of the Vault/Terraform docs. If you want any of these added,
 each is one entry in `SOURCES` (the repository must be on GitHub).
 
+## Step 110 · Exam content
+
+**Wording sweep.** Searched all exam text (the three simulator YAML files, the practice exam definitions, the exam
+screens, badges) for *official*, *real exam*, *certified* and *guaranteed*. Changes:
+
+| Where | Before | After |
+|---|---|---|
+| Badge | "Certified (sort of)" | "Exam-ready (practice)" (badge id `certified` kept, so earned badges survive) |
+| Terraform practice exam | "the real exam also has multiple-choice questions" | "the certification exam also has…" |
+| Exam list | "The closest thing to the real exam" | "The closest thing to sitting a timed certification exam" |
+| Practice exam screen | "as in the real exams" | "as in the certification exams" |
+| Simulator intros | "unofficial practice sitting" | "exam-style practice sitting" |
+| DevOps "Start here" | "the CKA simulator" | "the Kubernetes administrator exam simulator" |
+
+The full certification names ("Certified Kubernetes Administrator") stay in the simulator intros as proper names;
+the test allows exactly those three. Lesson text that says *guaranteed* in a technical sense (Kafka ordering,
+Kubernetes QoS class `Guaranteed`, GitLab artifacts) is not exam text and was left alone.
+
+**Notice.** Every practice exam and exam simulator now opens with the brief's text word for word ("Exam-style
+practice written for DevQuest. These are not real exam questions, and DevQuest is not affiliated with the
+certification owner."), then "Modelled on CKA. CKA is a trademark of The Linux Foundation, used here only to say
+what the practice is modelled on." Owners: The Linux Foundation (LFCS, CKA, CKAD, CKS), HashiCorp (Terraform),
+Amazon (AWS). The exam list's disclaimer names all three.
+
+**Titles (D8).** No title names a certification already: practice exams are "Kubernetes administrator",
+"Terraform practitioner"…, simulators "Kubernetes administrator — exam simulator". The certification appears
+only in "Modelled on …" lines with the trademark line. The design's "Cluster Admin" style wording is left to the
+restyle (step 127).
+
+**Test.** `src/game/examWording.test.ts` fails on a banned phrase in exam text, on a certification acronym in an
+exam title, on a badge that promises anything, on a changed notice, and on an exam without a trademark owner.
+
+**No owner decision needed.**
+
 ## Decisions for the owner (C2)
 
 - F107-2: keep the Bitnami chart text with attribution (recommended), or rewrite it?

@@ -69,9 +69,28 @@ export const AUTHOR = {
   website: '',
 };
 
+/** The brief's notice, word for word: shown at the start of every practice exam and exam simulator. */
+export const EXAM_NOTICE =
+  'Exam-style practice written for DevQuest. These are not real exam questions, and DevQuest is not affiliated with the certification owner.';
+
+/** Who owns the certification names the exams are modelled on, for the trademark line under the notice. */
+const EXAM_TRADEMARKS: { names: string[]; owner: string }[] = [
+  { names: ['LFCS', 'CKA', 'CKAD', 'CKS'], owner: 'The Linux Foundation' },
+  { names: ['Terraform Associate', 'Terraform'], owner: 'HashiCorp, Inc.' },
+  { names: ['AWS'], owner: 'Amazon.com, Inc. or its affiliates' },
+];
+
+/** "CKA is a trademark of The Linux Foundation." for a `modelledOn` value; '' when no owner is known. */
+export function examTrademark(modelledOn: string): string {
+  const hit = EXAM_TRADEMARKS.find((t) => t.names.some((n) => modelledOn.includes(n)));
+  if (!hit) return '';
+  const named = hit.names.find((n) => modelledOn.includes(n))!;
+  return `${named} is a trademark of ${hit.owner}, used here only to say what the practice is modelled on.`;
+}
+
 /** Shown wherever exams are listed. */
 export const EXAM_DISCLAIMER =
-  'Unofficial practice, not affiliated with or endorsed by the certification bodies. LFCS, CKA, CKAD and CKS are trademarks of The Linux Foundation.';
+  'Exam-style practice written for DevQuest: no real exam questions, not affiliated with or endorsed by the certification owners. LFCS, CKA, CKAD and CKS are trademarks of The Linux Foundation; Terraform of HashiCorp, Inc.; AWS of Amazon.com, Inc. or its affiliates.';
 
 /**
  * The privacy-friendly visitor counter (GoatCounter: no personal data). An empty string switches it off. It only

@@ -12,7 +12,7 @@ export interface ExamDef {
   id: string;
   roadmap: RoadmapId;
   title: string;
-  /** The certification it is modelled on (the exam itself is unofficial practice). */
+  /** The certification it is modelled on (DevQuest's exam is exam-style practice, not the real thing). */
   modelledOn: string;
   description: string;
   /** Branches the tasks come from: the exam's domains. */
@@ -78,7 +78,7 @@ export const EXAMS: ExamDef[] = [
     roadmap: 'devops',
     title: 'Terraform practitioner',
     modelledOn: 'Terraform Associate',
-    description: 'The core workflow, variables and outputs, modules, state and backends. Hands-on tasks only (the real exam also has multiple-choice questions).',
+    description: 'The core workflow, variables and outputs, modules, state and backends. Hands-on tasks only (the certification exam also has multiple-choice questions).',
     branches: ['cloud-iac', 'iac-patterns'],
     tasks: 5,
     minutes: 30,

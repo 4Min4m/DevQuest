@@ -9,7 +9,7 @@ minutes: 120
 passPercent: 67
 xp: 450
 intro: |
-  This is an unofficial practice sitting modelled on the **Certified Kubernetes Security Specialist**
+  This is an exam-style practice sitting modelled on the **Certified Kubernetes Security Specialist**
   exam. No hints, no checks while the clock runs, and the tasks are new (not lesson missions).
 
   **Your environment**

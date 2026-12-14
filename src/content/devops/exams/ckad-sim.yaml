@@ -9,7 +9,7 @@ minutes: 120
 passPercent: 66
 xp: 400
 intro: |
-  This is an unofficial practice sitting modelled on the **Certified Kubernetes Application Developer**
+  This is an exam-style practice sitting modelled on the **Certified Kubernetes Application Developer**
   exam. No hints, no checks while the clock runs, and the tasks are new (not lesson missions).
 
   **Your environment**

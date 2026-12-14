@@ -1,3 +1,4 @@
+import { ExamNotice } from './ExamNotice';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { loadExamSim } from '../../content/load';
 import type { BadgeDef } from '../../game/badges';
@@ -89,9 +90,10 @@ export function ExamSimView({ examId }: { examId: string }) {
     <div className="interview-intro exam-sim-intro">
       <h1>🧪 {exam.title}</h1>
       <p className="muted">
-        Unofficial practice modelled on {exam.modelledOn} · <strong>{exam.tasks.length} tasks</strong> · <strong>{exam.minutes} minutes</strong> · pass
+        <strong>{exam.tasks.length} tasks</strong> · <strong>{exam.minutes} minutes</strong> · pass
         at <strong>{exam.passPercent}%</strong>
       </p>
+      <ExamNotice modelledOn={exam.modelledOn} />
       <Markdown text={exam.intro} />
       {record && (
         <>

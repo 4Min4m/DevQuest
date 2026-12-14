@@ -49,7 +49,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   `docs/prelaunch/similarity-report.md`. Non-blocking CI job (`workflow_dispatch` + weekly). Rewrite flagged
   prose (lesson text only; ask first if a rewrite is substantial — brief §1.3 stop). CC BY material stays only
   with attribution on the Sources page.
-- [ ] **110 · Exam content** (S). Wording sweep (`official`, `real exam`, `certified`, `guaranteed`; badge
+- [x] **110 · Exam content** (S). *Done: `EXAM_NOTICE` + `examTrademark` in `src/config/site.ts`, `ExamNotice` on both start screens, badge "Exam-ready (practice)" (id kept, so saves still hold it), `src/game/examWording.test.ts`; titles were already neutral, one guide line renamed.* Wording sweep (`official`, `real exam`, `certified`, `guaranteed`; badge
   "Certified (sort of)" → e.g. "Exam-ready (practice)"), the brief's exact notice at the start of every practice
   exam and simulator, neutral titles (D8). Tests: a content test that fails on the banned phrases in exam text.
 - [ ] **111 · Technical accuracy** (M). YAML validation (already strict via schema), shellcheck on solution

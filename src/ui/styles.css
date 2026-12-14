@@ -4035,3 +4035,9 @@ textarea.aws-code { white-space: pre; min-height: 220px; }
   .ac-kv { grid-template-columns: 1fr; gap: 2px; }
   .ac-kv dd { margin-bottom: 6px; }
 }
+
+/* The practice-exam start notice (step 110). */
+.exam-notice { border: 1px solid var(--dq-warning, #d9a441); border-radius: 8px; padding: 10px 14px; margin: 12px 0; background: color-mix(in srgb, var(--dq-warning, #d9a441) 10%, transparent); }
+.exam-notice p { margin: 0; }
+.exam-notice-main { font-weight: 600; }
+.exam-notice-mark { margin-top: 4px !important; font-size: 0.85em; opacity: 0.8; }

@@ -21,3 +21,14 @@ test('consoles are labelled as simulations @phone', async ({ page }) => {
   await page.getByRole('button', { name: 'Chart', exact: true }).click();
   await expect(page.getByText('Chart Console (simulated Prometheus queries)')).toBeVisible();
 });
+
+// Every practice exam and exam simulator opens with the brief's notice and the trademark line.
+test('exams open with the practice notice @phone', async ({ page }) => {
+  const notice = 'Exam-style practice written for DevQuest. These are not real exam questions, and DevQuest is not affiliated with the certification owner.';
+  for (const hash of ['#/exams/cka', '#/exam-sim/cka-sim']) {
+    await page.goto('/' + hash);
+    const box = page.getByRole('note', { name: 'Practice notice' });
+    await expect(box).toContainText(notice);
+    await expect(box).toContainText('CKA is a trademark of The Linux Foundation');
+  }
+});
