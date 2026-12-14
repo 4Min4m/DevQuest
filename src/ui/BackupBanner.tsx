@@ -4,8 +4,11 @@ import { backupPrompt, completedMissions } from '../game/backup';
 import { downloadProgress, downloadText } from './profile/download';
 import { actions, progressStore } from './state';
 
-/** A gentle nudge under the header: export every 10 missions; import on a fresh browser; warn when nothing is saved. */
-export function BackupBanner() {
+/**
+ * A gentle nudge under the header: export every 10 missions; import on a fresh browser; warn when nothing is saved.
+ * `alertsOnly` (the landing page) keeps the warnings and leaves out the export/import nudges.
+ */
+export function BackupBanner({ alertsOnly = false }: { alertsOnly?: boolean }) {
   const backup = useStore(progressStore, (s) => s.backup);
   const completed = useStore(progressStore, (s) => completedMissions(s.progress));
   const persistent = useStore(progressStore, (s) => s.persistent);
@@ -52,7 +55,7 @@ export function BackupBanner() {
       </div>
     );
   }
-  if (!prompt) return null;
+  if (!prompt || alertsOnly) return null;
   if (prompt.kind === 'import') {
     return (
       <div className="backup-banner" role="status">

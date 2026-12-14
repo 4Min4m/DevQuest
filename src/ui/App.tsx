@@ -1,18 +1,15 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { findLessonMeta, lessonOfMission } from '../content/catalog';
 import { loadAllPacks } from '../game/packs';
-import { CapstoneList } from './capstone/CapstoneList';
-import { ExamList } from './exam/ExamList';
 import { BackupBanner } from './BackupBanner';
 import { Footer } from './Footer';
 import { Header } from './Header';
 import { UpdatePrompt } from './UpdatePrompt';
-import { Profile } from './profile/Profile';
 import { NotFound } from './NotFound';
 import { navigate, Route, useRoute } from './router';
 import { BADGES } from '../game/badges';
 import { actions, useRoadmap } from './state';
-import { SkillTree } from './tree/SkillTree';
+import { Landing } from './landing/Landing';
 
 // Everything that needs the terminal and the simulators loads when it is first opened,
 // so the skill tree appears quickly.
@@ -28,6 +25,11 @@ const ContentPage = lazy(() => import('./pages/ContentPage').then((m) => ({ defa
 // The component gallery exists on the dev server only: in a production build `import.meta.env.DEV` is false and
 // the import is dropped, so `/dev/components` answers 404 there.
 const ComponentsGallery = import.meta.env.DEV ? lazy(() => import('./dev/ComponentsGallery').then((m) => ({ default: m.ComponentsGallery }))) : undefined;
+// Lists and the profile are a click away from the map or the landing page: they load when opened.
+const SkillTree = lazy(() => import('./tree/SkillTree').then((m) => ({ default: m.SkillTree })));
+const Profile = lazy(() => import('./profile/Profile').then((m) => ({ default: m.Profile })));
+const CapstoneList = lazy(() => import('./capstone/CapstoneList').then((m) => ({ default: m.CapstoneList })));
+const ExamList = lazy(() => import('./exam/ExamList').then((m) => ({ default: m.ExamList })));
 const InterviewView = lazy(() => import('./interview/InterviewView').then((m) => ({ default: m.InterviewView })));
 
 /** Views that use the whole window (terminal layouts): no footer. */
@@ -88,11 +90,20 @@ export function App() {
   } else {
     body = <SkillTree />;
   }
+  // The landing page has its own header and footer, and scrolls as a document.
+  if (route.view === 'home' && !missing)
+    return (
+      <>
+        <BackupBanner alertsOnly />
+        <Landing />
+        <UpdatePrompt />
+      </>
+    );
   return (
     <div className="app">
       <Header route={route} />
       {route.view !== 'lesson' && route.view !== 'review' && <BackupBanner />}
-      <Suspense fallback={<div className="loading-screen">{route.view === 'start' ? 'Loading the guide…' : route.view === 'page' ? 'Loading…' : 'Loading the terminal…'}</div>}>{body}</Suspense>
+      <Suspense fallback={<div className="loading-screen">{route.view === 'start' ? 'Loading the guide…' : FULL_SCREEN.has(route.view) ? 'Loading the terminal…' : 'Loading…'}</div>}>{body}</Suspense>
       {!FULL_SCREEN.has(route.view) && <Footer route={route} />}
       <UpdatePrompt />
     </div>

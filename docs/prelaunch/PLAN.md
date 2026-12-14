@@ -205,6 +205,16 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
 - [ ] **123 · Landing page** (L). Sections in the brief's order; live mini-sandbox on the real `core` engine in an
   isolated state (lazy, after first paint; never touches progress); numbers computed at build; footer links from
   config; honesty strip.
+  *Split:* **123a** the page at `/` (every section but the live sandbox); **123b** the live mini-sandbox.
+  - [x] *123a:* `src/ui/landing/` (`Landing.tsx`, `landing.css`, tokens only; `LogoMark`). `/` is the landing page for
+    everyone, `/map` the skill map; a returning visitor (any mission done) gets "Continue your expedition" first.
+    Numbers, "Your first 30 minutes" and the featured boss come from the build-time catalog (`facts.ts`;
+    `facts.test.ts` checks them against the full content and the DevOps guide's first path). The design's timeline
+    (a Docker mission and "The Full Disk" boss in the first 30 minutes) did not match the content, so the timeline is
+    the first three lessons of "Your first DevOps job" with their real missions; the labs card shows real simulator
+    output; the web-console card lists the consoles by their `config/consoles.ts` labels (no invented costs). The
+    backup banner shows only its warnings there. Skill map, profile, project and exam lists are now lazy: first-load
+    294 kB, and `/` loads no simulator code (`e2e/landing.e2e.ts`). Contrast pairs for the page added (163/163).
 - [ ] **124 · Archipelago map** (L, D2). Islands from roadmap data, colours from tokens; island list < 768; SVG
   archipelago ≥ 768 with keyboard waypoints, popover, side panel; locked/available/in-progress/done.
 - [ ] **125 · Mission screen** (L). Lesson / Terminal / Console; tabs < 1024, drawer 1024–1279, docked ≥ 1280;

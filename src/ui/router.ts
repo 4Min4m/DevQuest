@@ -8,7 +8,9 @@ import { isRoadmapId, RoadmapId } from '../game/roadmaps';
  * the hash-router years (`/#/lesson/x/2`) are rewritten to their path on load.
  */
 export type Route =
-  /** The skill map of the active roadmap (also the start page until the landing page exists). */
+  /** The landing page (step 123): what DevQuest is, a live mini-sandbox, the ways in. */
+  | { view: 'home' }
+  /** The skill map of the active roadmap. */
   | { view: 'tree' }
   /** The "Start here" guide of a roadmap (the active one when none is given). */
   | { view: 'start'; roadmap?: RoadmapId }
@@ -59,7 +61,8 @@ export function parsePath(pathname: string): Route {
   if (!p) return notFound;
   const [a, b, c, ...rest] = p;
   const one = (r: Route) => (c === undefined ? r : notFound);
-  if (a === undefined || (a === 'map' && b === undefined)) return { view: 'tree' };
+  if (a === undefined) return { view: 'home' };
+  if (a === 'map' && b === undefined) return { view: 'tree' };
   if (rest.length) return notFound;
   if (a === 'paths') return b === undefined ? { view: 'start' } : isRoadmapId(b) && c === undefined ? { view: 'start', roadmap: b } : notFound;
   if (a === 'lessons' && b) return lessonRoute(b, c);
@@ -82,6 +85,8 @@ export function parsePath(pathname: string): Route {
 export function routePath(r: Route): string {
   const e = encodeURIComponent;
   switch (r.view) {
+    case 'home':
+      return '/';
     case 'tree':
       return '/map';
     case 'start':

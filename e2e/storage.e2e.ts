@@ -6,7 +6,7 @@ const bg = (page: import('@playwright/test').Page) => page.evaluate(() => getCom
 
 test('the theme toggle overrides the device setting and is remembered @phone', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.goto('/');
+  await page.goto('/map');
   const toggle = page.locator('.theme-toggle');
   await expect(toggle).toHaveText(/System/);
   await toggle.click();
@@ -27,6 +27,7 @@ test('the theme toggle overrides the device setting and is remembered @phone', a
 });
 
 test('a version 4 save and its separate settings keys become one version 5 document', async ({ page }) => {
+  // Seeded from the landing page, which has nothing of its own to save on the way out.
   await page.goto('/');
   await page.evaluate((k) => {
     localStorage.clear();
@@ -34,7 +35,7 @@ test('a version 4 save and its separate settings keys become one version 5 docum
     localStorage.setItem(k, JSON.stringify({ state: { active: 'sre', shared, backup: { exportedAt: 0, remindedAt: 0 } }, version: 4 }));
     localStorage.setItem('devquest.guide.path.sre', 'oncall');
   }, KEY);
-  await page.reload();
+  await page.goto('/map');
   await expect(page.locator('.level, .player-stats').first()).toContainText('XP');
   const keys = await page.evaluate(() => Object.keys(localStorage).sort());
   expect(keys).toEqual([KEY]);

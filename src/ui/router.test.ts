@@ -3,8 +3,8 @@ import { legacyHashRoute, parsePath, Route, routePath } from './router';
 
 describe('path router (step 121)', () => {
   it('parses every kind of page', () => {
-    expect(parsePath('/')).toEqual({ view: 'tree' });
-    expect(parsePath('/index.html')).toEqual({ view: 'tree' });
+    expect(parsePath('/')).toEqual({ view: 'home' });
+    expect(parsePath('/index.html')).toEqual({ view: 'home' });
     expect(parsePath('/map')).toEqual({ view: 'tree' });
     expect(parsePath('/paths')).toEqual({ view: 'start' });
     expect(parsePath('/paths/sre')).toEqual({ view: 'start', roadmap: 'sre' });
@@ -34,7 +34,7 @@ describe('path router (step 121)', () => {
 
   it('round-trips every route', () => {
     const routes: Route[] = [
-      { view: 'tree' }, { view: 'start' }, { view: 'start', roadmap: 'cloud' }, { view: 'profile' }, { view: 'profile', badge: 'b' },
+      { view: 'home' }, { view: 'tree' }, { view: 'start' }, { view: 'start', roadmap: 'cloud' }, { view: 'profile' }, { view: 'profile', badge: 'b' },
       { view: 'page', page: 'license' }, { view: 'sandbox' }, { view: 'sandbox', preset: 'vault' }, { view: 'interview' },
       { view: 'exams' }, { view: 'exams', examId: 'cka' }, { view: 'exam-sim', id: 'cka-sim' }, { view: 'dev', page: 'components' }, { view: 'projects' },
       { view: 'projects', projectId: 'p' }, { view: 'review', missionId: 'x' }, { view: 'lesson', lessonId: 'a b', mission: 3 },

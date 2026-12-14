@@ -6,7 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**139 of 139 pairs pass.**
+**163 of 163 pairs pass.**
 
 ## Dark theme
 
@@ -55,6 +55,18 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `danger` #ff9a8a | console panel (literal) #1a1611 | 8.78 | 4.5 | pass | danger status chip / pod tile text in the console |
 | `success` #9ccf74 | `island-basecamp-fill` #22301a | 7.70 | 4.5 | pass | terminal success panel title "Mission complete" |
 | `text` #f3ead9 | `island-basecamp-fill` #22301a | 11.68 | 4.5 | pass | terminal success panel text |
+| `primary` #ff8a4c | `surface` #211c15 | 7.24 | 4.5 | pass | landing section label in primary on a card |
+| `success` #9ccf74 | `surface` #211c15 | 9.34 | 4.5 | pass | landing section label in success on a card |
+| `warning` #e8c46a | `surface` #211c15 | 10.10 | 4.5 | pass | landing section label in warning on a card |
+| `info` #67b7c9 | `surface` #211c15 | 7.40 | 4.5 | pass | landing section label in info on a card |
+| `island-sre` #f07f9a | `surface` #211c15 | 6.61 | 4.5 | pass | landing section label in island-sre on a card |
+| `text` #f3ead9 | `island-sre-fill` #3a1a24 | 12.99 | 4.5 | pass | landing boss card title |
+| `text-muted` #b9ab92 | `island-sre-fill` #3a1a24 | 6.88 | 4.5 | pass | landing boss card caption |
+| `text` #f3ead9 | `island-cloud-fill` #16303a | 11.58 | 4.5 | pass | landing web console chip |
+| `text-2` #dcd0bb | `island-cloud-fill` #16303a | 9.08 | 4.5 | pass | landing web console chip, "(simulated …)" |
+| `warning` #e8c46a | `bg` #16130e | 11.06 | 4.5 | pass | landing exam timer and flag pill |
+| `on-primary` #16130e | `island-cloud` #67b7c9 | 8.11 | 3 | pass | landing "How it works" step number on cloud |
+| `on-success` #16130e | `success` #9ccf74 | 10.22 | 4.5 | pass | landing honesty strip |
 | `text` #f3ead9 | `island-basecamp-fill` #22301a | 11.68 | 4.5 | pass | boss HUD and island label on the basecamp fill |
 | `text` #f3ead9 | `island-devops-fill` #3b2618 | 11.91 | 4.5 | pass | boss HUD and island label on the devops fill |
 | `text` #f3ead9 | `island-cloud-fill` #16303a | 11.58 | 4.5 | pass | boss HUD and island label on the cloud fill |
@@ -127,6 +139,18 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `warning` #85600b | `surface` #fbf6ea | 5.30 | 4.5 | pass | coach note lead "Close." |
 | `success` #3f6b1f | `island-basecamp-fill` #dfe8cf | 4.97 | 4.5 | pass | terminal success panel title "Mission complete" |
 | `text` #2a2117 | `island-basecamp-fill` #dfe8cf | 12.48 | 4.5 | pass | terminal success panel text |
+| `primary` #b4440f | `surface` #fbf6ea | 5.16 | 4.5 | pass | landing section label in primary on a card |
+| `success` #3f6b1f | `surface` #fbf6ea | 5.84 | 4.5 | pass | landing section label in success on a card |
+| `warning` #85600b | `surface` #fbf6ea | 5.30 | 4.5 | pass | landing section label in warning on a card |
+| `info` #1d6577 | `surface` #fbf6ea | 6.12 | 4.5 | pass | landing section label in info on a card |
+| `island-sre` #a8304f | `surface` #fbf6ea | 6.08 | 4.5 | pass | landing section label in island-sre on a card |
+| `text` #2a2117 | `island-sre-fill` #f5d9e0 | 11.96 | 4.5 | pass | landing boss card title |
+| `text-muted` #6b5b45 | `island-sre-fill` #f5d9e0 | 4.95 | 4.5 | pass | landing boss card caption |
+| `text` #2a2117 | `island-cloud-fill` #d6e8ec | 12.51 | 4.5 | pass | landing web console chip |
+| `text-2` #4d4031 | `island-cloud-fill` #d6e8ec | 7.94 | 4.5 | pass | landing web console chip, "(simulated …)" |
+| `warning` #85600b | `bg` #f3ead8 | 4.78 | 4.5 | pass | landing exam timer and flag pill |
+| `on-primary` #ffffff | `island-cloud` #1d6577 | 6.60 | 3 | pass | landing "How it works" step number on cloud |
+| `on-success` #ffffff | `success` #3f6b1f | 6.30 | 4.5 | pass | landing honesty strip |
 | `text` #2a2117 | `island-basecamp-fill` #dfe8cf | 12.48 | 4.5 | pass | boss HUD and island label on the basecamp fill |
 | `text` #2a2117 | `island-devops-fill` #f7dccb | 12.09 | 4.5 | pass | boss HUD and island label on the devops fill |
 | `text` #2a2117 | `island-cloud-fill` #d6e8ec | 12.51 | 4.5 | pass | boss HUD and island label on the cloud fill |
