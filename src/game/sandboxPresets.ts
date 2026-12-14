@@ -108,7 +108,7 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
     summary: 'Prometheus, Alertmanager and Loki watching a small shop (one alert firing), Grafana with both data sources.',
     tips: [
       'Running: prometheus (:9090), alertmanager (:9093), loki (:3100), grafana-server (:3000), webhook-receiver (:9000, logs to /var/log/webhook-receiver/requests.log).',
-      'Open \x1b[1m🌐 Browser\x1b[0m above: 🔥 Prometheus, and 📊 Grafana (user \x1b[1madmin\x1b[0m, password \x1b[1madmin\x1b[0m).',
+      'Open \x1b[1m🌐 Browser\x1b[0m above: 📈 Prometheus, and 📊 Grafana (user \x1b[1madmin\x1b[0m, password \x1b[1madmin\x1b[0m).',
       "Try: \x1b[1mpromtool query instant http://localhost:9090 'sum by (service) (rate(http_requests_total[5m]))'\x1b[0m, \x1b[1mamtool alert query\x1b[0m, \x1b[1mlogcli query '{app=\"checkout\"}'\x1b[0m.",
     ],
     spec: {
@@ -156,11 +156,11 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
   {
     id: 'argocd',
     title: 'Kubernetes + Argo CD',
-    icon: '🐙',
+    icon: '⛵',
     summary: 'A kind cluster with Argo CD installed and a Git repository of manifests to deploy.',
     tips: [
       'Manifests: \x1b[1mhttps://github.com/acme/gitops.git\x1b[0m (path \x1b[1mapps/shop\x1b[0m). The argocd CLI is logged in.',
-      'For the web UI: \x1b[1mkubectl port-forward svc/argocd-server -n argocd 8080:443\x1b[0m, then \x1b[1m🌐 Browser\x1b[0m → 🐙 Argo CD.',
+      'For the web UI: \x1b[1mkubectl port-forward svc/argocd-server -n argocd 8080:443\x1b[0m, then \x1b[1m🌐 Browser\x1b[0m → ⛵ Argo CD.',
       "Log in as \x1b[1madmin\x1b[0m; the password: \x1b[1mkubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d\x1b[0m",
     ],
     spec: {

@@ -1,0 +1,255 @@
+/* DevQuest · Expedition design tokens v1.0
+   Dark is default. Light applies with [data-theme="light"] on <html>,
+   or automatically via prefers-color-scheme when no data-theme is set. */
+
+:root {
+  /* ---------- Colour · dark (default) ---------- */
+  --dq-bg: #16130e;
+  --dq-surface: #211c15;
+  --dq-surface-2: #2a241b;
+  --dq-border: #3a3226;
+  --dq-border-strong: #4a4030;
+  --dq-border-input: #756d61;    /* text inputs: 3:1 on bg, surface, surface-2 (WCAG 1.4.11, step 119) */
+  --dq-text: #f3ead9;            /* 15.8:1 on bg */
+  --dq-text-2: #dcd0bb;          /* 12.4:1 */
+  --dq-text-muted: #b9ab92;      /*  8.3:1 */
+
+  --dq-primary: #ff8a4c;         /* ember · 8.4:1 on bg */
+  --dq-primary-press: #a9461a;   /* hard drop-shadow under primary buttons */
+  --dq-on-primary: #16130e;
+  --dq-success: #9ccf74;         /* moss */
+  --dq-on-success: #16130e;
+  --dq-warning: #e8c46a;         /* sand · exam accent */
+  --dq-on-warning: #16130e;
+  --dq-danger: #ff9a8a;          /* terminal errors */
+  --dq-info: #67b7c9;            /* sea */
+  --dq-simulated: #f07f9a;       /* "SIMULATED" badge border */
+  --dq-simulated-text: #f7a6b9;
+  --dq-focus: #67b7c9;
+
+  --dq-terminal-bg: #0f0d09;     /* terminal stays dark in both themes */
+  --dq-terminal-text: #f3ead9;
+  --dq-terminal-prompt: #ff8a4c;
+  --dq-terminal-ok: #9ccf74;
+  --dq-terminal-err: #ff9a8a;
+  --dq-terminal-sys: #b9ab92;
+  --dq-terminal-divider: #2a241b;
+  --dq-terminal-header: #b9ab92;     /* terminal header row, both themes (the terminal stays dark) */
+  --dq-terminal-badge: #f07f9a;      /* SIMULATED badge border on the terminal, both themes */
+  --dq-terminal-badge-text: #f7a6b9; /* SIMULATED badge text on the terminal, both themes */
+
+  --dq-map-sea: #0f1a1b;
+  --dq-map-sea-dot: rgba(103, 183, 201, 0.11);
+  --dq-fog: #1e1b16;
+  --dq-fog-border: #756652;
+
+  /* Islands (paths) · stroke / fill / tint */
+  --dq-island-basecamp: #9ccf74;  --dq-island-basecamp-fill: #22301a;
+  --dq-island-devops: #ff8a4c;    --dq-island-devops-fill: #3b2618;
+  --dq-island-cloud: #67b7c9;     --dq-island-cloud-fill: #16303a;
+  --dq-island-sre: #f07f9a;       --dq-island-sre-fill: #3a1a24;
+  --dq-island-platform: #e8c46a;  --dq-island-platform-fill: #2b2414;
+  --dq-island-ml: #b59cf0;        --dq-island-ml-fill: #241d36;
+
+  /* ---------- Typography ---------- */
+  --dq-font-sans: "Archivo", system-ui, sans-serif;
+  --dq-font-mono: "Red Hat Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --dq-stretch-display: 125%;     /* font-stretch for DISPLAY / TITLE styles */
+  --dq-stretch-ui: 100%;
+
+  /* size / line-height · weight noted per role */
+  --dq-text-display-xl: clamp(38px, 6.6vw, 84px);   --dq-lh-display-xl: 0.92;  /* 800 · wdth 125 · uppercase */
+  --dq-text-display-l: clamp(34px, 4.4vw, 56px);    --dq-lh-display-l: 0.95;   /* 800 · wdth 125 · uppercase */
+  --dq-text-display-m: clamp(28px, 3.4vw, 44px);    --dq-lh-display-m: 1;      /* 800 · wdth 125 · uppercase */
+  --dq-text-title-l: 30px;  --dq-lh-title-l: 1.05;  /* 800 · wdth 125 */
+  --dq-text-title-m: 22px;  --dq-lh-title-m: 1.1;   /* 800 · wdth 125 */
+  --dq-text-title-s: 17px;  --dq-lh-title-s: 1.25;  /* 700 · wdth 100 */
+  --dq-text-body-l: 20px;   --dq-lh-body-l: 1.5;    /* 400 */
+  --dq-text-body-m: 16px;   --dq-lh-body-m: 1.55;   /* 400 */
+  --dq-text-body-s: 14px;   --dq-lh-body-s: 1.5;    /* 400 */
+  --dq-text-terminal: 15px; --dq-lh-terminal: 1.6;  /* mono 400 · NEVER below 14px (mobile = 14px) */
+  --dq-text-label: 13px;    --dq-lh-label: 1.4;     /* mono 600 · uppercase · tracking 0.06em */
+  --dq-text-caption: 12px;  --dq-lh-caption: 1.45;  /* mono 400 · minimum UI size */
+  --dq-tracking-label: 0.06em;
+  --dq-tracking-display: -0.02em;
+
+  /* ---------- Spacing (4px base) ---------- */
+  --dq-space-0: 0;
+  --dq-space-1: 4px;
+  --dq-space-2: 8px;
+  --dq-space-3: 12px;
+  --dq-space-4: 16px;
+  --dq-space-5: 20px;
+  --dq-space-6: 24px;
+  --dq-space-7: 28px;
+  --dq-space-8: 32px;
+  --dq-space-10: 40px;
+  --dq-space-12: 48px;
+  --dq-space-14: 56px;
+  --dq-space-16: 64px;
+  --dq-space-20: 80px;
+  --dq-touch-min: 44px;
+
+  /* ---------- Radii ---------- */
+  --dq-radius-xs: 6px;    /* code chips, tags */
+  --dq-radius-sm: 10px;   /* small buttons, task rows */
+  --dq-radius-md: 12px;   /* inputs, buttons */
+  --dq-radius-lg: 14px;   /* toasts, inner panels */
+  --dq-radius-xl: 16px;   /* primary buttons, terminal */
+  --dq-radius-2xl: 20px;  /* cards, screens */
+  --dq-radius-3xl: 24px;  /* modals, sheets */
+  --dq-radius-pill: 999px;
+  /* Organic island shapes (use as border-radius) */
+  --dq-island-shape-1: 58% 42% 55% 45% / 47% 60% 40% 53%;
+  --dq-island-shape-2: 45% 55% 40% 60% / 55% 45% 58% 42%;
+  --dq-island-shape-3: 52% 48% 62% 38% / 42% 55% 45% 58%;
+  --dq-island-shape-4: 40% 60% 52% 48% / 58% 42% 58% 42%;
+  --dq-island-shape-5: 50% 50% 46% 54% / 52% 48% 52% 48%;
+
+  /* ---------- Borders ---------- */
+  --dq-border-width: 2px;
+  --dq-border-width-strong: 3px;
+
+  /* ---------- Shadows ---------- */
+  --dq-shadow-press: 0 4px 0 var(--dq-primary-press);         /* primary button rest */
+  --dq-shadow-press-active: 0 0 0 var(--dq-primary-press);     /* + translateY(4px) */
+  --dq-shadow-card-hard: 0 6px 0 var(--dq-text);               /* light-theme notice */
+  --dq-shadow-popover: 0 18px 40px -12px rgba(0, 0, 0, 0.67);
+  --dq-shadow-dialog: 0 30px 60px -20px rgba(0, 0, 0, 0.55);
+  --dq-halo: 0 0 0 5px rgba(255, 138, 76, 0.27);               /* in-progress node */
+  --dq-focus-ring: 0 0 0 3px var(--dq-focus);                  /* or outline: 3px solid; offset 3px */
+
+  /* ---------- Motion ---------- */
+  --dq-dur-instant: 100ms;
+  --dq-dur-quick: 200ms;
+  --dq-dur-base: 300ms;
+  --dq-dur-moment: 500ms;
+  --dq-dur-slow: 600ms;
+  --dq-dur-celebrate: 1200ms;
+  --dq-ease-out: cubic-bezier(0.33, 1, 0.68, 1);       /* entrances */
+  --dq-ease-in: cubic-bezier(0.32, 0, 0.67, 0);        /* exits */
+  --dq-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);    /* moves */
+  --dq-ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);  /* progress fills */
+  --dq-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* ONE overshoot, celebrations only */
+
+  /* ---------- Breakpoints (reference; use in media queries) ----------
+     xs 320 · sm 480 · md 768 · lg 1024 · xl 1280 · 2xl 1440
+     < 1024: mission uses Lesson / Terminal / Console tabs
+     < 1280: console panel collapses to a toggle drawer
+     < 768 : map switches to vertical island list */
+  --dq-bp-xs: 320px;
+  --dq-bp-sm: 480px;
+  --dq-bp-md: 768px;
+  --dq-bp-lg: 1024px;
+  --dq-bp-xl: 1280px;
+  --dq-bp-2xl: 1440px;
+  --dq-content-max: 1280px;
+
+  /* ---------- Z-index ---------- */
+  --dq-z-popover: 30;
+  --dq-z-toast: 40;
+  --dq-z-modal: 50;
+  --dq-z-moment: 60;
+
+  color-scheme: dark;
+}
+
+/* ---------- Colour · light ---------- */
+:root[data-theme="light"] {
+  --dq-bg: #f3ead8;
+  --dq-surface: #fbf6ea;
+  --dq-surface-2: #efe4cf;
+  --dq-border: #d8c9ab;
+  --dq-border-strong: #b9a98a;
+  --dq-border-input: #8e826a;
+  --dq-text: #2a2117;            /* 13.9:1 on bg */
+  --dq-text-2: #4d4031;          /*  8.9:1 */
+  --dq-text-muted: #6b5b45;      /*  5.6:1 */
+
+  --dq-primary: #b4440f;         /* rust · 5.1:1 */
+  --dq-primary-press: #7a2c07;
+  --dq-on-primary: #ffffff;
+  --dq-success: #3f6b1f;
+  --dq-on-success: #ffffff;
+  --dq-warning: #85600b;
+  --dq-on-warning: #ffffff;
+  --dq-danger: #a3321f;
+  --dq-info: #1d6577;
+  --dq-simulated: #a8304f;
+  --dq-simulated-text: #a8304f;
+  --dq-focus: #1d6577;
+
+  --dq-map-sea: #dce9ea;
+  --dq-map-sea-dot: rgba(29, 101, 119, 0.14);
+  --dq-fog: #ece2cf;
+  --dq-fog-border: #8c7a5e;
+
+  --dq-island-basecamp: #3f6b1f;  --dq-island-basecamp-fill: #dfe8cf;
+  --dq-island-devops: #b4440f;    --dq-island-devops-fill: #f7dccb;
+  --dq-island-cloud: #1d6577;     --dq-island-cloud-fill: #d6e8ec;
+  --dq-island-sre: #a8304f;       --dq-island-sre-fill: #f5d9e0;
+  --dq-island-platform: #85600b;  --dq-island-platform-fill: #f3e6c2;
+  --dq-island-ml: #5b4bc4;        --dq-island-ml-fill: #e4def8;
+
+  --dq-shadow-popover: 0 18px 40px -12px rgba(42, 33, 23, 0.35);
+  --dq-shadow-dialog: 0 30px 60px -20px rgba(42, 33, 23, 0.35);
+  --dq-halo: 0 0 0 4px rgba(180, 68, 15, 0.2);
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --dq-bg: #f3ead8;
+    --dq-surface: #fbf6ea;
+    --dq-surface-2: #efe4cf;
+    --dq-border: #d8c9ab;
+    --dq-border-strong: #b9a98a;
+    --dq-border-input: #8e826a;
+    --dq-text: #2a2117;            /* 13.9:1 on bg */
+    --dq-text-2: #4d4031;          /*  8.9:1 */
+    --dq-text-muted: #6b5b45;      /*  5.6:1 */
+  
+    --dq-primary: #b4440f;         /* rust · 5.1:1 */
+    --dq-primary-press: #7a2c07;
+    --dq-on-primary: #ffffff;
+    --dq-success: #3f6b1f;
+    --dq-on-success: #ffffff;
+    --dq-warning: #85600b;
+    --dq-on-warning: #ffffff;
+    --dq-danger: #a3321f;
+    --dq-info: #1d6577;
+    --dq-simulated: #a8304f;
+    --dq-simulated-text: #a8304f;
+    --dq-focus: #1d6577;
+  
+    --dq-map-sea: #dce9ea;
+    --dq-map-sea-dot: rgba(29, 101, 119, 0.14);
+    --dq-fog: #ece2cf;
+    --dq-fog-border: #8c7a5e;
+  
+    --dq-island-basecamp: #3f6b1f;  --dq-island-basecamp-fill: #dfe8cf;
+    --dq-island-devops: #b4440f;    --dq-island-devops-fill: #f7dccb;
+    --dq-island-cloud: #1d6577;     --dq-island-cloud-fill: #d6e8ec;
+    --dq-island-sre: #a8304f;       --dq-island-sre-fill: #f5d9e0;
+    --dq-island-platform: #85600b;  --dq-island-platform-fill: #f3e6c2;
+    --dq-island-ml: #5b4bc4;        --dq-island-ml-fill: #e4def8;
+  
+    --dq-shadow-popover: 0 18px 40px -12px rgba(42, 33, 23, 0.35);
+    --dq-shadow-dialog: 0 30px 60px -20px rgba(42, 33, 23, 0.35);
+    --dq-halo: 0 0 0 4px rgba(180, 68, 15, 0.2);
+  
+    color-scheme: light;
+  }
+}
+
+/* ---------- Reduced motion policy ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dq-dur-moment: 200ms;
+    --dq-dur-slow: 200ms;
+    --dq-dur-celebrate: 200ms;
+    --dq-ease-spring: var(--dq-ease-out);
+  }
+  /* Components: replace transforms with opacity fades; no count-ups; no type-on terminal boot. */
+}

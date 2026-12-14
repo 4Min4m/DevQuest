@@ -1,4 +1,6 @@
-# Netlify: the only host. Builds main with the self-hosted Python runtime for the ML notebooks.
+# Netlify: the mirror (the primary host is Cloudflare Pages, docs/ops/cloudflare-pages-setup.md). Builds main with the
+# self-hosted Python runtime for the ML notebooks. Headers (cache rules, Content-Security-Policy, ...) come from
+# dist/_headers, which the build writes from scripts/lib/headers.ts for both hosts: don't add [[headers]] here.
 [build]
   command = "npm run fetch:python && npm run build"
   publish = "dist"
@@ -11,21 +13,18 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# Hashed assets never change under the same name: cache them for a year.
-[[headers]]
-  for = "/assets/*"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
+# Path URLs (step 121): any path that is not a file is the app (index.html), which shows its own 404 page.
+# Not forced, so real files (assets, sw.js, icons) are served as they are. Cloudflare Pages does the same by itself
+# because the build ships no top-level 404.html (its single-page-application mode).
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
 
-# The Python runtime (about 30 MB) keeps its file names across versions: cache it for a week.
-[[headers]]
-  for = "/pyodide/*"
-  [headers.values]
-    Cache-Control = "public, max-age=604800"
-
-[[headers]]
-  for = "/*"
-  [headers.values]
-    X-Content-Type-Options = "nosniff"
-    Referrer-Policy = "strict-origin-when-cross-origin"
-    X-Frame-Options = "DENY"
+# To send every visitor of the mirror to the primary address instead of serving the app here, uncomment this
+# (use the address in .env, VITE_SITE_URL). Kept off: the mirror is there for when the primary host is down.
+# [[redirects]]
+#   from = "/*"
+#   to = "https://<primary address>/:splat"
+#   status = 301
+#   force = true

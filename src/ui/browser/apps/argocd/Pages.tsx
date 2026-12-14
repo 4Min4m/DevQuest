@@ -8,8 +8,8 @@ export function Login({ ctx }: { ctx: Ctx }) {
   return (
     <div className="ac-login">
       <div className="ac-login-brand">
-        <span aria-hidden>🐙</span>
-        <h1>Let&apos;s get stuff deployed!</h1>
+        <span aria-hidden>⛵</span>
+        <h1>Sign in to Argo CD</h1>
       </div>
       <form
         className="ac-login-box"

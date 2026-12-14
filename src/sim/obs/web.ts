@@ -189,5 +189,5 @@ export function wirePrometheusWeb(): void {
   if (!api || (api as { web?: boolean }).web) return;
   const wrapped = Object.assign((state: SimState, req: Request & { body?: string }) => uiResponse(state, req) ?? api(state, req), { web: true });
   appHandlers.prometheus = wrapped;
-  registerWebApp({ id: 'prometheus', title: 'Prometheus', icon: '🔥', homes: (state) => (promProcess(state) ? ['http://localhost:9090/query'] : []) });
+  registerWebApp({ id: 'prometheus', title: 'Prometheus', icon: '📈', homes: (state) => (promProcess(state) ? ['http://localhost:9090/query'] : []) });
 }

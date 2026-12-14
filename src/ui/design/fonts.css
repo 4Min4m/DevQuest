@@ -1,0 +1,22 @@
+/* Self-hosted fonts (step 118): Latin subsets of the upstream variable fonts, made by scripts/subset-fonts.sh,
+   SIL Open Font License 1.1 (THIRD_PARTY_NOTICES.md). The build preloads both files (vite.config.ts). */
+@font-face {
+  font-family: "Archivo";
+  src: url("./fonts/archivo-latin-var.woff2") format("woff2");
+  font-weight: 400 800;
+  font-stretch: 100% 125%;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-024F, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-0301, U+2000-206F, U+20AC, U+2122,
+    U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2713, U+2717, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Red Hat Mono";
+  src: url("./fonts/red-hat-mono-latin-var.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-024F, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-0301, U+2000-206F, U+20AC, U+2122,
+    U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2713, U+2717, U+FEFF, U+FFFD;
+}

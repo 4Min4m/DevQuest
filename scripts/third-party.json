@@ -1,0 +1,123 @@
+{
+  "$comment": "Entries scripts/licenses.mjs cannot find by itself (runtime services, assets, copied text, upstream licence texts). Each 'flag' is a finding for docs/prelaunch/01-legal-report.md; 'proposal' is what we recommend.",
+  "runtimeComponents": [
+    {
+      "name": "Pyodide (core runtime)",
+      "files": "public/pyodide/pyodide.js, pyodide.mjs, pyodide.asm.js, pyodide.asm.wasm, pyodide-lock.json",
+      "version": "0.27.7",
+      "license": "MPL-2.0",
+      "source": "https://github.com/pyodide/pyodide/tree/0.27.7",
+      "licenseFile": "scripts/licenses/pyodide.LICENSE",
+      "note": "Copied unmodified from the `pyodide` npm package. The npm package and the release archive carry no licence file, so the text is the upstream LICENSE at tag 0.27.7. MPL-2.0 §3.2: the source is available at the link above."
+    },
+    {
+      "name": "CPython (inside the Pyodide runtime)",
+      "files": "public/pyodide/pyodide.asm.wasm, python_stdlib.zip",
+      "version": "3.12.7",
+      "license": "PSF-2.0",
+      "source": "https://github.com/python/cpython/tree/v3.12.7",
+      "licenseFile": "scripts/licenses/cpython.LICENSE",
+      "note": "Python version from pyodide-lock.json (`info.python`); licence text = upstream LICENSE at tag v3.12.7."
+    },
+    {
+      "name": "Emscripten runtime (inside pyodide.asm.js)",
+      "files": "public/pyodide/pyodide.asm.js",
+      "version": "3.1.58",
+      "license": "MIT OR NCSA",
+      "source": "https://github.com/emscripten-core/emscripten/tree/3.1.58",
+      "licenseFile": "scripts/licenses/emscripten.LICENSE",
+      "note": "Version from pyodide-lock.json (`info.platform` = emscripten_3_1_58)."
+    },
+    {
+      "name": "OpenBLAS (shared library for numpy/scipy)",
+      "files": "public/pyodide/openblas-0.3.26.zip",
+      "version": "0.3.26",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/OpenMathLib/OpenBLAS/tree/v0.3.26",
+      "licenseFile": "scripts/licenses/openblas.LICENSE",
+      "note": "The Pyodide archive holds only libopenblas.so, no licence file; text = upstream LICENSE at tag v0.3.26."
+    },
+    {
+      "name": "Archivo (font)",
+      "files": "src/ui/design/fonts/archivo-latin-var.woff2 (built into assets/)",
+      "version": "2.001",
+      "license": "OFL-1.1",
+      "source": "https://github.com/Omnibus-Type/Archivo/tree/2111276",
+      "licenseFile": "scripts/licenses/Archivo-OFL.txt",
+      "note": "Variable font fonts/variable/Archivo[wdth,wght].ttf, limited to weight 400–800 and width 100–125 and subset to Latin by scripts/subset-fonts.sh (a Modified Version under the OFL; the font name is unchanged, which the OFL allows as no Reserved Font Name is declared)."
+    },
+    {
+      "name": "Red Hat Mono (font)",
+      "files": "src/ui/design/fonts/red-hat-mono-latin-var.woff2 (built into assets/)",
+      "version": "1.030",
+      "license": "OFL-1.1",
+      "source": "https://github.com/RedHatOfficial/RedHatFont/tree/6bb1048",
+      "licenseFile": "scripts/licenses/RedHatMono-OFL.txt",
+      "note": "Variable font fonts/Mono/RedHatMono/variable/RedHatMono-VF.ttf, limited to weight 400–600 and subset to Latin by scripts/subset-fonts.sh (OFL Modified Version; no Reserved Font Name is declared)."
+    }
+  ],
+  "notDistributed": [
+    {
+      "name": "GoatCounter count.js",
+      "license": "ISC",
+      "how": "Production only: `src/counter.ts` loads it from https://gc.zgo.at/count.js (GoatCounter's own host) when counting is allowed. It is not bundled or served by DevQuest.",
+      "flag": "Corrected in step 112: count.js itself says \"This file is released under the ISC license\" in its header (github.com/arp242/goatcounter, public/count.js), while the GoatCounter server is EUPL-1.2. Loading it from GoatCounter's own host does not distribute it either way.",
+      "proposal": "Decided (D5): replace the script with our own small sender to GoatCounter's documented /count endpoint in step 134 (no third-party script in the browser)."
+    }
+  ],
+  "assets": [
+    {
+      "name": "Fonts",
+      "license": "-",
+      "detail": "None shipped yet: the app uses the visitor's system fonts. Step 118 adds self-hosted Archivo and Red Hat Mono (SIL OFL 1.1); their entries and the OFL text are added here then."
+    },
+    {
+      "name": "Emoji",
+      "license": "-",
+      "detail": "Unicode emoji characters in text (roadmap, branch, badge and bookmark labels), drawn by the visitor's own system font. No emoji image or font file is shipped."
+    },
+    {
+      "name": "Icons and images",
+      "license": "-",
+      "detail": "None. The few inline SVGs (exam history chart, line plots, topology diagrams, Grafana-style gauges and sparklines) are drawn by DevQuest's own code from data; no vendor icon set, logo or image file is used."
+    },
+    {
+      "name": "Sounds",
+      "license": "-",
+      "detail": "None."
+    },
+    {
+      "name": "Design package (design/)",
+      "license": "project",
+      "detail": "The Expedition design handoff (tokens, screens, original logo marks, OG template) made for DevQuest. Its HTML screens load Google Fonts, but they are reference files and are never served by the app."
+    }
+  ],
+  "snippets": [
+    {
+      "name": "Bitnami nginx Helm chart metadata",
+      "where": "src/sim/helm/repo.ts (`helm show chart`, the chart's Chart.yaml in the simulated repository)",
+      "license": "Apache-2.0",
+      "source": "https://github.com/bitnami/charts/blob/main/bitnami/nginx/Chart.yaml",
+      "licenseFile": "scripts/licenses/bitnami-charts.LICENSE",
+      "detail": "The simulated chart reproduces the real chart's Chart.yaml fields (description, home, icon URL, maintainers, keywords) so `helm show chart` looks real. The icon URL is text only; nothing is fetched.",
+      "flag": "Text copied from a vendor's repository (Apache-2.0 allows it with attribution).",
+      "proposal": "Keep, attributed here (Apache-2.0 §4). Alternative if you prefer no copied text: rewrite the description in our own words."
+    },
+    {
+      "name": "Tool output formats, help screens and error messages",
+      "where": "src/sim/** (every simulated command)",
+      "license": "-",
+      "detail": "The fidelity rule makes simulated tools print what the real ones print: short help screens, table headers, error messages and status lines of kubectl, docker, git, terraform, aws, vault, helm and others. These are short functional strings rewritten by hand, not copied source code.",
+      "flag": "",
+      "proposal": "No action. The similarity check (step 109) covers lesson prose, not simulator output."
+    },
+    {
+      "name": "Vulnerability titles in the offline trivy database",
+      "where": "src/sim/security/vulndb.ts",
+      "license": "-",
+      "detail": "26 real CVE ids with one-line titles and Debian package versions. Facts about public advisories, not copied documentation.",
+      "flag": "",
+      "proposal": "No action."
+    }
+  ]
+}

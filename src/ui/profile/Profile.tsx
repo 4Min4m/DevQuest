@@ -1,5 +1,5 @@
 import { ROADMAPS } from '../../game/roadmaps';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BADGES } from '../../game/badges';
 import { formatClock } from '../../game/interview';
 import { useStore } from 'zustand';
@@ -9,9 +9,18 @@ import { totalReviews } from '../../game/review';
 import { actions, progressStore, useProgress, useRoadmap } from '../state';
 import { downloadProgress } from './download';
 
-export function Profile() {
+/** The profile; `badge` (from `/achievements/<id>`) is scrolled into view and highlighted. */
+export function Profile({ badge }: { badge?: string } = {}) {
   const progress = useProgress();
   const { roadmap, lessons } = useRoadmap();
+  // A badge of another role's lessons: show that role, so the badge is in the list.
+  const badgeRoadmap = BADGES.find((b) => b.id === badge)?.roadmap;
+  useEffect(() => {
+    if (badgeRoadmap && badgeRoadmap !== roadmap.id) actions().setRoadmap(badgeRoadmap);
+  }, [badgeRoadmap, roadmap.id]);
+  useEffect(() => {
+    if (badge) document.getElementById(`badge-${badge}`)?.scrollIntoView({ block: 'center' });
+  }, [badge, roadmap.id]);
   const weak = weakAreas(progress, lessons).slice(0, 5);
   // Borrowed lessons keep their home branch: fall back to the branch titles of every roadmap.
   const branchTitle = (id: string) => (roadmap.branches.find((b) => b.id === id) ?? ROADMAPS.flatMap((r) => r.branches).find((b) => b.id === id))?.title ?? id;
@@ -86,7 +95,7 @@ export function Profile() {
         </div>
       </div>
 
-      <section>
+      <section id="achievements">
         <h2 className="section-title">
           Badges <span className="muted">{badges.filter((b) => b.id in progress.badges).length}/{badges.length}</span>
         </h2>
@@ -94,7 +103,7 @@ export function Profile() {
           {badges.map((b) => {
             const at = progress.badges[b.id];
             return (
-              <li key={b.id} className={at ? 'earned' : 'locked'} title={at ? `Earned ${at.slice(0, 10)}` : 'Not earned yet'}>
+              <li key={b.id} id={`badge-${b.id}`} className={`${at ? 'earned' : 'locked'}${b.id === badge ? ' focused' : ''}`} aria-current={b.id === badge ? 'true' : undefined} title={at ? `Earned ${at.slice(0, 10)}` : 'Not earned yet'}>
                 <span className="badge-icon" aria-hidden>
                   {at ? b.icon : '🔒'}
                 </span>

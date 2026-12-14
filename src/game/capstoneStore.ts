@@ -3,6 +3,7 @@
  * cluster state), too big for localStorage next to the progress save, so the browser keeps them in
  * IndexedDB. Everything stays on the device; "Export progress" does not include them.
  */
+import { STORAGE } from '../config/storage';
 import type { CapstoneSnapshot } from './capstone';
 
 export interface CapstoneStorage {
@@ -16,7 +17,7 @@ export function memoryCapstoneStorage(): CapstoneStorage {
   return memoryStorage<CapstoneSnapshot>((s) => s.capstoneId);
 }
 
-const DB = 'devops-quest';
+const DB = STORAGE.indexedDb;
 /** Object stores of the database (version 2 added the exam simulator sittings). */
 const STORES = ['capstones', 'exam-sims'];
 

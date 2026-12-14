@@ -11,6 +11,7 @@ import { Editor } from './Editor';
 import { promptParts } from '../../sim/prompt';
 import { EXTRA_KEYS, withCtrl } from './extraKeys';
 import { LineEditor } from './lineEditor';
+import { MONO_FALLBACK, monoFont, monoFontReady, reducedMotion, terminalFontSize, terminalTheme } from '../design/theme';
 
 const GREEN = '\x1b[1;32m';
 const BLUE = '\x1b[1;34m';
@@ -73,10 +74,10 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
   useEffect(() => {
     if (!host.current) return;
     const term = new Terminal({
-      cursorBlink: true,
-      fontFamily: '"JetBrains Mono", "Fira Code", Menlo, Consolas, monospace',
-      fontSize: 14,
-      theme: { background: '#0d1117', foreground: '#e6edf3', cursor: '#58a6ff' },
+      cursorBlink: !reducedMotion(),
+      fontFamily: MONO_FALLBACK,
+      fontSize: terminalFontSize(),
+      theme: terminalTheme(),
       convertEol: false,
     });
     const fit = new FitAddon();
@@ -87,6 +88,13 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
       if (host.current && host.current.clientWidth > 0 && host.current.clientHeight > 0) fit.fit();
     };
     refit();
+    // Switch to the design's mono font once it has loaded; xterm measures the glyphs again on the change.
+    let alive = true;
+    void monoFontReady().then(() => {
+      if (!alive) return;
+      term.options.fontFamily = monoFont();
+      refit();
+    });
 
     const editor = new LineEditor({
       prompt: () => promptFor(shell),
@@ -159,6 +167,7 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
     ro.observe(host.current);
     term.focus();
     return () => {
+      alive = false;
       live.current = null;
       ro.disconnect();
       sub.dispose();

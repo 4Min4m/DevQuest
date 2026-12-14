@@ -863,6 +863,10 @@ export const jq: CommandDef = {
   name: 'jq',
   summary: 'command-line JSON processor (filters, -r, -c, -s, -n, -e, --arg)',
   run(ctx) {
+    if (ctx.args[0] === '--version' || ctx.args[0] === '-V') {
+      ctx.out('jq-1.7.1\n');
+      return 0;
+    }
     let raw = false;
     let compact = false;
     let slurp = false;

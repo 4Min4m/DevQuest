@@ -86,6 +86,13 @@ whose IAM and VPC networking now decide like AWS.
   git push origin main
   ```
 
+- [ ] **Cloudflare Pages (primary host, step 115):** create the Pages project and set `VITE_SITE_URL`, following
+      `docs/ops/cloudflare-pages-setup.md`; then set Netlify's `VITE_SITE_URL` to the Cloudflare address and run
+      the checks in that file on both hosts.
+- [ ] **Operations (step 117, `docs/ops/`):** after the merge, run *Actions → Monitor* once by hand. Set the
+      repository variable `MIRROR_URL` to the Netlify address. Set up the uptime monitor and status page
+      (`monitoring.md` §2). Add the Codeberg secret and variable (`RUNBOOK.md` "Codeberg mirror"). Tag the first
+      release (`v1.0.0` at launch) and check that its zip appears.
 - [ ] **Netlify:** open the site's *Deploys* page and check the build of `main` used `netlify.toml`
       (build command `npm run fetch:python && npm run build`, publish `dist`). The file overrides any
       build command set in the Netlify UI.
@@ -157,9 +164,9 @@ whose IAM and VPC networking now decide like AWS.
 - [x] **Analytics:** decided — GoatCounter (step 57), anonymous, honours Do Not Track, opt-out on the About
       page. It is the only runtime network call.
 - [x] **Name:** decided — **DevQuest** (step 56), like the repository. `APP_NAME` in `src/brand.ts`.
-- [ ] **Licenses:** MIT (code) and CC BY-NC-SA 4.0 (content, so nobody can sell your lessons). The
+- [x] **Licenses:** MIT (code) and CC BY-NC-SA 4.0 (content, so nobody can sell your lessons). The
       copyright line in `LICENSE` uses your GitHub handle `4Min4m`; put your real name there if you
-      prefer.
+      prefer. *Superseded by step 113 (2026-12-14): code FSL-1.1-MIT, licensor Amin Amini; content unchanged.*
 - [ ] **The ML paths** in `src/content/ml-engineer/guide/start.yaml` are my proposal.
 - [ ] **The Cloud roadmap** (`CLOUD` in `src/game/roadmaps.ts`): which DevOps lessons it borrows and in what
       order, and its "Start here" path (`src/content/cloud/guide/start.yaml`) are my proposal.

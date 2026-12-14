@@ -11,7 +11,7 @@ import type { MissionReward, ReviewReward } from '../../game/store';
 import type { Lesson } from '../../game/types';
 import type { CheckResult } from '../../game/validators';
 import type { RunResult } from '../../sim/shell/types';
-import { countEvent } from '../../counter';
+import { countEvent, EVENTS } from '../../counter';
 import { navigate } from '../router';
 import { actions, progressStore, useProgress, useRoadmap } from '../state';
 import { TerminalPane } from '../terminal/TerminalPane';
@@ -72,7 +72,7 @@ export function LessonView({ lessonId, missionIndex }: { lessonId: string; missi
     return (
       <div className="locked-screen">
         <h2>Lesson not found</h2>
-        <a href="#/tree">Back to the skill tree</a>
+        <a href="/map">Back to the skill tree</a>
       </div>
     );
   }
@@ -207,8 +207,8 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
       const firstEver = Object.keys(progressStore.getState().progress.missions).length === 0;
       const r = actions().completeMission(session.mission, session.stats);
       // Anonymous usage counting (no ids, no personal data; off when opted out).
-      if (firstEver) countEvent('first-mission', 'First mission completed');
-      countEvent('mission-completed', 'A mission was completed');
+      if (firstEver) countEvent(EVENTS.firstMission);
+      countEvent(EVENTS.missionCompleted);
       // Finishing a lesson refills its hearts (and may earn "Flawless").
       const lessonBadges = isLessonComplete(progressStore.getState().progress, lesson) ? actions().finishLesson(lesson) : [];
       setReward(missionRewardView({ ...r, badges: [...r.badges, ...lessonBadges] }, xpBefore));

@@ -1,21 +1,31 @@
-import { APP_NAME, AUTHOR } from '../brand';
-import { navigate, Route } from './router';
+import { APP_NAME, AUTHOR, REPO_PUBLIC, REPO_URL } from '../config/site';
+import { PAGE_TITLES } from './pages/titles';
+import { PAGE_IDS, routePath, Route } from './router';
 import { ReportLink } from './ReportLink';
 
-/** A slim footer on the overview pages: About, Report a problem, the "simulated, unofficial" note. */
+/** The footer on the overview pages: the content pages, the author's links, Report a problem. */
 export function Footer({ route }: { route: Route }) {
+  const external = [
+    REPO_PUBLIC && { label: 'GitHub', href: REPO_URL },
+    AUTHOR.linkedin && { label: 'LinkedIn', href: AUTHOR.linkedin },
+    AUTHOR.website && { label: 'Website', href: AUTHOR.website },
+  ].filter((l): l is { label: string; href: string } => !!l);
   return (
     <footer className="app-footer">
-      <span className="muted">{APP_NAME} · free · runs in your browser · all tools are simulated</span>
-      <button className="link-button" onClick={() => navigate({ view: 'about' })}>
-        About &amp; disclaimers
-      </button>
-      {AUTHOR.name && (
-        <button className="link-button" onClick={() => navigate({ view: 'author' })}>
-          About the author
-        </button>
-      )}
-      <ReportLink context={() => ({ where: `the ${route.view} page` })} />
+      <span className="muted">{APP_NAME} · free · source-available · runs in your browser · all tools are simulated</span>
+      <nav className="footer-links" aria-label="About this site">
+        {PAGE_IDS.map((p) => (
+          <a key={p} href={routePath({ view: 'page', page: p })} aria-current={route.view === 'page' && route.page === p ? 'page' : undefined}>
+            {PAGE_TITLES[p]}
+          </a>
+        ))}
+        {external.map((l) => (
+          <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer">
+            {l.label} ↗
+          </a>
+        ))}
+        <ReportLink context={() => ({ where: route.view === 'page' ? `the ${PAGE_TITLES[route.page]} page` : `the ${route.view} page` })} />
+      </nav>
     </footer>
   );
 }

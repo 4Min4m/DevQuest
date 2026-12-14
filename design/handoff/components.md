@@ -16,6 +16,8 @@ Motion values collapse to 200ms opacity fades under `prefers-reduced-motion`.
 | text | transparent | `--dq-text-2` | none | underline |
 | context (boss / exam / badge) | island or `--dq-warning` colour | `--dq-on-*` | none | press shadow uses darker shade |
 
+Text inputs, selects and text areas: border `--dq-border-input` (3:1 on every surface, WCAG 1.4.11). Cards and buttons keep `--dq-border-strong`: their surface or label identifies them.
+
 Sizes: **lg** h56 · px24–28 · radius xl · 700 17–18px · **md** h48 · px18–20 · radius lg · 600/700 15–16px · **sm** h40–44 · px12–14 · radius md · 600 13–14px.
 
 States
@@ -42,7 +44,7 @@ Mobile mission: Lesson / Terminal / Console under 1024px.
 ## 4. Terminal
 
 - Container: `--dq-terminal-bg`, radius xl (inside a 2px-bordered surface frame with 8px padding on landing).
-- Header row: mono 600 12–13px, `--dq-text-2`, + **SIMULATED badge** (pill, 2px `--dq-simulated`, text `--dq-simulated-text`, 11–12px 600). Badge is mandatory on every terminal.
+- Header row: mono 600 12–13px, `--dq-terminal-header`, + **SIMULATED badge** (pill, 2px `--dq-terminal-badge`, text `--dq-terminal-badge-text`, 11–12px 600). Badge is mandatory on every terminal. These terminal tokens keep the dark values in both themes (the terminal stays dark; checkpoint C3, step 119).
 - Body: mono `--dq-text-terminal` (15px desktop / 14px mobile, never smaller), lh 1.6, `white-space: pre-wrap`, padding 16–18.
 - Line kinds: command (`$ ` + text, `--dq-terminal-prompt`), output (`--dq-terminal-text`), ok (`--dq-terminal-ok`, prefix ✓), error (`--dq-terminal-err`), system (`--dq-terminal-sys`).
 - Coach note (below an error): surface card inside terminal, sans 14px, max-width 560px, "Close." lead in `--dq-warning`.

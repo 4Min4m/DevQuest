@@ -109,12 +109,12 @@ paths:
         note: Timed, no hints. Retake it until you pass comfortably.
   - id: cka
     title: Kubernetes administrator (CKA)
-    icon: ☸️
+    icon: 🎛️
     goal: You run clusters, or are preparing for the CKA exam.
     summary: |
       Enough Linux and containers to feel at home, then the Kubernetes track with the administrator's
       topics: scheduling, quotas, networking, RBAC, Kustomize, Gateway API and cluster maintenance
-      (kubeadm upgrades, etcd backup and restore). End with the practice exam and the CKA simulator.
+      (kubeadm upgrades, etcd backup and restore). End with the practice exam and the Kubernetes administrator exam simulator.
     steps:
       - lesson: linux-basics
       - lesson: files-permissions

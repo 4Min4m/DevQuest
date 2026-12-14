@@ -172,7 +172,7 @@ function Tree({ ctx, tree, onOpen }: { ctx: Ctx; tree: TreeNode[]; onOpen: (n: T
       <div className="ac-tree">
         <div className="ac-branch root">
           <button type="button" className="ac-node app" onClick={() => ctx.navigate(withQuery(ctx.url, { view: 'details' }))} aria-label={`Application ${s.name}`}>
-            <span className="ac-node-icon">🐙</span>
+            <span className="ac-node-icon">⛵</span>
             <span className="ac-node-text">
               <strong>{s.name}</strong>
               <span className="ac-node-status">

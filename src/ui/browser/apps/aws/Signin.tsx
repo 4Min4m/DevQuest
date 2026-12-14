@@ -21,7 +21,7 @@ export function SignIn({ p, ctx }: { p: Page; ctx: Ctx }) {
     <div className="aws-signin">
       <div className="aws-signin-card">
         <div className="aws-brand big">
-          <span aria-hidden>☁️</span> aws
+          <span aria-hidden>☁️</span> Cloud Console
         </div>
         <h1>Sign in as IAM user</h1>
         {error && <Alert>{error}</Alert>}
@@ -92,7 +92,7 @@ export function ChangePassword({ p, ctx }: { p: Page; ctx: Ctx }) {
     <div className="aws-signin">
       <div className="aws-signin-card">
         <div className="aws-brand big">
-          <span aria-hidden>☁️</span> aws
+          <span aria-hidden>☁️</span> Cloud Console
         </div>
         <h1>Change password</h1>
         <p className="muted">

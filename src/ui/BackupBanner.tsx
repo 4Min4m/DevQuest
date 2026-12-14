@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { backupPrompt, completedMissions } from '../game/backup';
-import { downloadProgress } from './profile/download';
+import { downloadProgress, downloadText } from './profile/download';
 import { actions, progressStore } from './state';
 
-/** A gentle nudge under the header: export every 10 missions; import on a fresh browser; warn when nothing is saved. */
-export function BackupBanner() {
+/**
+ * A gentle nudge under the header: export every 10 missions; import on a fresh browser; warn when nothing is saved.
+ * `alertsOnly` (the landing page) keeps the warnings and leaves out the export/import nudges.
+ */
+export function BackupBanner({ alertsOnly = false }: { alertsOnly?: boolean }) {
   const backup = useStore(progressStore, (s) => s.backup);
   const completed = useStore(progressStore, (s) => completedMissions(s.progress));
   const persistent = useStore(progressStore, (s) => s.persistent);
@@ -13,6 +16,29 @@ export function BackupBanner() {
   const [error, setError] = useState<string | null>(null);
   const [warnClosed, setWarnClosed] = useState(false);
   const prompt = backupPrompt(backup, completed);
+  const issue = useStore(progressStore, (s) => s.issues.find((i) => i.kind === 'corrupt' || i.kind === 'newer'));
+
+  if (issue && (issue.kind === 'corrupt' || issue.kind === 'newer')) {
+    const copy = issue.backupKey;
+    return (
+      <div className="backup-banner warn" role="alert">
+        <span>
+          {issue.kind === 'corrupt'
+            ? '⚠ The progress saved in this browser could not be read, so you are starting fresh. '
+            : `⚠ This progress was saved by a newer version of the app (format ${issue.version}); some of it may not show here. `}
+          {copy ? 'An untouched copy is kept in this browser: download it before clearing site data, and report the problem.' : 'The saved data was left untouched.'}
+        </span>
+        <span className="backup-actions">
+          {copy && (
+            <button className="primary" onClick={() => downloadText(`devquest-unreadable-progress.json`, actions().storedCopy(copy) ?? '')}>
+              Download the copy
+            </button>
+          )}
+          <button onClick={() => actions().dismissIssue(issue.kind)}>Dismiss</button>
+        </span>
+      </div>
+    );
+  }
 
   if (!persistent && !warnClosed) {
     return (
@@ -29,7 +55,7 @@ export function BackupBanner() {
       </div>
     );
   }
-  if (!prompt) return null;
+  if (!prompt || alertsOnly) return null;
   if (prompt.kind === 'import') {
     return (
       <div className="backup-banner" role="status">

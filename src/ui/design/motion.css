@@ -1,0 +1,31 @@
+/*
+ * Motion utilities (step 119), built only from the duration and easing tokens in tokens.css.
+ * Entrances ease out, exits ease in, moves ease in-out, progress fills ease out-quart.
+ * Reduced motion: every animation and transition becomes a 200 ms opacity change at most, and nothing loops.
+ */
+
+.dq-fade-in { animation: dq-fade var(--dq-dur-quick) var(--dq-ease-out) both; }
+.dq-rise-in { animation: dq-rise var(--dq-dur-base) var(--dq-ease-out) both; }
+.dq-pop-in { animation: dq-pop var(--dq-dur-base) var(--dq-ease-spring, var(--dq-ease-out)) both; }
+.dq-fade-out { animation: dq-fade var(--dq-dur-quick) var(--dq-ease-in) reverse both; }
+.dq-reveal { animation: dq-fade var(--dq-dur-slow) var(--dq-ease-out) both; } /* fog lift and other moments */
+.dq-move { transition: transform var(--dq-dur-base) var(--dq-ease-in-out), opacity var(--dq-dur-base) var(--dq-ease-in-out); }
+.dq-progress { transition: width var(--dq-dur-moment) var(--dq-ease-out-quart), inline-size var(--dq-dur-moment) var(--dq-ease-out-quart); }
+.dq-hover { transition: color var(--dq-dur-instant) var(--dq-ease-out), background-color var(--dq-dur-instant) var(--dq-ease-out),
+  border-color var(--dq-dur-instant) var(--dq-ease-out), box-shadow var(--dq-dur-instant) var(--dq-ease-out); }
+
+@keyframes dq-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dq-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes dq-pop { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  /* The global rule: short, single, opacity-only. Moves and fills snap; entrances fade. */
+  *, *::before, *::after {
+    animation-duration: var(--dq-dur-quick) !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: var(--dq-dur-quick) !important;
+    transition-property: opacity, color, background-color, border-color, box-shadow !important;
+    scroll-behavior: auto !important;
+  }
+  .dq-rise-in, .dq-pop-in, .dq-reveal { animation-name: dq-fade; }
+}

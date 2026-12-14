@@ -745,8 +745,8 @@ counts for SRE.
 | Forward Deployed Engineer | scattered | customer-environment debugging, APIs/integrations, SQL, scripting, demos — least defined, last |
 
 **Money, realistically:** a client-side app can't enforce a paywall, and good free competitors exist.
-Value in order: (1) reputation and opportunities from a strong LinkedIn portfolio piece; (2) sponsorship
-once used; (3) B2B custom roadmaps for onboarding or bootcamps; (4) paid certificates and sync — only
+Value in order: (1) reputation and opportunities from a strong LinkedIn portfolio piece; (2) ~~sponsorship
+once used~~ (dropped 2026-12-14: the pre-launch brief fixes no monetization of any kind; step 114); (3) B2B custom roadmaps for onboarding or bootcamps; (4) paid certificates and sync — only
 after usage proves demand (both need a small backend).
 
 **Recommended order:**

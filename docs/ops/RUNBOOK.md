@@ -1,0 +1,110 @@
+# Runbook
+
+Routine operations. Disaster scenarios are in `BCP.md`. Hosting setup is in `cloudflare-pages-setup.md`. Checks
+are in `monitoring.md`.
+
+## Deploy
+
+Merging into `main` deploys. Cloudflare Pages (primary) and Netlify (mirror) both build it with
+`npm run fetch:python && npm run build`. CI runs on the same push; a red CI means **roll back**, see below.
+After a deploy:
+
+1. Run the monitor by hand (*Actions*, *Monitor*, *Run workflow*), or run `npm run monitor` locally.
+2. Open the site. Visitors with the app open get "A new version of the app is available" (service worker).
+
+## Release (the backup, RPO)
+
+Tag every deploy you would want to restore, at least at the end of each body of work:
+
+```bash
+git tag -a v1.0.0 -m "Launch"
+```
+
+```bash
+git push origin v1.0.0
+```
+
+`.github/workflows/release.yml` builds that tag, Python included, runs the unit tests, and attaches
+`devquest-v1.0.0.zip` and its `.sha256` to a GitHub Release. To rebuild an existing tag, go to *Actions*,
+*Release*, *Run workflow*, and enter the tag.
+
+## Roll back a bad deploy (minutes)
+
+The fastest way is on the hosts, without touching git:
+
+- **Cloudflare Pages:** open the project, then *Deployments*. On the last good deployment, choose *…*,
+  *Rollback to this deployment*.
+- **Netlify:** open *Deploys*, pick the last good deploy, and choose *Publish deploy*. To stop the next push
+  from replacing it before the fix is ready, lock auto publishing on the *Deploys* page.
+
+Then fix it in git, so the next deploy is good:
+
+```bash
+git revert <bad commit>
+```
+
+```bash
+git push origin main
+```
+
+If you locked Netlify's auto publishing, unlock it once the fix is pushed.
+
+## Restore from a release (no working build on either host)
+
+1. Download `devquest-<tag>.zip` from the GitHub Release and check it against the `.sha256` file:
+
+```bash
+sha256sum -c devquest-<tag>.zip.sha256
+```
+
+2. Unzip it. The folder is the whole site, including `_headers`, `sw.js` and Python. Any static host must answer unknown paths with `index.html` (SPA fallback), or deep links such as `/lessons/x/2` give the host's own 404.
+3. Upload it:
+   - **Netlify:** *Deploys*, then drag the folder onto the deploy area (a manual deploy). Or use Netlify Drop
+     for a new site.
+   - **Cloudflare Pages:** a project connected to git does not take uploads. Create a second project with
+     *Direct Upload* and upload the folder, or use the command line:
+
+```bash
+npx wrangler pages deploy <folder> --project-name <project>
+```
+
+4. Point people to that address (`BCP.md` message templates). Run the monitor against it with `MONITOR_URL`.
+
+## Turn offline support off
+
+- **One browser:** open `/sw-off` on the site.
+- **Everyone:** set `OFFLINE_SUPPORT = false` in `src/config/site.ts`, then deploy. Each open copy removes its
+  worker and caches the next time it checks for an update: when its tab becomes visible again, or within the
+  hour.
+
+## Purge a host's cache
+
+Pages are `no-cache` and assets change names on each build, so this is rarely needed. On Cloudflare, use
+*Caching*, *Configuration*, *Purge Everything* for a custom domain. A `*.pages.dev` address is purged on each
+deploy. On Netlify, use *Deploys*, *Trigger deploy*, *Clear cache and deploy site*.
+
+## Codeberg mirror (D9)
+
+`.github/workflows/mirror.yml` pushes `main` and every tag to Codeberg once it is set up:
+
+1. On codeberg.org, create an empty repository (no README), for example `<you>/devquest`.
+2. Create a token: *Settings*, *Applications*, *Generate new token*, with the repository read-and-write scope.
+3. On GitHub, open the repository's *Settings*, *Secrets and variables*, *Actions*:
+   - Under *Secrets*, add `CODEBERG_TOKEN` (the token).
+   - Under *Variables*, add `CODEBERG_REPO` (`<you>/devquest`).
+4. Go to *Actions*, *Mirror*, *Run workflow*. The Codeberg repository now has `main` and the tags.
+
+Without the secret and the variable, the workflow does nothing and passes. If the token expires, the workflow
+fails: make a new token and replace the secret.
+
+## Change the site address
+
+See `BCP.md` scenario 4.
+
+## Routine checks (monthly, 5 minutes)
+
+- `outage` issues: closed? How long were they open?
+- Releases: is the latest tag recent?
+- Codeberg: does it match GitHub (`main` and the latest tag)?
+- Uptime monitor: are both monitors green, and is the status page up?
+- The hosts' usage pages: is Netlify far from its credit limit?

@@ -1,5 +1,6 @@
 /** kafka-topics.sh, kafka-console-producer.sh, kafka-console-consumer.sh, kafka-consumer-groups.sh, kafka-configs.sh. */
 import type { CommandContext, CommandDef } from '../shell/types';
+import { KAFKA_VERSION } from './cluster';
 import { applyRetention, bootstrap, Connection, endOffset, isr, KafkaError, leader, liveBrokers, newTopic, partitionFor, Topic } from './cluster';
 
 type Args = { opts: Record<string, string[]>; flags: Set<string> };
@@ -80,6 +81,10 @@ export const kafkaTopics: CommandDef = {
   name: 'kafka-topics.sh',
   summary: 'create, list, describe, alter and delete Kafka topics',
   run(ctx) {
+    if (ctx.args[0] === '--version') {
+      ctx.out(`${KAFKA_VERSION} (Commit:a7f8f8b6b3e8ad4b)\n`);
+      return 0;
+    }
     const a = parse(ctx.args);
     if (typeof a === 'string') {
       ctx.err(`${a}\n`);

@@ -1197,6 +1197,10 @@ export const awsCommand: CommandDef = {
   name: 'aws',
   summary: 'the AWS command line interface (mock AWS account: sts, s3, s3api, ec2, elbv2, autoscaling, rds, cloudwatch, logs, sns, lambda, events, iam, ce, budgets)',
   run(ctx) {
+    if (ctx.args.length === 1 && ctx.args[0] === '--version') {
+      ctx.out('aws-cli/2.22.2 Python/3.12.6 Linux/6.8.0-1015-aws exe/x86_64.ubuntu.24\n');
+      return 0;
+    }
     let parsed;
     try {
       parsed = parseArgs(ctx.args);

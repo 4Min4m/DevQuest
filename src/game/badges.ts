@@ -30,7 +30,7 @@ export const BADGES: BadgeDef[] = [
     icon: '🐧',
     earned: (p, l) => LINUX.every((id) => lessonDone(id)(p, l)),
   },
-  { id: 'container-captain', roadmap: 'devops', title: 'Container captain', description: 'Complete Docker Basics', icon: '🐳', earned: lessonDone('docker-basics') },
+  { id: 'container-captain', roadmap: 'devops', title: 'Container captain', description: 'Complete Docker Basics', icon: '📦', earned: lessonDone('docker-basics') },
   { id: 'image-smith', roadmap: 'devops', title: 'Image smith', description: 'Complete Images & Dockerfile', icon: '📦', earned: lessonDone('images-dockerfile') },
   { id: 'conductor', roadmap: 'devops', title: 'Conductor', description: 'Complete Docker Compose', icon: '🧩', earned: lessonDone('compose') },
   { id: 'infra-coder', roadmap: 'devops', title: 'Infrastructure coder', description: 'Complete Terraform basics', icon: '🧱', earned: lessonDone('terraform-basics') },
@@ -62,7 +62,7 @@ export const BADGES: BadgeDef[] = [
   { id: 'daily-3', title: 'Daily habit', description: 'Complete 3 daily missions', icon: '📅', earned: (p) => p.daily.count >= 3 },
   { id: 'reviewer-5', title: 'Total recall', description: 'Complete 5 recall challenges', icon: '🔄', earned: (p) => totalReviews(p) >= 5 },
   { id: 'interview-pass', title: 'Hired!', description: 'Pass an Interview Mode session', icon: '🎤', earned: (p) => p.interviews.passed > 0 },
-  { id: 'certified', title: 'Certified (sort of)', description: 'Pass a practice exam', icon: '🎓', earned: (p) => Object.values(p.exams).some((e) => e.passes > 0) },
+  { id: 'certified', title: 'Exam-ready (practice)', description: 'Pass a practice exam', icon: '🎓', earned: (p) => Object.values(p.exams).some((e) => e.passes > 0) },
   { id: 'shipped', title: 'Shipped it', description: 'Finish a capstone project', icon: '🚢', earned: (p) => Object.values(p.capstones).some((c) => !!c.completedAt) },
   { id: 'level-5', title: 'Level 5', description: 'Reach level 5', icon: '⭐', earned: (p) => levelInfo(p.xp).level >= 5 },
 ];

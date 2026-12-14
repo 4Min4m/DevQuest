@@ -2,6 +2,7 @@ name: CI
 
 # Only changes to what the app is built or tested from run CI: documentation, notes, drafts, Markdown outside
 # src/, licences and hosting config don't (Netlify skips its build for those too, see netlify.toml).
+# The hosting headers are code (scripts/lib/headers.ts), so changing them does run CI.
 on:
   push:
     paths:
@@ -55,6 +56,8 @@ jobs:
           REQUIRE_PYODIDE: '1'
       - run: npm run build
       - run: node scripts/check-bundle.mjs
+      # THIRD_PARTY_NOTICES.md is current, and nothing shipped has a licence outside the allowed list.
+      - run: node scripts/licenses.mjs --check
 
   # The web UIs in the 🌐 Browser, played in Chromium against the production build (e2e/).
   e2e:

@@ -1,4 +1,4 @@
-import { REPO_PUBLIC } from '../brand';
+import { REPO_PUBLIC } from '../config/site';
 import { reportHref, ReportContext } from '../game/report';
 
 /**

@@ -1,0 +1,4 @@
+{
+  "$comment": "Reviewed exceptions for scripts/similarity-check.ts: a flagged run whose shared text contains `phrase` is listed as allowed with `reason` (an unavoidable technical phrase, or text adapted with attribution on the Sources page). Never add an entry to silence prose that should be rewritten.",
+  "allow": []
+}

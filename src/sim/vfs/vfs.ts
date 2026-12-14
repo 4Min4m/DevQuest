@@ -5,6 +5,8 @@ export interface Identity {
   name: string;
   /** All groups the user belongs to (primary group first). */
   groups: string[];
+  /** File-creation mask of the process acting as this user (default UMASK). */
+  umask?: number;
 }
 
 export const UMASK = 0o022;
@@ -234,7 +236,7 @@ export class Vfs {
       this.user.name,
       this.user.groups[0],
       this.now(),
-      0o666 & ~UMASK,
+      0o666 & ~(this.user.umask ?? UMASK),
     );
     parent.mtime = this.now();
   }
@@ -278,7 +280,7 @@ export class Vfs {
         }
         this.requireWritableDir(parent, cur);
         this.reserve(cur, 1, 0);
-        parent.children[seg] = makeDir(this.user.name, this.user.groups[0], this.now(), 0o777 & ~UMASK);
+        parent.children[seg] = makeDir(this.user.name, this.user.groups[0], this.now(), 0o777 & ~(this.user.umask ?? UMASK));
         parent.mtime = this.now();
       }
       return;
@@ -288,7 +290,7 @@ export class Vfs {
     if (parent.children[name]) throw new VfsError('EEXIST', path);
     this.requireWritableDir(parent, path);
     this.reserve(path, 1, 0);
-    parent.children[name] = makeDir(this.user.name, this.user.groups[0], this.now(), 0o777 & ~UMASK);
+    parent.children[name] = makeDir(this.user.name, this.user.groups[0], this.now(), 0o777 & ~(this.user.umask ?? UMASK));
     parent.mtime = this.now();
   }
 

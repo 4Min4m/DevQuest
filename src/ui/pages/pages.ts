@@ -1,0 +1,61 @@
+/**
+ * The content pages (About & disclaimers, Privacy, Terms, Sources, License): their text lives in
+ * `src/content/pages/*.md`; placeholders are filled from the config and the code here, so the pages say what the
+ * app actually does (storage names, counted events, versions) and never a hard-coded copy of it.
+ */
+import about from '../../content/pages/about.md?raw';
+import author from '../../content/pages/author.md?raw';
+import license from '../../content/pages/license.md?raw';
+import privacy from '../../content/pages/privacy.md?raw';
+import sources from '../../content/pages/sources.md?raw';
+import terms from '../../content/pages/terms.md?raw';
+import versions from '../../content/pages/versions.md?raw';
+import { APP_NAME, AUTHOR, COUNTER_SCRIPT, COUNTER_URL, HOSTING_PROVIDER, REPORT_EMAIL } from '../../config/site';
+import { STORAGE } from '../../config/storage';
+import { EVENTS } from '../../counter';
+import type { PageId } from '../router';
+
+export { PAGE_TITLES } from './titles';
+
+const TEXT: Record<PageId, string> = { about, privacy, terms, sources, license };
+
+/** Where the page splits to show the visitor-counter switch (Privacy only). */
+export const OPT_OUT_MARK = '{OPT_OUT}';
+
+const host = (url: string) => (url ? new URL(url).host : '');
+
+/** The author section: the name and a readable LinkedIn link filled in, the editing comment dropped. */
+export function authorMarkdown(text: string, a: { name: string; linkedin: string }): string {
+  const link = a.linkedin ? `[${a.linkedin.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}](${a.linkedin})` : '';
+  return text
+    .replace(/<!--[\s\S]*?-->\s*/g, '')
+    .replace(/\{NAME\}/g, a.name)
+    .replace(/\{LINKEDIN\}/g, link);
+}
+
+export function pageValues(): Record<string, string> {
+  return {
+    APP_NAME,
+    AUTHOR_NAME: AUTHOR.name,
+    AUTHOR: authorMarkdown(author, AUTHOR).trim(),
+    REPORT_EMAIL: `[${REPORT_EMAIL}](mailto:${REPORT_EMAIL})`,
+    KEY_PROGRESS: STORAGE.progress,
+    KEY_UNREADABLE: STORAGE.corruptPrefix,
+    IDB_NAME: STORAGE.indexedDb,
+    CACHE_PREFIX: STORAGE.cachePrefix,
+    COUNTER_HOST: host(COUNTER_URL),
+    SCRIPT_HOST: host(COUNTER_SCRIPT),
+    EVENTS: Object.values(EVENTS)
+      .map((e) => `\`${e.name}\` ("${e.title}")`)
+      .join(' and '),
+    HOSTING_PROVIDER,
+    VERSIONS: versions.replace(/<!--[\s\S]*?-->\s*/g, '').trim(),
+  };
+}
+
+/** A page's markdown with every placeholder filled (OPT_OUT stays: the component puts the switch there). */
+export function pageMarkdown(page: PageId, values = pageValues()): string {
+  // AUTHOR goes first: the author text holds {APP_NAME} placeholders of its own.
+  const text = TEXT[page].replace(/\{AUTHOR\}/g, values.AUTHOR);
+  return text.replace(/\{([A-Z_]+)\}/g, (all, key: string) => (key === 'OPT_OUT' ? all : (values[key] ?? all)));
+}

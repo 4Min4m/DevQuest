@@ -1,0 +1,58 @@
+name: Release
+
+# Backups (docs/ops/BCP.md): a tag `v*` builds the site exactly as the hosts do (self-hosted Python included) and
+# attaches the build as a zip, with its SHA-256, to a GitHub Release. Restoring = uploading that folder to any
+# static host (docs/ops/RUNBOOK.md).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'An existing tag to build and release'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: pyodide-${{ hashFiles('scripts/pyodide-packages.json', 'package-lock.json') }}
+      - run: npm run fetch:python
+      - run: npm test
+        env:
+          REQUIRE_PYODIDE: '1'
+      - run: npm run build
+      - name: Zip the build
+        run: |
+          name="devquest-$TAG"
+          (cd dist && zip -qr "../$name.zip" .)
+          sha256sum "$name.zip" > "$name.zip.sha256"
+          ls -l "$name.zip"
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="devquest-$TAG"
+          notes="The built site at $TAG (the dist/ folder, Python runtime included). To restore it, unzip it and upload the folder to any static host: docs/ops/RUNBOOK.md."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$name.zip" "$name.zip.sha256" --clobber
+          else
+            gh release create "$TAG" "$name.zip" "$name.zip.sha256" --title "$TAG" --notes "$notes" --verify-tag
+          fi

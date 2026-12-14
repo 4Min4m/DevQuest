@@ -1,0 +1,62 @@
+**Short version:** there are no accounts, your progress stays in your browser, and one privacy-friendly
+visitor counter (GoatCounter) counts visits without cookies. You can switch the counter off below.
+
+## No accounts
+
+{APP_NAME} has no sign-up, no login and no server of its own. Nothing you type in a terminal, an editor or a
+simulated console leaves your browser.
+
+## What is stored in your browser
+
+Only on your device, never sent anywhere:
+
+| Where | Name | What |
+|---|---|---|
+| Local storage | `{KEY_PROGRESS}` | your progress (XP, completed missions, streak, badges, exam scores), when you last exported a backup, your notes, and your settings: theme, display name if you set one, whether the visitor counter is off, the path you picked on each "Start here" page |
+| Local storage | `{KEY_UNREADABLE}<time>` | only if your saved progress could not be read: an untouched copy of it, kept so nothing is lost (the app offers it as a download) |
+| IndexedDB | `{IDB_NAME}` | saved capstone projects and exam-simulator sittings (the whole simulated machine, so you can resume) |
+| Cache storage | `{CACHE_PREFIX}…` | copies of the site's own files, kept by a service worker so the app opens offline; it holds nothing about you. Open `/sw-off` to remove them |
+
+**To delete it:** **Profile → Reset progress** clears your progress, or use your browser's "clear site data"
+for this site to remove everything above. Clearing it cannot be undone, so use **Profile → Export** first if
+you want to keep a copy; **Import** restores it in any browser.
+
+## The visitor counter (GoatCounter)
+
+To see whether anyone uses {APP_NAME} and which lessons are opened, the site counts visits with
+[GoatCounter](https://www.goatcounter.com), a privacy-friendly analytics service.
+
+- **When it runs:** only on the published site, and **not** when your browser sends *Do Not Track* or *Global
+  Privacy Control*, or when you switch it off below.
+- **What your browser sends** to `{COUNTER_HOST}`: the page (reduced to its kind and lesson, e.g.
+  `/lessons/linux-basics`), the page title, the referring page, your screen width, a bot check and a random
+  number that stops caching. The script is loaded from `{SCRIPT_HOST}`, GoatCounter's server.
+- **Events it counts:** {EVENTS}. An event carries only its name and a fixed title, never which mission or
+  anything you typed.
+- **What GoatCounter keeps,** according to [its privacy policy](https://www.goatcounter.com/help/privacy):
+  counts per page and day or hour, and separate counts of browser name and version, operating system, country
+  (worked out from the IP address), language and screen width that cannot be linked to each other. It does
+  **not** store IP addresses, the full browser identification or any tracking ID, and it stores **nothing in
+  your browser** (no cookies, no local storage). To count a returning visitor once, it keeps a random ID for
+  the IP address and browser in memory for up to 8 hours, never on disk
+  ([sessions](https://www.goatcounter.com/help/sessions)). It shares nothing with third parties.
+
+{OPT_OUT}
+
+## Hosting
+
+The site's files are served by {HOSTING_PROVIDER}. Like any web host, it receives your IP address and browser
+details when your browser asks for the files, under its own privacy policy. {APP_NAME} gets no access to those
+logs.
+
+## Fonts and other requests
+
+{APP_NAME}'s fonts (Archivo and Red Hat Mono) are served from this site, like everything else: no fonts, scripts
+or images are loaded from other sites, and the Python runtime used by the ML lessons is served from here too. The only other requests are the visitor counter
+above, links you choose to open (documentation opens in a new tab) and **Report a problem**, which opens an
+email in your own mail app, pre-filled with where you were and your last commands, for you to edit or delete
+before sending.
+
+## Contact
+
+Questions about privacy: {REPORT_EMAIL}.

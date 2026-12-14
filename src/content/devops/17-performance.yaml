@@ -109,7 +109,7 @@ learn:
     - cmd: ulimit -n
       does: open-file limit of this shell (services use LimitNOFILE=)
     - cmd: iostat / vmstat 1
-      does: disk and memory activity over time (when installed)
+      does: disk and memory activity over time (iostat is not simulated here; vmstat is)
   mistakes:
     - mistake: Panicking because `free` shows almost no free memory.
       fix: The kernel uses spare RAM as cache and gives it back on demand. Look at available.

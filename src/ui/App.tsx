@@ -1,16 +1,15 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { findLessonMeta, lessonOfMission } from '../content/catalog';
 import { loadAllPacks } from '../game/packs';
-import { CapstoneList } from './capstone/CapstoneList';
-import { ExamList } from './exam/ExamList';
 import { BackupBanner } from './BackupBanner';
-import { AUTHOR } from '../brand';
 import { Footer } from './Footer';
 import { Header } from './Header';
-import { Profile } from './profile/Profile';
-import { Route, useRoute } from './router';
+import { UpdatePrompt } from './UpdatePrompt';
+import { NotFound } from './NotFound';
+import { navigate, Route, useRoute } from './router';
+import { BADGES } from '../game/badges';
 import { actions, useRoadmap } from './state';
-import { SkillTree } from './tree/SkillTree';
+import { Landing } from './landing/Landing';
 
 // Everything that needs the terminal and the simulators loads when it is first opened,
 // so the skill tree appears quickly.
@@ -22,8 +21,16 @@ const CapstoneView = lazy(() => import('./capstone/CapstoneView').then((m) => ({
 const ExamView = lazy(() => import('./exam/ExamView').then((m) => ({ default: m.ExamView })));
 const ExamSimView = lazy(() => import('./exam/ExamSimView').then((m) => ({ default: m.ExamSimView })));
 const StartHere = lazy(() => import('./guide/StartHere').then((m) => ({ default: m.StartHere })));
-const Author = lazy(() => import('./about/Author').then((m) => ({ default: m.Author })));
-const About = lazy(() => import('./about/About').then((m) => ({ default: m.About })));
+const ContentPage = lazy(() => import('./pages/ContentPage').then((m) => ({ default: m.ContentPage })));
+// The component gallery exists on the dev server only: in a production build `import.meta.env.DEV` is false and
+// the import is dropped, so `/dev/components` answers 404 there.
+const ComponentsGallery = import.meta.env.DEV ? lazy(() => import('./dev/ComponentsGallery').then((m) => ({ default: m.ComponentsGallery }))) : undefined;
+// Lists and the profile are a click away from the map or the landing page: they load when opened.
+const Archipelago = lazy(() => import('./map/Archipelago').then((m) => ({ default: m.Archipelago })));
+const SkillTree = lazy(() => import('./tree/SkillTree').then((m) => ({ default: m.SkillTree })));
+const Profile = lazy(() => import('./profile/Profile').then((m) => ({ default: m.Profile })));
+const CapstoneList = lazy(() => import('./capstone/CapstoneList').then((m) => ({ default: m.CapstoneList })));
+const ExamList = lazy(() => import('./exam/ExamList').then((m) => ({ default: m.ExamList })));
 const InterviewView = lazy(() => import('./interview/InterviewView').then((m) => ({ default: m.InterviewView })));
 
 /** Views that use the whole window (terminal layouts): no footer. */
@@ -37,17 +44,41 @@ export function App() {
   useEffect(() => {
     if (linked?.roadmap && !roleLessons.some((l) => l.id === linked.id)) actions().setRoadmap(linked.roadmap);
   }, [linked, roleLessons]);
+  // `/paths/<roadmap>` shows that roadmap's guide: it becomes the active role.
+  const pathRoadmap = route.view === 'start' ? route.roadmap : undefined;
+  useEffect(() => {
+    if (pathRoadmap) actions().setRoadmap(pathRoadmap);
+  }, [pathRoadmap]);
+  // `/map/<roadmap>` shows that path's full trail: it becomes the active role.
+  const mapRoadmap = route.view === 'tree' ? route.roadmap : undefined;
+  useEffect(() => {
+    if (mapRoadmap) actions().setRoadmap(mapRoadmap);
+  }, [mapRoadmap]);
+  // A boss link (`/bosses/<missionId>`) opens its lesson at that mission.
+  const boss = route.view === 'boss' ? lessonOfMission(route.missionId) : undefined;
+  const bossIndex = route.view === 'boss' && boss ? boss.missions.findIndex((m) => m.id === route.missionId && m.type === 'boss') : -1;
+  useEffect(() => {
+    if (boss && bossIndex >= 0) navigate({ view: 'lesson', lessonId: boss.id, mission: bossIndex }, { replace: true });
+  }, [boss, bossIndex]);
   let body;
-  if (route.view === 'lesson') {
+  const missing =
+    route.view === 'notfound' ||
+    (route.view === 'lesson' && !linked) ||
+    (route.view === 'boss' && bossIndex < 0) ||
+    (route.view === 'dev' && !ComponentsGallery) ||
+    (route.view === 'profile' && route.badge !== undefined && !BADGES.some((b) => b.id === route.badge));
+  if (missing) {
+    body = <NotFound path={window.location.pathname} />;
+  } else if (route.view === 'boss') {
+    body = null;
+  } else if (route.view === 'lesson') {
     body = <LessonView lessonId={route.lessonId} missionIndex={route.mission} />;
   } else if (route.view === 'start') {
     body = <StartHere />;
-  } else if (route.view === 'about') {
-    body = <About />;
-  } else if (route.view === 'author') {
-    body = AUTHOR.name ? <Author /> : <About />;
+  } else if (route.view === 'page') {
+    body = <ContentPage key={route.page} page={route.page} />;
   } else if (route.view === 'profile') {
-    body = <Profile />;
+    body = <Profile badge={route.badge} />;
   } else if (route.view === 'sandbox') {
     body = <Sandbox preset={route.preset} />;
   } else if (route.view === 'projects') {
@@ -58,17 +89,31 @@ export function App() {
     body = <ExamSimView key={route.id} examId={route.id} />;
   } else if (route.view === 'interview') {
     body = <InterviewView />;
+  } else if (route.view === 'dev' && ComponentsGallery) {
+    body = <ComponentsGallery />;
   } else if (route.view === 'review') {
     body = <ReviewView missionId={route.missionId} />;
-  } else {
+  } else if (route.view === 'tree' && route.roadmap) {
     body = <SkillTree />;
+  } else {
+    body = <Archipelago />;
   }
+  // The landing page has its own header and footer, and scrolls as a document.
+  if (route.view === 'home' && !missing)
+    return (
+      <>
+        <BackupBanner alertsOnly />
+        <Landing />
+        <UpdatePrompt />
+      </>
+    );
   return (
     <div className="app">
       <Header route={route} />
       {route.view !== 'lesson' && route.view !== 'review' && <BackupBanner />}
-      <Suspense fallback={<div className="loading-screen">{route.view === 'start' ? 'Loading the guide…' : route.view === 'about' || route.view === 'author' ? 'Loading…' : 'Loading the terminal…'}</div>}>{body}</Suspense>
+      <Suspense fallback={<div className="loading-screen">{route.view === 'start' ? 'Loading the guide…' : FULL_SCREEN.has(route.view) ? 'Loading the terminal…' : 'Loading…'}</div>}>{body}</Suspense>
       {!FULL_SCREEN.has(route.view) && <Footer route={route} />}
+      <UpdatePrompt />
     </div>
   );
 }

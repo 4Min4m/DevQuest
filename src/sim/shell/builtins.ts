@@ -1,5 +1,6 @@
 import { aliasBuiltin, unaliasBuiltin } from './aliases';
 import { ArithError, evalArith } from './arith';
+import { umaskBuiltin } from './umask';
 import { arrayOf, cloneArrays, declareLine, declareScalar, ELEMENT_RE, ensureArray } from './arrays';
 import { ExpansionError } from './expand';
 import { resolvePath } from '../vfs/path';
@@ -86,6 +87,15 @@ export function runExecutable(sh: Shell, path: string, args: string[]): number {
 }
 
 const shellCommand: Builtin = (sh, args, name) => {
+  if (args[0] === '--version' && name === 'bash') {
+    out(
+      sh,
+      'GNU bash, version 5.2.21(1)-release (x86_64-pc-linux-gnu)\nCopyright (C) 2022 Free Software Foundation, Inc.\n' +
+        'License GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>\n\n' +
+        'This is free software; you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n',
+    );
+    return 0;
+  }
   const opts = { errexit: false, xtrace: false };
   let check = false;
   let i = 0;
@@ -640,10 +650,12 @@ const locate: Builtin = (sh, args, name) => {
   return code;
 };
 
+const umask: Builtin = (sh, args) => umaskBuiltin(sh.state, args, (t) => out(sh, t), (t) => err(sh, t));
 const alias: Builtin = (sh, args) => aliasBuiltin(sh.state, args, (t) => out(sh, t), (t) => err(sh, t));
 const unalias: Builtin = (sh, args) => unaliasBuiltin(sh.state, args, (t) => err(sh, t));
 
 export const BUILTINS: Record<string, Builtin> = {
+  umask,
   alias,
   unalias,
   bash: shellCommand,

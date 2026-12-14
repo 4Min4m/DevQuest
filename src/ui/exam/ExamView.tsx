@@ -1,3 +1,4 @@
+import { ExamNotice } from './ExamNotice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadMissions } from '../../content/load';
 import type { BadgeDef } from '../../game/badges';
@@ -35,7 +36,7 @@ export function ExamView({ examId }: { examId: string }) {
     return (
       <div className="locked-screen">
         <h2>Exam not found</h2>
-        <a href="#/exams">All exams</a>
+        <a href="/exams">All exams</a>
       </div>
     );
   }
@@ -53,14 +54,14 @@ export function ExamView({ examId }: { examId: string }) {
     return (
       <div className="interview-intro">
         <h1>🎓 {def.title}</h1>
-        <p className="muted">Unofficial practice modelled on {def.modelledOn}.</p>
+        <ExamNotice modelledOn={def.modelledOn} />
         <p>{def.description}</p>
         <ul>
           <li>
             <strong>{def.tasks} tasks</strong> in <strong>{def.minutes} minutes</strong>; you pass at <strong>{def.passPercent}%</strong>.
           </li>
           <li>Each task starts on its own machine. Move between tasks freely; their machines keep your work.</li>
-          <li>No hints and no feedback while the clock runs: check your own work, as in the real exams.</li>
+          <li>No hints and no feedback while the clock runs: check your own work, as in the certification exams.</li>
           <li>Partial credit: every requirement you meet counts. Destroying something a task says to keep halves that task.</li>
         </ul>
         {record && (

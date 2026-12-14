@@ -1,3 +1,4 @@
+import { parseSignal, SIGNALS, signalProcess } from './kill';
 import type { Process, SimState } from '../../state';
 import { storageHooks } from '../../storagehook';
 import type { CommandContext, CommandDef } from '../../shell/types';
@@ -238,6 +239,62 @@ export const pgrep: CommandDef = {
   },
 };
 
+/** pkill: pgrep's matching, then a signal to every match (procps-ng wording and exit codes). */
+export const pkill: CommandDef = {
+  name: 'pkill',
+  summary: 'signal processes by name (-f: full command, -u USER, -x exact, -SIGNAL)',
+  run(ctx) {
+    let full = false;
+    let exact = false;
+    let echo = false;
+    let user: string | undefined;
+    let pattern: string | undefined;
+    let signal = SIGNALS.TERM;
+    const args = ctx.args;
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i];
+      if (a === '-u') user = args[++i];
+      else if (a === '--signal' || a === '-s') {
+        const sig = parseSignal(args[++i] ?? '');
+        if (sig === null) {
+          ctx.err(`pkill: Unknown signal "${args[i] ?? ''}".\n`);
+          return 2;
+        }
+        signal = sig;
+      } else if (/^-[fxe]+$/.test(a)) {
+        if (a.includes('f')) full = true;
+        if (a.includes('x')) exact = true;
+        if (a.includes('e')) echo = true;
+      } else if (/^-[A-Za-z0-9]+$/.test(a) && parseSignal(a.slice(1)) !== null) signal = parseSignal(a.slice(1))!;
+      else if (a.startsWith('-')) {
+        ctx.err(`pkill: invalid option -- '${a.slice(1)}'\nUsage:\n pkill [options] <pattern>\n`);
+        return 2;
+      } else pattern = a;
+    }
+    if (!pattern && !user) {
+      ctx.err("pkill: no matching criteria specified\nTry `pkill --help' for more information.\n");
+      return 2;
+    }
+    let re: RegExp;
+    try {
+      re = new RegExp(exact ? `^(?:${pattern ?? ''})$` : (pattern ?? ''));
+    } catch {
+      ctx.err(`pkill: invalid regex: ${pattern}\n`);
+      return 2;
+    }
+    const hits = ctx.state.processes.filter((p) => (!user || p.user === user) && re.test(full ? p.command : procName(p.command)));
+    let killed = 0;
+    for (const p of hits) {
+      const r = signalProcess(ctx.state, p.pid, signal);
+      if (r === 'ok') {
+        killed++;
+        if (echo) ctx.out(`${procName(p.command)} killed (pid ${p.pid})\n`);
+      } else if (r === 'denied') ctx.err(`pkill: killing pid ${p.pid} failed: Operation not permitted\n`);
+    }
+    return killed ? 0 : 1;
+  },
+};
+
 interface LsofRow {
   p: Process;
   fd: string;
@@ -374,4 +431,4 @@ export const ulimit: CommandDef = {
   },
 };
 
-export const perfCommands: CommandDef[] = [uptime, nproc, free, top, vmstat, pgrep, lsof, ulimit];
+export const perfCommands: CommandDef[] = [uptime, nproc, free, top, vmstat, pgrep, pkill, lsof, ulimit];

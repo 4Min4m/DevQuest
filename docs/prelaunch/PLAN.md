@@ -30,95 +30,224 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
 
 ## Phase 1 — Legal and content audit
 
-- [ ] **106 · Config module + site URL** (S). `src/config/site.ts` (name, tagline, `SITE_URL` from
+- [x] **106 · Config module + site URL** (S). *Done: `src/config/site.ts`; the default address lives in the committed `.env` (`VITE_SITE_URL`), since `src/` may not name a host; author website left empty (none known).* `src/config/site.ts` (name, tagline, `SITE_URL` from
   `import.meta.env.VITE_SITE_URL` with a default, author name/LinkedIn/website/GitHub, repo, report email,
   counter); `src/brand.ts` re-exports it. Nothing else hard-codes a URL. Test: a grep test that fails on
   `netlify.app`, `devquest.app` or `{SITE_HOST}` in `src/`.
-- [ ] **107 · Third-party inventory** (M). `THIRD_PARTY_NOTICES.md` from `npm ls --prod` + licence files (react,
+- [x] **107 · Third-party inventory** (M). *Done: `npm run licenses` (bundle via Vite's module graph, wheels via METADATA), `--check` in CI; upstream texts for Pyodide/CPython/Emscripten/OpenBLAS in `scripts/licenses/`; nothing copyleft shipped; 2 findings in the report (GoatCounter = D5; Bitnami chart text: keep with attribution?).* `THIRD_PARTY_NOTICES.md` from `npm ls --prod` + licence files (react,
   react-dom, scheduler, zustand, @xterm/*, marked, yaml, pyodide + the Pyodide packages in
   `scripts/pyodide-packages.json`), fonts (added in 118), emoji usage. Flag copyleft/unknown/vendor-derived;
   a script `scripts/licenses.mjs` so it can be re-run. Report → `docs/prelaunch/01-legal-report.md`.
-- [ ] **108 · Trademark and trade-dress scan** (M). List every vendor name, colour and layout taken from a
+- [x] **108 · Trademark and trade-dress scan** (M). *Done: `src/config/consoles.ts` + `SimulatedLabel.tsx` label all 7 web apps and 4 views; logo-like emoji, the `aws` wordmark and Argo CD's slogan replaced; consoles' look reported as F108-1…6 for step 127; terminal badge moves to 125.* List every vendor name, colour and layout taken from a
   product (discovery §11: AWS Console colours, Grafana palette, Argo CD/Prometheus/Headlamp/Vault layouts,
   emoji that read as logos). Add to **every** console now (before the restyle): the SIMULATED badge, the title
   "<Name> Console (simulated <thing>)" and the footer "Simulation for learning. Not affiliated with <owner>."
   (owner names in config). Report items for review. Depends: 106.
-- [ ] **109 · Similarity check** (L). `scripts/similarity-check.mjs`: shallow-clone the docs repos to a cache
+- [x] **109 · Similarity check** (L). *Split at start into 109a (script, report, CI) and 109b (rewrites). 109a done: `npm run similarity` over 11 docs repositories (5.4 M words), positive control caught, weekly non-blocking workflow; **0 flagged** (longest shared run 8 words), so ~~109b rewrites~~ was not needed and no CC BY attribution is required.* `scripts/similarity-check.mjs`: shallow-clone the docs repos to a cache
   dir (not committed), normalize (lowercase, strip Markdown/code/YAML/flags), word 8-gram shingles, flag ≥ 12
   consecutive shared words or > 15 % shingle overlap with one page; ignore technical tokens. Report →
   `docs/prelaunch/similarity-report.md`. Non-blocking CI job (`workflow_dispatch` + weekly). Rewrite flagged
   prose (lesson text only; ask first if a rewrite is substantial — brief §1.3 stop). CC BY material stays only
   with attribution on the Sources page.
-- [ ] **110 · Exam content** (S). Wording sweep (`official`, `real exam`, `certified`, `guaranteed`; badge
+- [x] **110 · Exam content** (S). *Done: `EXAM_NOTICE` + `examTrademark` in `src/config/site.ts`, `ExamNotice` on both start screens, badge "Exam-ready (practice)" (id kept, so saves still hold it), `src/game/examWording.test.ts`; titles were already neutral, one guide line renamed.* Wording sweep (`official`, `real exam`, `certified`, `guaranteed`; badge
   "Certified (sort of)" → e.g. "Exam-ready (practice)"), the brief's exact notice at the start of every practice
   exam and simulator, neutral titles (D8). Tests: a content test that fails on the banned phrases in exam text.
-- [ ] **111 · Technical accuracy** (M). YAML validation (already strict via schema), shellcheck on solution
+- [x] **111 · Technical accuracy** (M). *Done: `npm run accuracy` → `accuracy-report.md` (ShellCheck, cheatsheets, versions table), `scripts/lib/cheatsheet.test.ts` + reviewed `scripts/cheatsheet-allow.json`, doubts A–F in `accuracy-review.md`, nothing fixed silently.* YAML validation (already strict via schema), shellcheck on solution
   lines/learn commands where it can run (as a report: the shell is a bash subset), a test that every learn/
   cheatsheet command is accepted by the simulator (mostly exists: `learn.test.ts`), a "Versions this content
   follows" table (tool versions the simulators model: kubectl, Terraform aws provider 5.72.1, Grafana 11, Loki 3,
   Vault 1.18, …, read from the code). `docs/prelaunch/accuracy-review.md` lists doubts; never fix silently.
-- [ ] **112 · Legal pages** (M). About & disclaimers (the brief's base text + trademark list), Privacy (only what
+- [x] **111b · Accuracy fixes accepted at C2** (S). *Done: `--version` of aws, jq, bash, psql, promtool, amtool,
+  logcli, kafka-topics.sh and `helm version --short` print what the real tools print; `umask` builtin (the mask
+  reaches new files, directories, `cp` and `chmod +x`); `pkill` (-f, -x, -e, -u, -SIGNAL); `ansible-galaxy` says
+  "not simulated"; the iostat and ansible-galaxy cheatsheet lines say they are not simulated.*
+- [x] **112 · Legal pages** (M). *Done: `src/content/pages/` (about with the brief's text, trademark list and the author section; privacy; terms; sources with the generated versions table; license), route `#/<page>` (`#/author` → About), footer links, `src/ui/pages/` (placeholders filled from `config/site.ts`, `config/storage.ts`, `counter.ts` `EVENTS`), `third-party-notices.txt` shipped with the build, tests `src/ui/pages/pages.test.ts` + `e2e/pages.e2e.ts`. **Keep the pages true:** 113 updates `license.md` (FSL); 115 sets `HOSTING_PROVIDER`; 118 rewrites the Privacy page's "Fonts" paragraph (self-hosted fonts); 134 rewrites the counter section (own sender, no script from GoatCounter's host, the 17 events from `EVENTS`).* About & disclaimers (the brief's base text + trademark list), Privacy (only what
   is true: no accounts, local storage keys of discovery §4, GoatCounter per its own docs, the event list of
   step 134, self-hosted fonts, how to clear data, contact), Terms, Sources, License page. Markdown in
   `src/content/pages/`, linked from the footer; the current About/Author pages fold into them.
-- [ ] **113 · License switch** (S). `git tag last-mit-release` on the commit before the switch and push the tag;
+- [x] **113 · License switch** (S). *Done: tag `last-mit-release` on 2fca69b (created; the session's git proxy refused to push a tag, so **the owner pushes it**: `git push origin last-mit-release`); `LICENSE` = the FSL project's `FSL-1.1-MIT.template.md` (commit 85f3fc7) with year and licensor filled in, nothing else changed; `LICENSE-CONTENT.md`: content = `src/content/` only (design files and docs go with the code); package.json, README, footer, License page; `src/license.test.ts`.* Also `src/content/pages/license.md`. `git tag last-mit-release` on the commit before the switch and push the tag;
   `LICENSE` = official FSL-1.1-MIT text (fetch it from the FSL project, do not retype), licensor Amin Amini, 2026;
   `LICENSE-CONTENT` (CC BY-NC-SA 4.0, folders: `src/content/`, `design/` artwork?, docs prose — confirm with owner);
   `package.json` `"license": "SEE LICENSE IN LICENSE"`; README + footer say "source-available"; README note
   "Versions up to `last-mit-release` were published under MIT." Grep: no "open source" claims.
-- [ ] **114 · Monetization sweep** (S). None found in code (discovery §11); add a test that fails on
+- [x] **114 · Monetization sweep** (S). None found in code (discovery §11); add a test that fails on
   donate/sponsor/ko-fi/FUNDING.yml/ads; note in Checkpoint 12 that Checkpoint 7's "sponsorship" idea is dropped.
+  Done: `src/monetization.test.ts` scans src, public (not pyodide), index.html, README, .github, package.json,
+  netlify.toml and vite.config.ts for donate/sponsor/Ko-fi/Patreon/Buy Me a Coffee/Liberapay/Open Collective/GitHub
+  Sponsors/ad networks/affiliate links, and fails on a FUNDING.yml or a package.json `funding` field; the About
+  disclaimer ("not … sponsored by") is the one allowed use. Nothing was found. Checkpoint 12 already records the
+  drop; Checkpoint 7's line is struck through.
+- **C2 answered (2026-12-14): all recommendations accepted.** Bitnami chart text kept with attribution (F107-2);
+  vendor-like console looks accepted until the step 127 restyle (F108-1…6); versions table goes on the Sources page
+  (112); Node.js 20 → 22/24 in the CI lessons at the next content pass (parked, `docs/CONTENT_ROADMAP.md`);
+  `--version` fixes, `umask`, `pkill` and cheatsheet marks in 111b; quoting `$(...)` in Learn examples at the next
+  edit of those lessons.
 - **→ C2** if 107–111 leave anything for the owner (flagged assets, look-alike consoles, unsafe rewrites,
   accuracy doubts). Write `docs/prelaunch/01-legal-report.md`.
 
 ## Phase 2 — Hosting, monitoring, continuity
 
-- [ ] **115 · Cloudflare Pages + Netlify mirror** (M). `public/_headers` (immutable `/assets/*`, `no-cache` HTML,
+- [x] **115 · Cloudflare Pages + Netlify mirror** (M). Also `HOSTING_PROVIDER` in `src/config/site.ts` (Privacy page). `public/_headers` (immutable `/assets/*`, `no-cache` HTML,
   CSP allowing self + the GoatCounter endpoint only, `X-Content-Type-Options`, `Referrer-Policy`,
   `Permissions-Policy`), `public/_redirects` (SPA fallback once routing is path-based), same headers in
   `netlify.toml` + a commented-out 301 to `SITE_URL`. Check the Pyodide files against Cloudflare's per-file
   limit (R3). `docs/ops/cloudflare-pages-setup.md`. Depends: 106.
-- [ ] **116 · Service worker** (M, D6). Versioned caches, update prompt, never traps users on an old build after a
+  Done: one source, `scripts/lib/headers.ts` → `dist/_headers` (both hosts read it; `netlify.toml` has no headers
+  left) + `dist/404.html`; `vite preview` sends the same security headers and the e2e fixture fails on any CSP
+  violation (`e2e/hosting.e2e.ts` also runs Python under the policy). CSP: `'self'`, `'wasm-unsafe-eval'` (Pyodide),
+  `style-src 'unsafe-inline'` (xterm.js), the GoatCounter script and endpoint (step 134 drops the script host).
+  `HOSTING_PROVIDER` comes from the host's build (`CF_PAGES`/`NETLIFY`), default Cloudflare Pages. R3 clear: largest
+  Python file 13 MiB, 26 files (tested). No `_redirects` yet: hash routing; step 121 adds the SPA fallback, switches
+  `base` to `/` and adds its HTML paths to `HTML_PATHS`. `.nvmrc` = 22. Owner: create the Pages project
+  (`docs/ops/cloudflare-pages-setup.md`, AFTER_MERGE).
+- [x] **116 · Service worker** (M, D6). Versioned caches, update prompt, never traps users on an old build after a
   host move, kill switch. e2e: offline reload works; a new build shows the prompt.
-- [ ] **117 · Monitoring, backups, runbook** (M). `monitor.yml` (every 30 min + manual): Playwright smoke against
+  Done: `scripts/lib/sw.ts` (worker, written as `dist/sw.js` with the build's shell and asset lists) + `src/sw.ts`
+  (page side) + `src/ui/UpdatePrompt.tsx`. Caches `dq-shell-<build>` / `dq-assets` (pruned) / `dq-pyodide-<v>`;
+  on a first visit the page hands the worker the files it already loaded. Pages network-first (any host answer
+  wins, cache after 4 s or a network error). Host-move guard: `sw.js` redirected, 404/410 or answered with HTML →
+  unregister + clear. Kill switches: `/sw-off` (worker answers; `sw-off.html` without one) and `OFFLINE_SUPPORT`
+  (self-destroying worker). Privacy lists the cache. e2e `offline.e2e.ts` (5 tests); other e2e block workers.
+- [x] **117 · Monitoring, backups, runbook** (M). `monitor.yml` (every 30 min + manual): Playwright smoke against
   `SITE_URL` (load, open the first mission, run one command, assert output), opens/updates an `outage` issue on
   failure; `release.yml` (on tag: build, zip, GitHub Release); optional mirror push with a secret (D9);
   `docs/ops/monitoring.md`, `RUNBOOK.md`, `BCP.md` (RTO 1 h, RPO last tag, the 6 scenarios, user-message
   templates, quarterly drill log).
+  Done: `monitor/site.mon.ts` + `playwright.monitor.config.ts` (`npm run monitor`, address from `.env` or
+  `MONITOR_URL`; service workers blocked, counter opted out, one retry); `monitor.yml` (:07/:37, primary + `vars.MIRROR_URL`,
+  one `outage` issue opened/commented, closed on recovery); `release.yml` (tag `v*` or manual: unit tests, build with
+  Python, `devquest-<tag>.zip` + `.sha256` on a Release); `mirror.yml` (Codeberg, skipped without the secret);
+  `docs/ops/monitoring.md` (UptimeRobot + status page by hand), `RUNBOOK.md`, `BCP.md` (6 scenarios with detection,
+  steps, verification, message; drill log). Workflows pass actionlint. Owner to-dos in AFTER_MERGE.
 
 ## Phase 3 — Design system foundations
 
-- [ ] **118 · Tokens, fonts, themes** (M). Import `design/handoff/tokens.css` as `src/ui/design/tokens.css`
+- [x] **118 · Tokens, fonts, themes** (M). Also the Privacy page's "Fonts" paragraph. Import `design/handoff/tokens.css` as `src/ui/design/tokens.css`
   (verbatim, plus one line: `[data-theme="dark"]` must beat `prefers-color-scheme`); alias old variables
   (`--bg`, `--panel`, `--accent`…) to tokens so nothing breaks; self-host Archivo (variable wdth/wght) and Red
   Hat Mono (Latin subset, `font-display: swap`, preload 2 files) from their upstream releases with the OFL text
   in `THIRD_PARTY_NOTICES.md`; theme: system preference on first visit, stored choice wins (storage layer, 120).
   Report tokens with no match in `docs/prelaunch/design-gaps.md`.
-- [ ] **119 · Contrast script + motion + brand assets** (M). `scripts/contrast.mjs` (WCAG 2.1 AA for every
+  Done: `src/ui/design/tokens.css` = the handoff file byte for byte (tested); the extra line was **not needed** (the
+  system rule only matches `:root:not([data-theme])`, tested in Chromium). Old variables aliased; the app shell's
+  GitHub colours → tokens (`color-mix` for tints); consoles untouched (127). Fonts from the upstream repositories,
+  subset by `scripts/subset-fonts.sh` (Archivo 89 kB, Red Hat Mono 20 kB), preloaded by `vite.config.ts`, OFL in the
+  notices; terminal colours/font from tokens (`src/ui/design/theme.ts`), 15 px (14 px on phones). Privacy's fonts
+  paragraph updated. System preference works now; the toggle and stored choice come with the storage layer (120).
+  Gaps: `docs/prelaunch/design-gaps.md`.
+- [x] **119 · Contrast script + motion + brand assets** (M). `scripts/contrast.mjs` (WCAG 2.1 AA for every
   text/background pair used, both themes, incl. text on primary, SIMULATED badge, muted text, terminal lines) →
   `docs/prelaunch/contrast-report.md` (**C3** if a token must change: propose, never change silently); motion
   utilities from duration/easing tokens + the global reduced-motion rule (200 ms opacity, nothing loops); icons
   from the SVGs (favicon 16 = mono mark, 32, 180, 192, 512, maskable) generated at build with the browser already
   in the toolchain (Playwright) — no new dependency; `manifest.webmanifest` colours from dark tokens.
-- [ ] **120 · Storage layer** (M, brief 4.1 "do this first" for Phase 4). `src/storage/`: one module for progress,
+  Done. `scripts/lib/contrast.ts` + `npm run contrast` (TypeScript via vite-node,
+  like the other scripts) → `contrast-report.md`, kept current by `contrast.test.ts`: **112/120 pass; 8 fail →
+  C3**, proposal in `docs/prelaunch/contrast-c3.md` (input border, dark fog border, terminal header in the light
+  theme). **C3 decided: all three applied** (new `--dq-border-input` for text fields, dark `--dq-fog-border` `#756652`,
+  terminal header/badge tokens with the dark values in both themes); 124/124 pairs pass. Motion: `src/ui/design/motion.css` (utilities from the tokens + the global
+  reduced-motion rule; the xterm cursor stops blinking). Icons: `npm run icons` renders `public/icons/*.png` with
+  Playwright; they are **committed**, not built, because host builds have no browser. `scripts/icons-hash.txt` +
+  `icons.test.ts` catch stale PNGs. The build writes `favicon.svg` (mono mark, primary of each scheme) and
+  `manifest.webmanifest` (name from the config, dark-token colours); both are in the service worker's shell.
+- [x] **120 · Storage layer** (M, brief 4.1 "do this first" for Phase 4). `src/storage/`: one module for progress,
   settings (theme, display name, analytics opt-out, guide paths), notes, achievements; versioned schema (v5) with
   migrations from v1–v4 and **no data loss**; corrupt data kept under a backup key and reported (fixes the risk in
   discovery §4); memory fallback with a warning; an interface (`load/save/subscribe/export/import`) that a remote
   sync could implement later (not built). Unit tests for every migration. Stop and ask if any change could lose data.
-- [ ] **121 · Path routing + deep links** (M, D4). `/`, `/map`, `/paths/<roadmap>`, `/lessons/<id>`,
+  Done: `src/storage/` (`backend.ts` localStorage or memory, `schema.ts` v5 document `{version: 5, state: {active,
+  shared, backup, settings, notes}}` in the same envelope and key as before, `migrate.ts` v1–v4 → v5, `index.ts`
+  `AppStorage` = `load/save/subscribe/export/import` + the local implementation). Achievements = the profile's
+  badges. The store (`src/game/store.ts`) no longer uses Zustand's persist: it loads through the layer, saves every
+  change (unchanged writes skipped) and takes in other tabs' saves. Settings: theme (header toggle, applied before
+  the first render), display name (stored, UI later), counter opt-out, "Start here" paths; the old keys
+  `devquest-no-count` and `devquest.guide.path.*` move into the document and are removed (the opt-out key is still
+  honoured if set before start). Unreadable or newer-version data is copied to `devops-quest-progress-unreadable-
+  <time>` **before** anything is written (if the copy fails, nothing is written) and a banner offers the copy as a
+  download. Export: still format 4 (+ `exportedAt`, `notes`) so older builds import it; import keeps this
+  browser's settings and adds notes. Tests: `src/storage/storage.test.ts` (every migration, corruption, memory,
+  notes, settings, export/import), `e2e/storage.e2e.ts`. The flaky offline e2e test now waits for the worker's
+  first-visit copy before going offline.
+- [x] **121 · Path routing + deep links** (M, D4). `/`, `/map`, `/paths/<roadmap>`, `/lessons/<id>`,
   `/lessons/<id>/<n>`, `/bosses/<missionId>`, `/projects/<id>`, `/exams/<id>`, `/exam-sims/<id>`,
   `/achievements/<type>`, legal pages, `/sandbox/<preset>`; `#/…` redirects; 404 page. e2e helpers updated.
-- [ ] **122 · Components + `/dev/components`** (L). Every component of `components.md` with all states (button,
+  *Done:* `src/ui/router.ts` (pushState, `ROUTE_EVENT`, same-origin link interception, `upgradeLegacyUrl`), `NotFound.tsx`
+  (screen 10), boss links resolve to their lesson, `/achievements/<badge>` highlights it; `base: '/'`, no `404.html`
+  (Cloudflare SPA mode), Netlify rewrite; counter counts paths (two segments); `e2e/routing.e2e.ts`.
+- [x] **122 · Components + `/dev/components`** (L). Every component of `components.md` with all states (button,
   card, tabs, terminal frame, console panel, map node + island, toast, modal/sheet, achievement card, share
   sheet, HUD), both themes, excluded from production and the sitemap.
+  *Split:* **122a** button, card, tabs, toast, modal/sheet + the gallery; **122b** terminal frame, console panel,
+  HUD; **122c** map node + island, achievement card, share sheet.
+  - [x] *122a:* `src/ui/components/` (`Button` variants/sizes/tones, disabled = `aria-disabled`, loading with a
+    locked width; `Card` static/interactive/selected/locked; `Tabs` with roving focus, arrows/Home/End, update dot;
+    `toasts.ts` queue (6 s, pause on hover/focus, action toasts stay) + `ToastRegion`; `Modal` on `<dialog>`, Tab
+    trap, Esc/scrim, focus return, bottom sheet under 768 px, `moment` alertdialog skipped by any key, 4 s).
+    `/dev/components` (`src/ui/dev/`, behind `import.meta.env.DEV`; `check:bundle` fails if it ships; production
+    answers 404). `e2e/components.e2e.ts` runs on the dev server (Playwright projects `components`, `components-phone`).
+  - [x] *122b:* `Terminal.tsx` (`TerminalFrame` + SIMULATED badge, `TerminalLog` live region with line kinds and the
+    80 ms boot type-on (instant under 300 ms or reduced motion), `CoachNote`, `TerminalInput` with the block caret and
+    running state, `TerminalSuccess`, `TerminalCrashed`, `KeyBar` Tab ↑ Ctrl-C - | /); `Console.tsx` (`ConsolePanel`
+    titled from `config/consoles.ts`, `ResourceCard`, `PodTile`/`PodGrid`, `ReplicaControl`, `EventList` newest three);
+    `Hud.tsx` (island fill, hearts with the loss animation, objective bar, timer). Contrast pairs for the console chips
+    and the success panel added (139/139). The live terminal stays xterm.js; screens adopt these in 123–133.
+  - [x] *122c:* `Map.tsx` (`WaypointTrail`: one tab stop, arrows, a popover dialog with Esc back to the waypoint,
+    "Opens after …" on a locked one, opens above near the bottom; `Island` in fog/available/exploring/summit with the
+    fog lift); `achievementCard.ts` (pure `layoutCard` for 1200×627, 1080×1080, 1080×1920; tiers 2/3/4 in token colours;
+    the disclaimer always on the card at ≥ 17 px; long titles and stats shrink, never overflow; story text kept out of
+    the top and bottom 250 px; `paintCard` → PNG at 1×); `ShareSheet.tsx` (format switch, name kept in the browser and
+    never uploaded, Download PNG, post text + Copy, LinkedIn/X as plain text links from `SHARE_TARGETS`, Copy link,
+    "More…" only with `navigator.share`). `ACHIEVEMENT_DISCLAIMER` and `SHARE_TARGETS` live in `config/site.ts`.
+    Nothing is wired into screens yet (bundle unchanged, 292 kB).
 
 ## Phase 4 — Screens and launch features
 
-- [ ] **123 · Landing page** (L). Sections in the brief's order; live mini-sandbox on the real `core` engine in an
+- [x] **123 · Landing page** (L). Sections in the brief's order; live mini-sandbox on the real `core` engine in an
   isolated state (lazy, after first paint; never touches progress); numbers computed at build; footer links from
   config; honesty strip.
-- [ ] **124 · Archipelago map** (L, D2). Islands from roadmap data, colours from tokens; island list < 768; SVG
+  *Split:* **123a** the page at `/` (every section but the live sandbox); **123b** the live mini-sandbox.
+  - [x] *123a:* `src/ui/landing/` (`Landing.tsx`, `landing.css`, tokens only; `LogoMark`). `/` is the landing page for
+    everyone, `/map` the skill map; a returning visitor (any mission done) gets "Continue your expedition" first.
+    Numbers, "Your first 30 minutes" and the featured boss come from the build-time catalog (`facts.ts`;
+    `facts.test.ts` checks them against the full content and the DevOps guide's first path). The design's timeline
+    (a Docker mission and "The Full Disk" boss in the first 30 minutes) did not match the content, so the timeline is
+    the first three lessons of "Your first DevOps job" with their real missions; the labs card shows real simulator
+    output; the web-console card lists the consoles by their `config/consoles.ts` labels (no invented costs). The
+    backup banner shows only its warnings there. Skill map, profile, project and exam lists are now lazy: first-load
+    294 kB, and `/` loads no simulator code (`e2e/landing.e2e.ts`). Contrast pairs for the page added (163/163).
+  - [x] *123b:* `MiniSandbox.tsx` (a small chunk fetched with the page; a static frame until then) +
+    `miniEngine.ts`: the real core + kube pack on a state of its own (deployment `web`, 2 replicas), loaded on the first
+    sign of intent (pointer over it, focus, a tap): about 600 kB gzipped, the same chunks a Kubernetes lesson uses,
+    cached by the service worker. Real kubectl output; suggestion chips (get pods, scale to 4, delete the first
+    pod, help); `help` prints the demo's short tour (the simulator's own lists every command); `clear`; at most 8
+    replicas. While pods start or stop the page steps the simulated clock once every 600 ms so the console catches
+    up. The Cluster console panel (title from `config/consoles.ts`) shows the pods, `n/n ready` and the newest three
+    events that tell the story (scale, create, stop, warnings). It never reads or writes progress, storage or the
+    counter (`miniEngine.test.ts`, `e2e/landing.e2e.ts`). First-load 295 kB.
+- [x] **124 · Archipelago map** (L, D2). Islands from roadmap data, colours from tokens; island list < 768; SVG
   archipelago ≥ 768 with keyboard waypoints, popover, side panel; locked/available/in-progress/done.
+  Split in two:
+  - [x] *124a:* the map model `src/game/archipelago.ts` (tested): Base Camp = the lessons at least 4 of the 5 career
+    paths show (9 today, in DevOps tree order); one island per roadmap with the rest of its lessons in tree order;
+    the hands-on lessons are the trail (theory stays open any time and counts on the island); waypoint states from
+    the existing unlock rules; island state fog / available / exploring / summit, and the lesson that clears its fog;
+    "you are here" (Base Camp, then the active path), "summits in sight" (real boss fights of open lessons).
+    `/map` = `src/ui/map/Archipelago.tsx` (lazy): an island list at every width for now (Base Camp and the active
+    path expanded with a five-waypoint window, popover with missions/bosses and Start/Continue/Replay, "You are
+    here"), legend, and the side panel (expedition log with the fog it clears, My path chips that switch the role,
+    summits in sight, then the existing Today panel); `/map/<roadmap>` = that path's full skill tree (becomes the
+    active role). Header link renamed "Map". `Island` gained `shape="card"`; `FlagMarker` moved to `Flag.tsx` and the
+    landing imports components by file, so the map components stay out of the first-load chunk (296 kB).
+    `e2e/map.e2e.ts`.
+  - [x] *124b:* from 768 px `/map` draws the archipelago (`SeaMap.tsx`): the sea at 880:600 (`--dq-map-sea` dots),
+    islands placed in % with their organic outlines (`layout.ts`, tested: inside the sea, no overlaps), SVG trails
+    from Base Camp's centre to each island (dotted fog border until the island opens, then solid in its colour; they
+    fill outward in 500 ms when the fog lifts), a waypoint window per island (Base Camp six in three columns, 36 px
+    targets), one tab stop per island and arrow keys inside it, popovers that open upwards on the lower islands, a
+    300 ms flag hop; reduced motion swaps instantly. Below 768 px the island list stays (`useWide`). Side panel 320 px
+    from 1280, two columns below the map from 768 to 1279. The waypoint window now centres on the lesson to play
+    next (an open lesson can follow locked ones on a branching path). Locked waypoints on an island draw their dashed
+    ring in `text-muted`: the fog border is under 3:1 on the dark island fills (no token changed); 193/193 pairs.
 - [ ] **125 · Mission screen** (L). Lesson / Terminal / Console; tabs < 1024, drawer 1024–1279, docked ≥ 1280;
   objectives, hint/success/error/stuck states; mobile key bar; terminal `role="log"` live region.
 - [ ] **126 · Boss fight + moments** (M). Boss intro, HUD (hearts, objectives, optional timer, simulated metrics),
@@ -147,7 +276,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   title/description, OG + Twitter tags, canonical from `SITE_URL`; OG images 1200×630 rendered from
   `og-template.html` with Playwright at build (kicker, ≤ 2-line headline, island accent); `robots.txt`,
   `sitemap.xml`, `<noscript>`.
-- [ ] **134 · Analytics events** (S, D5). The brief's 17 events, no personal data or free text, campaign tagging
+- [ ] **134 · Analytics events** (S, D5). Also the Privacy page's counter section (events come from `EVENTS` in `counter.ts`). The brief's 17 events, no personal data or free text, campaign tagging
   on inbound links per GoatCounter's docs; `docs/ops/analytics.md`; Privacy page lists them.
 
 ## Phase 5 — Quality

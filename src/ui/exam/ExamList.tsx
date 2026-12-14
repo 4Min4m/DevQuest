@@ -1,4 +1,4 @@
-import { EXAM_DISCLAIMER } from '../../brand';
+import { EXAM_DISCLAIMER } from '../../config/site';
 import { examPool, examsOf } from '../../game/exams';
 import { catalogOf, examSimsOf } from '../../content/catalog';
 import { navigate } from '../router';
@@ -16,14 +16,14 @@ export function ExamList() {
       <h1>🎓 Practice exams</h1>
       <p className="muted">
         Timed and scored like the hands-on certifications: no hints, no feedback until you finish, partial credit per task, and a report of
-        your weak areas. They are unofficial practice, drawn from the missions of each exam's roadmap, and open at any time.
+        your weak areas. They are exam-style practice, drawn from the missions of each exam's roadmap, and open at any time.
       </p>
       <p className="muted disclaimer">{EXAM_DISCLAIMER}</p>
       {sims.length > 0 && (
         <>
           <h2 className="section-title">🧪 Exam simulators</h2>
           <p className="muted">
-            The closest thing to the real exam: one workstation with several clusters, nodes you can ssh to, new tasks that are not in the
+            The closest thing to sitting a timed certification exam: one workstation with several clusters, nodes you can ssh to, new tasks that are not in the
             lessons, weighted scoring and the reference solution of every task at the end. Your sitting is saved, so you can reload the page.
           </p>
           <ul className="exam-cards">

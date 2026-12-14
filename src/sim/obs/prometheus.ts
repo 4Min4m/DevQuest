@@ -1,6 +1,7 @@
 /** Prometheus (rules, alerts, HTTP API), Alertmanager (silences) and their CLIs: promtool and amtool. */
 import { parseAllDocuments, parse as parseYaml } from 'yaml';
 import type { CommandContext, CommandDef } from '../shell/types';
+import { ALERTMANAGER_BUILD, buildInfo, PROMETHEUS_BUILD } from './buildinfo';
 import type { SimState } from '../state';
 import { appHandlers, reloadHooks } from '../systemd/hooks';
 import { Vfs } from '../vfs/vfs';
@@ -298,7 +299,7 @@ appHandlers.prometheus = (state, req) => {
     const values = name ? pool.map((s) => s.labels[name]).filter((v): v is string => v !== undefined) : pool.flatMap((s) => Object.keys(s.labels));
     return json({ status: 'success', data: [...new Set(values)].sort() });
   }
-  if (p === '/api/v1/status/buildinfo') return json({ status: 'success', data: { version: '3.0.1', revision: 'f2b2c5b0a4b6e7e2', branch: 'HEAD', buildUser: 'root@devquest', buildDate: '20241119-14:27:43', goVersion: 'go1.23.3' } });
+  if (p === '/api/v1/status/buildinfo') return json({ status: 'success', data: { version: PROMETHEUS_BUILD.version, revision: PROMETHEUS_BUILD.revision, branch: 'HEAD', buildUser: 'root@devquest', buildDate: PROMETHEUS_BUILD.date, goVersion: PROMETHEUS_BUILD.go } });
   if (p === '/api/v1/targets') {
     const { targets } = scrapeTargets(state);
     const at = (ago?: number) => (ago === undefined ? '0001-01-01T00:00:00Z' : iso(state.clock - ago * 1000));
@@ -343,6 +344,10 @@ export const promtool: CommandDef = {
   name: 'promtool',
   summary: 'Prometheus tooling: check config / rules, query instant / range',
   run(ctx) {
+    if (ctx.args[0] === '--version') {
+      ctx.out(buildInfo('promtool', PROMETHEUS_BUILD));
+      return 0;
+    }
     const [a, b, ...rest] = ctx.args;
     const v = ctx.vfs;
     const read = (f: string) => {
@@ -464,6 +469,10 @@ export const amtool: CommandDef = {
   name: 'amtool',
   summary: 'Alertmanager CLI: alert query, silence add/query/expire',
   run(ctx) {
+    if (ctx.args[0] === '--version') {
+      ctx.out(buildInfo('amtool', ALERTMANAGER_BUILD));
+      return 0;
+    }
     const args = ctx.args.filter((x) => !x.startsWith('--alertmanager.url') && !x.startsWith('-o'));
     const flags = Object.fromEntries(args.filter((x) => x.startsWith('--')).map((x) => {
       const i = x.indexOf('=');

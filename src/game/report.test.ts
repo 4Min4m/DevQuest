@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REPO_URL } from '../brand';
+import { REPO_URL } from '../config/site';
 import { reportBody, reportHref, reportIssueUrl, reportMailto } from './report';
 
 describe('report a problem', () => {

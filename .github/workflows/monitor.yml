@@ -1,0 +1,91 @@
+name: Monitor
+
+# The production smoke check (monitor/site.mon.ts, docs/ops/monitoring.md): every 30 minutes and on demand, each
+# public address loads, the first mission opens and a command runs. A failure opens (or comments on) one issue
+# labelled `outage`; the next good run comments and closes it. Scheduled runs only happen on the default branch.
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      # The primary address comes from .env (VITE_SITE_URL); the mirror from the repository variable MIRROR_URL.
+      - name: Addresses
+        id: urls
+        env:
+          MIRROR_URL: ${{ vars.MIRROR_URL }}
+        run: |
+          primary=$(sed -n 's/^VITE_SITE_URL=//p' .env | tr -d '[:space:]')
+          echo "primary=$primary" >> "$GITHUB_OUTPUT"
+          echo "mirror=$(printf '%s' "$MIRROR_URL" | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+      - name: Check the primary address
+        id: primary
+        continue-on-error: true
+        env:
+          MONITOR_URL: ${{ steps.urls.outputs.primary }}
+        run: npm run monitor
+      - name: Check the mirror
+        id: mirror
+        if: steps.urls.outputs.mirror != ''
+        continue-on-error: true
+        env:
+          MONITOR_URL: ${{ steps.urls.outputs.mirror }}
+        run: npm run monitor
+      - name: Open, update or close the outage issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIMARY: ${{ steps.urls.outputs.primary }}
+          MIRROR: ${{ steps.urls.outputs.mirror }}
+          PRIMARY_OK: ${{ steps.primary.outcome }}
+          MIRROR_OK: ${{ steps.mirror.outcome }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          failed=""
+          [ "$PRIMARY_OK" = success ] || failed="$failed $PRIMARY"
+          if [ -n "$MIRROR" ] && [ "$MIRROR_OK" != success ]; then failed="$failed $MIRROR"; fi
+          gh api "repos/$GITHUB_REPOSITORY/labels" -f name=outage -f color=d73a4a \
+            -f description='The production smoke check fails (monitor.yml)' >/dev/null 2>&1 || true
+          issue=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=outage&state=open&per_page=1" --jq '.[0].number // empty')
+          now=$(date -u +'%Y-%m-%d %H:%M UTC')
+          if [ -n "$failed" ]; then
+            body="The smoke check failed at $now for:$failed. Run: $RUN. Steps: docs/ops/BCP.md."
+            if [ -n "$issue" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/issues/$issue/comments" -f body="$body" >/dev/null
+            else
+              gh api "repos/$GITHUB_REPOSITORY/issues" -f title="Outage: the site fails its smoke check" \
+                -f body="$body" -f 'labels[]=outage' >/dev/null
+            fi
+            exit 1
+          elif [ -n "$issue" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$issue/comments" -f body="Recovered: the smoke check passes again at $now. Run: $RUN." >/dev/null
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$issue" -f state=closed -f state_reason=completed >/dev/null
+          fi
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitor-screenshots
+          path: test-results/
+          retention-days: 7
