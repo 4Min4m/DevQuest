@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { routePath } from '../router';
-import { Button, ConsolePanel, EventList, PodGrid, ResourceCard, TerminalFrame, TerminalInput, TerminalLine, TerminalLog } from '../components';
+import { Button } from '../components/Button';
+import { ConsolePanel, EventList, PodGrid, ResourceCard } from '../components/Console';
+import { TerminalFrame, TerminalInput, TerminalLine, TerminalLog } from '../components/Terminal';
 import type { ClusterView, MiniSandbox as Engine } from './miniEngine';
 
 /** The demo's own help (the simulator's `help` lists every command; this is the short tour). */

@@ -26,6 +26,7 @@ const ContentPage = lazy(() => import('./pages/ContentPage').then((m) => ({ defa
 // the import is dropped, so `/dev/components` answers 404 there.
 const ComponentsGallery = import.meta.env.DEV ? lazy(() => import('./dev/ComponentsGallery').then((m) => ({ default: m.ComponentsGallery }))) : undefined;
 // Lists and the profile are a click away from the map or the landing page: they load when opened.
+const Archipelago = lazy(() => import('./map/Archipelago').then((m) => ({ default: m.Archipelago })));
 const SkillTree = lazy(() => import('./tree/SkillTree').then((m) => ({ default: m.SkillTree })));
 const Profile = lazy(() => import('./profile/Profile').then((m) => ({ default: m.Profile })));
 const CapstoneList = lazy(() => import('./capstone/CapstoneList').then((m) => ({ default: m.CapstoneList })));
@@ -48,6 +49,11 @@ export function App() {
   useEffect(() => {
     if (pathRoadmap) actions().setRoadmap(pathRoadmap);
   }, [pathRoadmap]);
+  // `/map/<roadmap>` shows that path's full trail: it becomes the active role.
+  const mapRoadmap = route.view === 'tree' ? route.roadmap : undefined;
+  useEffect(() => {
+    if (mapRoadmap) actions().setRoadmap(mapRoadmap);
+  }, [mapRoadmap]);
   // A boss link (`/bosses/<missionId>`) opens its lesson at that mission.
   const boss = route.view === 'boss' ? lessonOfMission(route.missionId) : undefined;
   const bossIndex = route.view === 'boss' && boss ? boss.missions.findIndex((m) => m.id === route.missionId && m.type === 'boss') : -1;
@@ -87,8 +93,10 @@ export function App() {
     body = <ComponentsGallery />;
   } else if (route.view === 'review') {
     body = <ReviewView missionId={route.missionId} />;
-  } else {
+  } else if (route.view === 'tree' && route.roadmap) {
     body = <SkillTree />;
+  } else {
+    body = <Archipelago />;
   }
   // The landing page has its own header and footer, and scrolls as a document.
   if (route.view === 'home' && !missing)

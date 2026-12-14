@@ -1,7 +1,10 @@
 import { CSSProperties, KeyboardEvent, ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { cx } from './cx';
+import { FlagMarker } from './Flag';
 import type { IslandTone } from './Hud';
 import { nextTab } from './Tabs';
+
+export { FlagMarker };
 
 /**
  * components.md §6: waypoints (one per lesson) on islands (one per track). The map screens (steps 123–124) place
@@ -25,16 +28,6 @@ export interface WaypointItem {
 }
 
 export const waypointLabel = (w: WaypointItem) => `${w.title}, ${WAYPOINT_STATE_TEXT[w.state]}${w.state === 'locked' && w.opensAfter ? `. Opens after ${w.opensAfter}` : ''}`;
-
-/** The pole-and-pennant marker on the waypoint in progress (the logo's flag). */
-export function FlagMarker({ className }: { className?: string }) {
-  return (
-    <svg className={cx('dq-flag', className)} viewBox="0 0 22 26" aria-hidden="true" focusable="false">
-      <rect x="0" y="0" width="2.5" height="26" className="dq-flag__pole" />
-      <path d="M2.5 0 L20 5.5 L2.5 11 Z" className="dq-flag__pennant" />
-    </svg>
-  );
-}
 
 interface WaypointProps {
   item: WaypointItem;
@@ -165,8 +158,8 @@ export interface IslandProps {
   name: string;
   tone: IslandTone;
   state: IslandState;
-  /** Which organic outline (--dq-island-shape-1…5). */
-  shape?: 1 | 2 | 3 | 4 | 5;
+  /** Which organic outline (--dq-island-shape-1…5); `card` = a rounded box (the island list on phones). */
+  shape?: 1 | 2 | 3 | 4 | 5 | 'card';
   children?: ReactNode;
   className?: string;
   style?: CSSProperties;
@@ -189,8 +182,8 @@ export function Island({ name, tone, state, shape = 1, children, className, styl
   }, [state]);
   return (
     <section
-      className={cx('dq-island', `dq-island--${tone}`, `is-${state}`, lifting && 'is-lifting', className)}
-      style={{ ...style, borderRadius: `var(--dq-island-shape-${shape})` }}
+      className={cx('dq-island', `dq-island--${tone}`, shape === 'card' && 'dq-island--card', `is-${state}`, lifting && 'is-lifting', className)}
+      style={shape === 'card' ? style : { ...style, borderRadius: `var(--dq-island-shape-${shape})` }}
       aria-label={`${name}, ${ISLAND_STATE_TEXT[state]}`}
     >
       <h3 className="dq-island__name">

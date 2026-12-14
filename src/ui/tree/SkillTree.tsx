@@ -1,6 +1,6 @@
 import { BranchNode, heartsLeft, nextMissionIndex, NodeStatus, ProgressState, skillTree } from '../../game/progress';
 import { Hearts } from '../lesson/Hearts';
-import { navigate } from '../router';
+import { navigate, routePath } from '../router';
 import { TodayPanel } from './TodayPanel';
 import { useProgress, useRoadmap } from '../state';
 
@@ -20,6 +20,9 @@ export function SkillTree() {
   const comingSoon = tree.filter((b) => b.status === 'coming-soon');
   return (
     <div className="skill-tree">
+      <p>
+        <a href={routePath({ view: 'tree' })}>← The Archipelago</a>
+      </p>
       <TodayPanel />
       <h1>
         <span aria-hidden>{roadmap.icon}</span> {roadmap.title}

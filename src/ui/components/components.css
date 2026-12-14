@@ -448,6 +448,7 @@ button.dq-card { width: 100%; }
   background: var(--dq-c-island-fill);
   color: var(--dq-text);
 }
+.dq-island--card { border-radius: var(--dq-radius-xl); }
 .dq-island__name { display: flex; align-items: flex-end; gap: var(--dq-space-2); margin: 0 0 var(--dq-space-3); font-size: var(--dq-text-title-s); font-weight: 800; font-stretch: var(--dq-stretch-display); text-transform: uppercase; }
 .dq-island__flag { width: 22px; height: 26px; }
 .dq-island.is-exploring { box-shadow: inset 0 0 0 12px color-mix(in srgb, var(--dq-c-island) 10%, transparent), inset 0 0 0 26px color-mix(in srgb, var(--dq-c-island) 7%, transparent); }

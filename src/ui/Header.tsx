@@ -38,7 +38,7 @@ export function Header({ route }: { route: Route }) {
           Start here
         </button>
         <button className={route.view === 'tree' ? 'active' : ''} onClick={() => navigate({ view: 'tree' })}>
-          Skill tree
+          Map
         </button>
         <button className={route.view === 'interview' ? 'active' : ''} onClick={() => navigate({ view: 'interview' })}>
           Interview

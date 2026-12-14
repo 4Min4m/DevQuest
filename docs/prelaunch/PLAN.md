@@ -226,6 +226,21 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     counter (`miniEngine.test.ts`, `e2e/landing.e2e.ts`). First-load 295 kB.
 - [ ] **124 · Archipelago map** (L, D2). Islands from roadmap data, colours from tokens; island list < 768; SVG
   archipelago ≥ 768 with keyboard waypoints, popover, side panel; locked/available/in-progress/done.
+  Split in two:
+  - [x] *124a:* the map model `src/game/archipelago.ts` (tested): Base Camp = the lessons at least 4 of the 5 career
+    paths show (9 today, in DevOps tree order); one island per roadmap with the rest of its lessons in tree order;
+    the hands-on lessons are the trail (theory stays open any time and counts on the island); waypoint states from
+    the existing unlock rules; island state fog / available / exploring / summit, and the lesson that clears its fog;
+    "you are here" (Base Camp, then the active path), "summits in sight" (real boss fights of open lessons).
+    `/map` = `src/ui/map/Archipelago.tsx` (lazy): an island list at every width for now (Base Camp and the active
+    path expanded with a five-waypoint window, popover with missions/bosses and Start/Continue/Replay, "You are
+    here"), legend, and the side panel (expedition log with the fog it clears, My path chips that switch the role,
+    summits in sight, then the existing Today panel); `/map/<roadmap>` = that path's full skill tree (becomes the
+    active role). Header link renamed "Map". `Island` gained `shape="card"`; `FlagMarker` moved to `Flag.tsx` and the
+    landing imports components by file, so the map components stay out of the first-load chunk (296 kB).
+    `e2e/map.e2e.ts`.
+  - [ ] *124b:* the SVG archipelago at 768 px and up (islands in % of 880:600, trails from Base Camp, placed
+    waypoints, fog lift and trail motion), side panel 320 px from 1280 and below the map from 768 to 1279.
 - [ ] **125 · Mission screen** (L). Lesson / Terminal / Console; tabs < 1024, drawer 1024–1279, docked ≥ 1280;
   objectives, hint/success/error/stuck states; mobile key bar; terminal `role="log"` live region.
 - [ ] **126 · Boss fight + moments** (M). Boss intro, HUD (hearts, objectives, optional timer, simulated metrics),

@@ -10,7 +10,8 @@ import { listObjs } from '../../sim/kube/cluster';
 import { isPodReady } from '../../sim/kube/controllers';
 import { podStatusText } from '../../sim/kube/printers';
 import type { KubeState } from '../../sim/kube/types';
-import type { PodState, TerminalLine } from '../components';
+import type { PodState } from '../components/Console';
+import type { TerminalLine } from '../components/Terminal';
 
 export const DEPLOYMENT = 'web';
 /** At most this many replicas (a demo on someone's phone). */

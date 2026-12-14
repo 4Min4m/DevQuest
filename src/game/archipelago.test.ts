@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { lessons } from '../content/index';
+import { archipelago, baseCampIds, clearsFogOf, currentWaypoint, summitsInSight, trailWindow, Waypoint } from './archipelago';
+import { lessonsOfRoadmap } from './library';
+import { initialProgress, ProgressState } from './progress';
+import { findRoadmap, ROADMAPS, RoadmapId } from './roadmaps';
+
+const of = (r: RoadmapId) => lessonsOfRoadmap(findRoadmap(r), lessons);
+const map = (p: ProgressState) => archipelago(p, lessons, of);
+const finish = (p: ProgressState, ...ids: string[]): ProgressState => {
+  const missions = { ...p.missions };
+  for (const id of ids) for (const m of lessons.find((l) => l.id === id)!.missions) missions[m.id] = { bestXp: 1, completions: 1, firstCompletedAt: '2026-01-01T00:00:00Z', noHints: true, onPar: true } as never;
+  return { ...p, missions };
+};
+
+describe('the archipelago (D2)', () => {
+  it('Base Camp is the lessons at least four paths share; no Base Camp lesson is repeated on an island', () => {
+    expect(baseCampIds(of)).toEqual(['foundations', 'system-design', 'linux-basics', 'files-permissions', 'processes', 'text-processing', 'systemd', 'network-tools', 'docker-basics']);
+    const m = map(initialProgress());
+    const camp = new Set(m.baseCamp.lessons.map((w) => w.lessonId));
+    for (const i of m.islands) expect(i.lessons.filter((w) => camp.has(w.lessonId))).toEqual([]);
+    expect(m.islands.map((i) => i.id)).toEqual(ROADMAPS.map((r) => r.id));
+  });
+
+  it('a first visit: Base Camp is open, the first hands-on lesson available, the rest locked behind their prerequisite', () => {
+    const m = map(initialProgress());
+    expect(m.baseCamp.state).toBe('available');
+    expect(m.baseCamp.trail[0]).toMatchObject({ lessonId: 'linux-basics', state: 'available', next: 0 });
+    expect(m.baseCamp.trail[1]).toMatchObject({ lessonId: 'files-permissions', state: 'locked', opensAfter: { lessonId: 'linux-basics' } });
+    // Theory lessons stay off the trail (open any time) but count on the island.
+    expect(m.baseCamp.trail.some((w) => w.lessonId === 'foundations')).toBe(false);
+    expect(m.baseCamp.lessons.find((w) => w.lessonId === 'foundations')!.state).toBe('available');
+    expect(currentWaypoint(m, 'devops')!.lessonId).toBe('linux-basics');
+  });
+
+  it('every island in the fog names the lesson that clears it', () => {
+    const m = map(initialProgress());
+    for (const i of m.islands.filter((x) => x.state === 'fog')) expect(i.clearsAfter, i.id).toBeDefined();
+  });
+
+  it('progress moves the waypoints and the islands: in progress, done, exploring, summit', () => {
+    let p = finish(initialProgress(), 'linux-basics');
+    const first = lessons.find((l) => l.id === 'files-permissions')!;
+    p = { ...p, missions: { ...p.missions, [first.missions[0].id]: { bestXp: 1, completions: 1, firstCompletedAt: '2026-01-01T00:00:00Z', noHints: true, onPar: true } as never } };
+    let m = map(p);
+    expect(m.baseCamp.state).toBe('exploring');
+    expect(m.baseCamp.trail[0].state).toBe('done');
+    expect(m.baseCamp.trail[1]).toMatchObject({ state: 'in-progress', next: 1 });
+    expect(currentWaypoint(m, 'devops')!.lessonId).toBe('files-permissions');
+    p = finish(p, ...m.baseCamp.lessons.map((w) => w.lessonId));
+    m = map(p);
+    expect(m.baseCamp.state).toBe('summit');
+    expect(m.baseCamp.percent).toBe(100);
+  });
+
+  it('a fogged island clears when its gate lesson is done', () => {
+    const m = map(initialProgress());
+    const fogged = m.islands.find((i) => i.state === 'fog' && i.clearsAfter)!;
+    expect(clearsFogOf(m, fogged.clearsAfter!.lessonId).map((i) => i.id)).toContain(fogged.id);
+  });
+
+  it('the window shows five waypoints around the first one not done', () => {
+    const trail = Array.from({ length: 12 }, (_, i) => ({ lessonId: `l${i}`, state: i < 6 ? 'done' : 'locked' }) as Waypoint);
+    expect(trailWindow(trail).map((w) => w.lessonId)).toEqual(['l4', 'l5', 'l6', 'l7', 'l8']);
+    expect(trailWindow(trail.slice(0, 3)).length).toBe(3);
+    expect(trailWindow(trail.map((w) => ({ ...w, state: 'done' as const }))).map((w) => w.lessonId)).toEqual(['l7', 'l8', 'l9', 'l10', 'l11']);
+  });
+
+  it('summits in sight are real boss fights of open lessons', () => {
+    const p = finish(initialProgress(), 'linux-basics', 'files-permissions', 'processes', 'text-processing');
+    const s = summitsInSight(map(p), lessons, p, 'devops');
+    expect(s.length).toBeGreaterThan(0);
+    for (const b of s) expect(lessons.flatMap((l) => l.missions).find((m) => m.id === b.missionId)!.type).toBe('boss');
+  });
+});

@@ -10,8 +10,8 @@ import { isRoadmapId, RoadmapId } from '../game/roadmaps';
 export type Route =
   /** The landing page (step 123): what DevQuest is, a live mini-sandbox, the ways in. */
   | { view: 'home' }
-  /** The skill map of the active roadmap. */
-  | { view: 'tree' }
+  /** The archipelago (step 124): Base Camp and one island per career path; with `roadmap`, that path's full trail. */
+  | { view: 'tree'; roadmap?: RoadmapId }
   /** The "Start here" guide of a roadmap (the active one when none is given). */
   | { view: 'start'; roadmap?: RoadmapId }
   /** The profile; `badge` = an achievement to point at. */
@@ -62,7 +62,7 @@ export function parsePath(pathname: string): Route {
   const [a, b, c, ...rest] = p;
   const one = (r: Route) => (c === undefined ? r : notFound);
   if (a === undefined) return { view: 'home' };
-  if (a === 'map' && b === undefined) return { view: 'tree' };
+  if (a === 'map') return b === undefined ? { view: 'tree' } : isRoadmapId(b) && c === undefined ? { view: 'tree', roadmap: b } : notFound;
   if (rest.length) return notFound;
   if (a === 'paths') return b === undefined ? { view: 'start' } : isRoadmapId(b) && c === undefined ? { view: 'start', roadmap: b } : notFound;
   if (a === 'lessons' && b) return lessonRoute(b, c);
@@ -88,7 +88,7 @@ export function routePath(r: Route): string {
     case 'home':
       return '/';
     case 'tree':
-      return '/map';
+      return r.roadmap ? `/map/${r.roadmap}` : '/map';
     case 'start':
       return r.roadmap ? `/paths/${r.roadmap}` : '/paths';
     case 'profile':
