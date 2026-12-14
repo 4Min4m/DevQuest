@@ -18,3 +18,8 @@
 @media (max-width: 767px) {
   .dq-gallery__row { grid-template-columns: 1fr; gap: var(--dq-space-2); }
 }
+.dq-gallery__grid--wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); }
+.dq-gallery__with-action { display: grid; gap: var(--dq-space-3); justify-items: start; }
+.dq-gallery__with-action > .dq-term { justify-self: stretch; }
+.dq-gallery__console { max-width: 400px; }
+.dq-gallery__stack--wide { max-width: none; }

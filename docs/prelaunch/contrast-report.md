@@ -6,7 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**124 of 124 pairs pass.**
+**139 of 139 pairs pass.**
 
 ## Dark theme
 
@@ -28,12 +28,16 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `on-warning` #16130e | `warning` #e8c46a | 11.06 | 4.5 | pass | exam and badge context buttons |
 | `success` #9ccf74 | `bg` #16130e | 10.22 | 4.5 | pass | success status text on bg |
 | `success` #9ccf74 | `surface` #211c15 | 9.34 | 4.5 | pass | success status text on surface |
+| `success` #9ccf74 | `surface-2` #2a241b | 8.48 | 4.5 | pass | success status text on surface-2 |
 | `warning` #e8c46a | `bg` #16130e | 11.06 | 4.5 | pass | warning status text on bg |
 | `warning` #e8c46a | `surface` #211c15 | 10.10 | 4.5 | pass | warning status text on surface |
+| `warning` #e8c46a | `surface-2` #2a241b | 9.17 | 4.5 | pass | warning status text on surface-2 |
 | `danger` #ff9a8a | `bg` #16130e | 9.03 | 4.5 | pass | danger status text on bg |
 | `danger` #ff9a8a | `surface` #211c15 | 8.25 | 4.5 | pass | danger status text on surface |
+| `danger` #ff9a8a | `surface-2` #2a241b | 7.49 | 4.5 | pass | danger status text on surface-2 |
 | `info` #67b7c9 | `bg` #16130e | 8.11 | 4.5 | pass | info status text on bg |
 | `info` #67b7c9 | `surface` #211c15 | 7.40 | 4.5 | pass | info status text on surface |
+| `info` #67b7c9 | `surface-2` #2a241b | 6.73 | 4.5 | pass | info status text on surface-2 |
 | `simulated-text` #f7a6b9 | `bg` #16130e | 9.80 | 4.5 | pass | SIMULATED badge text (11–12px 600) |
 | `simulated-text` #f7a6b9 | `surface` #211c15 | 8.95 | 4.5 | pass | SIMULATED badge on a panel |
 | `terminal-badge-text` #f7a6b9 | `terminal-bg` #0f0d09 | 10.27 | 4.5 | pass | SIMULATED badge on the terminal header |
@@ -46,6 +50,11 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `warning` #e8c46a | `surface` #211c15 | 10.10 | 4.5 | pass | coach note lead "Close." |
 | `text-muted` #b9ab92 | console panel (literal) #1a1611 | 7.97 | 4.5 | pass | console panel title |
 | `text` #f3ead9 | console panel (literal) #1a1611 | 15.07 | 4.5 | pass | console panel text |
+| `success` #9ccf74 | console panel (literal) #1a1611 | 9.93 | 4.5 | pass | success status chip / pod tile text in the console |
+| `warning` #e8c46a | console panel (literal) #1a1611 | 10.74 | 4.5 | pass | warning status chip / pod tile text in the console |
+| `danger` #ff9a8a | console panel (literal) #1a1611 | 8.78 | 4.5 | pass | danger status chip / pod tile text in the console |
+| `success` #9ccf74 | `island-basecamp-fill` #22301a | 7.70 | 4.5 | pass | terminal success panel title "Mission complete" |
+| `text` #f3ead9 | `island-basecamp-fill` #22301a | 11.68 | 4.5 | pass | terminal success panel text |
 | `text` #f3ead9 | `island-basecamp-fill` #22301a | 11.68 | 4.5 | pass | boss HUD and island label on the basecamp fill |
 | `text` #f3ead9 | `island-devops-fill` #3b2618 | 11.91 | 4.5 | pass | boss HUD and island label on the devops fill |
 | `text` #f3ead9 | `island-cloud-fill` #16303a | 11.58 | 4.5 | pass | boss HUD and island label on the cloud fill |
@@ -96,12 +105,16 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `on-warning` #ffffff | `warning` #85600b | 5.71 | 4.5 | pass | exam and badge context buttons |
 | `success` #3f6b1f | `bg` #f3ead8 | 5.27 | 4.5 | pass | success status text on bg |
 | `success` #3f6b1f | `surface` #fbf6ea | 5.84 | 4.5 | pass | success status text on surface |
+| `success` #3f6b1f | `surface-2` #efe4cf | 5.00 | 4.5 | pass | success status text on surface-2 |
 | `warning` #85600b | `bg` #f3ead8 | 4.78 | 4.5 | pass | warning status text on bg |
 | `warning` #85600b | `surface` #fbf6ea | 5.30 | 4.5 | pass | warning status text on surface |
+| `warning` #85600b | `surface-2` #efe4cf | 4.54 | 4.5 | pass | warning status text on surface-2 |
 | `danger` #a3321f | `bg` #f3ead8 | 5.79 | 4.5 | pass | danger status text on bg |
 | `danger` #a3321f | `surface` #fbf6ea | 6.42 | 4.5 | pass | danger status text on surface |
+| `danger` #a3321f | `surface-2` #efe4cf | 5.50 | 4.5 | pass | danger status text on surface-2 |
 | `info` #1d6577 | `bg` #f3ead8 | 5.53 | 4.5 | pass | info status text on bg |
 | `info` #1d6577 | `surface` #fbf6ea | 6.12 | 4.5 | pass | info status text on surface |
+| `info` #1d6577 | `surface-2` #efe4cf | 5.24 | 4.5 | pass | info status text on surface-2 |
 | `simulated-text` #a8304f | `bg` #f3ead8 | 5.49 | 4.5 | pass | SIMULATED badge text (11–12px 600) |
 | `simulated-text` #a8304f | `surface` #fbf6ea | 6.08 | 4.5 | pass | SIMULATED badge on a panel |
 | `terminal-badge-text` #f7a6b9 | `terminal-bg` #0f0d09 | 10.27 | 4.5 | pass | SIMULATED badge on the terminal header |
@@ -112,6 +125,8 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `terminal-err` #ff9a8a | `terminal-bg` #0f0d09 | 9.47 | 4.5 | pass | terminal line: err |
 | `terminal-sys` #b9ab92 | `terminal-bg` #0f0d09 | 8.60 | 4.5 | pass | terminal line: sys |
 | `warning` #85600b | `surface` #fbf6ea | 5.30 | 4.5 | pass | coach note lead "Close." |
+| `success` #3f6b1f | `island-basecamp-fill` #dfe8cf | 4.97 | 4.5 | pass | terminal success panel title "Mission complete" |
+| `text` #2a2117 | `island-basecamp-fill` #dfe8cf | 12.48 | 4.5 | pass | terminal success panel text |
 | `text` #2a2117 | `island-basecamp-fill` #dfe8cf | 12.48 | 4.5 | pass | boss HUD and island label on the basecamp fill |
 | `text` #2a2117 | `island-devops-fill` #f7dccb | 12.09 | 4.5 | pass | boss HUD and island label on the devops fill |
 | `text` #2a2117 | `island-cloud-fill` #d6e8ec | 12.51 | 4.5 | pass | boss HUD and island label on the cloud fill |

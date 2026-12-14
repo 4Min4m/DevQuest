@@ -141,3 +141,56 @@ test('a moment is an alertdialog that any key skips and that closes itself after
   await expect(moment).toBeHidden();
   await expect(page.getByText('Closed by: moment skipped or timed out')).toBeVisible();
 });
+
+test('terminal: stays dark in the light theme, types the boot log in, runs input with a busy state @phone', async ({ page }) => {
+  await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Light' }).click();
+  const terms = page.locator('#terminal .dq-term');
+  expect(await terms.first().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(15, 13, 9)');
+  for (const t of await terms.all()) await expect(t.locator('.dq-sim-badge')).toHaveText(/simulated/i);
+
+  const boot = page.getByRole('region', { name: 'Loading · terminal boot' });
+  await page.getByRole('button', { name: 'Replay boot' }).click();
+  await expect(boot.locator('.dq-term__line')).toHaveCount(4);
+
+  const live = page.getByRole('region', { name: 'Terminal · live input' });
+  const input = live.getByRole('textbox', { name: 'Simulated terminal input' });
+  await input.fill('ls');
+  await live.getByRole('button', { name: 'Pipe' }).click();
+  await expect(input).toHaveValue('ls|');
+  await input.press('Enter');
+  await expect(input).toBeDisabled();
+  await expect(input).toHaveValue('…');
+  await expect(live.getByRole('log')).toContainText('$ ls|');
+  await expect(input).toBeEnabled();
+});
+
+test('a reduced-motion visitor gets the whole boot log at once', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await page.getByRole('button', { name: 'Replay boot' }).click();
+  const lines = page.getByRole('region', { name: 'Loading · terminal boot' }).locator('.dq-term__line');
+  expect(await lines.count()).toBe(4);
+});
+
+test('console panel: labelled, replicas run the command, the events keep the newest three', async ({ page }) => {
+  const panel = page.getByRole('region', { name: 'Cluster Console (simulated Kubernetes)' });
+  await expect(panel).toContainText('Not affiliated with the Kubernetes project');
+  await panel.getByRole('button', { name: 'Increase replicas' }).click();
+  await expect(panel.getByRole('listitem').filter({ hasText: 'Pending' })).toHaveCount(1);
+  await expect(panel.locator('.dq-chip').first()).toHaveText('2/3 ready');
+  const events = panel.getByRole('region', { name: 'Events' }).getByRole('listitem');
+  await expect(events).toHaveCount(3);
+  await expect(events.last()).toContainText('kubectl scale deploy/web --replicas=3');
+  await panel.getByRole('button', { name: 'Increase replicas' }).click();
+  await expect(panel.getByRole('button', { name: 'Increase replicas' })).toHaveAttribute('aria-disabled', 'true');
+});
+
+test('HUD: losing a heart updates what is read out @phone', async ({ page }) => {
+  const hud = page.getByRole('group', { name: 'Boss fight: The 3 a.m. Pager' });
+  await expect(hud.getByRole('img')).toHaveAttribute('aria-label', '3 of 3 hearts left');
+  await page.getByRole('button', { name: 'Lose a heart' }).click();
+  await expect(hud.getByRole('img')).toHaveAttribute('aria-label', '2 of 3 hearts left');
+  await expect(hud.locator('.dq-heart.is-lost')).toHaveCount(1);
+  await expect(hud.getByRole('timer')).toHaveText('14:32');
+  await expect(hud.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '38');
+});

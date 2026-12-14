@@ -185,6 +185,12 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     trap, Esc/scrim, focus return, bottom sheet under 768 px, `moment` alertdialog skipped by any key, 4 s).
     `/dev/components` (`src/ui/dev/`, behind `import.meta.env.DEV`; `check:bundle` fails if it ships; production
     answers 404). `e2e/components.e2e.ts` runs on the dev server (Playwright projects `components`, `components-phone`).
+  - [x] *122b:* `Terminal.tsx` (`TerminalFrame` + SIMULATED badge, `TerminalLog` live region with line kinds and the
+    80 ms boot type-on (instant under 300 ms or reduced motion), `CoachNote`, `TerminalInput` with the block caret and
+    running state, `TerminalSuccess`, `TerminalCrashed`, `KeyBar` Tab ↑ Ctrl-C - | /); `Console.tsx` (`ConsolePanel`
+    titled from `config/consoles.ts`, `ResourceCard`, `PodTile`/`PodGrid`, `ReplicaControl`, `EventList` newest three);
+    `Hud.tsx` (island fill, hearts with the loss animation, objective bar, timer). Contrast pairs for the console chips
+    and the success panel added (139/139). The live terminal stays xterm.js; screens adopt these in 123–133.
 
 ## Phase 4 — Screens and launch features
 

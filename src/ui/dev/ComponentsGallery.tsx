@@ -1,6 +1,32 @@
 import { ReactNode, useEffect, useState } from 'react';
 import type { Theme } from '../../storage';
-import { Button, ButtonSize, ButtonVariant, Card, createToastStore, Modal, Tabs, ToastRegion, ToastView, Tone } from '../components';
+import {
+  Button,
+  ButtonSize,
+  ButtonVariant,
+  Card,
+  CoachNote,
+  ConsolePanel,
+  createToastStore,
+  EventList,
+  Hud,
+  KeyBar,
+  Modal,
+  PodGrid,
+  PodState,
+  ReplicaControl,
+  ResourceCard,
+  Tabs,
+  TerminalCrashed,
+  TerminalFrame,
+  TerminalInput,
+  TerminalLine,
+  TerminalLog,
+  TerminalSuccess,
+  ToastRegion,
+  ToastView,
+  Tone,
+} from '../components';
 import type { Toast } from '../components';
 import { progressStore } from '../state';
 import { setPageTheme, THEME_LABEL } from '../theme';
@@ -38,6 +64,41 @@ const STATIC_TOASTS: Toast[] = [
   { id: -4, variant: 'offline', title: "You're offline", body: 'Lessons you opened still work.', leaving: false },
 ];
 
+const SESSION: TerminalLine[] = [
+  { kind: 'command', text: 'kubectl get pods' },
+  { kind: 'output', text: 'NAME             READY   STATUS\nweb-7f9c-k2x8d   1/1     Running\nweb-7f9c-p4n1q   1/1     Running' },
+  { kind: 'ok', text: 'Objective 1 complete · +10 XP' },
+  { kind: 'command', text: 'kubectl scale web --replicas=4' },
+  { kind: 'error', text: 'error: the server doesn\'t have a resource type "web"' },
+];
+const BOOT: TerminalLine[] = [
+  { kind: 'ok', text: 'filesystem ready' },
+  { kind: 'ok', text: 'cluster "practice-1" created' },
+  { kind: 'system', text: '… starting 2 pods' },
+  { kind: 'system', text: 'Simulated cluster "practice-1" is ready.' },
+];
+
+function TerminalDemo() {
+  const [lines, setLines] = useState<TerminalLine[]>([{ kind: 'system', text: 'Type a command. Mistakes are welcome.' }]);
+  const [value, setValue] = useState('');
+  const [running, setRunning] = useState(false);
+  const run = (cmd: string) => {
+    setRunning(true);
+    setValue('');
+    setTimeout(() => {
+      setLines((l) => [...l, { kind: 'command', text: cmd }, { kind: 'output', text: `devquest: gallery demo, nothing runs here` }]);
+      setRunning(false);
+    }, 600);
+  };
+  return (
+    <TerminalFrame title="Terminal · live input">
+      <TerminalLog lines={lines} />
+      <KeyBar onKey={(k) => setValue((v) => (k.length === 1 && k >= ' ' ? v + k : v))} />
+      <TerminalInput value={value} onChange={setValue} onSubmit={run} running={running} />
+    </TerminalFrame>
+  );
+}
+
 export function ComponentsGallery() {
   const [theme, setTheme] = useState<Theme>(() => progressStore.getState().settings.theme);
   useEffect(() => {
@@ -53,6 +114,23 @@ export function ComponentsGallery() {
   const [toastStore] = useState(() => createToastStore());
   const [modal, setModal] = useState<'none' | 'dialog' | 'moment'>('none');
   const [closedBy, setClosedBy] = useState('');
+  const [boot, setBoot] = useState(0);
+  const [replicas, setReplicas] = useState(2);
+  const [hearts, setHearts] = useState(3);
+  const [events, setEvents] = useState([
+    { time: '12:04:09', text: 'deployment/web created' },
+    { time: '12:04:10', text: 'web scaled to 2' },
+    { time: '12:04:11', text: 'pod web-…p4n1q started' },
+  ]);
+  const pods: { name?: string; state: PodState }[] = [
+    ...Array.from({ length: Math.min(replicas, 2) }, (_, i) => ({ name: `web-…${['k2x8d', 'p4n1q'][i]}`, state: 'Running' as PodState })),
+    ...Array.from({ length: Math.max(0, replicas - 2) }, (_, i) => ({ name: `web-…new${i + 1}`, state: 'Pending' as PodState })),
+    ...Array.from({ length: Math.max(0, 4 - replicas) }, () => ({ state: 'empty' as PodState })),
+  ];
+  const scale = (n: number) => {
+    setReplicas(n);
+    setEvents((e) => [...e, { time: `12:05:${String(10 + e.length).padStart(2, '0')}`, text: `web scaled to ${n} (kubectl scale deploy/web --replicas=${n})` }]);
+  };
 
   return (
     <main className="dq-gallery">
@@ -78,6 +156,9 @@ export function ComponentsGallery() {
           ['tabs', 'Tabs'],
           ['toast', 'Toast'],
           ['modal', 'Modal / sheet'],
+          ['terminal', 'Terminal'],
+          ['console', 'Console panel'],
+          ['hud', 'HUD'],
         ].map(([id, t]) => (
           <a key={id} href={`#${id}`}>
             {t}
@@ -257,6 +338,89 @@ export function ComponentsGallery() {
         >
           <p>You reached Level 4: Trailblazer.</p>
         </Modal>
+      </Section>
+
+      <Section id="terminal" title="6 · Terminal">
+        <div className="dq-gallery__grid dq-gallery__grid--wide">
+          <TerminalFrame title="Terminal · practice-1 (error + coach note)">
+            <TerminalLog lines={SESSION}>
+              <CoachNote>
+                kubectl needs the resource type before the name: <code>deployment/web</code> or <code>deploy web</code>. No hearts lost in missions.
+              </CoachNote>
+            </TerminalLog>
+            <TerminalInput value="kubectl scale deploy/web --replicas=4" onChange={() => {}} onSubmit={() => {}} />
+          </TerminalFrame>
+          <div className="dq-gallery__with-action">
+            <TerminalFrame key={boot} title="Loading · terminal boot" busy>
+              <TerminalLog lines={BOOT} typeOn />
+            </TerminalFrame>
+            <Button variant="ghost" size="sm" onClick={() => setBoot((b) => b + 1)}>
+              Replay boot
+            </Button>
+          </div>
+          <TerminalDemo />
+          <TerminalFrame title="Terminal · running">
+            <TerminalLog lines={[{ kind: 'command', text: 'terraform apply -auto-approve' }]} />
+            <TerminalInput value="" onChange={() => {}} onSubmit={() => {}} running />
+          </TerminalFrame>
+          <TerminalFrame title="Terminal · success">
+            <TerminalLog lines={[{ kind: 'ok', text: 'deployment.apps/web scaled' }]} />
+            <TerminalSuccess xp={40} actions={<Button size="sm">Next mission</Button>}>
+              4/4 pods ready. Within par, no hints.
+            </TerminalSuccess>
+          </TerminalFrame>
+          <TerminalFrame title="Terminal · crashed">
+            <TerminalCrashed reference="sim-k8s-0412" onRestart={() => setClosedBy('restart')} report={<Button variant="ghost">Report a mistake</Button>} />
+          </TerminalFrame>
+        </div>
+      </Section>
+
+      <Section id="console" title="7 · Console panel">
+        <div className="dq-gallery__console">
+          <ConsolePanel
+            id="kube"
+            tabs={
+              <Tabs
+                label="Console views"
+                tone="console"
+                size="sm"
+                value={consoleTab}
+                onChange={setConsoleTab}
+                items={[
+                  { id: 'cluster', label: 'Cluster' },
+                  { id: 'metrics', label: 'Metrics' },
+                  { id: 'cloud', label: 'Cloud' },
+                  { id: 'gitops', label: 'GitOps' },
+                ]}
+              />
+            }
+          >
+            <ResourceCard title="deployment/web" status={replicas > 2 ? 'pending' : 'ready'} statusText={`${Math.min(replicas, 2)}/${replicas} ready`}>
+              <PodGrid pods={pods} />
+              <ReplicaControl value={replicas} max={4} onChange={scale} />
+            </ResourceCard>
+            <ResourceCard title="pod/worker-5d8b" status="failed" statusText="CrashLoopBackOff">
+              <PodGrid pods={[{ name: 'worker-…x1', state: 'Terminating' }]} />
+            </ResourceCard>
+            <EventList events={events} />
+          </ConsolePanel>
+        </div>
+      </Section>
+
+      <Section id="hud" title="8 · HUD (boss fight)">
+        <div className="dq-gallery__stack dq-gallery__stack--wide">
+          <Hud boss="The 3 a.m. Pager" tone="sre" hearts={{ left: hearts, total: 3 }} objective={{ label: 'Error rate', progress: 0.38, text: '6.2% → <1%' }} timer={872} />
+          <Hud boss="Drifted cluster" tone="platform" hearts={{ left: 3, total: 3 }} objective={{ label: 'Resources in sync', progress: 0.75, text: '6 / 8' }} />
+          <Hud boss="Cost spike" tone="cloud" hearts={{ left: 1, total: 3 }} />
+        </div>
+        <Row label="hearts">
+          <Button variant="secondary" size="sm" onClick={() => setHearts((h) => Math.max(0, h - 1))}>
+            Lose a heart
+          </Button>
+          <Button variant="text" size="sm" onClick={() => setHearts(3)}>
+            Refill
+          </Button>
+        </Row>
       </Section>
     </main>
   );

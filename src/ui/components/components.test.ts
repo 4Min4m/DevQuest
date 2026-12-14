@@ -9,6 +9,9 @@ import { Modal } from './Modal';
 import { nextTab, Tabs } from './Tabs';
 import { ToastView } from './Toast';
 import { AUTO_DISMISS_MS, Clock, createToastStore, EXIT_MS } from './toasts';
+import { ConsolePanel, EventList, PodGrid, ReplicaControl, ResourceCard, visibleEvents } from './Console';
+import { formatTimer, heartsLabel, Hud } from './Hud';
+import { CoachNote, KEY_BAR, KeyBar, TerminalCrashed, TerminalFrame, TerminalInput, TerminalLog, typeOnCount } from './Terminal';
 
 // Loosely typed on purpose: the tests pass children positionally, as JSX would.
 const h = (c: unknown, props: object | null, ...children: ReactNode[]) => createElement(c as FunctionComponent<object>, props, ...children);
@@ -180,11 +183,106 @@ describe('Modal (components.md §8)', () => {
   });
 });
 
+describe('Terminal (components.md §4)', () => {
+  it('every terminal frame carries the SIMULATED badge', () => {
+    const out = html(h(TerminalFrame, { title: 'Terminal · practice-1' }, 'x'));
+    expect(out).toMatch(/^<section class="dq-term" aria-label="Terminal · practice-1"><header class="dq-term__head">/);
+    expect(out).toContain('<span class="dq-sim-badge dq-sim-badge--terminal">Simulated</span>');
+  });
+
+  it('the log is a polite live region; commands get "$ ", ok lines "✓ "', () => {
+    const out = html(
+      h(TerminalLog, {
+        lines: [
+          { kind: 'command', text: 'ls' },
+          { kind: 'ok', text: 'done' },
+          { kind: 'ok', text: '✓ already marked' },
+          { kind: 'error', text: 'ls: cannot access' },
+        ],
+      }),
+    );
+    expect(out).toContain('role="log" aria-live="polite"');
+    expect(out).toContain('dq-term__line--command">$ ls<');
+    expect(out).toContain('dq-term__line--ok">✓ done<');
+    expect(out).toContain('dq-term__line--ok">✓ already marked<');
+    expect(out).toContain('dq-term__line--error">ls: cannot access<');
+  });
+
+  it('boot lines type in at 80 ms each, or all at once when that would take under 300 ms', () => {
+    expect(typeOnCount(10, 0)).toBe(1);
+    expect(typeOnCount(10, 79)).toBe(1);
+    expect(typeOnCount(10, 80)).toBe(2);
+    expect(typeOnCount(10, 10_000)).toBe(10);
+    expect(typeOnCount(3, 0)).toBe(3); // 240 ms in all
+  });
+
+  it('the input is labelled; while running it is disabled and shows "…"', () => {
+    expect(html(h(TerminalInput, { value: 'ls', onChange: () => {}, onSubmit: () => {} }))).toContain('aria-label="Simulated terminal input"');
+    const running = html(h(TerminalInput, { value: 'ls', onChange: () => {}, onSubmit: () => {}, running: true }));
+    expect(running).toMatch(/disabled="" value="…"/);
+    expect(running).not.toContain('dq-term__caret');
+  });
+
+  it('coach note, crash state and key bar', () => {
+    expect(html(h(CoachNote, null, 'Try deploy/web.'))).toBe('<div class="dq-coach" role="note"><b class="dq-coach__lead">Close.</b> Try deploy/web.</div>');
+    const crashed = html(h(TerminalCrashed, { reference: 'sim-k8s-0412', onRestart: () => {} }));
+    expect(crashed).toContain('role="alert"');
+    expect(crashed).toContain('Restart the lab');
+    expect(crashed).toContain('ref: sim-k8s-0412');
+    expect(KEY_BAR.map((k) => k.label)).toEqual(['Tab', '↑', 'Ctrl-C', '-', '|', '/']);
+    expect(KEY_BAR.find((k) => k.label === 'Ctrl-C')!.send).toBe('\x03');
+    expect(html(h(KeyBar, { onKey: () => {} }))).toContain('role="toolbar" aria-label="Terminal keys"');
+  });
+});
+
+describe('Console panel (components.md §5)', () => {
+  it('is titled from config/consoles.ts, with the badge and the footer; an unknown id fails loudly', () => {
+    const out = html(h(ConsolePanel, { id: 'kube' }, 'x'));
+    expect(out).toContain('aria-label="Cluster Console (simulated Kubernetes)"');
+    expect(out).toContain('<span class="dq-sim-badge">Simulated</span>');
+    expect(out).toContain('Simulation for learning. Not affiliated with the Kubernetes project');
+    expect(() => html(h(ConsolePanel, { id: 'nope' }, 'x'))).toThrow(/consoles\.ts/);
+  });
+
+  it('resource card, pod tiles with their state in words, replicas and the last three events', () => {
+    expect(html(h(ResourceCard, { title: 'deployment/web', status: 'pending', statusText: '2/4 ready' }))).toContain('<span class="dq-chip dq-chip--pending">2/4 ready</span>');
+    const pods = html(h(PodGrid, { pods: [{ name: 'web-1', state: 'Running' }, { name: 'web-2', state: 'Pending' }, { state: 'empty' }] }));
+    expect(pods).toContain('dq-pod dq-pod--running');
+    expect(pods).toContain('<span class="dq-pod__state">Pending</span>');
+    expect(pods).toContain('empty slot');
+    const replicas = html(h(ReplicaControl, { value: 0, onChange: () => {} }));
+    expect(replicas).toMatch(/aria-label="Decrease replicas" aria-disabled="true"/);
+    expect(visibleEvents([1, 2, 3, 4, 5])).toEqual([3, 4, 5]);
+    const events = html(h(EventList, { events: ['a', 'b', 'c', 'd'].map((t, i) => ({ time: `12:0${i}`, text: t })) }));
+    expect(events).not.toContain('· a<');
+    expect(events.indexOf('· b<')).toBeLessThan(events.indexOf('· d<'));
+  });
+});
+
+describe('HUD (components.md §11)', () => {
+  it('formats the timer and reads the hearts out', () => {
+    expect(formatTimer(872)).toBe('14:32');
+    expect(formatTimer(5)).toBe('0:05');
+    expect(formatTimer(3725)).toBe('1:02:05');
+    expect(formatTimer(-3)).toBe('0:00');
+    expect(heartsLabel(2, 3)).toBe('2 of 3 hearts left');
+  });
+
+  it('draws the island fill, hearts, objective bar and timer', () => {
+    const out = html(h(Hud, { boss: 'The 3 a.m. Pager', tone: 'sre', hearts: { left: 2, total: 3 }, objective: { label: 'Error rate', progress: 0.38, text: '6.2% → <1%' }, timer: 872 }));
+    expect(out).toContain('class="dq-hud dq-island--sre"');
+    expect(out).toContain('aria-label="2 of 3 hearts left"');
+    expect(out.match(/dq-heart is-lost/g)).toHaveLength(1);
+    expect(out).toContain('role="progressbar" aria-label="Error rate" aria-valuenow="38"');
+    expect(out).toContain('role="timer" aria-label="14:32 left">14:32<');
+  });
+});
+
 describe('component styles', () => {
   const css = readFileSync(join(__dirname, 'components.css'), 'utf8');
-  it('use only tokens for colours (no hex colours outside the spec literal scrim and the #fff/#000 mixes)', () => {
+  it('use only tokens for colours (hex only for the #fff/#000 mixes and the console panel literal of components.md §5)', () => {
     const hexes = [...css.matchAll(/#[0-9a-f]{3,8}\b/gi)].map((m) => m[0].toLowerCase());
-    expect(new Set(hexes)).toEqual(new Set(['#fff', '#000']));
+    expect(new Set(hexes)).toEqual(new Set(['#fff', '#000', '#1a1611']));
     for (const v of css.matchAll(/var\((--dq-[a-z0-9-]+)/g)) {
       if (v[1].startsWith('--dq-c-')) continue; // component-local variables
       expect(readFileSync(join(__dirname, '../design/tokens.css'), 'utf8')).toContain(`${v[1]}:`);

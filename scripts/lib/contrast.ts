@@ -36,7 +36,7 @@ export const PAIRS: Pair[] = [
   { fg: 'on-success', bg: 'success', kind: 'text', use: 'success chip, filled pod tile' },
   { fg: 'on-warning', bg: 'warning', kind: 'text', use: 'exam and badge context buttons' },
   ...['success', 'warning', 'danger', 'info'].flatMap((c) =>
-    ['bg', 'surface'].map((b) => ({ fg: c, bg: b, kind: 'text' as Kind, use: `${c} status text on ${b}` })),
+    ['bg', 'surface', 'surface-2'].map((b) => ({ fg: c, bg: b, kind: 'text' as Kind, use: `${c} status text on ${b}` })),
   ),
   { fg: 'simulated-text', bg: 'bg', kind: 'text', use: 'SIMULATED badge text (11–12px 600)' },
   { fg: 'simulated-text', bg: 'surface', kind: 'text', use: 'SIMULATED badge on a panel' },
@@ -51,6 +51,9 @@ export const PAIRS: Pair[] = [
   { fg: 'warning', bg: 'surface', kind: 'text', use: 'coach note lead "Close."' },
   { fg: 'text-muted', bg: 'console', kind: 'text', use: 'console panel title', literal: { dark: '#1a1611' } },
   { fg: 'text', bg: 'console', kind: 'text', use: 'console panel text', literal: { dark: '#1a1611' } },
+  ...['success', 'warning', 'danger'].map((c) => ({ fg: c, bg: 'console', kind: 'text' as Kind, use: `${c} status chip / pod tile text in the console`, literal: { dark: '#1a1611' } })),
+  { fg: 'success', bg: 'island-basecamp-fill', kind: 'text', use: 'terminal success panel title "Mission complete"' },
+  { fg: 'text', bg: 'island-basecamp-fill', kind: 'text', use: 'terminal success panel text' },
   ...ISLANDS.map((i) => ({ fg: 'text', bg: `island-${i}-fill`, kind: 'text' as Kind, use: `boss HUD and island label on the ${i} fill` })),
   ...ISLANDS.map((i) => ({ fg: `island-${i}`, bg: `island-${i}-fill`, kind: 'large' as Kind, use: `${i} island name / stat in stroke colour` })),
   ...ISLANDS.map((i) => ({ fg: 'on-primary', bg: `island-${i}`, kind: 'text' as Kind, use: `context button on the ${i} colour` })),
