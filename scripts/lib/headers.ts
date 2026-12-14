@@ -52,7 +52,9 @@ export function securityHeaders(): Record<string, string> {
 }
 
 /** Pages: always revalidated, so a new deploy is seen on the next visit. */
-export const HTML_PATHS = ['/', '/index.html', '/404.html'];
+export const HTML_PATHS = ['/', '/index.html', '/404.html', '/sw-off', '/sw-off.html'];
+/** The service worker and its kill switch script: always fetched fresh, so an update or a kill switch is seen. */
+export const WORKER_PATHS = ['/sw.js', '/sw-off.js'];
 
 /**
  * Path rules. Each path appears once and no path gets `Cache-Control` from two rules: both hosts join a header
@@ -65,7 +67,7 @@ export function headerRules(): { path: string; headers: Record<string, string> }
     { path: '/assets/*', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } },
     // The Python runtime keeps its file names across versions: cache for a week.
     { path: '/pyodide/*', headers: { 'Cache-Control': 'public, max-age=604800' } },
-    ...HTML_PATHS.map((path) => ({ path, headers: { 'Cache-Control': 'no-cache' } })),
+    ...[...HTML_PATHS, ...WORKER_PATHS].map((path) => ({ path, headers: { 'Cache-Control': 'no-cache' } })),
   ];
 }
 

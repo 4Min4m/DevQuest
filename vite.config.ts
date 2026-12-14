@@ -5,6 +5,8 @@ import react from '@vitejs/plugin-react';
 import { lessonIndex } from './scripts/lesson-index';
 import { APP_NAME, APP_TAGLINE } from './src/config/site';
 import { headersFile, notFoundPage, securityHeaders } from './scripts/lib/headers';
+import { serviceWorkerSource, swOffFiles } from './scripts/lib/sw';
+import { OFFLINE_SUPPORT } from './src/config/site';
 
 // Each host's build names itself on the Privacy page: Cloudflare Pages sets CF_PAGES, Netlify sets NETLIFY.
 process.env.VITE_HOSTING_PROVIDER ??= process.env.CF_PAGES ? 'Cloudflare Pages' : process.env.NETLIFY ? 'Netlify' : '';
@@ -31,6 +33,22 @@ export default defineConfig({
       generateBundle() {
         this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile() });
         this.emitFile({ type: 'asset', fileName: '404.html', source: notFoundPage(APP_NAME) });
+      },
+    },
+    // The service worker (scripts/lib/sw.ts): the files to start offline, every hashed file, the kill switch page.
+    {
+      name: 'service-worker',
+      apply: 'build',
+      generateBundle(_options, bundle) {
+        const entry = Object.values(bundle).find((f) => f.type === 'chunk' && f.isEntry);
+        const css = entry && 'viteMetadata' in entry ? [...(entry.viteMetadata?.importedCss ?? [])] : [];
+        const shell = entry && entry.type === 'chunk' ? ['./', entry.fileName, ...entry.imports, ...css] : ['./'];
+        const assets = Object.keys(bundle).filter((f) => f.startsWith('assets/')).sort();
+        const pyodide = (JSON.parse(readFileSync('scripts/pyodide-packages.json', 'utf8')) as { version: string }).version;
+        this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorkerSource({ shell, assets, pyodide }, OFFLINE_SUPPORT) });
+        const off = swOffFiles(APP_NAME);
+        this.emitFile({ type: 'asset', fileName: 'sw-off.html', source: off.html });
+        this.emitFile({ type: 'asset', fileName: 'sw-off.js', source: off.js });
       },
     },
   ],

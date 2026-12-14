@@ -43,6 +43,7 @@ export function pageValues(): Record<string, string> {
     KEY_OPT_OUT: STORAGE.counterOptOut,
     KEY_GUIDE: STORAGE.guidePath,
     IDB_NAME: STORAGE.indexedDb,
+    CACHE_PREFIX: STORAGE.cachePrefix,
     COUNTER_HOST: host(COUNTER_URL),
     SCRIPT_HOST: host(COUNTER_SCRIPT),
     EVENTS: Object.values(EVENTS)

@@ -11,4 +11,6 @@ export const STORAGE = {
   guidePath: 'devquest.guide.path',
   /** IndexedDB database: capstone and exam-simulator saves. */
   indexedDb: 'devops-quest',
+  /** Cache Storage prefix: the service worker's copies of the site's own files, for offline use (`scripts/lib/sw.ts`). */
+  cachePrefix: 'dq-',
 } as const;

@@ -18,6 +18,8 @@ export default defineConfig({
     baseURL: 'http://localhost:4173',
     trace: 'off',
     screenshot: 'only-on-failure',
+    // The service worker would hide requests from page.route (the fixture's other-host check); offline.e2e.ts allows it.
+    serviceWorkers: 'block',
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1400, height: 900 } } },

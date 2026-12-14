@@ -6,6 +6,7 @@ import { ExamList } from './exam/ExamList';
 import { BackupBanner } from './BackupBanner';
 import { Footer } from './Footer';
 import { Header } from './Header';
+import { UpdatePrompt } from './UpdatePrompt';
 import { Profile } from './profile/Profile';
 import { Route, useRoute } from './router';
 import { actions, useRoadmap } from './state';
@@ -65,6 +66,7 @@ export function App() {
       {route.view !== 'lesson' && route.view !== 'review' && <BackupBanner />}
       <Suspense fallback={<div className="loading-screen">{route.view === 'start' ? 'Loading the guide…' : route.view === 'page' ? 'Loading…' : 'Loading the terminal…'}</div>}>{body}</Suspense>
       {!FULL_SCREEN.has(route.view) && <Footer route={route} />}
+      <UpdatePrompt />
     </div>
   );
 }

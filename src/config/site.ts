@@ -72,6 +72,13 @@ export function hostingProvider(raw: string | undefined): string {
 export const HOSTING_PROVIDER = hostingProvider(env?.VITE_HOSTING_PROVIDER);
 
 /**
+ * Offline support: the service worker (`scripts/lib/sw.ts`, `src/sw.ts`). The owner's kill switch: set it to false
+ * and deploy; the build then ships a worker that clears its caches and removes itself, and the page unregisters
+ * any worker it finds. A visitor can turn it off for their own browser at `/sw-off`.
+ */
+export const OFFLINE_SUPPORT = true;
+
+/**
  * The author, for the footer and the "Who made it" section of the About page (text in
  * `src/content/pages/author.md`). An empty link is not shown.
  */

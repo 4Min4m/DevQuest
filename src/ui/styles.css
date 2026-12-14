@@ -4054,3 +4054,19 @@ textarea.aws-code { white-space: pre; min-height: 220px; }
 .exam-notice p { margin: 0; }
 .exam-notice-main { font-weight: 600; }
 .exam-notice-mark { margin-top: 4px !important; font-size: 0.85em; opacity: 0.8; }
+
+/* "New version available" (service worker, step 116): bottom-left on desktop, a bottom sheet on a phone. */
+.update-prompt {
+  position: fixed; left: 24px; bottom: 24px; z-index: 1000; max-width: 360px;
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 16px;
+  background: var(--panel); color: var(--text); border: 2px solid var(--accent); border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); animation: update-in 200ms ease-out;
+}
+.update-actions { display: flex; gap: 8px; }
+.update-actions button { font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--chip); color: var(--text); cursor: pointer; min-height: 36px; }
+.update-actions button.primary { background: #238636; border-color: #2ea043; color: #fff; }
+@keyframes update-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .update-prompt { animation: none; } }
+@media (max-width: 640px) {
+  .update-prompt { left: 0; right: 0; bottom: 0; max-width: none; border-radius: 16px 16px 0 0; border-width: 2px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+}

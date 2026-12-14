@@ -100,8 +100,14 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   Python file 13 MiB, 26 files (tested). No `_redirects` yet: hash routing; step 121 adds the SPA fallback, switches
   `base` to `/` and adds its HTML paths to `HTML_PATHS`. `.nvmrc` = 22. Owner: create the Pages project
   (`docs/ops/cloudflare-pages-setup.md`, AFTER_MERGE).
-- [ ] **116 · Service worker** (M, D6). Versioned caches, update prompt, never traps users on an old build after a
+- [x] **116 · Service worker** (M, D6). Versioned caches, update prompt, never traps users on an old build after a
   host move, kill switch. e2e: offline reload works; a new build shows the prompt.
+  Done: `scripts/lib/sw.ts` (worker, written as `dist/sw.js` with the build's shell and asset lists) + `src/sw.ts`
+  (page side) + `src/ui/UpdatePrompt.tsx`. Caches `dq-shell-<build>` / `dq-assets` (pruned) / `dq-pyodide-<v>`;
+  on a first visit the page hands the worker the files it already loaded. Pages network-first (any host answer
+  wins, cache after 4 s or a network error). Host-move guard: `sw.js` redirected, 404/410 or answered with HTML →
+  unregister + clear. Kill switches: `/sw-off` (worker answers; `sw-off.html` without one) and `OFFLINE_SUPPORT`
+  (self-destroying worker). Privacy lists the cache. e2e `offline.e2e.ts` (5 tests); other e2e block workers.
 - [ ] **117 · Monitoring, backups, runbook** (M). `monitor.yml` (every 30 min + manual): Playwright smoke against
   `SITE_URL` (load, open the first mission, run one command, assert output), opens/updates an `outage` issue on
   failure; `release.yml` (on tag: build, zip, GitHub Release); optional mirror push with a secret (D9);

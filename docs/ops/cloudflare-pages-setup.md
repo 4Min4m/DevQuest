@@ -68,10 +68,33 @@ Then open the site and the Privacy page. Check that *Hosting* names the right ho
 "Python basics" and run a cell; Python must load. The browser's console must show no Content Security Policy
 errors.
 
+## Offline support (service worker, step 116)
+
+The build writes `sw.js` (from `scripts/lib/sw.ts`), plus `sw-off.html` and `sw-off.js`. The page side is
+`src/sw.ts`, which registers only in production builds.
+
+- **Caches:** they are versioned. `dq-shell-<build>` holds the page and its start files. `dq-assets` holds
+  hashed files as they are used, pruned to the current build. `dq-pyodide-<version>` holds Python. A new build
+  deletes the old caches when it takes over.
+- **Pages:** they are network-first. Whatever the host answers wins, a 404 or a redirect included. The saved
+  copy is used only when the network fails or takes more than 4 s.
+- **New build:** visitors with the app open see "A new version of the app is available" with *Reload* and
+  *Later*.
+- **Host move or removal:** each visit first fetches `sw.js` without the cache. If it is redirected, missing,
+  or answered with a page instead of a script, the page removes every worker and cache. A 301 from the old
+  host to a new one therefore never traps anyone on an old copy.
+- **Kill switches:**
+  - **One visitor:** open `/sw-off`. The worker answers it, or `sw-off.html` does when there is no worker.
+  - **Everyone (owner):** set `OFFLINE_SUPPORT = false` in `src/config/site.ts` and deploy. The new `sw.js`
+    clears its caches, unregisters and reloads open pages.
+
+`e2e/offline.e2e.ts` tests the offline reload, the update prompt, `/sw-off` and the removed `sw.js`.
+
 ## When something goes wrong
 
 - **A page is blank and the console shows "Refused to …":** the policy blocks something the app needs. Change
   `scripts/lib/headers.ts`, not the generated `_headers`. The e2e suite runs under the same policy (`vite
   preview` sends it), and any violation fails a test, so reproduce the problem there first.
 - **An old version keeps loading:** pages are `no-cache` and assets have new names on each build. Purge the
-  host's cache once (Cloudflare: *Caching*, *Purge Everything*).
+  host's cache once (Cloudflare: *Caching*, *Purge Everything*). For a single browser, open `/sw-off`. If the
+  service worker itself misbehaves, use the owner's kill switch (`OFFLINE_SUPPORT = false`).

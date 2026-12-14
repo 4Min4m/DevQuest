@@ -16,6 +16,7 @@ Only on your device, never sent anywhere:
 | Local storage | `{KEY_OPT_OUT}` | set to `1` only if you switch the visitor counter off |
 | Local storage | `{KEY_GUIDE}.<roadmap>` | the path you picked on a roadmap's "Start here" page |
 | IndexedDB | `{IDB_NAME}` | saved capstone projects and exam-simulator sittings (the whole simulated machine, so you can resume) |
+| Cache storage | `{CACHE_PREFIX}…` | copies of the site's own files, kept by a service worker so the app opens offline; it holds nothing about you. Open `/sw-off` to remove them |
 
 **To delete it:** **Profile → Reset progress** clears your progress, or use your browser's "clear site data"
 for this site to remove everything above. Clearing it cannot be undone, so use **Profile → Export** first if
