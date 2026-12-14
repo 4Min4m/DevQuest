@@ -1,0 +1,27 @@
+name: Similarity check
+
+# Non-blocking report (brief §1.3): compares the lesson prose with official documentation and uploads
+# docs/prelaunch/similarity-report.md as an artifact. It never fails the build; read the report.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1' # Mondays 04:17 UTC
+
+jobs:
+  similarity:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run similarity -- --fetch
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: similarity-report
+          path: docs/prelaunch/similarity-report.md
+          retention-days: 30

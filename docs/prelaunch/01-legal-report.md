@@ -116,6 +116,41 @@ About page in step 112.
 **Not done here:** the terminal's own SIMULATED badge (components.md §4) needs a terminal header, which the mission
 screen redesign adds (step 125); until then the site footer says "all tools are simulated".
 
+## Step 109 · Similarity check against official documentation (2026-12-14)
+
+**What I did**
+
+- `scripts/similarity-check.ts` (`npm run similarity`, `-- --fetch` to clone or refresh the sources, `-- --strict` to
+  exit 1 on open findings) with the rules in `scripts/lib/similarity.ts` (unit-tested): both sides normalised
+  (lower case; code blocks, inline code, URLs, HTML, front matter, Hugo shortcodes, RST literal blocks and
+  directives, command flags and technical tokens removed), word 8-gram shingles; a passage is flagged at **12+
+  consecutive shared words** with one source page, a lesson file at **> 15 % shingle overlap** with one page.
+  Reviewed exceptions would go in `scripts/similarity-allow.json` (empty).
+- **Ours:** 3147 prose passages from every YAML file in `src/content` (theory, Learn concepts/notes/cheat-sheets/
+  mistakes, prompts, hints, explanations, quiz questions and options, capstones, exam simulators, guides) and the
+  Markdown pages. Commands, solutions, starting states, validators, simulator output and URLs are never compared.
+- **Sources (11 repositories, 5.4 million words, shallow sparse clones in `.cache/similarity`, not committed):**
+  kubernetes/website, docker/docs, prometheus/docs, prometheus/prometheus, argoproj/argo-cd,
+  ansible/ansible-documentation, helm/helm-www, grafana/grafana, grafana/loki, hashicorp/web-unified-docs (newest
+  Terraform, Vault and Packer docs: the Terraform repository no longer holds its website docs) and git/git.
+  Commits are in the report.
+- **Positive control:** a paragraph copied from the Kubernetes Pods page, planted in a temporary content file, was
+  flagged (16-word run, 60 % overlap, correct source page); the file was then removed.
+- `.github/workflows/similarity.yml`: weekly and on demand, `continue-on-error`, uploads the report as an artifact.
+
+**Result: nothing flagged.** No passage shares 12 consecutive words with any source page, and no lesson comes near
+15 % overlap. The closest six passages share 8 words, all generic phrases ("containers on the default bridge network
+can only", "copy files from the build context into the", "destroy the old object and create a new"). Report:
+[`similarity-report.md`](similarity-report.md).
+
+**So:** no rewrites are needed (the planned 109b has nothing to do), and no content was adapted from a CC BY
+source, so the Sources page (112) needs no attribution entries for lesson text — it will list the documentation
+the lessons link to as Further reading.
+
+**Could not compare:** AWS documentation (its guides have no public source repository any more), PostgreSQL,
+Kafka, Istio and cert-manager docs, and older versions of the Vault/Terraform docs. If you want any of these added,
+each is one entry in `SOURCES` (the repository must be on GitHub).
+
 ## Decisions for the owner (C2)
 
 - F107-2: keep the Bitnami chart text with attribution (recommended), or rewrite it?

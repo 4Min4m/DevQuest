@@ -43,7 +43,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   emoji that read as logos). Add to **every** console now (before the restyle): the SIMULATED badge, the title
   "<Name> Console (simulated <thing>)" and the footer "Simulation for learning. Not affiliated with <owner>."
   (owner names in config). Report items for review. Depends: 106.
-- [ ] **109 · Similarity check** (L). `scripts/similarity-check.mjs`: shallow-clone the docs repos to a cache
+- [x] **109 · Similarity check** (L). *Split at start into 109a (script, report, CI) and 109b (rewrites). 109a done: `npm run similarity` over 11 docs repositories (5.4 M words), positive control caught, weekly non-blocking workflow; **0 flagged** (longest shared run 8 words), so ~~109b rewrites~~ was not needed and no CC BY attribution is required.* `scripts/similarity-check.mjs`: shallow-clone the docs repos to a cache
   dir (not committed), normalize (lowercase, strip Markdown/code/YAML/flags), word 8-gram shingles, flag ≥ 12
   consecutive shared words or > 15 % shingle overlap with one page; ignore technical tokens. Report →
   `docs/prelaunch/similarity-report.md`. Non-blocking CI job (`workflow_dispatch` + weekly). Rewrite flagged

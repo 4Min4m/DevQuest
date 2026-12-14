@@ -19,7 +19,8 @@
     "draft:lesson": "vite-node scripts/draft-lesson.ts --",
     "check:links": "node scripts/check-links.mjs",
     "catalog": "vite-node scripts/catalog.ts",
-    "licenses": "node scripts/licenses.mjs"
+    "licenses": "node scripts/licenses.mjs",
+    "similarity": "vite-node scripts/similarity-check.ts --"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
