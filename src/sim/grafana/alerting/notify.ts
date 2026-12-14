@@ -169,22 +169,26 @@ export function send(state: SimState, i: Integration, m: Message): string | unde
 }
 
 /** Notify a group's receiver through each of its integrations. */
-export function notifyGroup(state: SimState, al: AlertingState, g: AggGroup, receiver: string, firing: AmAlert[], resolved: AmAlert[], t: number): void {
+/** Send a group's notification to every integration of the contact point; true when all of them got it. */
+export function notifyGroup(state: SimState, al: AlertingState, g: AggGroup, receiver: string, firing: AmAlert[], resolved: AmAlert[], t: number): boolean {
   const cp = al.contactPoints.find((c) => c.name === receiver);
   const m = render(state, receiver, g, firing, resolved);
   const names = [...new Set([...firing, ...resolved].map((a) => a.labels.alertname ?? ''))];
   if (!cp) {
     glog(state, 'ngalert.notifier.alertmanager', 'error', 'Notify for alerts failed', `org=1 component=dispatcher num_alerts=${firing.length + resolved.length} err="receiver ${receiver} not found"`);
-    return;
+    return false;
   }
+  let ok = true;
   const perType: Record<string, number> = {};
   for (const i of cp.integrations) {
     const idx = (perType[i.type] = (perType[i.type] ?? -1) + 1);
     if (!firing.length && i.disableResolveMessage) continue;
     const error = send(state, i, m);
+    if (error) ok = false;
     al.status[i.uid] = { at: t, ...(error ? { error } : {}) };
     al.notifications.push({ time: t, receiver, integration: i.uid, type: i.type, status: m.status, title: m.title, alerts: firing.length + resolved.length, ok: !error, ...(error ? { error } : {}), alertnames: names });
     if (error) glog(state, 'ngalert.notifier.alertmanager', 'error', 'Notify for alerts failed', `org=1 component=dispatcher num_alerts=${firing.length + resolved.length} err=${JSON.stringify(`${receiver}/${i.type}[${idx}]: notify retry canceled due to unrecoverable error after 1 attempts: ${error}`)}`);
   }
   if (al.notifications.length > 300) al.notifications.splice(0, al.notifications.length - 300);
+  return ok;
 }

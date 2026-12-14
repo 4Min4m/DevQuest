@@ -82,7 +82,7 @@ const groupLabels = (by: string[], labels: Record<string, string>) => (by.includ
 export function enqueue(al: AlertingState, alert: AmAlert, t: number, rule?: AlertRule): void {
   for (const r of routesFor(al, alert.labels, rule)) {
     const gl = groupLabels(r.groupBy, alert.labels);
-    const key = `${r.path}|${labelsKey(gl)}`;
+    const key = `${r.path}|${r.receiver}|${labelsKey(gl)}`;
     let g = al.am.groups.find((x) => x.key === key);
     if (!g) {
       if (alert.endsAt !== undefined) continue;
@@ -90,6 +90,30 @@ export function enqueue(al: AlertingState, alert: AmAlert, t: number, rule?: Ale
       al.am.groups.push(g);
     }
     if (!g.alerts.includes(alert.fingerprint)) g.alerts.push(alert.fingerprint);
+  }
+}
+
+/**
+ * The configuration changed (policies, contact points, a rule's routing) or Grafana restarted: like
+ * Alertmanager, rebuild the aggregation groups from the active alerts. A group that still exists keeps
+ * what it already sent (the notification log); a new one waits its group_wait and then notifies.
+ */
+export function regroup(al: AlertingState, t: number): void {
+  const before = new Map(al.am.groups.map((g) => [g.key, g]));
+  al.am.groups = [];
+  for (const a of al.am.alerts.filter((x) => x.endsAt === undefined)) enqueue(al, a, t, al.rules.find((r) => r.uid === a.ruleUid));
+  for (const g of al.am.groups) {
+    const old = before.get(g.key);
+    if (old) Object.assign(g, { sent: old.sent, lastNotified: old.lastNotified });
+  }
+  // Resolved alerts still owed a "resolved" message stay with the group that sent them firing.
+  const resolved = new Set(al.am.alerts.filter((a) => a.endsAt !== undefined).map((a) => a.fingerprint));
+  for (const old of before.values()) {
+    const owed = old.alerts.filter((fp) => resolved.has(fp) && old.sent[fp] === 'firing');
+    if (!owed.length) continue;
+    const g = al.am.groups.find((x) => x.key === old.key);
+    if (g) g.alerts.push(...owed.filter((fp) => !g.alerts.includes(fp)));
+    else al.am.groups.push({ ...old, alerts: owed });
   }
 }
 
@@ -170,11 +194,16 @@ function flush(state: SimState, al: AlertingState, g: AggGroup, t: number): void
     const changed = firing.some((a) => g.sent[a.fingerprint] !== 'firing') || resolved.length > 0;
     const repeat = firing.length > 0 && g.lastNotified !== undefined && t - g.lastNotified >= r.repeatInterval * 1000;
     if ((changed || repeat) && (firing.length || resolved.length)) {
-      notifyGroup(state, al, g, r.receiver, firing, resolved, t);
+      // A failed delivery is not logged as sent: the next flush tries again.
+      if (!notifyGroup(state, al, g, r.receiver, firing, resolved, t)) return reschedule(al, g, r, t);
       g.sent = Object.fromEntries([...firing.map((a) => [a.fingerprint, 'firing']), ...resolved.map((a) => [a.fingerprint, 'resolved'])]);
       g.lastNotified = t;
     }
   }
+  reschedule(al, g, r, t);
+}
+
+function reschedule(al: AlertingState, g: AggGroup, r: EffRoute | undefined, t: number): void {
   g.alerts = g.alerts.filter((fp) => al.am.alerts.some((a) => a.fingerprint === fp && a.endsAt === undefined));
   for (const fp of Object.keys(g.sent)) if (!g.alerts.includes(fp)) delete g.sent[fp];
   if (!g.alerts.length) al.am.groups = al.am.groups.filter((x) => x !== g);

@@ -1044,6 +1044,15 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   (`X-Disable-Provenance`), so provisioned objects stay read-only. Rule pages watch live (15 s of simulated time
   every 1.5 s, Pause). The `observability` sandbox preset runs the `webhook-receiver`; `e2e/grafana-alerting.e2e.ts`
   makes a webhook contact point, a rule that fires and a silence, on desktop and a Pixel 7.
+- **Lesson "Alerting in Grafana" (step 103):** `grafana-alerting` (DevOps lesson 70, branch 🔔 `grafana-alerting`, also
+  on the SRE roadmap's Observability branch and in its "Start here"), played in Grafana's Alerting pages: a first rule
+  (new folder and evaluation group, threshold, pending period, Pending → Firing), the page nobody got (`[smtp]`, an
+  email contact point, the default policy), each team its own pager (a webhook contact point and a child policy on
+  `team=payments`), a maintenance silence for one service only, a quiz, and the boss "the alert that never fired" (a
+  paused rule, a contact point on the wrong port, a week-long silence on `severity=page`). The Alertmanager now
+  rebuilds its aggregation groups when the notification setup changes or Grafana restarts (alerts already firing go
+  to their new receivers after the group wait; what was sent is not repeated), and a failed delivery is tried again
+  at the next flush instead of counting as sent.
 
 ### Roadmap (from the knowledge vault)
 

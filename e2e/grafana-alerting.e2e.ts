@@ -1,4 +1,4 @@
-import { browser, capture, expect, sandbox, test } from './fixtures';
+import { browser, capture, expect, openMission, sandbox, test } from './fixtures';
 import type { Locator, Page } from '@playwright/test';
 
 async function login(page: Page): Promise<Locator> {
@@ -56,4 +56,31 @@ test('Grafana alerting: a webhook contact point, a rule that fires, a silence @p
 
   // The webhook got the firing notification.
   expect(await capture(page, 'grep -c FIRING /var/log/webhook-receiver/requests.log')).toMatch(/^[1-9]/);
+});
+
+test('Alerting in Grafana, boss: the pager that never rang, fixed in the UI', async ({ page }) => {
+  await openMission(page, 'grafana-alerting', 6);
+  const ui = await login(page);
+
+  // 1. The rule was paused: resume it.
+  await ui.getByRole('button', { name: 'Payments errors', exact: true }).click();
+  await ui.getByRole('button', { name: 'Resume evaluation' }).click();
+
+  // 2. The contact point posts to a port where nothing listens.
+  await ui.getByRole('button', { name: 'Contact points' }).click();
+  await ui.getByLabel('Contact point oncall-webhook').getByRole('button', { name: 'Edit' }).click();
+  await ui.getByRole('button', { name: 'Test' }).click();
+  await expect(ui.getByText(/connection refused/).first()).toBeVisible();
+  await ui.getByLabel('URL 1').fill('http://localhost:9000/page');
+  await ui.getByRole('button', { name: 'Test' }).click();
+  await expect(ui.getByText('Test notification sent.')).toBeVisible();
+  await ui.getByRole('button', { name: 'Save contact point' }).click();
+
+  // 3. A week-long silence swallows every page.
+  await ui.getByRole('button', { name: 'Silences' }).click();
+  await ui.getByRole('button', { name: 'Expire' }).click();
+
+  // The rule fires and the page goes out.
+  await ui.getByRole('button', { name: 'Alert rules' }).click();
+  await expect(page.getByText(/Boss defeated|Mission complete/).first()).toBeVisible({ timeout: 30_000 });
 });

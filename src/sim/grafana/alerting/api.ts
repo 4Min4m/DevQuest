@@ -7,7 +7,7 @@ import type { HttpResult, Request } from '../../net';
 import type { SimState } from '../../state';
 import { glog, uidFor } from '../config';
 import type { GrafanaState } from '../types';
-import { silencedBy } from './dispatch';
+import { regroup, silencedBy } from './dispatch';
 import { advance, alertingOf, isFiring, retire } from './engine';
 import { render, send } from './notify';
 import { buildIntegration, buildMuteTiming, setPolicy, usesReceiver, usesTiming } from './provision';
@@ -415,7 +415,10 @@ export function alertingApi(state: SimState, db: GrafanaState, who: Who, req: Re
       const rows = al.history.filter((h) => (!uid || h.ruleUid === uid) && h.time >= from && h.time <= to).slice(-limit);
       return json({ schema: { fields: [{ name: 'time', type: 'time' }, { name: 'line', type: 'other' }, { name: 'labels', type: 'other' }] }, data: { values: [rows.map((h) => h.time), rows.map((h) => ({ schemaVersion: 1, previous: h.previous, current: h.current, values: h.values, ruleTitle: h.ruleTitle, ruleUID: h.ruleUid, ...(h.error ? { error: h.error } : {}) })), rows.map((h) => h.labels)] } });
     }
-    return rulesApi(state, db, al, who, req, path, prov) ?? notificationsApi(state, al, who, req, path, prov) ?? alertmanagerApi(state, al, who, req, path, params) ?? msg('Not found', 404);
+    const res = rulesApi(state, db, al, who, req, path, prov) ?? notificationsApi(state, al, who, req, path, prov) ?? alertmanagerApi(state, al, who, req, path, params) ?? msg('Not found', 404);
+    // A saved change to the notification setup (or a rule's routing) is applied at once, as Grafana does.
+    if (req.method !== 'GET' && path.startsWith('/api/v1/provisioning/') && res.kind === 'response' && res.res.status < 300) regroup(al, state.clock);
+    return res;
   } catch (e) {
     if (e instanceof RuleError) return msg(e.message, e.status);
     throw e;

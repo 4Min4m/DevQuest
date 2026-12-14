@@ -21,11 +21,11 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 5 |
-| Lessons in the shared library | 93 |
-| Guided missions | 231 |
-| Free missions | 44 |
-| Boss fights | 73 |
-| Knowledge checks (quizzes) | 99 |
+| Lessons in the shared library | 94 |
+| Guided missions | 234 |
+| Free missions | 45 |
+| Boss fights | 74 |
+| Knowledge checks (quizzes) | 100 |
 | Capstone projects | 5 (28 stages) |
 | Practice exams | 6 |
 | Exam simulators | 3 (49 tasks) |
@@ -43,7 +43,7 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-69 lessons (69 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
+70 lessons (70 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
@@ -150,6 +150,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | 🔑 Secrets management with HashiCorp Vault | `secrets-vault` | 3 guided, 1 boss, 1 quiz |
 | 🔐 Vault in the browser | `vault-ui` | 4 guided, 1 boss, 1 quiz |
 | 🪵 Logs in Grafana Explore | `loki-explore` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🔔 Alerting in Grafana | `grafana-alerting` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 📨 Event streaming with Apache Kafka | `kafka` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🚨 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
 | 🐒 Chaos engineering | `chaos-engineering` | 3 guided, 1 boss, 1 quiz |
@@ -158,7 +159,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 
 Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.
 
-28 lessons (2 from its own folder, 26 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`. Practice exams: `lfcs`, `cka`. Exam simulators: `cka-sim`.
+29 lessons (2 from its own folder, 27 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`. Practice exams: `lfcs`, `cka`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind reliability. Open any time.
 
@@ -202,6 +203,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 | 🔭 The Prometheus web UI | `prometheus-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🔭 Dashboards with Grafana | `grafana-dashboards` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🔭 Logs in Grafana Explore | `loki-explore` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🔭 Alerting in Grafana | `grafana-alerting` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🎯 SLOs and error budgets in Prometheus | `sre-slos` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🚨 DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🚨 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |

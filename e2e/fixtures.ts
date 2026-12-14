@@ -1,4 +1,7 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
+import { parse } from 'yaml';
 
 /**
  * Every test: the visitor counter is opted out (no page views from CI), and the app may not ask for any host
@@ -92,3 +95,47 @@ export async function browser(page: Page, app?: RegExp): Promise<Locator> {
   if (app) await pane.getByRole('button', { name: app }).first().click();
   return pane;
 }
+
+/** Every lesson's id, prerequisites and mission ids, read from the content files. */
+function lessonIndex(): Map<string, { prerequisites: string[]; missions: string[] }> {
+  const out = new Map<string, { prerequisites: string[]; missions: string[] }>();
+  const root = join(process.cwd(), 'src', 'content');
+  for (const dir of readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory())) {
+    for (const f of readdirSync(join(root, dir.name)).filter((x) => x.endsWith('.yaml'))) {
+      const l = parse(readFileSync(join(root, dir.name, f), 'utf8')) as { id?: string; prerequisites?: string[]; missions?: { id: string }[] };
+      if (l?.id && l.missions) out.set(l.id, { prerequisites: l.prerequisites ?? [], missions: l.missions.map((m) => m.id) });
+    }
+  }
+  return out;
+}
+
+/**
+ * Open mission `n` (1-based) of a lesson as a learner who finished everything before it: every
+ * mission of its prerequisite chain and its earlier missions are marked done in the saved profile.
+ */
+export async function openMission(page: Page, lesson: string, n: number): Promise<void> {
+  const index = lessonIndex();
+  const done = new Set<string>();
+  const walk = (id: string) => {
+    const l = index.get(id);
+    if (!l) throw new Error(`unknown lesson ${id}`);
+    for (const p of l.prerequisites) walk(p);
+    if (id !== lesson) l.missions.forEach((m) => done.add(m));
+  };
+  walk(lesson);
+  index.get(lesson)!.missions.slice(0, n - 1).forEach((m) => done.add(m));
+  await page.goto('/#/');
+  await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY)).not.toBeNull();
+  await page.evaluate(([k, ids]) => {
+    const saved = JSON.parse(localStorage.getItem(k as string)!);
+    const shared = saved.state.shared ?? saved.state.progress;
+    for (const id of ids as string[]) shared.missions[id] = { bestXp: 0, completions: 1, firstCompletedAt: new Date().toISOString(), noHints: true, onPar: true };
+    localStorage.setItem(k as string, JSON.stringify(saved));
+  }, [STORAGE_KEY, [...done]] as const);
+  await page.goto(`/#/lesson/${lesson}/${n}`);
+  await page.reload();
+  await page.locator('.xterm').first().waitFor({ state: 'attached', timeout: 60_000 });
+  await expect.poll(async () => PROMPT.test((await screen(page)).split('\n').filter((l) => l.trim()).pop() ?? ''), { timeout: 60_000 }).toBe(true);
+}
+
+const STORAGE_KEY = 'devops-quest-progress';

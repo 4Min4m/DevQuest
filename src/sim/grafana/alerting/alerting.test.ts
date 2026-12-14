@@ -297,6 +297,40 @@ groups:
     expect(ruleState(t)).toMatchObject({ state: 'inactive', isPaused: true, alerts: [] });
     expect(JSON.parse(t.run('tail -n 1 /var/log/webhook-receiver/requests.log').out).body.status).toBe('resolved');
   });
+
+  it('a saved change re-routes alerts already firing; a failed delivery is tried again, a sent one is not repeated', () => {
+    const t = makeShell();
+    installStack(t.state, { services: ['prometheus'], series: [{ name: 'queue_depth', labels: { queue: 'orders' }, type: 'gauge', value: 50, noise: 0 }] });
+    seedGrafana(t.state, {
+      datasources: [{ name: 'Prometheus', uid: 'prom', url: 'http://localhost:9090' }],
+      webhookReceiver: true,
+      alerting: {
+        contactPoints: [
+          { name: 'pager', receivers: [{ uid: 'pager-hook', type: 'webhook', settings: { url: 'http://localhost:9001/page' } }] },
+          { name: 'chat', receivers: [{ type: 'webhook', settings: { url: 'http://localhost:9000/chat' } }] },
+        ],
+        policy: { receiver: 'pager' },
+        rules: [{ uid: 'q', title: 'Queue', folder: 'Workers', condition: 'C', for: '1m', data: [{ refId: 'A', datasourceUid: 'prom', model: { expr: 'queue_depth' } }, { refId: 'C', datasourceUid: '__expr__', model: { type: 'threshold', expression: 'A', conditions: [{ evaluator: { type: 'gt', params: [20] } }] } }] }],
+        history: 600,
+      },
+    });
+    const lines = () => t.run('cat /var/log/webhook-receiver/requests.log').out.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l).path);
+    expect(t.run('cat /var/log/webhook-receiver/requests.log').code).toBe(1);
+    expect(get(t, '/api/alertmanager/grafana/config/api/v1/receivers').find((r: { name: string }) => r.name === 'pager').integrations[0].lastNotifyAttemptError).toContain('connection refused');
+    // Fixing the URL: the group starts over and delivers after its group wait.
+    v(t).writeFile('/tmp/cp.json', JSON.stringify({ name: 'pager', type: 'webhook', settings: { url: 'http://localhost:9000/page' } }));
+    t.run("curl -s -u admin:admin -X PUT -H 'Content-Type: application/json' -d @/tmp/cp.json localhost:3000/api/v1/provisioning/contact-points/pager-hook");
+    t.run('sleep 40');
+    expect(lines()).toEqual(['/page']);
+    // A new default receiver gets the alert too; nothing is sent twice.
+    v(t).writeFile('/tmp/pol.json', JSON.stringify({ receiver: 'chat' }));
+    t.run("curl -s -u admin:admin -X PUT -H 'Content-Type: application/json' -d @/tmp/pol.json localhost:3000/api/v1/provisioning/policies");
+    t.run('sleep 40');
+    expect(lines()).toEqual(['/page', '/chat']);
+    t.run('sudo systemctl restart grafana-server');
+    t.run('sleep 600');
+    expect(lines()).toEqual(['/page', '/chat']);
+  });
 });
 
 const v = (t: ReturnType<typeof makeShell>) => new Vfs(t.state.fs, { name: 'root', groups: ['root'] });

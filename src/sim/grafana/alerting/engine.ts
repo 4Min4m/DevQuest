@@ -7,7 +7,7 @@
 import type { SimState } from '../../state';
 import { glog } from '../config';
 import type { GrafanaState } from '../types';
-import { enqueue, flushDue } from './dispatch';
+import { enqueue, flushDue, regroup } from './dispatch';
 import { evalRule, valueString, type EvalItem } from './rules';
 import { expand } from './template';
 import { DEFAULT_RECEIVER, type AlertInstance, type AlertRule, type AlertingState, type InstanceState, type RuleGroup } from './types';
@@ -222,4 +222,6 @@ export function onStart(state: SimState): void {
   if (!al) return;
   al.clock = state.clock;
   for (const g of al.groups) delete g.lastEval;
+  // The Alertmanager starts over from the saved alerts and notification log, with the new configuration.
+  regroup(al, state.clock);
 }
