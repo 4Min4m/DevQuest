@@ -1,11 +1,12 @@
+/* The app's older names, aliased to the design tokens (src/ui/design/tokens.css, step 118). Themes come from the
+   tokens: dark by default, light from the system preference or [data-theme="light"]. */
 :root {
-  --bg: #010409;
-  --panel: #0d1117;
-  --border: #30363d;
-  --text: #e6edf3;
-  --muted: #8b949e;
-  --accent: #58a6ff;
-  color-scheme: dark;
+  --bg: var(--dq-bg);
+  --panel: var(--dq-surface);
+  --border: var(--dq-border);
+  --text: var(--dq-text);
+  --muted: var(--dq-text-muted);
+  --accent: var(--dq-primary);
 }
 
 * {
@@ -22,7 +23,15 @@ body,
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--dq-font-sans);
+  font-stretch: var(--dq-stretch-ui);
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-family: var(--dq-font-mono);
 }
 
 .app {
@@ -60,10 +69,10 @@ body {
 /* ---------- step 2: lesson layout ---------- */
 
 :root {
-  --ok: #3fb950;
-  --warn: #d29922;
-  --err: #f85149;
-  --chip: #161b22;
+  --ok: var(--dq-success);
+  --warn: var(--dq-warning);
+  --err: var(--dq-danger);
+  --chip: var(--dq-surface-2);
 }
 
 .workspace {
@@ -113,8 +122,8 @@ body {
 }
 
 .mission-link.active {
-  background: #1f6feb33;
-  color: #fff;
+  background: color-mix(in srgb, var(--dq-info) 20%, transparent);
+  color: var(--dq-text);
 }
 
 .mission-link.done .mission-icon {
@@ -185,7 +194,7 @@ body {
 }
 
 .badge.free {
-  color: #a371f7;
+  color: var(--dq-island-ml);
 }
 
 .badge.boss {
@@ -229,8 +238,8 @@ body {
 }
 
 .hints {
-  background: #d2992214;
-  border: 1px solid #d2992255;
+  background: color-mix(in srgb, var(--dq-warning) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dq-warning) 33%, transparent);
   border-radius: 8px;
   padding: 6px 12px 6px 32px;
 }
@@ -240,8 +249,8 @@ body {
 }
 
 .walkthrough {
-  background: #58a6ff12;
-  border: 1px solid #58a6ff55;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 33%, transparent);
   border-radius: 8px;
   padding: 8px 14px;
   margin: 12px 0;
@@ -260,7 +269,7 @@ body {
 .walkthrough pre {
   margin: 4px 0 8px;
   padding: 6px 10px;
-  background: var(--bg, #0d1117);
+  background: var(--bg, var(--dq-surface));
   border: 1px solid var(--border);
   border-radius: 6px;
   overflow-x: auto;
@@ -275,8 +284,8 @@ body {
 }
 
 .notice.success {
-  border-color: #3fb95066;
-  background: #3fb95014;
+  border-color: color-mix(in srgb, var(--dq-success) 40%, transparent);
+  background: color-mix(in srgb, var(--dq-success) 8%, transparent);
 }
 
 .notice.success h3 {
@@ -285,13 +294,13 @@ body {
 }
 
 .notice.error {
-  border-color: #f8514966;
-  background: #f8514912;
+  border-color: color-mix(in srgb, var(--dq-danger) 40%, transparent);
+  background: color-mix(in srgb, var(--dq-danger) 7%, transparent);
 }
 
 .notice.warn {
-  border-color: #d2992266;
-  background: #d2992214;
+  border-color: color-mix(in srgb, var(--dq-warning) 40%, transparent);
+  background: color-mix(in srgb, var(--dq-warning) 8%, transparent);
 }
 
 .notice ul {
@@ -336,9 +345,9 @@ body {
 }
 
 .actions button.primary {
-  background: #238636;
-  border-color: #2ea043;
-  color: #fff;
+  background: var(--dq-primary);
+  border-color: var(--dq-primary);
+  color: var(--dq-on-primary);
 }
 
 .terminal-area {
@@ -484,7 +493,7 @@ body {
 .lesson-progress > span {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, #d29922, #f0b72f);
+  background: linear-gradient(90deg, var(--dq-warning), var(--dq-warning));
 }
 
 .xp-num {
@@ -523,8 +532,8 @@ body {
 
 .level-up {
   font-size: 14px;
-  color: #fff;
-  background: #8957e5;
+  color: var(--dq-on-primary);
+  background: var(--dq-island-ml);
   border-radius: 999px;
   padding: 2px 10px;
 }
@@ -563,7 +572,7 @@ body {
 
 .actions button.danger {
   color: var(--err);
-  border-color: #f8514966;
+  border-color: color-mix(in srgb, var(--dq-danger) 40%, transparent);
 }
 
 .locked-screen {
@@ -577,9 +586,9 @@ body {
   font: inherit;
   padding: 6px 14px;
   border-radius: 6px;
-  border: 1px solid #2ea043;
-  background: #238636;
-  color: #fff;
+  border: 1px solid var(--dq-primary);
+  background: var(--dq-primary);
+  color: var(--dq-on-primary);
   cursor: pointer;
   text-decoration: none;
 }
@@ -649,7 +658,7 @@ body {
 .branch-node.available .branch-icon,
 .branch-node.in-progress .branch-icon {
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px #58a6ff22;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 13%, transparent);
 }
 
 .branch-node.complete .branch-icon {
@@ -684,12 +693,12 @@ body {
 .status-chip.available,
 .status-chip.in-progress {
   color: var(--accent);
-  border-color: #58a6ff66;
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 .status-chip.complete {
   color: var(--ok);
-  border-color: #3fb95066;
+  border-color: color-mix(in srgb, var(--dq-success) 40%, transparent);
 }
 
 .lesson-node {
@@ -900,8 +909,8 @@ body {
   justify-content: space-between;
   gap: 12px;
   padding: 4px 10px;
-  background: #e6edf3;
-  color: #0d1117;
+  background: var(--dq-text);
+  color: var(--dq-surface);
   font: 13px 'JetBrains Mono', Menlo, Consolas, monospace;
 }
 
@@ -920,8 +929,8 @@ body {
 .editor-status {
   text-align: center;
   font: 13px 'JetBrains Mono', Menlo, Consolas, monospace;
-  background: #e6edf3;
-  color: #0d1117;
+  background: var(--dq-text);
+  color: var(--dq-surface);
   padding: 2px;
 }
 
@@ -942,8 +951,8 @@ body {
 }
 
 .editor-keys kbd {
-  background: #e6edf3;
-  color: #0d1117;
+  background: var(--dq-text);
+  color: var(--dq-surface);
   padding: 0 4px;
   border-radius: 3px;
   margin-right: 4px;
@@ -970,11 +979,11 @@ body {
 }
 
 .today-card.daily {
-  border-color: #d2992266;
+  border-color: color-mix(in srgb, var(--dq-warning) 40%, transparent);
 }
 
 .today-card.claimed {
-  border-color: #3fb95066;
+  border-color: color-mix(in srgb, var(--dq-success) 40%, transparent);
 }
 
 .today-label {
@@ -1008,9 +1017,9 @@ body {
 
 .today-card button.primary,
 .interview-intro button.primary {
-  background: #238636;
-  border-color: #2ea043;
-  color: #fff;
+  background: var(--dq-primary);
+  border-color: var(--dq-primary);
+  color: var(--dq-on-primary);
 }
 
 .today-card button:disabled,
@@ -1048,8 +1057,8 @@ body {
   display: flex;
   gap: 10px;
   align-items: center;
-  background: #8957e522;
-  border: 1px solid #8957e566;
+  background: color-mix(in srgb, var(--dq-island-ml) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dq-island-ml) 40%, transparent);
   border-radius: 8px;
   padding: 6px 10px;
   font-size: 14px;
@@ -1088,7 +1097,7 @@ body {
 }
 
 .badge-grid li.earned {
-  border-color: #8957e566;
+  border-color: color-mix(in srgb, var(--dq-island-ml) 40%, transparent);
 }
 
 .badge-title {
@@ -1243,17 +1252,17 @@ body {
 
 .quiz-option.selected {
   border-color: var(--accent);
-  background: #1f6feb22;
+  background: color-mix(in srgb, var(--dq-info) 13%, transparent);
 }
 
 .quiz-option.right {
   border-color: var(--ok);
-  background: #3fb95022;
+  background: color-mix(in srgb, var(--dq-success) 13%, transparent);
 }
 
 .quiz-option.wrong {
   border-color: var(--err);
-  background: #f8514918;
+  background: color-mix(in srgb, var(--dq-danger) 9%, transparent);
 }
 
 .quiz-option .key {
@@ -1308,13 +1317,13 @@ body {
 }
 
 .quiz-feedback.right {
-  border-color: #3fb95066;
-  background: #3fb95014;
+  border-color: color-mix(in srgb, var(--dq-success) 40%, transparent);
+  background: color-mix(in srgb, var(--dq-success) 8%, transparent);
 }
 
 .quiz-feedback.wrong {
-  border-color: #f8514966;
-  background: #f8514912;
+  border-color: color-mix(in srgb, var(--dq-danger) 40%, transparent);
+  background: color-mix(in srgb, var(--dq-danger) 7%, transparent);
 }
 
 .quiz-feedback .md p {
@@ -1328,9 +1337,9 @@ body {
 
 /* Roadmap selector (header) */
 .roadmap-select {
-  background: #161b22;
-  color: #e6edf3;
-  border: 1px solid #30363d;
+  background: var(--dq-surface-2);
+  color: var(--dq-text);
+  border: 1px solid var(--dq-border);
   border-radius: 6px;
   padding: 0.3rem 0.5rem;
   font: inherit;
@@ -1339,16 +1348,16 @@ body {
 }
 
 .roadmap-empty {
-  border: 1px dashed #30363d;
+  border: 1px dashed var(--dq-border);
   border-radius: 8px;
   padding: 0.8rem 1rem;
-  color: #9da7b3;
+  color: var(--dq-text-muted);
 }
 
 .loading-screen {
   padding: 3rem 1rem;
   text-align: center;
-  color: #9da7b3;
+  color: var(--dq-text-muted);
 }
 
 /* ---------- views above the terminal: PromQL chart and topology diagrams ---------- */
@@ -1434,13 +1443,13 @@ body {
 }
 
 .topo-node rect {
-  fill: #161b22;
+  fill: var(--dq-surface-2);
   stroke: var(--border);
 }
 
 .topo-edge {
   fill: none;
-  stroke: #6e7681;
+  stroke: var(--dq-text-muted);
   stroke-width: 1.5;
 }
 
@@ -1451,24 +1460,24 @@ body {
 /* Status palette (reserved: never used for chart series). */
 .topo-node.ok .topo-mark,
 .topo-key.ok span {
-  fill: #0ca30c;
-  color: #0ca30c;
+  fill: var(--dq-success);
+  color: var(--dq-success);
 }
 
 .topo-node.warn .topo-mark,
 .topo-key.warn span {
-  fill: #fab219;
-  color: #fab219;
+  fill: var(--dq-warning);
+  color: var(--dq-warning);
 }
 
 .topo-node.bad .topo-mark,
 .topo-key.bad span {
-  fill: #ec5b5b;
-  color: #ec5b5b;
+  fill: var(--dq-danger);
+  color: var(--dq-danger);
 }
 
 .topo-node.bad rect {
-  stroke: #ec5b5b;
+  stroke: var(--dq-danger);
 }
 
 .topo-node.off .topo-mark,
@@ -1509,7 +1518,7 @@ body {
   padding: 4px 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: #010409;
+  background: var(--dq-bg);
   color: var(--text);
   font: 13px ui-monospace, Menlo, Consolas, monospace;
 }
@@ -1528,12 +1537,12 @@ body {
 }
 
 .chart-grid {
-  stroke: #21262d;
+  stroke: var(--dq-surface-2);
   stroke-width: 1;
 }
 
 .chart-cross {
-  stroke: #8b949e;
+  stroke: var(--dq-text-muted);
   stroke-width: 1;
 }
 
@@ -1948,9 +1957,9 @@ body {
 
 .exam-list button.primary,
 .exam-report button.primary {
-  background: #238636;
-  border-color: #2ea043;
-  color: #fff;
+  background: var(--dq-primary);
+  border-color: var(--dq-primary);
+  color: var(--dq-on-primary);
 }
 
 .exam-list button:disabled,
@@ -2142,9 +2151,9 @@ body {
 }
 
 .nb-actions button.primary {
-  background: #238636;
-  border-color: #2ea043;
-  color: #fff;
+  background: var(--dq-primary);
+  border-color: var(--dq-primary);
+  color: var(--dq-on-primary);
 }
 
 .nb-actions button:disabled {
@@ -2170,12 +2179,12 @@ body {
 }
 
 .nb-stderr {
-  background: rgba(210, 153, 34, 0.12);
+  background: color-mix(in srgb, var(--dq-warning) 12%, transparent);
 }
 
 .nb-error {
-  color: #ffa198;
-  background: rgba(248, 81, 73, 0.1);
+  color: var(--dq-danger);
+  background: color-mix(in srgb, var(--dq-danger) 10%, transparent);
   border-radius: 6px;
 }
 
@@ -2231,12 +2240,12 @@ body {
   gap: 8px 16px;
   padding: 8px 16px;
   border-bottom: 1px solid var(--border);
-  background: #1f6feb1a;
+  background: color-mix(in srgb, var(--dq-info) 10%, transparent);
   font-size: 14px;
 }
 
 .backup-banner.warn {
-  background: #d299221f;
+  background: color-mix(in srgb, var(--dq-warning) 12%, transparent);
 }
 
 .backup-banner > span:first-child {
@@ -2260,14 +2269,14 @@ body {
 }
 
 .backup-banner button.primary {
-  background: #238636;
-  border-color: #2ea043;
-  color: #fff;
+  background: var(--dq-primary);
+  border-color: var(--dq-primary);
+  color: var(--dq-on-primary);
 }
 
 .backup-error {
   flex-basis: 100%;
-  color: #f85149;
+  color: var(--dq-danger);
 }
 
 /* ---------------------------------------------------------------- exam history */
@@ -2296,8 +2305,8 @@ body {
 }
 
 .exam-history-pass-dot {
-  fill: #3fb950;
-  stroke: #3fb950;
+  fill: var(--dq-success);
+  stroke: var(--dq-success);
 }
 
 .exam-trend {
@@ -2306,17 +2315,17 @@ body {
 }
 
 .exam-trend.up {
-  color: #3fb950;
+  color: var(--dq-success);
 }
 
 .exam-trend.down {
-  color: #f85149;
+  color: var(--dq-danger);
 }
 
 /* ---------- exam simulators ---------- */
 
 .exam-sim-card {
-  border-color: #8957e5;
+  border-color: var(--dq-island-ml);
 }
 
 .sim-task-meta {
@@ -2382,15 +2391,15 @@ body {
 }
 
 .sim-mark.ok {
-  color: #3fb950;
+  color: var(--dq-success);
 }
 
 .sim-mark.part {
-  color: #d29922;
+  color: var(--dq-warning);
 }
 
 .sim-mark.none {
-  color: #f85149;
+  color: var(--dq-danger);
 }
 
 .sim-result-body {
@@ -2424,7 +2433,7 @@ body {
   padding: 12px 14px;
   margin-top: 8px;
   margin-bottom: 12px;
-  border: 1px solid #58a6ff66;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
   border-radius: 10px;
   background: var(--panel);
 }
@@ -2433,9 +2442,9 @@ body {
   font: inherit;
   padding: 7px 14px;
   border-radius: 6px;
-  border: 1px solid #2ea043;
-  background: #238636;
-  color: #fff;
+  border: 1px solid var(--dq-primary);
+  background: var(--dq-primary);
+  color: var(--dq-on-primary);
   cursor: pointer;
 }
 
@@ -2462,7 +2471,7 @@ body {
 .exam-list .path-picker button.active {
   border-color: var(--accent);
   color: var(--accent);
-  background: #58a6ff1a;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .path-panel {
@@ -4050,21 +4059,21 @@ textarea.aws-code { white-space: pre; min-height: 220px; }
 }
 
 /* The practice-exam start notice (step 110). */
-.exam-notice { border: 1px solid var(--dq-warning, #d9a441); border-radius: 8px; padding: 10px 14px; margin: 12px 0; background: color-mix(in srgb, var(--dq-warning, #d9a441) 10%, transparent); }
+.exam-notice { border: 1px solid var(--dq-warning, var(--dq-warning)); border-radius: 8px; padding: 10px 14px; margin: 12px 0; background: color-mix(in srgb, var(--dq-warning, var(--dq-warning)) 10%, transparent); }
 .exam-notice p { margin: 0; }
 .exam-notice-main { font-weight: 600; }
 .exam-notice-mark { margin-top: 4px !important; font-size: 0.85em; opacity: 0.8; }
 
 /* "New version available" (service worker, step 116): bottom-left on desktop, a bottom sheet on a phone. */
 .update-prompt {
-  position: fixed; left: 24px; bottom: 24px; z-index: 1000; max-width: 360px;
+  position: fixed; left: var(--dq-space-6); bottom: var(--dq-space-6); z-index: var(--dq-z-toast); max-width: 360px;
   display: flex; flex-direction: column; gap: 10px; padding: 14px 16px;
-  background: var(--panel); color: var(--text); border: 2px solid var(--accent); border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); animation: update-in 200ms ease-out;
+  background: var(--panel); color: var(--text); border: var(--dq-border-width) solid var(--accent); border-radius: var(--dq-radius-lg);
+  box-shadow: var(--dq-shadow-popover); animation: update-in var(--dq-dur-quick) var(--dq-ease-out);
 }
 .update-actions { display: flex; gap: 8px; }
 .update-actions button { font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--chip); color: var(--text); cursor: pointer; min-height: 36px; }
-.update-actions button.primary { background: #238636; border-color: #2ea043; color: #fff; }
+.update-actions button.primary { background: var(--dq-primary); border-color: var(--dq-primary); color: var(--dq-on-primary); }
 @keyframes update-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .update-prompt { animation: none; } }
 @media (max-width: 640px) {

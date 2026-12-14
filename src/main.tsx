@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { startCounter } from './counter';
 import { startServiceWorker } from './sw';
 import { App } from './ui/App';
+import './ui/design/tokens.css';
+import './ui/design/fonts.css';
 import './ui/styles.css';
 
 createRoot(document.getElementById('root')!).render(

@@ -36,6 +36,24 @@
       "source": "https://github.com/OpenMathLib/OpenBLAS/tree/v0.3.26",
       "licenseFile": "scripts/licenses/openblas.LICENSE",
       "note": "The Pyodide archive holds only libopenblas.so, no licence file; text = upstream LICENSE at tag v0.3.26."
+    },
+    {
+      "name": "Archivo (font)",
+      "files": "src/ui/design/fonts/archivo-latin-var.woff2 (built into assets/)",
+      "version": "2.001",
+      "license": "OFL-1.1",
+      "source": "https://github.com/Omnibus-Type/Archivo/tree/2111276",
+      "licenseFile": "scripts/licenses/Archivo-OFL.txt",
+      "note": "Variable font fonts/variable/Archivo[wdth,wght].ttf, limited to weight 400–800 and width 100–125 and subset to Latin by scripts/subset-fonts.sh (a Modified Version under the OFL; the font name is unchanged, which the OFL allows as no Reserved Font Name is declared)."
+    },
+    {
+      "name": "Red Hat Mono (font)",
+      "files": "src/ui/design/fonts/red-hat-mono-latin-var.woff2 (built into assets/)",
+      "version": "1.030",
+      "license": "OFL-1.1",
+      "source": "https://github.com/RedHatOfficial/RedHatFont/tree/6bb1048",
+      "licenseFile": "scripts/licenses/RedHatMono-OFL.txt",
+      "note": "Variable font fonts/Mono/RedHatMono/variable/RedHatMono-VF.ttf, limited to weight 400–600 and subset to Latin by scripts/subset-fonts.sh (OFL Modified Version; no Reserved Font Name is declared)."
     }
   ],
   "notDistributed": [

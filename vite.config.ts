@@ -26,6 +26,18 @@ export default defineConfig({
         if (existsSync('THIRD_PARTY_NOTICES.md')) this.emitFile({ type: 'asset', fileName: 'third-party-notices.txt', source: readFileSync('THIRD_PARTY_NOTICES.md', 'utf8') });
       },
     },
+    // Preload the two self-hosted fonts (src/ui/design/fonts.css) so text does not reflow when they arrive.
+    {
+      name: 'preload-fonts',
+      apply: 'build',
+      transformIndexHtml: {
+        order: 'post',
+        handler(_html, ctx) {
+          const fonts = Object.keys(ctx.bundle ?? {}).filter((f) => /^assets\/(archivo|red-hat-mono)-latin-var-[\w-]+\.woff2$/.test(f));
+          return fonts.map((f) => ({ tag: 'link', attrs: { rel: 'preload', href: `./${f}`, as: 'font', type: 'font/woff2', crossorigin: '' }, injectTo: 'head' as const }));
+        },
+      },
+    },
     // Hosting files read by Cloudflare Pages and Netlify alike (scripts/lib/headers.ts).
     {
       name: 'hosting',

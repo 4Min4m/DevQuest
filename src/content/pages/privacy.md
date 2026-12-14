@@ -52,8 +52,8 @@ logs.
 
 ## Fonts and other requests
 
-{APP_NAME} uses your system's own fonts and loads no fonts, scripts or images from other sites; the Python
-runtime used by the ML lessons is served from this site too. The only other requests are the visitor counter
+{APP_NAME}'s fonts (Archivo and Red Hat Mono) are served from this site, like everything else: no fonts, scripts
+or images are loaded from other sites, and the Python runtime used by the ML lessons is served from here too. The only other requests are the visitor counter
 above, links you choose to open (documentation opens in a new tab) and **Report a problem**, which opens an
 email in your own mail app, pre-filled with where you were and your last commands, for you to edit or delete
 before sending.

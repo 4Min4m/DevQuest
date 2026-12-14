@@ -122,12 +122,19 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
 
 ## Phase 3 — Design system foundations
 
-- [ ] **118 · Tokens, fonts, themes** (M). Also the Privacy page's "Fonts" paragraph. Import `design/handoff/tokens.css` as `src/ui/design/tokens.css`
+- [x] **118 · Tokens, fonts, themes** (M). Also the Privacy page's "Fonts" paragraph. Import `design/handoff/tokens.css` as `src/ui/design/tokens.css`
   (verbatim, plus one line: `[data-theme="dark"]` must beat `prefers-color-scheme`); alias old variables
   (`--bg`, `--panel`, `--accent`…) to tokens so nothing breaks; self-host Archivo (variable wdth/wght) and Red
   Hat Mono (Latin subset, `font-display: swap`, preload 2 files) from their upstream releases with the OFL text
   in `THIRD_PARTY_NOTICES.md`; theme: system preference on first visit, stored choice wins (storage layer, 120).
   Report tokens with no match in `docs/prelaunch/design-gaps.md`.
+  Done: `src/ui/design/tokens.css` = the handoff file byte for byte (tested); the extra line was **not needed** (the
+  system rule only matches `:root:not([data-theme])`, tested in Chromium). Old variables aliased; the app shell's
+  GitHub colours → tokens (`color-mix` for tints); consoles untouched (127). Fonts from the upstream repositories,
+  subset by `scripts/subset-fonts.sh` (Archivo 89 kB, Red Hat Mono 20 kB), preloaded by `vite.config.ts`, OFL in the
+  notices; terminal colours/font from tokens (`src/ui/design/theme.ts`), 15 px (14 px on phones). Privacy's fonts
+  paragraph updated. System preference works now; the toggle and stored choice come with the storage layer (120).
+  Gaps: `docs/prelaunch/design-gaps.md`.
 - [ ] **119 · Contrast script + motion + brand assets** (M). `scripts/contrast.mjs` (WCAG 2.1 AA for every
   text/background pair used, both themes, incl. text on primary, SIMULATED badge, muted text, terminal lines) →
   `docs/prelaunch/contrast-report.md` (**C3** if a token must change: propose, never change silently); motion

@@ -1,0 +1,58 @@
+# Design gaps: values with no matching token (step 118)
+
+Step 118 imported `design/handoff/tokens.css` unchanged as `src/ui/design/tokens.css` (a test keeps the two
+identical). It aliased the app's older variables to tokens and replaced the app shell's GitHub-dark colours
+with tokens. This report lists what has **no exact token**: how each one is handled now, and the step that
+settles it. No token value was changed (that would be checkpoint C3).
+
+## The theme rule
+
+The plan said to add one line so that `[data-theme="dark"]` beats `prefers-color-scheme`. **It was not
+needed.** In the tokens file, the system rule only applies to `:root:not([data-theme])`, so any `data-theme`
+value, `dark` included, already wins. `src/ui/design/design.test.ts` checks the selector, and
+`e2e/design.e2e.ts` checks the result in Chromium. The tokens file stays byte-for-byte the design's.
+
+## Colours mapped to the nearest token
+
+| Old value (GitHub palette) | Used for | Now | Exact? | Settled in |
+|---|---|---|---|---|
+| `#238636` / `#2ea043` + `#fff` | primary buttons | `--dq-primary` + `--dq-on-primary` | yes (role) | 127, button component with press shadow |
+| `#3fb950`, `#0ca30c` | success, done | `--dq-success` | yes | none |
+| `#f85149`, `#ffa198`, `#ec5b5b` | errors, hearts | `--dq-danger` | hearts: no "heart" token | 129, HUD |
+| `#d29922`, `#fab219`, `#f0b72f`, `#d9a441` | warnings, XP and streak gold | `--dq-warning` | XP and streak have no token of their own | 129, HUD |
+| `#58a6ff` (+ alpha) | accent: links, active tab, focus glow | `--accent` → `--dq-primary` | links: the design has no link colour | 127 |
+| `#1f6feb` (alpha) | active mission, info panels | `--dq-info` (`color-mix`) | yes (role) | none |
+| `#8957e5`, `#a371f7` | boss fights, level-up pill | `--dq-island-ml` | **no**: no boss or level token | 129, boss HUD |
+| `#8b949e`, `#9da7b3`, `#6e7681` | muted text | `--dq-text-muted` | yes | none |
+| `#161b22`, `#21262d` | chips, inner panels | `--dq-surface-2` | yes | none |
+| alpha variants (`…66`, `…14`, `rgba(…)`) | tinted backgrounds and borders | `color-mix(in srgb, var(--token) N%, transparent)` | no tint tokens | 127 |
+| `#fff` behind notebook plots | Matplotlib figures | kept white | plots are white images | none (correct in both themes) |
+
+## Not converted in this step (on purpose)
+
+- **Simulated consoles** keep their own palettes: Grafana `--g-*`, AWS `--a-*`, Argo CD `--ac-*`, Prometheus,
+  Headlamp, Vault and Forge. Decision D10 gives consoles a light theme of their own, and the brief asks that
+  they not look like the real products. That restyle is step 127. They look the same in both app themes.
+- **Terminal ANSI colours:** xterm's 16-colour palette (the green prompt, the cyan titles) has no tokens. The
+  tokens define `--dq-terminal-prompt/ok/err/sys` but not a mapping of the 16 ANSI colours. For now the
+  terminal takes background, text, cursor and selection from the tokens (`src/ui/design/theme.ts`), and the
+  ANSI colours stay xterm's defaults. Proposal for step 126 (terminal restyle): green → `ok`, red → `err`,
+  bright black → `sys`, yellow → `warning`, cyan → `info`.
+- **Font sizes:** the shell uses 12, 12.5, 13, 14, 15, 16, 18, 22, 26 and 40 px. The type scale has 12 (caption),
+  13 (label), 14 (body-s), 15 (terminal), 16 (body-m), 17 (title-s), 20 (body-l), 22 (title-m) and 30
+  (title-l). The values not on the scale are 12.5, 18, 26 and 40. Components move to the scale as they are
+  restyled (126–129).
+- **Radii:** 2, 3, 4, 6 and 8 px are used, and the smallest token is 6 px (`xs`). The rest get moved to the
+  scale with their components.
+- **Spacing:** padding and gaps such as 2, 6, 10 and 14 px are off the 4 px scale. Same plan.
+- **Shadows and motion:** only the update prompt uses tokens so far (`--dq-shadow-popover`, `--dq-z-toast`,
+  `--dq-dur-quick`, `--dq-ease-out`).
+
+## Fonts
+
+Archivo 2.001 (variable, weight 400–800, width 100–125) and Red Hat Mono 1.030 (variable, weight 400–600) come
+from the upstream repositories. They are subset to Latin plus punctuation, arrows and box drawing by
+`scripts/subset-fonts.sh`, and the files are 89 kB and 20 kB. Both are preloaded with `font-display: swap`. The
+terminal starts with the system monospace font and switches to Red Hat Mono once it has loaded, so xterm
+measures the right glyphs. Characters outside the subset fall back to the system font. Emoji are not in
+either font.
