@@ -36,7 +36,7 @@ export function ExamView({ examId }: { examId: string }) {
     return (
       <div className="locked-screen">
         <h2>Exam not found</h2>
-        <a href="#/exams">All exams</a>
+        <a href="/exams">All exams</a>
       </div>
     );
   }

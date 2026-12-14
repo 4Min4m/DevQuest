@@ -20,7 +20,7 @@ test('the site loads, the first mission opens and a command runs', async ({ page
   expect(res?.status(), 'status of the start page').toBeLessThan(400);
   await expect(page.locator('header').first()).toBeVisible();
 
-  await page.goto(`/#/lesson/${FIRST_LESSON}/1`);
+  await page.goto(`/lessons/${FIRST_LESSON}/1`);
   await page.locator('.xterm').first().waitFor({ state: 'attached', timeout: 60_000 });
   expect(await capture(page, 'echo $((6*7)) $(pwd)')).toBe('42/home/student');
   expect(errors, 'uncaught errors in the page').toEqual([]);

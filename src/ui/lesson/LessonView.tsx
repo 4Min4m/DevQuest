@@ -72,7 +72,7 @@ export function LessonView({ lessonId, missionIndex }: { lessonId: string; missi
     return (
       <div className="locked-screen">
         <h2>Lesson not found</h2>
-        <a href="#/tree">Back to the skill tree</a>
+        <a href="/map">Back to the skill tree</a>
       </div>
     );
   }

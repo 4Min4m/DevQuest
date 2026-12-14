@@ -8,7 +8,9 @@ import { Footer } from './Footer';
 import { Header } from './Header';
 import { UpdatePrompt } from './UpdatePrompt';
 import { Profile } from './profile/Profile';
-import { Route, useRoute } from './router';
+import { NotFound } from './NotFound';
+import { navigate, Route, useRoute } from './router';
+import { BADGES } from '../game/badges';
 import { actions, useRoadmap } from './state';
 import { SkillTree } from './tree/SkillTree';
 
@@ -36,15 +38,35 @@ export function App() {
   useEffect(() => {
     if (linked?.roadmap && !roleLessons.some((l) => l.id === linked.id)) actions().setRoadmap(linked.roadmap);
   }, [linked, roleLessons]);
+  // `/paths/<roadmap>` shows that roadmap's guide: it becomes the active role.
+  const pathRoadmap = route.view === 'start' ? route.roadmap : undefined;
+  useEffect(() => {
+    if (pathRoadmap) actions().setRoadmap(pathRoadmap);
+  }, [pathRoadmap]);
+  // A boss link (`/bosses/<missionId>`) opens its lesson at that mission.
+  const boss = route.view === 'boss' ? lessonOfMission(route.missionId) : undefined;
+  const bossIndex = route.view === 'boss' && boss ? boss.missions.findIndex((m) => m.id === route.missionId && m.type === 'boss') : -1;
+  useEffect(() => {
+    if (boss && bossIndex >= 0) navigate({ view: 'lesson', lessonId: boss.id, mission: bossIndex }, { replace: true });
+  }, [boss, bossIndex]);
   let body;
-  if (route.view === 'lesson') {
+  const missing =
+    route.view === 'notfound' ||
+    (route.view === 'lesson' && !linked) ||
+    (route.view === 'boss' && bossIndex < 0) ||
+    (route.view === 'profile' && route.badge !== undefined && !BADGES.some((b) => b.id === route.badge));
+  if (missing) {
+    body = <NotFound path={window.location.pathname} />;
+  } else if (route.view === 'boss') {
+    body = null;
+  } else if (route.view === 'lesson') {
     body = <LessonView lessonId={route.lessonId} missionIndex={route.mission} />;
   } else if (route.view === 'start') {
     body = <StartHere />;
   } else if (route.view === 'page') {
     body = <ContentPage key={route.page} page={route.page} />;
   } else if (route.view === 'profile') {
-    body = <Profile />;
+    body = <Profile badge={route.badge} />;
   } else if (route.view === 'sandbox') {
     body = <Sandbox preset={route.preset} />;
   } else if (route.view === 'projects') {

@@ -9,13 +9,13 @@ uses no server code, no Workers or Functions, and no Cloudflare analytics.
 | File | What it does | Read by |
 |------|--------------|---------|
 | `dist/_headers` | Written by the build from `scripts/lib/headers.ts`. Sets cache rules (assets immutable for a year, Python runtime a week, pages `no-cache`), the Content-Security-Policy (own origin plus the GoatCounter counter only), `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`. | Cloudflare Pages and Netlify |
-| `dist/404.html` | A plain "Page not found" page. With it, Cloudflare Pages answers unknown paths with a 404 instead of the app. | both |
+| (no `404.html`) | Deliberately absent: without a top-level `404.html`, Cloudflare Pages treats the site as a single-page app and answers every unknown path with `index.html` (status 200). The app's router then shows the page, or its own "Off the map." screen. | Cloudflare Pages |
 | `.nvmrc` | Node 22 for the build. | Cloudflare Pages (Netlify reads `netlify.toml`) |
-| `netlify.toml` | The mirror's build, plus a commented-out 301 to the primary address. | Netlify |
+| `netlify.toml` | The mirror's build, the SPA rewrite `/* → /index.html 200` (files that exist are served first), plus a commented-out 301 to the primary address. | Netlify |
 | `VITE_HOSTING_PROVIDER` | Set by `vite.config.ts` from the host's own build variables (`CF_PAGES`, `NETLIFY`). Each copy names its own host on the Privacy page. | the build |
 
-There is no `_redirects` yet. The app uses hash URLs (`#/lesson/...`), so every page is `/`. Step 121 (path
-URLs) adds the SPA fallback and switches Vite's `base` to `/`.
+The app uses path URLs (`/lessons/linux-basics/2`, step 121) with Vite's `base` at `/`. Old hash links
+(`/#/lesson/...`) are rewritten to their path when the page loads. No `_redirects` file is needed on Cloudflare.
 
 Cloudflare limits: 25 MiB per file and 20 000 files per deploy. The largest file, the SciPy wheel, is about
 13 MiB, and there are 26 Python files in all. `scripts/lib/headers.test.ts` fails if a file reaches the limit.
@@ -62,7 +62,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://<address>/no-such-page
 You should see:
 - The policy, and `no-cache` on `/`.
 - `immutable` on the asset.
-- `404` for the unknown page.
+- `200` for the unknown page (the app answers it, and shows its "Off the map." screen).
 
 Then open the site and the Privacy page. Check that *Hosting* names the right host. Open the ML lesson
 "Python basics" and run a cell; Python must load. The browser's console must show no Content Security Policy

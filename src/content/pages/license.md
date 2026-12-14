@@ -22,9 +22,9 @@ indicate changes and share your adaptations under the same licence. Full text:
 
 {APP_NAME} ships with open-source software from others, including React, xterm.js, Zustand, yaml, marked and the
 Pyodide Python runtime with its packages. Their licences and copyright notices are in the
-[third-party notices](third-party-notices.txt).
+[third-party notices](/third-party-notices.txt).
 
 ## Names and trademarks
 
 The licences above cover {APP_NAME}'s own code and text only. Product names belong to their owners and are used
-only to say what is being simulated; see [About & disclaimers](#/about).
+only to say what is being simulated; see [About & disclaimers](/about).

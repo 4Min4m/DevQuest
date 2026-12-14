@@ -13,6 +13,14 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# Path URLs (step 121): any path that is not a file is the app (index.html), which shows its own 404 page.
+# Not forced, so real files (assets, sw.js, icons) are served as they are. Cloudflare Pages does the same by itself
+# because the build ships no top-level 404.html (its single-page-application mode).
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
 # To send every visitor of the mirror to the primary address instead of serving the app here, uncomment this
 # (use the address in .env, VITE_SITE_URL). Kept off: the mirror is there for when the primary host is down.
 # [[redirects]]

@@ -37,7 +37,7 @@ export function SkillTree() {
         </div>
       ) : (
         <p className="muted">
-          Following a goal? <a href="#/start">Your learning path</a> shows what to do next.
+          Following a goal? <a href="/paths">Your learning path</a> shows what to do next.
         </p>
       )}
       <p className="muted">

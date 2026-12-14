@@ -54,7 +54,7 @@ describe('app icons and manifest (step 119)', () => {
 
   it('index.html links the icons and the manifest', () => {
     const html = readFileSync(join(root, 'index.html'), 'utf8');
-    for (const href of ['./favicon.svg', './icons/favicon-32.png', './icons/favicon-16.png', './icons/apple-touch-icon.png', './manifest.webmanifest']) expect(html).toContain(`href="${href}"`);
+    for (const href of ['/favicon.svg', '/icons/favicon-32.png', '/icons/favicon-16.png', '/icons/apple-touch-icon.png', '/manifest.webmanifest']) expect(html).toContain(`href="${href}"`);
     expect(html).not.toContain('data:image/svg+xml');
   });
 });

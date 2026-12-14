@@ -19,7 +19,7 @@ const registrations = (page: Page) => page.evaluate(async () => (await navigator
 const cacheNames = (page: Page) => page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('dq-')));
 
 test('the app reloads offline, with a lesson and its terminal', async ({ page, context }) => {
-  await page.goto('/#/lesson/linux-basics/1');
+  await page.goto('/lessons/linux-basics/1');
   await controlled(page);
   await page.locator('.xterm').first().waitFor();
   // The worker copies what this first visit loaded in the background: wait until every asset is in its cache.

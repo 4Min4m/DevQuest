@@ -53,7 +53,7 @@ export function CapstoneView({ projectId }: { projectId: string }) {
     return (
       <div className="locked-screen">
         <h2>Project not found</h2>
-        <a href="#/projects">All projects</a>
+        <a href="/projects">All projects</a>
       </div>
     );
   }

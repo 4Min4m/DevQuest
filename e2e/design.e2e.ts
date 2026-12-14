@@ -18,7 +18,7 @@ test('dark by default; the system preference turns it light; data-theme wins ove
 });
 
 test('the fonts load from this site and the terminal uses the mono font', async ({ page }) => {
-  await page.goto('/#/lesson/linux-basics/1');
+  await page.goto('/lessons/linux-basics/1');
   await page.locator('.xterm').first().waitFor({ state: 'attached' });
   await expect.poll(() => page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family).sort())).toEqual(['Archivo', 'Red Hat Mono']);
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^Archivo/);
@@ -40,7 +40,7 @@ test('the icons and the manifest are served from this site', async ({ page, requ
 
 test('reduced motion: animations are 200 ms at most, play once, and the cursor does not blink', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/#/lesson/linux-basics/1');
+  await page.goto('/lessons/linux-basics/1');
   await page.locator('.xterm').first().waitFor({ state: 'attached' });
   const probe = await page.evaluate(() => {
     const el = document.createElement('div');

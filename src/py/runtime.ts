@@ -33,7 +33,7 @@ export type PyodideLoader = () => Promise<Pyodide>;
 
 /** In the browser: import the self-hosted `pyodide.mjs` next to the app. */
 const browserLoader: PyodideLoader = async () => {
-  const base = new URL('pyodide/', document.baseURI).href;
+  const base = new URL(`${import.meta.env.BASE_URL}pyodide/`, window.location.origin).href;
   const mod = (await import(/* @vite-ignore */ `${base}pyodide.mjs`)) as { loadPyodide(options: { indexURL: string }): Promise<Pyodide> };
   return mod.loadPyodide({ indexURL: base });
 };

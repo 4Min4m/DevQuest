@@ -31,7 +31,7 @@ plain('a request to another host is refused by the policy', async ({ page }) => 
 test('Python runs in a notebook under the policy', async ({ page }) => {
   test.skip(!existsSync('dist/pyodide/pyodide.asm.wasm'), 'no self-hosted Python in dist/ (npm run fetch:python)');
   test.setTimeout(180_000);
-  await page.goto('/#/lesson/ml-python-basics/1');
+  await page.goto('/lessons/ml-python-basics/1');
   const run = page.locator('.nb-actions button.primary').first();
   await run.click();
   await expect(page.locator('.nb-output').first()).not.toBeEmpty({ timeout: 150_000 });

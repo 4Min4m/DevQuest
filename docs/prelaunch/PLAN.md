@@ -168,9 +168,12 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   browser's settings and adds notes. Tests: `src/storage/storage.test.ts` (every migration, corruption, memory,
   notes, settings, export/import), `e2e/storage.e2e.ts`. The flaky offline e2e test now waits for the worker's
   first-visit copy before going offline.
-- [ ] **121 · Path routing + deep links** (M, D4). `/`, `/map`, `/paths/<roadmap>`, `/lessons/<id>`,
+- [x] **121 · Path routing + deep links** (M, D4). `/`, `/map`, `/paths/<roadmap>`, `/lessons/<id>`,
   `/lessons/<id>/<n>`, `/bosses/<missionId>`, `/projects/<id>`, `/exams/<id>`, `/exam-sims/<id>`,
   `/achievements/<type>`, legal pages, `/sandbox/<preset>`; `#/…` redirects; 404 page. e2e helpers updated.
+  *Done:* `src/ui/router.ts` (pushState, `ROUTE_EVENT`, same-origin link interception, `upgradeLegacyUrl`), `NotFound.tsx`
+  (screen 10), boss links resolve to their lesson, `/achievements/<badge>` highlights it; `base: '/'`, no `404.html`
+  (Cloudflare SPA mode), Netlify rewrite; counter counts paths (two segments); `e2e/routing.e2e.ts`.
 - [ ] **122 · Components + `/dev/components`** (L). Every component of `components.md` with all states (button,
   card, tabs, terminal frame, console panel, map node + island, toast, modal/sheet, achievement card, share
   sheet, HUD), both themes, excluded from production and the sitemap.

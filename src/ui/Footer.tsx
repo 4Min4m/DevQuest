@@ -1,6 +1,6 @@
 import { APP_NAME, AUTHOR, REPO_PUBLIC, REPO_URL } from '../config/site';
 import { PAGE_TITLES } from './pages/titles';
-import { PAGE_IDS, routeHash, Route } from './router';
+import { PAGE_IDS, routePath, Route } from './router';
 import { ReportLink } from './ReportLink';
 
 /** The footer on the overview pages: the content pages, the author's links, Report a problem. */
@@ -15,7 +15,7 @@ export function Footer({ route }: { route: Route }) {
       <span className="muted">{APP_NAME} · free · source-available · runs in your browser · all tools are simulated</span>
       <nav className="footer-links" aria-label="About this site">
         {PAGE_IDS.map((p) => (
-          <a key={p} href={routeHash({ view: 'page', page: p })} aria-current={route.view === 'page' && route.page === p ? 'page' : undefined}>
+          <a key={p} href={routePath({ view: 'page', page: p })} aria-current={route.view === 'page' && route.page === p ? 'page' : undefined}>
             {PAGE_TITLES[p]}
           </a>
         ))}

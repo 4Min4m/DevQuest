@@ -29,7 +29,7 @@ To see whether anyone uses {APP_NAME} and which lessons are opened, the site cou
 - **When it runs:** only on the published site, and **not** when your browser sends *Do Not Track* or *Global
   Privacy Control*, or when you switch it off below.
 - **What your browser sends** to `{COUNTER_HOST}`: the page (reduced to its kind and lesson, e.g.
-  `/lesson/linux-basics`), the page title, the referring page, your screen width, a bot check and a random
+  `/lessons/linux-basics`), the page title, the referring page, your screen width, a bot check and a random
   number that stops caching. The script is loaded from `{SCRIPT_HOST}`, GoatCounter's server.
 - **Events it counts:** {EVENTS}. An event carries only its name and a fixed title, never which mission or
   anything you typed.

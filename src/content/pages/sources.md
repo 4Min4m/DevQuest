@@ -28,4 +28,4 @@ differently.
 
 {APP_NAME} is built with React, xterm.js, Zustand, yaml and marked, and runs Python with Pyodide. Their licences
 and those of every other part shipped with the app are listed in the
-[third-party notices](third-party-notices.txt).
+[third-party notices](/third-party-notices.txt).

@@ -86,7 +86,7 @@ export async function capture(page: Page, cmd: string): Promise<string> {
 
 /** Open a sandbox preset and wait until its setup has run. */
 export async function sandbox(page: Page, preset: string): Promise<void> {
-  await page.goto(`/#/sandbox/${preset}`);
+  await page.goto(`/sandbox/${preset}`);
   await page.locator('.xterm').first().waitFor({ state: 'attached', timeout: 60_000 });
   await expect.poll(async () => PROMPT.test((await screen(page)).split('\n').filter((l) => l.trim()).pop() ?? ''), { timeout: 60_000 }).toBe(true);
 }
@@ -129,7 +129,7 @@ export async function openMission(page: Page, lesson: string, n: number): Promis
   };
   walk(lesson);
   index.get(lesson)!.missions.slice(0, n - 1).forEach((m) => done.add(m));
-  await page.goto('/#/');
+  await page.goto('/');
   await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY)).not.toBeNull();
   await page.evaluate(([k, ids]) => {
     const saved = JSON.parse(localStorage.getItem(k as string)!);
@@ -139,7 +139,7 @@ export async function openMission(page: Page, lesson: string, n: number): Promis
   }, [STORAGE_KEY, [...done]] as const);
   // Reload before navigating: opening another roadmap's lesson saves the store, which would write the old profile back.
   await page.reload();
-  await page.goto(`/#/lesson/${lesson}/${n}`);
+  await page.goto(`/lessons/${lesson}/${n}`);
   await page.locator('.xterm').first().waitFor({ state: 'attached', timeout: 60_000 });
   await expect.poll(async () => PROMPT.test((await screen(page)).split('\n').filter((l) => l.trim()).pop() ?? ''), { timeout: 60_000 }).toBe(true);
 }

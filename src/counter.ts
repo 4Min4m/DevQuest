@@ -5,6 +5,7 @@
  * Global Privacy Control is on, and when the learner opts out (Privacy page).
  */
 import { COUNTER_SCRIPT, COUNTER_URL } from './config/site';
+import { ROUTE_EVENT } from './ui/router';
 
 interface GoatCounter {
   count(vars: { path: string; title?: string; event?: boolean }): void;
@@ -17,12 +18,11 @@ declare global {
   }
 }
 
-/** The path counted for a hash route: `#/lesson/linux-basics/2` → `/lesson/linux-basics`. */
-export function countPath(hash: string): string {
-  const parts = hash.replace(/^#\/?/, '').split(/[/?]/).filter(Boolean);
-  if (parts[0] === 'lesson' || parts[0] === 'review') return `/${parts.slice(0, 2).join('/')}`;
-  if (parts[0] === 'exams' || parts[0] === 'projects' || parts[0] === 'exam-sim') return `/${parts.slice(0, 2).join('/')}`;
-  return `/${parts[0] ?? 'tree'}`;
+/** The path counted for a page: `/lessons/linux-basics/2` → `/lessons/linux-basics` (one entry per lesson, project, exam). */
+export function countPath(pathname: string): string {
+  const parts = pathname.split('/').filter(Boolean);
+  if (['lessons', 'review', 'exams', 'projects', 'exam-sims', 'bosses', 'paths', 'sandbox', 'achievements'].includes(parts[0])) return `/${parts.slice(0, 2).join('/')}`;
+  return `/${parts[0] ?? ''}`;
 }
 
 /** Whether counting is allowed for this visitor. */
@@ -59,9 +59,16 @@ export function startCounter(optedOut: boolean): void {
   s.dataset.goatcounter = COUNTER_URL;
   s.onload = () => queue.splice(0).forEach((v) => window.goatcounter?.count?.(v));
   document.head.appendChild(s);
-  const page = () => send({ path: countPath(location.hash), title: document.title });
+  let last = '';
+  const page = () => {
+    const path = countPath(location.pathname);
+    if (path === last) return;
+    last = path;
+    send({ path, title: document.title });
+  };
   page();
-  window.addEventListener('hashchange', page);
+  window.addEventListener('popstate', page);
+  window.addEventListener(ROUTE_EVENT, page);
 }
 
 /** Count an event (no-op when counting is off). */

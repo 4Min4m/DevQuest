@@ -4,7 +4,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { lessonIndex } from './scripts/lesson-index';
 import { APP_NAME, APP_TAGLINE } from './src/config/site';
-import { headersFile, notFoundPage, securityHeaders } from './scripts/lib/headers';
+import { headersFile, securityHeaders } from './scripts/lib/headers';
 import { serviceWorkerSource, swOffFiles } from './scripts/lib/sw';
 import { darkTokens, faviconSvg, webManifest } from './scripts/lib/icons';
 import { OFFLINE_SUPPORT } from './src/config/site';
@@ -35,7 +35,7 @@ export default defineConfig({
         order: 'post',
         handler(_html, ctx) {
           const fonts = Object.keys(ctx.bundle ?? {}).filter((f) => /^assets\/(archivo|red-hat-mono)-latin-var-[\w-]+\.woff2$/.test(f));
-          return fonts.map((f) => ({ tag: 'link', attrs: { rel: 'preload', href: `./${f}`, as: 'font', type: 'font/woff2', crossorigin: '' }, injectTo: 'head' as const }));
+          return fonts.map((f) => ({ tag: 'link', attrs: { rel: 'preload', href: `/${f}`, as: 'font', type: 'font/woff2', crossorigin: '' }, injectTo: 'head' as const }));
         },
       },
     },
@@ -60,7 +60,6 @@ export default defineConfig({
       apply: 'build',
       generateBundle() {
         this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile() });
-        this.emitFile({ type: 'asset', fileName: '404.html', source: notFoundPage(APP_NAME) });
       },
     },
     // The service worker (scripts/lib/sw.ts): the files to start offline, every hashed file, the kill switch page.
@@ -83,7 +82,8 @@ export default defineConfig({
   // `vite preview` (the e2e server) sends the production security headers, CSP included.
   preview: { headers: securityHeaders() },
   // Relative base so the build works at the site root (Netlify) and from any sub-path.
-  base: './',
+  // Path URLs (step 121): every file is addressed from the site root, whatever page is open.
+  base: '/',
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],

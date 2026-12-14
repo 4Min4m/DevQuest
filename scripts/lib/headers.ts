@@ -52,7 +52,7 @@ export function securityHeaders(): Record<string, string> {
 }
 
 /** Pages: always revalidated, so a new deploy is seen on the next visit. */
-export const HTML_PATHS = ['/', '/index.html', '/404.html', '/sw-off', '/sw-off.html'];
+export const HTML_PATHS = ['/', '/index.html', '/sw-off', '/sw-off.html'];
 /** The service worker and its kill switch script: always fetched fresh, so an update or a kill switch is seen. */
 export const WORKER_PATHS = ['/sw.js', '/sw-off.js'];
 
@@ -79,15 +79,4 @@ export function headersFile(): string {
   return head + headerRules()
     .map((r) => `${r.path}\n${Object.entries(r.headers).map(([k, v]) => `  ${k}: ${v}`).join('\n')}`)
     .join('\n\n') + '\n';
-}
-
-/** A plain not-found page (it also stops Cloudflare Pages from answering unknown paths with the app). */
-export function notFoundPage(appName: string): string {
-  return `<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Not found · ${appName}</title>
-<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;line-height:1.5}</style></head>
-<body><h1>Page not found</h1><p>This address does not exist on ${appName}.</p><p><a href="/">Go to the start page</a></p></body>
-</html>
-`;
 }

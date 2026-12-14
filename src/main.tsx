@@ -5,10 +5,15 @@ import { startServiceWorker } from './sw';
 import { App } from './ui/App';
 import { applyTheme } from './ui/theme';
 import { progressStore } from './ui/state';
+import { interceptLinks, upgradeLegacyUrl } from './ui/router';
 import './ui/design/tokens.css';
 import './ui/design/fonts.css';
 import './ui/design/motion.css';
 import './ui/styles.css';
+
+// Links from the hash-router years (`/#/lesson/x/2`) become their path before anything reads the route.
+upgradeLegacyUrl();
+interceptLinks();
 
 // The stored theme first, so the first paint is already in the right colours.
 applyTheme(progressStore);

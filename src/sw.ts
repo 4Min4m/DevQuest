@@ -33,7 +33,7 @@ export async function removeOfflineSupport(): Promise<void> {
 /** Whether `sw.js` answered as it should; false when it is gone or redirected, null when the network failed. */
 async function workerServed(): Promise<boolean | null> {
   try {
-    const res = await fetch('./sw.js', { cache: 'no-store', redirect: 'manual' });
+    const res = await fetch('/sw.js', { cache: 'no-store', redirect: 'manual' });
     if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400) || res.status === 404 || res.status === 410) return false;
     // A host that answers unknown paths with the app's page (an SPA fallback) has no worker either.
     if (res.ok) return /javascript/.test(res.headers.get('Content-Type') ?? '');
@@ -81,7 +81,7 @@ export function startServiceWorker(): void {
     if (!navigator.onLine) return;
     const served = await workerServed();
     if (served === false) return removeOfflineSupport();
-    const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+    const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });
     watch(reg);
     // Hand the worker the files this page already loaded (on a first visit they came before the worker).
     const handOver = async () => {

@@ -23,7 +23,7 @@ The site may change, move or stop at any time.
 ## Your content and ours
 
 What you type stays in your browser and is yours. The lesson content and the code are licensed as described on
-the [License](#/license) page; product names belong to their owners (see [About & disclaimers](#/about)).
+the [License](/license) page; product names belong to their owners (see [About & disclaimers](/about)).
 
 ## Contact
 

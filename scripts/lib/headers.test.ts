@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COUNTER_SCRIPT, COUNTER_URL, hostingProvider, PRIMARY_HOST } from '../../src/config/site';
-import { contentSecurityPolicy, headerRules, headersFile, HTML_PATHS, notFoundPage } from './headers';
+import { contentSecurityPolicy, headerRules, headersFile, HTML_PATHS } from './headers';
 
 const root = join(__dirname, '..', '..');
 
@@ -39,12 +39,6 @@ describe('hosting headers (step 115)', () => {
   it('writes the _headers format: a path line, then indented "Name: value" lines', () => {
     const lines = headersFile().split('\n').filter((l) => l && !l.startsWith('#'));
     for (const l of lines) expect(l).toMatch(/^(\/\S*|  [A-Za-z-]+: \S.*)$/);
-  });
-
-  it('the not-found page is self-contained', () => {
-    const html = notFoundPage('X');
-    expect(html).not.toMatch(/https?:\/\//);
-    expect(html).toContain('href="/"');
   });
 
   it('each host names itself on the Privacy page; anything else is the primary host', () => {

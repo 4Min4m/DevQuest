@@ -57,7 +57,7 @@ If you locked Netlify's auto publishing, unlock it once the fix is pushed.
 sha256sum -c devquest-<tag>.zip.sha256
 ```
 
-2. Unzip it. The folder is the whole site, including `_headers`, `404.html`, `sw.js` and Python.
+2. Unzip it. The folder is the whole site, including `_headers`, `sw.js` and Python. Any static host must answer unknown paths with `index.html` (SPA fallback), or deep links such as `/lessons/x/2` give the host's own 404.
 3. Upload it:
    - **Netlify:** *Deploys*, then drag the folder onto the deploy area (a manual deploy). Or use Netlify Drop
      for a new site.
