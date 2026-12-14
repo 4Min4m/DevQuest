@@ -7,6 +7,8 @@ import { parse as parseYaml } from 'yaml';
 import type { SimState } from '../state';
 import { appStart } from '../systemd/hooks';
 import { Vfs } from '../vfs/vfs';
+import { onStart } from './alerting/engine';
+import { provisionAlerting } from './alerting/provision';
 import { GRAFANA_COMMIT, GRAFANA_VERSION, type DashboardModel, type DataSource, type GrafanaRuntime, type GrafanaState, type Role } from './types';
 
 export const INI = '/etc/grafana/grafana.ini';
@@ -239,6 +241,7 @@ export function startGrafana(state: SimState): { ports: number[] } | { error: st
     disableLoginForm: bool(ini.auth?.disable_login_form, false),
     startedAt: state.clock,
     dashboardProviders: [],
+    smtp: { enabled: bool(ini.smtp?.enabled, false), host: ini.smtp?.host ?? 'localhost:25', fromAddress: ini.smtp?.from_address ?? 'admin@grafana.localhost', fromName: ini.smtp?.from_name ?? 'Grafana' },
   };
   if (fresh) {
     v.mkdir('/var/lib/grafana', { parents: true });
@@ -246,6 +249,12 @@ export function startGrafana(state: SimState): { ports: number[] } | { error: st
   }
   glog(state, 'settings', 'info', 'Starting Grafana', `version=${GRAFANA_VERSION} commit=${GRAFANA_COMMIT} branch=HEAD`);
   if (fresh) glog(state, 'sqlstore', 'info', 'Created default admin', `user=${db.users[0].login}`);
+  const alertErr = provisionAlerting(state, db, `${provisioning}/alerting`);
+  if (alertErr) {
+    db.runtime = undefined;
+    return { error: [`logger=settings t=${ts(state)} level=info msg="Starting Grafana" version=${GRAFANA_VERSION} commit=${GRAFANA_COMMIT} branch=HEAD`, `Error: ✗ ${alertErr}`] };
+  }
+  onStart(state);
   db.runtime.dashboardProviders = loadProviders(state, `${provisioning}/dashboards`);
   syncDashboards(state, { log: true });
   glog(state, 'http.server', 'info', 'HTTP Server Listen', `address=[::]:${port} protocol=http subUrl= socket=`);

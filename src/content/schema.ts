@@ -150,7 +150,12 @@ function checkCheck(c: unknown, where: string, p: Problems): void {
       needs('service');
       break;
     case 'ciRun':
+    case 'pullRequest':
       needs('repo');
+      break;
+    case 'branchProtection':
+      needs('repo');
+      needs('branch');
       break;
     case 'registryImage':
       needs('ref');

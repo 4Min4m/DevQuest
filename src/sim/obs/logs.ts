@@ -24,6 +24,38 @@ function lokiTime(v: string | null, dflt: number): number {
 }
 const ns = (ms: number) => `${Math.round(ms)}000000`;
 
+/** Loki's default range-query step: the range / 250, rounded down, at least 1 s. */
+export const defaultStep = (start: number, end: number) => Math.max(1, Math.floor((end - start) / 1000 / 250));
+
+const MAX_POINTS = 11000;
+class ResolutionError extends Error {}
+
+/** A metric query evaluated at every step from start to end (ms), as Loki's query_range answers it. */
+export function queryMatrix(state: SimState, q: string, start: number, end: number, step: number, limit = 100): { metric: Labels; values: [number, string][] }[] {
+  if (Math.floor((end - start) / (step * 1000)) + 1 > MAX_POINTS) throw new ResolutionError('exceeded maximum resolution of 11,000 points per timeseries. Try increasing the value of the step parameter');
+  const series = new Map<string, { metric: Labels; values: [number, string][] }>();
+  const lines = allLines(state);
+  for (let t = start; t <= end; t += step * 1000) {
+    for (const v of runLogQL(state, q, { since: 0, limit, at: t, lines }).vector ?? []) {
+      const k = JSON.stringify(Object.entries(v.labels).sort());
+      if (!series.has(k)) series.set(k, { metric: v.labels, values: [] });
+      series.get(k)!.values.push([Math.round(t / 1000), String(v.value)]);
+    }
+  }
+  return [...series.values()];
+}
+
+/** A metric query at one instant (ms), as Loki's /query answers it. */
+export function queryVector(state: SimState, q: string, at: number, limit = 100): { metric: Labels; value: [number, string] }[] {
+  return (runLogQL(state, q, { since: 0, limit, at }).vector ?? []).map((v) => ({ metric: v.labels, value: [at / 1000, String(v.value)] }));
+}
+
+/** Go's json.MarshalIndent(v, "", "  "), with map keys sorted as Go does. */
+function goIndent(v: unknown): string {
+  const sortKeys = (x: unknown): unknown => (Array.isArray(x) ? x.map(sortKeys) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sortKeys((x as Record<string, unknown>)[k])])) : x);
+  return JSON.stringify(sortKeys(v), null, 2);
+}
+
 appHandlers.loki = (state, req) => {
   const url = new URL(req.key.replace(/^https?:\/\/[^/]+/, 'http://x'));
   const params = new URLSearchParams(url.search);
@@ -97,22 +129,11 @@ appHandlers.loki = (state, req) => {
         return lokiJson({ status: 'success', data: { resultType: 'streams', result: [...streams.values()] } });
       }
       if (p === '/loki/api/v1/query') {
-        const r = runLogQL(state, q, { since: 0, limit, at: end });
-        return lokiJson({ status: 'success', data: { resultType: 'vector', result: (r.vector ?? []).map((v) => ({ metric: v.labels, value: [end / 1000, String(v.value)] })) } });
+        return lokiJson({ status: 'success', data: { resultType: 'vector', result: queryVector(state, q, end, limit) } });
       }
       const stepRaw = params.get('step');
-      const step = stepRaw ? (/^\d+(\.\d+)?$/.test(stepRaw) ? Number(stepRaw) : parseDuration(stepRaw)) : Math.max(1, Math.ceil((end - start) / 1000 / 250));
-      const series = new Map<string, { metric: Labels; values: [number, string][] }>();
-      const lines = allLines(state);
-      if (Math.floor((end - start) / (step * 1000)) + 1 > 11000) return { kind: 'response', res: { status: 400, body: 'exceeded maximum resolution of 11,000 points per timeseries. Try increasing the value of the step parameter\n' } };
-      for (let t = start; t <= end; t += step * 1000) {
-        for (const v of runLogQL(state, q, { since: 0, limit, at: t, lines }).vector ?? []) {
-          const k = JSON.stringify(Object.entries(v.labels).sort());
-          if (!series.has(k)) series.set(k, { metric: v.labels, values: [] });
-          series.get(k)!.values.push([Math.round(t / 1000), String(v.value)]);
-        }
-      }
-      return lokiJson({ status: 'success', data: { resultType: 'matrix', result: [...series.values()] } });
+      const step = stepRaw ? (/^\d+(\.\d+)?$/.test(stepRaw) ? Number(stepRaw) : parseDuration(stepRaw)) : defaultStep(start, end);
+      return lokiJson({ status: 'success', data: { resultType: 'matrix', result: queryMatrix(state, q, start, end, step, limit) } });
     } catch (e) {
       return { kind: 'response', res: { status: 400, body: `${(e as Error).message}\n` } };
     }
@@ -164,7 +185,21 @@ export const logcli: CommandDef = {
       const limit = Number(flags.limit ?? 30);
       try {
         parseLogQL(q);
-        if (!quiet) ctx.note(`http://localhost:3100/loki/api/v1/query_range?direction=${flags.forward ? 'FORWARD' : 'BACKWARD'}&end=${ctx.state.clock}000000&limit=${limit}&query=${encodeURIComponent(q)}&start=${ctx.state.clock - since * 1000}000000\n`);
+        const now = ctx.state.clock;
+        // A metric query: logcli prints Loki's result as indented JSON (a matrix over --since, or a vector).
+        if (!parseLogQL(q).log) {
+          if (cmd === 'instant-query') {
+            if (!quiet) ctx.note(`http://localhost:3100/loki/api/v1/query?direction=BACKWARD&limit=${limit}&query=${encodeURIComponent(q)}&time=${now}000000\n`);
+            ctx.out(goIndent(queryVector(ctx.state, q, now, limit)) + '\n');
+            return 0;
+          }
+          const start = now - since * 1000;
+          const step = flags.step ? (/^\d+(\.\d+)?$/.test(flags.step) ? Number(flags.step) : parseDuration(flags.step)) : defaultStep(start, now);
+          if (!quiet) ctx.note(`http://localhost:3100/loki/api/v1/query_range?direction=BACKWARD&end=${now}000000&limit=${limit}&query=${encodeURIComponent(q)}&start=${start}000000${flags.step ? `&step=${step}` : ''}\n`);
+          ctx.out(goIndent(queryMatrix(ctx.state, q, start, now, step, limit)) + '\n');
+          return 0;
+        }
+        if (!quiet) ctx.note(`http://localhost:3100/loki/api/v1/query_range?direction=${flags.forward ? 'FORWARD' : 'BACKWARD'}&end=${now}000000&limit=${limit}&query=${encodeURIComponent(q)}&start=${now - since * 1000}000000\n`);
         const r = runLogQL(ctx.state, q, { since, limit, forward: flags.forward === 'true' });
         if (r.streams) {
           const common = r.streams.length ? Object.fromEntries(Object.entries(r.streams[0].labels).filter(([k, v]) => r.streams!.every((s) => s.labels[k] === v))) : {};
@@ -175,12 +210,10 @@ export const logcli: CommandDef = {
             if (raw) ctx.out(s.line + '\n');
             else ctx.out(`${new Date(s.t).toISOString().replace(/\.\d+Z$/, 'Z')} ${flags['no-labels'] ? '' : fmtLabels(own) + ' '}${s.line}\n`);
           }
-        } else {
-          for (const v of r.vector!) ctx.out(`${fmtLabels(v.labels)} => ${Math.round(v.value * 1000) / 1000}\n`);
         }
         return 0;
       } catch (e) {
-        ctx.err(`Query failed: ${(e as Error).message}\n`);
+        ctx.err(e instanceof ResolutionError ? `Query failed: Error response from server: ${e.message}\n (<nil>) attempts remaining: 0\n` : `Query failed: ${(e as Error).message}\n`);
         return 1;
       }
     }

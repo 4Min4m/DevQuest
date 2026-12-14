@@ -67,6 +67,8 @@ paths:
       - lesson: k8s-ingress-netpol
       - lesson: k8s-rbac-helm
       - lesson: ci-github-actions
+      - lesson: github-ui
+        note: The same pipeline from the pull request side — checks, reviews, the merge box and branch rules on GitHub's pages.
       - lesson: aws-fundamentals
       - lesson: terraform-basics
       - lesson: observability

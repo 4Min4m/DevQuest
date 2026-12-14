@@ -237,6 +237,36 @@ export type Check = CheckBase &
         variableValues?: Record<string, string>;
         healthy?: boolean;
       }
+    /**
+     * A Grafana alert rule by title: where it lives, its query, pending period, labels, annotations, no-data /
+     * error handling, and its current state (`firing` = an instance Alerting/NoData/Error, `quiet` = none firing
+     * or pending; `instance` narrows to instances with these labels). `healthy` = evaluating without errors.
+     */
+    | {
+        type: 'grafanaAlertRule';
+        title: string;
+        folder?: string;
+        group?: string;
+        interval?: string;
+        queryContains?: string;
+        for?: string;
+        labels?: Record<string, string>;
+        annotation?: Record<string, string>;
+        noDataState?: string;
+        execErrState?: string;
+        paused?: boolean;
+        state?: 'firing' | 'quiet' | 'Normal' | 'Pending' | 'Alerting' | 'NoData' | 'Error';
+        instance?: Record<string, string>;
+        healthy?: boolean;
+      }
+    /** A Grafana contact point: an integration type, settings containing text, `delivered` = its last attempt worked. */
+    | { type: 'grafanaContactPoint'; name: string; integration?: string; settingContains?: Record<string, string>; delivered?: boolean }
+    /** Grafana delivered a notification (to a contact point, firing/resolved, for an alert name, within `since` seconds). */
+    | { type: 'grafanaNotification'; contactPoint?: string; status?: 'firing' | 'resolved'; alertname?: string; integration?: string; since?: number }
+    /** Alerts with these labels are (or with `silenced: false` are not) silenced in Grafana now; `notAlso` must stay unsilenced. */
+    | { type: 'grafanaSilence'; labels: Record<string, string>; silenced?: boolean; notAlso?: Record<string, string> }
+    /** The notification policies send alerts with these labels to a contact point (`only` = nowhere else), with a mute timing or timings. */
+    | { type: 'grafanaRoute'; labels: Record<string, string>; contactPoint: string; only?: boolean; muteTiming?: string; groupWait?: string; repeatInterval?: string }
     /** A Grafana user's password is no longer `not` (or is `is`). */
     | { type: 'grafanaPassword'; login: string; not?: string; is?: string }
     /** A Prometheus alert's current state (active = pending or firing). */
@@ -434,6 +464,14 @@ export type Check = CheckBase &
      * branch's current head commit and finished.
      */
     | { type: 'ciRun'; repo: string; workflow?: string; branch?: string; event?: string; status?: string; job?: string; jobStatus?: string; anyCommit?: boolean; minRuns?: number }
+    /**
+     * Some pull request on a hosted GitHub repo matches every given field: `state` (default open),
+     * `checks` = pass/fail/pending on its head commit, `review` = the review decision, `reviewedBy`
+     * = a user whose latest review is APPROVED/CHANGES_REQUESTED/COMMENTED (`reviewState`), `method` of a merge.
+     */
+    | { type: 'pullRequest'; repo: string; number?: number; head?: string; base?: string; title?: string; author?: string; state?: 'open' | 'closed' | 'merged'; method?: 'merge' | 'squash' | 'rebase'; checks?: 'pass' | 'fail' | 'pending'; review?: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | 'NONE'; reviewedBy?: string; reviewState?: 'APPROVED' | 'CHANGES_REQUESTED' | 'COMMENTED'; draft?: boolean; label?: string }
+    /** The branch has a protection rule with at least these settings; `notRequiredChecks` must not be required. */
+    | { type: 'branchProtection'; repo: string; branch: string; requirePullRequest?: boolean; requiredApprovals?: number; requiredChecks?: string[]; notRequiredChecks?: string[]; dismissStaleReviews?: boolean; strict?: boolean; enforceAdmins?: boolean }
     /** An image in the registry; `{sha}` / `{short}` / `{short8}` in `ref` stand for the head commit of `repo` (`branch`, default main). */
     | { type: 'registryImage'; ref: string; repo?: string; branch?: string; exists?: boolean }
     /** An Argo CD Application's sync / health status; `atHead` = synced to the current head of its repo's branch. */
@@ -511,7 +549,34 @@ export interface InitialStateSpec {
     /** Initial commit content (path → text); `message` is its commit message. */
     files?: Record<string, string>;
     message?: string;
+    /**
+     * More branches, each one commit on top of `from` (default: the initial branch, or an earlier
+     * entry): `files` = changed paths (null deletes), `author` = a login such as alex-dev.
+     */
+    branches?: { name: string; from?: string; files: Record<string, string | null>; message: string; author?: string }[];
   }[];
+  /**
+   * Pull requests on hosted GitHub repositories, by repo URL, opened after `setup` (their head
+   * branches must exist by then). `ageMinutes` back-dates them so their checks have finished.
+   */
+  pullRequests?: Record<
+    string,
+    {
+      title: string;
+      head: string;
+      base?: string;
+      body?: string;
+      author?: string;
+      draft?: boolean;
+      labels?: string[];
+      reviewers?: string[];
+      reviews?: { user: string; state: 'APPROVED' | 'CHANGES_REQUESTED' | 'COMMENTED'; body?: string }[];
+      comments?: { user: string; body: string }[];
+      ageMinutes?: number;
+    }[]
+  >;
+  /** GitHub branch protection rules by repo URL and branch (applied after `setup`). */
+  branchProtection?: Record<string, Record<string, import('../sim/forge/types').BranchProtection>>;
   /** Hosting-platform settings per hosted repo URL: secrets, variables, environments, runner tags. */
   forge?: Record<
     string,

@@ -4,7 +4,7 @@
  * environments, and the known marketplace actions.
  */
 import { isMap, isSeq, LineCounter, parseDocument, YAMLMap } from 'yaml';
-import { commitTree } from '../git/repo';
+import { commitTree, mergeBase } from '../git/repo';
 import { blobText } from '../git/ops';
 import type { Repo } from '../git/types';
 import { forgeRepo, nextId } from '../forge';
@@ -164,13 +164,17 @@ function filterMatch(patterns: J, value: string): boolean {
 }
 
 export interface GhEvent {
-  name: 'push' | 'workflow_dispatch';
+  name: 'push' | 'workflow_dispatch' | 'pull_request';
   branch?: string;
   tag?: string;
   sha: string;
   before?: string;
   changed: string[];
   inputs?: Record<string, string>;
+  /** Who triggered it (default: the learner). */
+  actor?: string;
+  /** pull_request: the pull request and the activity type (opened, synchronize, reopened). */
+  pr?: { number: number; base: string; head: string; title: string; action: string; baseSha: string };
 }
 
 function eventConfig(on: J, name: string): J | undefined {
@@ -183,6 +187,16 @@ function eventConfig(on: J, name: string): J | undefined {
 export function triggers(wf: Workflow, ev: GhEvent): boolean {
   const cfg = eventConfig(wf.on, ev.name);
   if (cfg === undefined) return false;
+  if (ev.name === 'pull_request') {
+    const types = cfg.types === undefined ? ['opened', 'synchronize', 'reopened'] : Array.isArray(cfg.types) ? cfg.types.map(String) : [String(cfg.types)];
+    if (!types.includes(ev.pr?.action ?? 'opened')) return false;
+    const base = ev.pr?.base ?? '';
+    if (cfg.branches !== undefined && !filterMatch(cfg.branches, base)) return false;
+    if (cfg['branches-ignore'] !== undefined && filterMatch(cfg['branches-ignore'], base)) return false;
+    if (cfg.paths !== undefined && !ev.changed.some((f) => filterMatch(cfg.paths, f))) return false;
+    if (cfg['paths-ignore'] !== undefined && ev.changed.every((f) => filterMatch(cfg['paths-ignore'], f))) return false;
+    return true;
+  }
   if (ev.name !== 'push') return true;
   if (ev.tag) {
     if (cfg.tags !== undefined) return filterMatch(cfg.tags, ev.tag);
@@ -247,7 +261,7 @@ export function startGithubRuns(host: SimState, url: string, remote: Repo, ev: G
     if (onlyFile && file !== onlyFile) continue;
     const wf = parseWorkflow(file, text);
     if ('error' in wf) {
-      if (ev.name !== 'push') continue;
+      if (ev.name === 'workflow_dispatch') continue;
       const run = newRun(host, repo, file, file, ev, commit?.message ?? '');
       run.error = wf.error;
       created.push(run);
@@ -256,6 +270,7 @@ export function startGithubRuns(host: SimState, url: string, remote: Repo, ev: G
     if (!triggers(wf, ev)) continue;
     const run = newRun(host, repo, wf.name, file, ev, commit?.message ?? '');
     if (ev.name === 'workflow_dispatch') run.title = wf.name;
+    if (ev.pr) run.title = ev.pr.title;
     if (wf.runName) {
       try {
         run.title = interpolate(wf.runName, exprCtx(host, repo, run, wf, {}, {}, null, {}, true));
@@ -304,12 +319,19 @@ function newRun(host: SimState, repo: ForgeRepo, workflow: string, file: string,
     tag: ev.tag,
     sha: ev.sha,
     title: message.split('\n')[0],
-    actor: 'student',
+    actor: ev.actor ?? 'student',
     createdAt: host.clock,
     jobs: [],
     inputs: ev.inputs,
     artifacts: {},
+    ...(ev.pr ? { pr: { number: ev.pr.number, base: ev.pr.base, head: ev.pr.head } } : {}),
   };
+}
+
+/** GITHUB_REF and friends: a pull_request run tests refs/pull/N/merge. */
+function refOf(run: CiRun): { ref: string; refName: string; refType: string } {
+  if (run.pr) return { ref: `refs/pull/${run.pr.number}/merge`, refName: `${run.pr.number}/merge`, refType: 'branch' };
+  return run.tag ? { ref: `refs/tags/${run.tag}`, refName: run.tag, refType: 'tag' } : { ref: `refs/heads/${run.branch}`, refName: run.branch, refType: 'branch' };
 }
 
 // ------------------------------------------------------------------ expressions
@@ -322,16 +344,25 @@ function secretsFor(repo: ForgeRepo, environment?: string): Record<string, strin
 }
 
 function exprCtx(_host: SimState, repo: ForgeRepo, run: CiRun, wf: Workflow, matrix: Record<string, J>, env: Record<string, string>, runner: Runner | null, extra: Record<string, J>, early = false): ExprContext {
-  const ref = run.tag ? `refs/tags/${run.tag}` : `refs/heads/${run.branch}`;
+  const { ref, refName, refType } = refOf(run);
   const [owner] = repo.slug.split('/');
+  const pull = run.pr ? (repo.pulls ?? []).find((p) => p.number === run.pr!.number) : undefined;
+  const event: Record<string, J> = { inputs: run.inputs ?? {}, ref, head_commit: { message: run.title, id: run.sha }, after: run.sha };
+  if (run.pr) {
+    Object.assign(event, {
+      number: run.pr.number,
+      action: 'opened',
+      pull_request: { number: run.pr.number, title: pull?.title ?? run.title, body: pull?.body ?? '', draft: !!pull?.draft, user: { login: pull?.author ?? run.actor }, head: { ref: run.pr.head, sha: run.sha }, base: { ref: run.pr.base } },
+    });
+  }
   return {
     contexts: {
       github: {
         event_name: run.event,
         sha: run.sha,
         ref,
-        ref_name: run.tag ?? run.branch,
-        ref_type: run.tag ? 'tag' : 'branch',
+        ref_name: refName,
+        ref_type: refType,
         repository: repo.slug,
         repository_owner: owner,
         actor: run.actor,
@@ -345,9 +376,9 @@ function exprCtx(_host: SimState, repo: ForgeRepo, run: CiRun, wf: Workflow, mat
         workspace: runner?.workspace ?? `/home/runner/work/${repo.slug.split('/')[1]}/${repo.slug.split('/')[1]}`,
         token: '***',
         job: extra.jobKey ?? '',
-        event: { inputs: run.inputs ?? {}, ref, head_commit: { message: run.title, id: run.sha }, after: run.sha },
-        base_ref: '',
-        head_ref: '',
+        event,
+        base_ref: run.pr?.base ?? '',
+        head_ref: run.pr?.head ?? '',
       },
       env,
       vars: Object.fromEntries(Object.entries(repo.variables).map(([k, v]) => [k, v.value])),
@@ -429,14 +460,16 @@ function runJob(host: SimState, url: string, repo: ForgeRepo, run: CiRun, wf: Wo
   const secretValues = Object.values(secrets).filter(Boolean);
   if (environment) repo.environments[environment] ??= { secrets: {} };
   job.environment = environment;
-  const ref = run.tag ? `refs/tags/${run.tag}` : `refs/heads/${run.branch}`;
+  const { ref, refName, refType } = refOf(run);
   const tmp = '/home/runner/work/_temp';
   const ghEnv: Record<string, string> = {
     GITHUB_ACTIONS: 'true',
     GITHUB_SHA: run.sha,
     GITHUB_REF: ref,
-    GITHUB_REF_NAME: run.tag ?? run.branch,
-    GITHUB_REF_TYPE: run.tag ? 'tag' : 'branch',
+    GITHUB_REF_NAME: refName,
+    GITHUB_REF_TYPE: refType,
+    GITHUB_HEAD_REF: run.pr?.head ?? '',
+    GITHUB_BASE_REF: run.pr?.base ?? '',
     GITHUB_REPOSITORY: repo.slug,
     GITHUB_REPOSITORY_OWNER: repo.slug.split('/')[0],
     GITHUB_WORKSPACE: workspace,
@@ -616,6 +649,13 @@ export function githubOnPush(host: SimState, url: string, remote: Repo, update: 
     before: update.before,
     changed: changedFiles(remote, update.before, update.after),
   });
+}
+
+/** A pull request was opened, reopened or its head branch moved: start its pull_request runs. */
+export function githubOnPullRequest(host: SimState, url: string, remote: Repo, pr: NonNullable<GhEvent['pr']>, headSha: string, actor?: string): CiRun[] {
+  const base = remote.heads[pr.base] ?? pr.baseSha;
+  const from = base && remote.objects.commits[base] ? mergeBase(remote, base, headSha) ?? undefined : undefined;
+  return startGithubRuns(host, url, remote, { name: 'pull_request', branch: pr.head, sha: headSha, changed: changedFiles(remote, from, headSha), pr, actor });
 }
 
 /** Re-run a run (all jobs, or only failed ones and what depends on them). */

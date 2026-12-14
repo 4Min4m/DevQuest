@@ -4,6 +4,11 @@ A one-page view to continue from, in a new chat or on your own. For the to-do li
 merge see `docs/AFTER_MERGE.md`; for how the code is organised see `CLAUDE.md`; for the history of each
 step see `README.md`.
 
+> **Update, step 105 (2026-12-14):** the next body of work is the **pre-launch program** (`docs/prelaunch/PLAN.md`,
+> steps 106–141: legal/content audit, Cloudflare Pages, the "Expedition" redesign, launch features, quality). Content
+> plans for after launch moved to `docs/CONTENT_ROADMAP.md`. The sections below are the state after step 96 and
+> stay as history; forge and Grafana alerting (§5) are done (steps 97–103).
+
 ## 1. Where the project stands (December 2026, after step 96)
 
 A free, fully client-side learning platform: DevOps, SRE, Platform, Cloud and ML Engineer roadmaps on one

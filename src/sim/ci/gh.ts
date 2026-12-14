@@ -1,63 +1,11 @@
-/** The GitHub CLI (`gh`) for Actions: runs, logs, reruns, dispatches, secrets and variables. */
+/** The GitHub CLI (`gh`): pull requests (`ghpr.ts`), Actions runs, logs, reruns, dispatches, secrets and variables. */
+import { ago, elapsed, iso, jobState, runEnd, runState, webUrl } from '../forge';
 import type { Repo } from '../git/types';
-import { ago, elapsed, findBySlug, forgeRepo, iso, jobState, repoForCwd, runEnd, runState, webUrl } from '../forge';
 import type { CiJob, CiRun, ForgeRepo } from '../forge/types';
 import type { CommandContext, CommandDef } from '../shell/types';
 import { dispatchGithub, rerunGithub } from './github';
-
-class GhError extends Error {
-  constructor(
-    message: string,
-    public code = 1,
-  ) {
-    super(message);
-  }
-}
-
-interface Parsed {
-  flags: Record<string, string | true>;
-  multi: Record<string, string[]>;
-  args: string[];
-}
-
-function parse(argv: string[], bool: string[], value: string[], alias: Record<string, string> = {}): Parsed {
-  const al = { R: 'repo', ...alias };
-  const out: Parsed = { flags: {}, multi: {}, args: [] };
-  const vals = new Set(['repo', ...value]);
-  const set = (k: string, v: string | true) => {
-    const key = al[k as keyof typeof al] ?? k;
-    out.flags[key] = v;
-    if (typeof v === 'string') (out.multi[key] ??= []).push(v);
-  };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    const long = /^--([\w-]+)(?:=(.*))?$/.exec(a);
-    const short = /^-([A-Za-z])$/.exec(a);
-    if (long || short) {
-      const name = long ? long[1] : al[short![1] as keyof typeof al] ?? short![1];
-      if (vals.has(name)) {
-        const v = long?.[2] ?? argv[++i];
-        if (v === undefined) throw new GhError(`flag needs an argument: ${a}`);
-        set(name, v);
-      } else if (bool.includes(name)) set(name, true);
-      else throw new GhError(`unknown flag: ${a}\n\nUsage:  see \`gh --help\``);
-      continue;
-    }
-    out.args.push(a);
-  }
-  return out;
-}
-
-function target(ctx: CommandContext, p: Parsed): { url: string; remote: Repo; repo: ForgeRepo } {
-  if (typeof p.flags.repo === 'string') {
-    const hit = findBySlug(ctx.state, p.flags.repo, 'github');
-    if (!hit) throw new GhError(`HTTP 404: Not Found (https://api.github.com/repos/${p.flags.repo})`);
-    return { ...hit, repo: forgeRepo(ctx.state, hit.url) };
-  }
-  const r = repoForCwd(ctx, 'github');
-  if ('error' in r) throw new GhError(r.error);
-  return { ...r, repo: forgeRepo(ctx.state, r.url) };
-}
+import { GhError, parse, printJsonFields, target, table } from './ghcore';
+import { ghPr } from './ghpr';
 
 const ICON: Record<string, string> = { success: '✓', failure: 'X', cancelled: 'X', skipped: '-', manual: '!' };
 
@@ -81,12 +29,6 @@ function findRun(repo: ForgeRepo, id: string | undefined, ctx: CommandContext): 
   const run = repo.runs.find((r) => String(r.id) === id);
   if (!run) throw new GhError(`failed to get run: HTTP 404: Not Found (https://api.github.com/repos/${repo.slug}/actions/runs/${id}?exclude_pull_requests=true)`);
   return run;
-}
-
-function table(rows: string[][]): string {
-  const w: number[] = [];
-  for (const r of rows) r.forEach((c, i) => (w[i] = Math.max(w[i] ?? 0, [...c].length)));
-  return rows.map((r) => r.map((c, i) => (i === r.length - 1 ? c : c + ' '.repeat(w[i] - [...c].length))).join('  ') + '\n').join('');
 }
 
 // ------------------------------------------------------------------ gh run
@@ -140,19 +82,44 @@ function runLogs(run: CiRun, now: number, failedOnly: boolean, jobId?: string): 
   return out;
 }
 
+const RUN_FIELDS = ['attempt', 'conclusion', 'createdAt', 'databaseId', 'displayTitle', 'event', 'headBranch', 'headSha', 'name', 'number', 'startedAt', 'status', 'updatedAt', 'url', 'workflowName'];
+
+/** A run's fields for `--json` (gh's names). */
+function runFields(repo: ForgeRepo, run: CiRun, now: number): Record<string, () => unknown> {
+  const s = runState(run, now);
+  return {
+    attempt: () => run.attempt,
+    conclusion: () => (s.status === 'completed' ? s.conclusion ?? '' : ''),
+    createdAt: () => iso(run.createdAt),
+    databaseId: () => run.id,
+    displayTitle: () => run.title,
+    event: () => run.event,
+    headBranch: () => run.branch,
+    headSha: () => run.sha,
+    name: () => run.workflow,
+    number: () => run.number,
+    startedAt: () => iso(run.createdAt),
+    status: () => s.status,
+    updatedAt: () => iso(Math.min(now, runEnd(run))),
+    url: () => `${webUrl(repo)}/actions/runs/${run.id}`,
+    workflowName: () => run.workflow,
+  };
+}
+
 function ghRun(ctx: CommandContext, argv: string[]): number {
   const [sub, ...rest] = argv;
   const now = ctx.state.clock;
   switch (sub) {
     case 'list':
     case 'ls': {
-      const p = parse(rest, [], ['workflow', 'branch', 'limit', 'event', 'status', 'json', 'user', 'commit'], { w: 'workflow', b: 'branch', L: 'limit', e: 'event', s: 'status', u: 'user', c: 'commit' });
+      const p = parse(rest, [], ['workflow', 'branch', 'limit', 'event', 'status', 'json', 'jq', 'user', 'commit'], { w: 'workflow', b: 'branch', L: 'limit', e: 'event', s: 'status', u: 'user', c: 'commit', q: 'jq' });
       const { repo } = target(ctx, p);
       let runs = [...repo.runs].sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
       if (p.flags.workflow) runs = runs.filter((r) => r.workflow === p.flags.workflow || r.file.endsWith(`/${p.flags.workflow}`));
       if (p.flags.branch) runs = runs.filter((r) => r.branch === p.flags.branch);
       if (p.flags.event) runs = runs.filter((r) => r.event === p.flags.event);
       runs = runs.slice(0, Number(p.flags.limit ?? 20));
+      if (printJsonFields(ctx, p, runs.map((r) => runFields(repo, r, now)), false, RUN_FIELDS)) return 0;
       if (!runs.length) {
         ctx.err('no runs found\n');
         return 0;
@@ -170,10 +137,11 @@ function ghRun(ctx: CommandContext, argv: string[]): number {
       return 0;
     }
     case 'view': {
-      const p = parse(rest, ['log', 'log-failed', 'verbose', 'exit-status', 'web'], ['job', 'attempt', 'json'], { v: 'verbose', j: 'job' });
+      const p = parse(rest, ['log', 'log-failed', 'verbose', 'exit-status', 'web'], ['job', 'attempt', 'json', 'jq'], { v: 'verbose', j: 'job', q: 'jq' });
       if (p.flags.web) throw new GhError('devquest: there is no browser here; use `gh run view ID` and `--log` instead');
       const { repo } = target(ctx, p);
       const run = findRun(repo, p.args[0], ctx);
+      if (printJsonFields(ctx, p, [runFields(repo, run, now)], true, RUN_FIELDS)) return 0;
       if (p.flags.log || p.flags['log-failed']) {
         if (run.error) throw new GhError(`failed to get run log: log not found`);
         if (runState(run, now).status !== 'completed') throw new GhError(`run ${run.id} is still in progress; logs will be available when it is complete`);
@@ -347,6 +315,7 @@ USAGE
 
 CORE COMMANDS (simulated)
   auth:        Authenticate gh and git with GitHub
+  pr:          Manage pull requests
   run:         View details about workflow runs
   workflow:    View details about GitHub Actions workflows
   secret:      Manage GitHub secrets
@@ -355,7 +324,7 @@ CORE COMMANDS (simulated)
 
 export const gh: CommandDef = {
   name: 'gh',
-  summary: 'GitHub CLI (simulated: run, workflow, secret, variable, auth)',
+  summary: 'GitHub CLI (simulated: pr, run, workflow, secret, variable, auth)',
   run(ctx) {
     const [sub, ...rest] = ctx.args;
     try {
@@ -374,6 +343,11 @@ export const gh: CommandDef = {
             ctx.out('github.com\n  ✓ Logged in to github.com account student (keyring)\n  - Active account: true\n  - Git operations protocol: https\n  - Token: gho_************************************\n  - Token scopes: \'gist\', \'read:org\', \'repo\', \'workflow\'\n');
             return 0;
           }
+          if (rest[0] === 'token') {
+            // Any token works with the simulated api.github.com; this one can't be mistaken for a real one.
+            ctx.out('gho_devquest_simulated_token\n');
+            return 0;
+          }
           throw new GhError(`devquest: you're already logged in as student (try \`gh auth status\`)`);
         case 'run':
           return ghRun(ctx, rest);
@@ -384,18 +358,19 @@ export const gh: CommandDef = {
         case 'variable':
           return ghSecret(ctx, rest, 'variable');
         case 'pr':
+          return ghPr(ctx, rest);
         case 'issue':
         case 'repo':
         case 'release':
         case 'api':
         case 'browse':
         case 'cache':
-          throw new GhError(`devquest: 'gh ${sub}' is real, but not simulated here (simulated: run, workflow, secret, variable, auth)`);
+          throw new GhError(`devquest: 'gh ${sub}' is real, but not simulated here (simulated: pr, run, workflow, secret, variable, auth)`);
       }
       throw new GhError(`unknown command "${sub}" for "gh"\n\nUsage:  gh <command> <subcommand> [flags]`);
     } catch (e) {
       if (e instanceof GhError) {
-        ctx.err(e.message + '\n');
+        if (e.message) ctx.err(e.message + '\n');
         return e.code;
       }
       throw e;

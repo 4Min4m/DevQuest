@@ -93,11 +93,29 @@ learn:
           2026-11-03T08:58:20Z {order="A-1085"} {"level":"error","msg":"payment failed","order":"A-1085","status":503,"upstream":"payments"}
           2026-11-03T08:57:00Z {order="A-1081"} {"level":"error","msg":"payment failed","order":"A-1081","status":503,"upstream":"payments"}
         note: '`| json` turns the fields into labels; the label filter keeps one upstream.'
-      - cmd: logcli query --quiet --since 30m 'sum by (upstream) (count_over_time({app="checkout"} | json | level="error" [30m]))'
+      - cmd: logcli instant-query --quiet 'sum by (upstream) (count_over_time({app="checkout"} | json | level="error" [30m]))'
         output: |-
-          {upstream="payments"} => 23
-          {upstream="inventory"} => 23
-        note: A metric query; Explore draws it as a graph.
+          [
+            {
+              "metric": {
+                "upstream": "payments"
+              },
+              "value": [
+                1793696403,
+                "23"
+              ]
+            },
+            {
+              "metric": {
+                "upstream": "inventory"
+              },
+              "value": [
+                1793696403,
+                "23"
+              ]
+            }
+          ]
+        note: A metric query, at this instant, as Loki's JSON. `logcli query` would return the whole series over `--since`; Explore draws that as a graph.
   cheatsheet:
     - cmd: '{app="checkout"} |= "timeout"'
       does: lines of a stream that contain a text
@@ -112,7 +130,9 @@ learn:
     - cmd: '| __error__=""'
       does: drop lines the parser could not read
     - cmd: logcli query --since 1h 'QUERY'
-      does: the same query from the terminal
+      does: the same log query from the terminal (a metric query returns its series as JSON)
+    - cmd: logcli instant-query 'METRIC QUERY'
+      does: a metric query's value now, from the terminal
   mistakes:
     - mistake: "Putting a JSON field in the selector: `{app=\"checkout\", level=\"error\"}`."
       fix: The selector only knows stream labels. Parse first, then filter `| json | level="error"`.
@@ -258,7 +278,7 @@ missions:
     par: 3
     solution:
       - echo 'sum by (app) (count_over_time({env="prod"} | detected_level="error" [15m]))' > incident/errors.logql
-      - logcli query --quiet "$(cat incident/errors.logql)"
+      - logcli instant-query --quiet "$(cat incident/errors.logql)"
     explain: |
       `count_over_time(... [15m])` turns each stream's lines into a number, and `sum by (app)` adds the
       streams of each app together: catalog logged about 45 error lines, checkout about 30, search none (so
@@ -309,7 +329,7 @@ missions:
     par: 4
     solution:
       - echo 'quantile_over_time(0.99, {app="payments"} | logfmt | unwrap duration(took) [10m]) by (path)' > incident/p99.logql
-      - logcli query --quiet "$(cat incident/p99.logql)"
+      - logcli instant-query --quiet "$(cat incident/p99.logql)"
       - echo /refund > incident/slow.txt
     explain: |
       `unwrap duration(took)` turned every line into a sample in seconds, and `quantile_over_time(0.99, ...)
@@ -470,7 +490,7 @@ missions:
         curl -s -u admin:admin -X PUT -H 'Content-Type: application/json' -d '{"name":"Loki","type":"loki","url":"http://localhost:3100"}' localhost:3000/api/datasources/uid/loki
       - curl -s -u admin:admin localhost:3000/api/datasources/uid/loki/health
       - echo 'sum by (upstream) (count_over_time({app="checkout"} | json | __error__="" | level="error" [15m]))' > incident/failures.logql
-      - logcli query --quiet "$(cat incident/failures.logql)"
+      - logcli instant-query --quiet "$(cat incident/failures.logql)"
       - echo inventory > incident/upstream.txt
       - |
         curl -s -u admin:admin -H 'Content-Type: application/json' -d '{"dashboard":{"title":"Checkout logs","panels":[{"id":1,"type":"logs","title":"Checkout errors","gridPos":{"x":0,"y":0,"w":24,"h":10},"datasource":{"type":"loki","uid":"loki"},"targets":[{"refId":"A","expr":"{app=\"checkout\"} | json | __error__=\"\" | level=\"error\""}]}]},"folderUid":""}' localhost:3000/api/dashboards/db

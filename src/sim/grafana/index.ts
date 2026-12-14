@@ -6,6 +6,9 @@ import { registerWebApp } from '../browser';
 import type { SimState } from '../state';
 import './api';
 import './config';
+import './alerting/receiver';
+import { advance } from './alerting/engine';
+import { registerTick } from '../registry';
 import { grafana, grafanaCli, grafanaServer } from './cli';
 
 export const grafanaCommands = [grafana, grafanaCli, grafanaServer];
@@ -20,3 +23,8 @@ export function grafanaHome(state: SimState): string | undefined {
 export function wireGrafana(): void {
   registerWebApp({ id: 'grafana', title: 'Grafana', icon: '📊', homes: (state) => (grafanaHome(state) ? [grafanaHome(state)!] : []) });
 }
+
+// Alert rules keep being evaluated as simulated time passes.
+registerTick((state) => {
+  if (state.grafana?.alerting) advance(state);
+});

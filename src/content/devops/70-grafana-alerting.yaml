@@ -1,0 +1,524 @@
+id: grafana-alerting
+title: Alerting in Grafana
+branch: grafana-alerting
+prerequisites: [grafana-dashboards]
+sources:
+  - 09-Observability/05-Dashboards-and-Alerting
+  - written for DevQuest (Grafana 11 Grafana-managed alerting, played in the Browser view)
+reading:
+  - title: Grafana Alerting
+    url: https://grafana.com/docs/grafana/latest/alerting/
+  - title: Alert rule evaluation (pending period, no data and error states)
+    url: https://grafana.com/docs/grafana/latest/alerting/fundamentals/alert-rule-evaluation/
+  - title: Notification policies
+    url: https://grafana.com/docs/grafana/latest/alerting/fundamentals/notifications/notification-policies/
+  - title: Silences and mute timings
+    url: https://grafana.com/docs/grafana/latest/alerting/configure-notifications/create-silence/
+  - title: Alerting provisioning HTTP API
+    url: https://grafana.com/docs/grafana/latest/developers/http_api/alerting_provisioning/
+theory: |
+  Prometheus can alert on its own rules, but many teams let **Grafana** do it: the same queries as their
+  dashboards, any data source (Prometheus, Loki...), and a UI to manage who gets told. In this lesson you
+  work in Grafana's **Alerting** pages: open the 🌐 **Browser** next to the terminal, 📊 Grafana,
+  **Alerting**.
+
+  **A rule is queries, then expressions.**
+
+  ```
+  A  Prometheus   sum by (service) (rate(http_requests_total{status=~"5.."}[5m]))
+  B  Reduce       last(A)          one number per series
+  C  Threshold    B > 1            the condition: 1 = alerting, 0 = normal
+  ```
+
+  Each series that comes back becomes an **alert instance** with its own labels (`service=payments`), so
+  one rule can watch every service. The rule lives in a **folder** and an **evaluation group**; the group's
+  **interval** (a multiple of 10 s) says how often its rules run.
+
+  **States.** `Normal` → `Pending` (the condition holds, but not yet for the **pending period**) →
+  `Alerting` (firing) → back to `Normal` (resolved). A pending period of `5m` stops one bad scrape from
+  paging anyone. When the query returns nothing, the rule's **no data** setting decides (`No Data` raises a
+  `DatasourceNoData` alert; `Normal`, `Alerting` or `Keep Last State` are the others); a query that fails
+  goes to the **error** setting (`DatasourceError`).
+
+  **Where alerts go.** Firing instances go to Grafana's built-in **Alertmanager**:
+
+  | Piece | What it does |
+  |---|---|
+  | **Contact point** | One or more integrations: email (needs `[smtp]` in grafana.ini), webhook, Slack, Teams... **Test** sends one now |
+  | **Notification policy** | A tree: the **default policy** catches everything, child policies match labels (`team=payments`) and pick a contact point. The first match wins unless it says **continue** |
+  | **Grouping** | Alerts with the same `group_by` labels go out together: **group wait** (30 s) before the first message, **group interval** (5 m) between updates, **repeat interval** (4 h) to remind |
+  | **Silence** | Stops notifications for matching alerts **for a while** (they keep firing); has an author and a comment |
+  | **Mute timing** | A recurring window (weekends, nights) attached to a policy |
+
+  A rule can skip the tree: **Select contact point** in its form sends straight there (simplified
+  routing); **Use notification policy** lets the labels decide, which scales better.
+
+  **As code, too.** Every page calls Grafana's HTTP API: `/api/v1/provisioning/...` for rules, contact
+  points, policies and mute timings, `/api/prometheus/grafana/api/v1/rules` for states,
+  `/api/alertmanager/grafana/api/v2/...` for alerts and silences. Objects created through the API or from
+  files in `provisioning/alerting/` are **provisioned** and read-only in the UI (the header
+  `X-Disable-Provenance: true` creates them editable).
+learn:
+  concept: |
+    The Alerting pages and `curl` see the same state: the rule list reads
+    `/api/prometheus/grafana/api/v1/rules`, the notification pages read the Alertmanager API. When the UI
+    and your expectation disagree ("why didn't I get paged?"), the API answers precisely: the rule's state,
+    which receiver each alert was routed to, and the last delivery error.
+  example:
+    intro: A rule has been watching the shop's error rate for ten minutes; nobody got an email.
+    initialState:
+      observability:
+        series:
+          - { name: http_requests_total, labels: { service: checkout, status: "200" }, type: counter, rate: 40 }
+          - { name: http_requests_total, labels: { service: checkout, status: "500" }, type: counter, rate: 3 }
+          - { name: http_requests_total, labels: { service: catalog, status: "200" }, type: counter, rate: 120 }
+      grafana:
+        datasources:
+          - { name: Prometheus, uid: prom, url: "http://localhost:9090", isDefault: true }
+        alerting:
+          history: 600
+          rules:
+            - title: High error rate
+              folder: Shop
+              group: shop
+              condition: C
+              for: 2m
+              labels: { severity: page }
+              data:
+                - { refId: A, relativeTimeRange: { from: 600, to: 0 }, datasourceUid: prom, model: { expr: 'sum by (service) (rate(http_requests_total{status=~"5.."}[5m]))', instant: true } }
+                - { refId: C, datasourceUid: __expr__, model: { type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [1] } }] } }
+    steps:
+      - cmd: "curl -s -u admin:admin localhost:3000/api/prometheus/grafana/api/v1/rules | jq -r '.data.groups[].rules[] | .name + \" \" + .state'"
+        output: |-
+          High error rate firing
+        note: One rule, firing.
+      - cmd: "curl -s -u admin:admin localhost:3000/api/alertmanager/grafana/api/v2/alerts | jq -r '.[] | .labels.service + \" -> \" + .receivers[0].name'"
+        output: |-
+          checkout -> grafana-default-email
+        note: The default policy sent it to the default contact point.
+      - cmd: "curl -s -u admin:admin localhost:3000/api/alertmanager/grafana/config/api/v1/receivers | jq -r '.[] | .name + \": \" + (.integrations[0].lastNotifyAttemptError // \"ok\")'"
+        output: |-
+          grafana-default-email: SMTP not configured, check your grafana.ini config file's [smtp] section
+        note: Why nobody got an email.
+  cheatsheet:
+    - cmd: curl -s -u admin:admin localhost:3000/api/prometheus/grafana/api/v1/rules
+      does: every rule with its state and instances
+    - cmd: curl -s -u admin:admin localhost:3000/api/alertmanager/grafana/api/v2/alerts
+      does: firing alerts, their receivers and silences
+    - cmd: curl -s -u admin:admin localhost:3000/api/v1/provisioning/policies
+      does: the notification policy tree
+    - cmd: curl -s -u admin:admin localhost:3000/api/alertmanager/grafana/config/api/v1/receivers
+      does: contact points with their last delivery attempt and error
+    - cmd: "-H 'X-Disable-Provenance: true'"
+      does: create through the API but keep it editable in the UI
+    - cmd: "[smtp] enabled = true"
+      does: grafana.ini setting email contact points need (then restart)
+  mistakes:
+    - mistake: Setting up a rule and assuming its email will arrive.
+      fix: "The default contact point mails `<example@email.com>`, and email needs `[smtp]` in grafana.ini. Press **Test** on the contact point; its card shows the last delivery error."
+    - mistake: A pending period of 0 on a noisy metric.
+      fix: One bad evaluation pages someone. Give the condition time to hold (`5m`) before it fires.
+    - mistake: Silencing with one broad matcher (`severity=page`) during maintenance.
+      fix: Silence the alerts you mean (`service=search`), check the affected instances, and let it expire.
+    - mistake: Editing a provisioned rule in the UI.
+      fix: It is read-only for a reason; change it where it came from (the file or the API call), or create it with `X-Disable-Provenance`.
+missions:
+  - id: ga-rule
+    title: Your first alert rule
+    type: guided
+    prompt: |
+      The shop runs Prometheus and Grafana (`http://localhost:3000`, log in as `admin` / `admin`, you may skip
+      the new password). Payments has started answering some requests with `503`, and nobody would know.
+
+      Create a Grafana alert rule:
+
+      - name `Payments errors`, in a new folder `Shop` and a new evaluation group `payments` that runs
+        every `1m`;
+      - query: the rate of payments' 5xx responses, `sum(rate(http_requests_total{service="payments",status=~"5.."}[5m]))`;
+      - alert when it is **above 1** (request per second), with a pending period of `2m`;
+      - label `severity=page`.
+
+      Then watch it go from Pending to **Firing**.
+    initialState:
+      observability:
+        series: &shop
+          - { name: up, labels: { job: apps, instance: "checkout:8080" }, type: gauge, value: 1 }
+          - { name: up, labels: { job: apps, instance: "payments:8080" }, type: gauge, value: 1 }
+          - { name: http_requests_total, labels: { service: checkout, status: "200" }, type: counter, rate: 40 }
+          - { name: http_requests_total, labels: { service: checkout, status: "500" }, type: counter, rate: 0.2 }
+          - { name: http_requests_total, labels: { service: catalog, status: "200" }, type: counter, rate: 120 }
+          - { name: http_requests_total, labels: { service: payments, status: "200" }, type: counter, rate: 18 }
+          - { name: http_requests_total, labels: { service: payments, status: "503" }, type: counter, rate: 4 }
+      grafana: &grafana
+        datasources:
+          - { name: Prometheus, uid: prom, url: "http://localhost:9090", isDefault: true }
+    hints:
+      - text: "Alerting → Alert rules → **+ New alert rule**. Put the query in **Query A**, keep B (Reduce, last) and set C (Threshold) to **IS ABOVE 1**. **Preview** shows the value."
+        cost: 5
+      - text: "Folder: **+ New folder** `Shop`; evaluation group: **+ New evaluation group** `payments`, interval `1m`; pending period `2m`; add the label under **Labels**."
+        cost: 5
+      - text: "Save rule and exit. The rule page refreshes on its own: Normal → Pending → Firing takes about three minutes of simulated time."
+        cost: 10
+    validator:
+      checks:
+        - type: grafanaAlertRule
+          title: Payments errors
+          folder: Shop
+          group: payments
+          interval: 1m
+          queryContains: 'service="payments"'
+          for: 2m
+          labels: { severity: page }
+          state: firing
+    xp: 60
+    par: 4
+    solution:
+      - |
+        curl -s -u admin:admin -H 'Content-Type: application/json' -d '{"title":"Shop","uid":"shop"}' localhost:3000/api/folders
+      - |
+        curl -s -u admin:admin -H 'Content-Type: application/json' -H 'X-Disable-Provenance: true' -d '{"title":"Payments errors","folderUID":"shop","ruleGroup":"payments","condition":"C","for":"2m","labels":{"severity":"page"},"data":[{"refId":"A","relativeTimeRange":{"from":600,"to":0},"datasourceUid":"prom","model":{"expr":"sum(rate(http_requests_total{service=\"payments\",status=~\"5..\"}[5m]))","instant":true}},{"refId":"C","datasourceUid":"__expr__","model":{"type":"threshold","expression":"A","conditions":[{"evaluator":{"type":"gt","params":[1]}}]}}]}' localhost:3000/api/v1/provisioning/alert-rules
+      - sleep 200
+    explain: |
+      The rule asks Prometheus for payments' 5xx rate (about 4 per second) every minute. The first evaluation
+      over the threshold made it **Pending**; it stayed above for the 2 minute pending period and became
+      **Firing**. The new group got Grafana's default interval of `1m` (the UI lets you set it; through the API
+      it is a separate `PUT .../folder/shop/rule-groups/payments`). Nobody was told yet: notifications are the
+      next missions. Created through the API with `X-Disable-Provenance: true`, the rule stays editable in
+      the UI.
+
+  - id: ga-email
+    title: The page nobody got
+    type: guided
+    prompt: |
+      `High error rate` has been firing for ten minutes and nobody got an email. Grafana runs at
+      `http://localhost:3000` (`admin` / `admin`).
+
+      Make the alert reach the on-call by email:
+
+      1. Turn email on in Grafana: the `[smtp]` section of `/etc/grafana/grafana.ini` (`enabled = true`;
+         the default host `localhost:25` is this machine's mail server). Restart Grafana.
+      2. Create a contact point `oncall` with an **Email** integration to `student@localhost`.
+      3. Make the **default notification policy** use `oncall`.
+
+      The email lands in `/var/mail/student`.
+    initialState:
+      observability:
+        series: *shop
+      grafana:
+        datasources:
+          - { name: Prometheus, uid: prom, url: "http://localhost:9090", isDefault: true }
+        alerting:
+          history: 600
+          rules:
+            - &errors
+              title: High error rate
+              folder: Shop
+              group: shop
+              condition: C
+              for: 2m
+              labels: { severity: page }
+              annotations: { summary: "{{ $labels.service }} answers {{ humanize $values.A }} errors per second" }
+              data:
+                - { refId: A, relativeTimeRange: { from: 600, to: 0 }, datasourceUid: prom, model: { expr: 'sum by (service) (rate(http_requests_total{status=~"5.."}[5m]))', instant: true } }
+                - { refId: C, datasourceUid: __expr__, model: { type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [1] } }] } }
+    hints:
+      - text: "Contact points: `grafana-default-email` shows the last delivery error. `[smtp]` lines start with `;` (commented out): `sudo nano /etc/grafana/grafana.ini`, then `sudo systemctl restart grafana-server`."
+        cost: 5
+      - text: "Alerting → Contact points → **+ Add contact point**: name `oncall`, integration Email, addresses `student@localhost`; **Test** should now say sent."
+        cost: 5
+      - text: "Notification policies → Default policy → **Edit** → contact point `oncall` → Update default policy. The email follows after the group wait (30 s)."
+        cost: 10
+    validator:
+      checks:
+        - type: grafanaContactPoint
+          name: oncall
+          integration: email
+          settingContains: { addresses: student@localhost }
+        - type: grafanaRoute
+          labels: { alertname: High error rate, severity: page }
+          contactPoint: oncall
+        - type: grafanaNotification
+          contactPoint: oncall
+          status: firing
+          alertname: High error rate
+        - type: fileContains
+          path: /var/mail/student
+          text: High error rate
+    xp: 70
+    par: 6
+    solution:
+      - sudo sed -i '/^\[smtp\]/,/^\[/ s/^;enabled = false/enabled = true/' /etc/grafana/grafana.ini
+      - sudo systemctl restart grafana-server
+      - |
+        curl -s -u admin:admin -H 'Content-Type: application/json' -d '{"name":"oncall","type":"email","settings":{"addresses":"student@localhost"}}' localhost:3000/api/v1/provisioning/contact-points
+      - |
+        curl -s -u admin:admin -X PUT -H 'Content-Type: application/json' -d '{"receiver":"oncall","group_by":["grafana_folder","alertname"]}' localhost:3000/api/v1/provisioning/policies
+      - sleep 60
+      - grep Subject /var/mail/student
+    explain: |
+      Two things stood between the alert and a person. The default contact point mails `<example@email.com>`,
+      a placeholder nobody reads, and Grafana could not send email at all: its last attempt failed with
+      "SMTP not configured, check your grafana.ini config file's [smtp] section". With `[smtp] enabled = true`
+      and a restart, Test works; with the default policy pointing at `oncall`, the alert group was sent
+      there after the 30 s group wait, with the summary from the rule's annotation. Test a new contact point
+      before you need it.
+
+  - id: ga-route
+    title: Each team its own pager
+    type: guided
+    prompt: |
+      Everything goes to `oncall` today. The payments team wants **their** alerts in their chat instead, which
+      takes webhooks; a chat bridge listens at `http://localhost:9000/payments` (it logs every message to
+      `/var/log/webhook-receiver/requests.log`). The rules carry a `team` label.
+
+      1. Create a contact point `payments-chat` with a **Webhook** integration to that URL.
+      2. Add a **child policy** under the default one: alerts with `team=payments` go to `payments-chat`
+         (and only there). Everything else still goes to `oncall`.
+    initialState:
+      observability:
+        series: *shop
+      grafana:
+        datasources:
+          - { name: Prometheus, uid: prom, url: "http://localhost:9090", isDefault: true }
+        webhookReceiver: true
+        ini: &smtp |
+          [smtp]
+          enabled = true
+        alerting:
+          history: 600
+          contactPoints:
+            - { name: oncall, receivers: [{ type: email, settings: { addresses: student@localhost } }] }
+          policy: { receiver: oncall, group_by: [grafana_folder, alertname] }
+          rules: &teams
+            - title: Payments errors
+              folder: Shop
+              group: shop
+              condition: C
+              for: 1m
+              labels: { severity: page, team: payments }
+              data:
+                - { refId: A, relativeTimeRange: { from: 600, to: 0 }, datasourceUid: prom, model: { expr: 'sum(rate(http_requests_total{service="payments",status=~"5.."}[5m]))', instant: true } }
+                - { refId: C, datasourceUid: __expr__, model: { type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [1] } }] } }
+            - title: Checkout down
+              folder: Shop
+              group: shop
+              condition: C
+              for: 1m
+              labels: { severity: page, team: shop }
+              data:
+                - { refId: A, relativeTimeRange: { from: 600, to: 0 }, datasourceUid: prom, model: { expr: 'up{instance="checkout:8080"}', instant: true } }
+                - { refId: C, datasourceUid: __expr__, model: { type: threshold, expression: A, conditions: [{ evaluator: { type: lt, params: [1] } }] } }
+    hints:
+      - text: "Contact points → **+ Add contact point**: name `payments-chat`, integration Webhook, URL `http://localhost:9000/payments`. **Test** shows up in the receiver's log."
+        cost: 5
+      - text: "Notification policies → Default policy → **+ New child policy**: matcher `team` `=` `payments`, contact point `payments-chat`. Leave **Continue matching** off."
+        cost: 5
+      - text: "The child policy starts its own alert group: the message follows after the group wait. `tail /var/log/webhook-receiver/requests.log`"
+        cost: 10
+    validator:
+      checks:
+        - type: grafanaContactPoint
+          name: payments-chat
+          integration: webhook
+          settingContains: { url: "http://localhost:9000/payments" }
+        - type: grafanaRoute
+          labels: { alertname: Payments errors, team: payments, severity: page }
+          contactPoint: payments-chat
+          only: true
+        - type: grafanaRoute
+          labels: { alertname: Checkout down, team: shop, severity: page }
+          contactPoint: oncall
+          only: true
+        - type: grafanaNotification
+          contactPoint: payments-chat
+          status: firing
+          alertname: Payments errors
+    xp: 70
+    par: 5
+    solution:
+      - |
+        curl -s -u admin:admin -H 'Content-Type: application/json' -d '{"name":"payments-chat","type":"webhook","settings":{"url":"http://localhost:9000/payments"}}' localhost:3000/api/v1/provisioning/contact-points
+      - |
+        curl -s -u admin:admin -X PUT -H 'Content-Type: application/json' -d '{"receiver":"oncall","group_by":["grafana_folder","alertname"],"routes":[{"receiver":"payments-chat","object_matchers":[["team","=","payments"]]}]}' localhost:3000/api/v1/provisioning/policies
+      - sleep 60
+      - tail -n 1 /var/log/webhook-receiver/requests.log
+    explain: |
+      Alerts walk down the policy tree: `Payments errors` carries `team=payments`, matches the child policy
+      and stops there (no **continue**), so payments-chat gets it and oncall doesn't. `Checkout down` (not
+      firing now, checkout is up) matches no child and stays with the default policy. Routing by labels
+      scales: a new payments rule needs only the right `team` label, not a change in every rule. The Policies
+      page shows how many instances each policy matches right now.
+
+  - id: ga-silence
+    title: Maintenance window
+    type: free
+    prompt: |
+      The search team is rebuilding its index for the next two hours and search will throw errors. They don't
+      want to be paged for it, but **every other service** must still page as usual.
+
+      `High error rate` fires one alert instance per service. Silence it **for search only**, for two hours,
+      with a comment saying why. Grafana runs at `http://localhost:3000` (`admin` / `admin`).
+    initialState:
+      observability:
+        series:
+          - { name: http_requests_total, labels: { service: checkout, status: "200" }, type: counter, rate: 40 }
+          - { name: http_requests_total, labels: { service: checkout, status: "500" }, type: counter, rate: 3 }
+          - { name: http_requests_total, labels: { service: search, status: "200" }, type: counter, rate: 60 }
+          - { name: http_requests_total, labels: { service: search, status: "503" }, type: counter, rate: 12 }
+      grafana:
+        datasources:
+          - { name: Prometheus, uid: prom, url: "http://localhost:9090", isDefault: true }
+        ini: *smtp
+        alerting:
+          history: 600
+          contactPoints:
+            - { name: oncall, receivers: [{ type: email, settings: { addresses: student@localhost } }] }
+          policy: { receiver: oncall, group_by: [grafana_folder, alertname, service] }
+          rules: [*errors]
+    hints: []
+    validator:
+      checks:
+        - type: grafanaSilence
+          labels: { alertname: High error rate, service: search, severity: page, grafana_folder: Shop }
+          notAlso: { alertname: High error rate, service: checkout, severity: page, grafana_folder: Shop }
+    xp: 70
+    par: 3
+    solution:
+      - |
+        curl -s -u admin:admin -H 'Content-Type: application/json' -d "{\"matchers\":[{\"name\":\"service\",\"value\":\"search\",\"isRegex\":false,\"isEqual\":true}],\"endsAt\":\"$(date -u -d '+2 hours' +%Y-%m-%dT%H:%M:%SZ)\",\"comment\":\"Search index rebuild\",\"createdBy\":\"admin\"}" localhost:3000/api/alertmanager/grafana/api/v2/silences
+      - "curl -s -u admin:admin localhost:3000/api/alertmanager/grafana/api/v2/alerts | jq -r '.[] | .labels.service + \" \" + .status.state'"
+    explain: |
+      A silence matches labels, so `service=search` catches only search's instance: the alert keeps
+      **firing** (the rule page still shows it, and the Alertmanager API says `suppressed`), but no
+      notification goes out until the silence ends in two hours. Checkout's instance is untouched. The silence
+      form shows the affected instances before you save, which is how you catch a matcher that is too broad.
+      For a window that comes back every week, a **mute timing** on a policy is the better tool.
+
+  - id: ga-check
+    title: "Knowledge check: Grafana alerting"
+    type: quiz
+    prompt: Five questions about rules, states and notifications.
+    xp: 40
+    questions:
+      - kind: single
+        prompt: "A rule's condition is true at one evaluation, then false at the next. Its pending period is 5m. What happened?"
+        options:
+          - It fired and resolved, sending two emails
+          - It went Pending, then back to Normal, and nobody was notified
+          - It went straight to Alerting
+          - Grafana raised a DatasourceError alert
+        answer: 1
+      - kind: single
+        prompt: "`sum by (service) (...)` returns three series. How many alert instances does the rule have?"
+        options:
+          - One for the rule
+          - Three, one per series, each with its own `service` label
+          - None until one fires
+          - One per evaluation
+        answer: 1
+      - kind: single
+        prompt: Grafana's email contact point says "SMTP not configured". What fixes it?
+        options:
+          - "Enable `[smtp]` in grafana.ini and restart grafana-server"
+          - Change the alert rule's folder
+          - Add a silence
+          - Use a shorter group wait
+        answer: 0
+      - kind: single
+        prompt: "The default policy sends to `oncall`; a child policy matches `team=payments` and sends to `payments-chat`, without continue. Where does an alert labelled `team=payments` go?"
+        options:
+          - Both contact points
+          - Only `payments-chat`
+          - Only `oncall`
+          - Nowhere, until a silence is added
+        answer: 1
+      - kind: single
+        prompt: The database team patches every Sunday 02:00–04:00 and doesn't want pages then. What fits best?
+        options:
+          - A new silence every Sunday
+          - A mute timing on their notification policy
+          - Pausing their rules
+          - A pending period of 2h
+        answer: 1
+
+  - id: boss-ga-quiet
+    title: "Boss: the alert that never fired"
+    type: boss
+    prompt: |
+      🌙 03:10. Payments has been failing for an hour; customers noticed, the pager didn't. A rule
+      `Payments errors` exists and pages through the contact point `oncall-webhook` (the paging bridge listens
+      on `http://localhost:9000/page`). Grafana runs at `http://localhost:3000` (`admin` / `admin`).
+
+      Find out why nobody was paged and fix **everything** in the way, so that:
+
+      1. `Payments errors` is **firing**;
+      2. a firing notification for it is **delivered** to `oncall-webhook`;
+      3. nothing silences alerts with `severity=page` any more (other pages must get through too).
+    initialState:
+      observability:
+        series: *shop
+      grafana:
+        datasources:
+          - { name: Prometheus, uid: prom, url: "http://localhost:9090", isDefault: true }
+        webhookReceiver: true
+        alerting:
+          history: 300
+          contactPoints:
+            - { name: oncall-webhook, receivers: [{ uid: oncall-hook, type: webhook, settings: { url: "http://localhost:9001/page" } }] }
+          policy: { receiver: oncall-webhook, group_by: [grafana_folder, alertname] }
+          silences:
+            - { matchers: [severity=page], comment: "Payments migration, ignore pages", createdBy: admin, hours: 168 }
+          rules:
+            - title: Payments errors
+              uid: payments-errors
+              folder: Shop
+              group: shop
+              condition: C
+              for: 1m
+              isPaused: true
+              labels: { severity: page, team: payments }
+              data:
+                - { refId: A, relativeTimeRange: { from: 600, to: 0 }, datasourceUid: prom, model: { expr: 'sum(rate(http_requests_total{service="payments",status=~"5.."}[5m]))', instant: true } }
+                - { refId: C, datasourceUid: __expr__, model: { type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [1] } }] } }
+    hints: []
+    validator:
+      checks:
+        - type: grafanaAlertRule
+          title: Payments errors
+          paused: false
+          state: firing
+        - type: grafanaContactPoint
+          name: oncall-webhook
+          settingContains: { url: "http://localhost:9000/page" }
+        - type: grafanaNotification
+          contactPoint: oncall-webhook
+          status: firing
+          alertname: Payments errors
+        - type: grafanaSilence
+          labels: { severity: page, alertname: Payments errors, team: payments, grafana_folder: Shop }
+          silenced: false
+    xp: 150
+    par: 8
+    solution:
+      - curl -s -u admin:admin localhost:3000/api/v1/provisioning/alert-rules/payments-errors | jq '.isPaused = false' > rule.json
+      - "curl -s -u admin:admin -X PUT -H 'Content-Type: application/json' -H 'X-Disable-Provenance: true' -d @rule.json localhost:3000/api/v1/provisioning/alert-rules/payments-errors"
+      - |
+        curl -s -u admin:admin -X PUT -H 'Content-Type: application/json' -d '{"name":"oncall-webhook","type":"webhook","settings":{"url":"http://localhost:9000/page"}}' localhost:3000/api/v1/provisioning/contact-points/oncall-hook
+      - curl -s -u admin:admin -X DELETE localhost:3000/api/alertmanager/grafana/api/v2/silence/$(curl -s -u admin:admin localhost:3000/api/alertmanager/grafana/api/v2/silences | jq -r '.[0].id')
+      - sleep 180
+      - tail -n 1 /var/log/webhook-receiver/requests.log
+    explain: |
+      Three things, each enough to keep the pager quiet:
+
+      - The rule was **paused** ("Paused" in the list): a paused rule is never evaluated, so it can't fire.
+        Resume evaluation, and it went Pending, then Firing after its 1 minute pending period.
+      - A week-long silence on `severity=page` from the migration swallowed **every** page, not just
+        payments'. The Silences page listed it as active with all the affected alerts; expiring it ends it
+        (the record stays, so it can be recreated if someone really needs it).
+      - The contact point posted to port `9001`, where nothing listens. It had never been used (the rule was
+        paused), so its card showed no error yet; **Test** answered `connection refused` at once, and would
+        have caught it the day it was made.
+
+      With all three fixed, the alert group was sent to `http://localhost:9000/page` after the group wait. A
+      pager that never rings is worse than one that rings too often: a weekly Test of the contact points and
+      silences with narrow matchers and an end date keep it honest.

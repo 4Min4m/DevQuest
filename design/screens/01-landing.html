@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DevQuest · 01 Landing page</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Red+Hat+Mono:wght@400;500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#cfc7b6;font-family:'Archivo',system-ui,sans-serif;color:#2a2117;-webkit-font-smoothing:antialiased}
+.doc{padding:32px;display:flex;flex-direction:column;gap:24px}
+.doc-h{display:flex;flex-direction:column;gap:8px;max-width:1100px}
+.doc-h h1{margin:0;font-weight:800;font-stretch:125%;font-size:28px;text-transform:uppercase}
+.doc-h p{margin:0;font-size:15px;line-height:1.55}
+.doc-notes{background:#fbf6ea;border:2px solid #d8c9ab;border-radius:14px;padding:16px 18px;font:13px/1.65 'Red Hat Mono',ui-monospace,monospace;max-width:1100px}
+.doc-notes b{font-weight:700}
+.doc-notes ul{margin:6px 0 0;padding-left:18px}
+#frames{display:flex;flex-direction:column;gap:28px}
+.theme-h{margin:24px 0 0;font-weight:800;font-stretch:125%;font-size:22px;text-transform:uppercase}
+.fig{margin:0;display:flex;flex-direction:column;gap:8px}
+.fig figcaption{font:600 12px 'Red Hat Mono',monospace;color:#4d4031}
+.nojs{padding:16px;background:#fff;border-radius:12px}
+
+.t-dark{--bg:#16130e;--sf:#211c15;--sf2:#2a241b;--bd:#3a3226;--bd2:#4a4030;--tx:#f3ead9;--tx2:#dcd0bb;--mu:#b9ab92;--pr:#ff8a4c;--prp:#a9461a;--onpr:#16130e;--ok:#9ccf74;--onok:#16130e;--wa:#e8c46a;--onwa:#16130e;--da:#ff9a8a;--in:#67b7c9;--sim:#f07f9a;--simt:#f7a6b9;--focus:#67b7c9;--sea:#0f1a1b;--seadot:rgba(103,183,201,.11);--fog:#1e1b16;--fogb:#6b5b45;--c-base:#9ccf74;--f-base:#22301a;--c-devops:#ff8a4c;--f-devops:#3b2618;--c-cloud:#67b7c9;--f-cloud:#16303a;--c-sre:#f07f9a;--f-sre:#3a1a24;--c-plat:#e8c46a;--f-plat:#2b2414;--c-ml:#b59cf0;--f-ml:#241d36;--onacc:#16130e;--pop:0 18px 40px -12px rgba(0,0,0,.67);--halo:0 0 0 5px rgba(255,138,76,.27);--grain:#ffffff06;--mk-hill:#16130e;--mk-flag:#f3ead9;--panel:#1a1611;color-scheme:dark}
+.t-light{--bg:#f3ead8;--sf:#fbf6ea;--sf2:#efe4cf;--bd:#d8c9ab;--bd2:#b9a98a;--tx:#2a2117;--tx2:#4d4031;--mu:#6b5b45;--pr:#b4440f;--prp:#7a2c07;--onpr:#fff;--ok:#3f6b1f;--onok:#fff;--wa:#85600b;--onwa:#fff;--da:#a3321f;--in:#1d6577;--sim:#a8304f;--simt:#a8304f;--focus:#1d6577;--sea:#dce9ea;--seadot:rgba(29,101,119,.14);--fog:#ece2cf;--fogb:#8c7a5e;--c-base:#3f6b1f;--f-base:#dfe8cf;--c-devops:#b4440f;--f-devops:#f7dccb;--c-cloud:#1d6577;--f-cloud:#d6e8ec;--c-sre:#a8304f;--f-sre:#f5d9e0;--c-plat:#85600b;--f-plat:#f3e6c2;--c-ml:#5b4bc4;--f-ml:#e4def8;--onacc:#fff;--pop:0 18px 40px -12px rgba(42,33,23,.35);--halo:0 0 0 4px rgba(180,68,15,.2);--grain:#2a211708;--mk-hill:#2a2117;--mk-flag:#f3ead8;--panel:#efe4cf;color-scheme:light}
+
+.frame{background:var(--bg);color:var(--tx);border-radius:16px;overflow:hidden;background-image:radial-gradient(var(--grain) 1px,transparent 1px);background-size:5px 5px;font-size:16px;line-height:1.5}
+.cq{container-type:inline-size;container-name:s}
+.frame :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.frame a{color:inherit}.frame a:hover{color:var(--pr)}
+.frame p{margin:0}.frame h1,.frame h2,.frame h3{margin:0}
+.disp{font-weight:800;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;line-height:.95}
+.mono{font-family:'Red Hat Mono',ui-monospace,monospace}
+.label{font:600 13px/1.4 'Red Hat Mono',ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
+.cap{font:12px/1.5 'Red Hat Mono',ui-monospace,monospace;color:var(--mu)}
+.muted{color:var(--tx2)}
+.code{font-family:'Red Hat Mono',monospace;color:var(--wa)}
+.stack{display:flex;flex-direction:column;gap:var(--g,16px)}
+.row{display:flex;flex-wrap:wrap;gap:var(--g,10px);align-items:center}
+.wrap{padding-left:20px;padding-right:20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:14px;font:600 15px/1.1 'Archivo',sans-serif;cursor:pointer;border:2px solid transparent;text-decoration:none;text-align:center;transition:transform .1s,box-shadow .1s,border-color .1s;color:var(--tx);background:transparent}
+.btn-primary{background:var(--pr);color:var(--onpr)!important;box-shadow:0 4px 0 var(--prp);font-weight:700}
+.btn-primary:active{transform:translateY(4px);box-shadow:none}
+.btn-secondary{background:var(--sf);border-color:var(--bd2)}
+.btn-ghost{border-color:var(--bd2)}
+.btn-secondary:hover,.btn-ghost:hover{border-color:var(--pr)}
+.btn-lg{min-height:56px;font-size:17px;border-radius:16px;padding:0 24px}
+.btn-sm{min-height:44px;font-size:14px;border-radius:12px;padding:0 12px}
+.btn-block{width:100%}
+.btn-link{background:none;border:0;color:var(--tx2);text-decoration:underline;padding:0 4px;min-height:44px;font:600 14px 'Archivo',sans-serif;cursor:pointer}
+.card{background:var(--sf);border:2px solid var(--bd2);border-radius:20px;padding:22px}
+.card-q{border:2px solid var(--bd);border-radius:20px;padding:22px}
+.sim{display:inline-flex;align-items:center;border:2px solid var(--sim);color:var(--simt);border-radius:999px;padding:2px 10px;font:600 12px/1.4 'Red Hat Mono',monospace;white-space:nowrap}
+.term{background:#0f0d09;color:#f3ead9;border-radius:16px;font:14px/1.6 'Red Hat Mono',monospace;white-space:pre-wrap;word-break:break-word;padding:14px 16px}
+.c{color:#ff8a4c}.o{color:#9ccf74}.e{color:#ff9a8a}.y{color:#b9ab92}
+.caret{display:inline-block;width:9px;height:17px;background:#ff8a4c;vertical-align:-3px}
+.coach{margin-top:8px;border-radius:12px;border:2px solid #4a4030;background:#211c15;padding:12px 14px;font:14px/1.5 'Archivo',sans-serif;color:#f3ead9;white-space:normal;max-width:560px}
+.coach b{color:#e8c46a}
+.chip{min-height:44px;border-radius:12px;border:2px solid var(--bd);background:var(--bg);color:var(--tx);font:13px 'Red Hat Mono',monospace;padding:0 10px;cursor:pointer;flex:none}
+.chip:hover{border-color:var(--pr)}
+.node{width:28px;height:28px;border-radius:999px;flex:none;display:grid;place-items:center;font:700 12px 'Red Hat Mono',monospace}
+.n-lock{border:2px dashed var(--fogb)}.n-av{border:2px solid var(--tx);background:var(--bg)}.n-prog{border:3px solid var(--pr);box-shadow:var(--halo);background:var(--bg)}.n-done{background:var(--ok);color:var(--onok)}
+.bar{height:10px;border-radius:999px;background:var(--sf2);overflow:hidden}.bar>i{display:block;height:100%;background:var(--pr);border-radius:999px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:12px;background:var(--sf);border:2px solid var(--bd);padding:6px 10px;font:600 13px 'Red Hat Mono',monospace;white-space:nowrap}
+.pill-pr{background:var(--pr);color:var(--onpr);border-color:var(--pr)}
+.ph{border:2px dashed var(--bd2);border-radius:16px;display:grid;place-items:center;text-align:center;font:12px/1.5 'Red Hat Mono',monospace;color:var(--mu);background:repeating-linear-gradient(45deg,transparent 0 10px,var(--grain) 10px 11px);padding:12px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-stretch:125%;font-size:18px;text-transform:uppercase}
+.strip{background:var(--ok);color:var(--onok);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.strip b{font:800 15px/1.3 'Archivo';font-stretch:125%;letter-spacing:.02em}
+.sec-label{display:flex;align-items:baseline;gap:10px;padding-top:28px;padding-bottom:12px;border-top:2px dashed var(--bd)}
+.sec-label span{font:700 11px 'Red Hat Mono',monospace;background:var(--tx);color:var(--bg);padding:3px 7px;border-radius:6px}
+.sec-label b{font-weight:800;font-stretch:125%;text-transform:uppercase;font-size:16px}
+
+.ge-768,.ge-1024,.ge-1280,.b-1024{display:none}
+@container s (min-width:768px){.wrap{padding-left:32px;padding-right:32px}.ge-768{display:block}.lt-768{display:none}.term{font-size:15px}}
+@container s (min-width:1024px){.wrap{padding-left:48px;padding-right:48px}.ge-1024{display:block}.lt-1024{display:none}.b-1024{display:block}}
+@container s (min-width:1280px){.ge-1280{display:block}.lt-1280{display:none}.b-1024{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---- screen-specific ---- */
+
+.l-head{display:flex;align-items:center;justify-content:space-between;min-height:64px;gap:12px}
+.l-nav{display:flex;gap:28px;font-weight:500;color:var(--tx2)}.l-nav a{text-decoration:none}
+.l-hero{padding-top:20px;padding-bottom:40px;display:flex;flex-direction:column;gap:14px}
+.l-h1{font-size:34px}
+.l-hero-grid{display:grid;gap:28px;margin-top:10px}
+.l-sub{font-size:17px;line-height:1.5;color:var(--tx2)}
+.l-ctas{display:flex;flex-direction:column;gap:10px;max-width:380px}
+.sandbox{border-radius:22px;background:var(--sf);border:2px solid var(--bd2);padding:6px;min-width:0}
+.sb-head{display:flex;align-items:center;gap:8px;padding:8px 10px 12px;font:600 13px 'Red Hat Mono',monospace;color:var(--tx2)}
+.sb-head .sim{margin-left:auto}
+.dot{width:10px;height:10px;border-radius:999px;background:var(--ok);flex:none}
+.sb-term{background:#0f0d09;color:#f3ead9;border-radius:16px;overflow:hidden}
+.sb-out{height:170px;overflow:auto;padding:12px 14px;font:14px/1.6 'Red Hat Mono',monospace;white-space:pre-wrap;word-break:break-word}
+.sb-in{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid #2a241b;font:15px 'Red Hat Mono',monospace}
+.sb-in input{flex:1;min-width:0;min-height:40px;background:transparent;border:0;color:#f3ead9;font:inherit}
+.sb-in input::placeholder{color:#b9ab92}
+.sb-chips{display:flex;gap:8px;overflow-x:auto;padding:10px 4px}
+.sb-console{border-radius:16px;background:var(--sf2);padding:12px 14px;display:grid;grid-template-columns:1fr;gap:8px}
+.sb-pods{display:flex;flex-wrap:wrap;gap:6px}
+.pod{border-radius:999px;padding:3px 9px;font:600 12px 'Red Hat Mono',monospace;border:2px solid;transition:background .3s}
+.pod-Running{background:var(--ok);color:var(--onok);border-color:var(--ok)}.pod-Pending{color:var(--wa);border-color:var(--wa)}.pod-Terminating{color:var(--da);border-color:var(--da)}
+.sb-ready{font-size:22px}
+.l-nums{display:grid;grid-template-columns:1fr 1fr;border-top:2px dashed var(--bd);border-bottom:2px dashed var(--bd)}
+.l-nums>div{padding:18px 0}
+.l-nums .disp{font-size:32px}
+.l-30{display:grid;gap:24px;padding-top:56px;padding-bottom:48px}
+.tl{display:grid;grid-template-columns:64px 24px 1fr;gap:12px;align-items:start}
+.tl-ic{width:22px;height:22px}
+.l-how{display:grid;gap:16px}
+.l-feat{display:grid;gap:16px}
+.f-card{display:flex;flex-direction:column;gap:14px}
+.f-card h3{font-size:24px;line-height:1.02}
+.l-foot{display:grid;gap:24px;padding-top:40px;padding-bottom:36px}
+.l-foot nav{display:flex;flex-direction:column;gap:6px;font-size:15px}
+.l-foot nav a{min-height:32px;display:flex;align-items:center}
+.ic{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;flex:none}
+@container s (min-width:375px){.l-h1{font-size:38px}}
+@container s (min-width:768px){.l-h1{font-size:60px}.l-sub{font-size:20px}.l-nums{grid-template-columns:repeat(3,1fr)}.l-how{grid-template-columns:repeat(3,1fr)}.sb-out{height:220px}.sb-console{grid-template-columns:auto 1fr;align-items:center}.sb-pods{justify-content:flex-end}.sb-ev{text-align:right}.l-foot{grid-template-columns:1fr 1fr}.strip{flex-direction:row;align-items:center;gap:24px}.strip b{white-space:nowrap;font-size:17px}}
+@container s (min-width:1024px){.l-h1{font-size:72px}.l-hero-grid{grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr);gap:48px}.l-nums{grid-template-columns:repeat(6,1fr)}.l-nums .disp{font-size:40px}.l-30{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);align-items:center;gap:48px;padding-top:80px}.l-feat{grid-template-columns:1fr 1fr;gap:20px}.sb-chips{flex-wrap:wrap}.l-foot{grid-template-columns:1.4fr 1fr 1fr 1fr}.f-card h3{font-size:30px}}
+@container s (min-width:1280px){.l-h1{font-size:84px}}
+
+</style>
+</head>
+<body>
+<div class="doc">
+<header class="doc-h"><h1>01 · Landing page</h1><p>Final landing page. Sections in order: hero with live mini-sandbox, three calls to action, numbers row, “Your first 30 minutes”, How it works, four feature sections, honesty strip, footer. The sandbox works in every frame: type <code>help</code> or tap a suggestion.</p></header>
+<div class="doc-notes"><b>Frames:</b> 320 · 375 · 768 · 1024 · 1280 · 1440 px, each in dark and light. Layout responds to the frame width via container queries (<code>@container s (min-width: …)</code>), so the same rules work as media queries in production.<ul><li>&lt;768: single column, nav collapses to menu button, CTAs stacked full width (max 380px).</li><li>768–1023: numbers 3-up, How it works 3-up, sandbox console row becomes 2 columns.</li><li>≥1024: hero becomes text | sandbox, numbers 6-up, features 2×2, footer 4 columns, nav visible.</li></ul><b>Motion / reduced motion:</b> pod chips cross-fade background 300ms on status change; primary button press = translateY(4px), 100ms. Reduced motion: no transitions, state changes are instant. The terminal never auto-types.</div>
+<div id="frames"></div>
+</div>
+<template id="screen">
+
+<header class="wrap l-head">
+<div class="logo"><svg class="mk" width="30" height="30" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" style="fill:var(--pr)"/><path d="M6 36 A18 10 0 0 1 42 36 Z" style="fill:var(--mk-hill)"/><rect x="22" y="10" width="3" height="22" style="fill:var(--mk-hill)"/><path d="M25 10 L37 15 L25 20 Z" style="fill:var(--mk-flag)"/></svg><span>DevQuest</span></div>
+<div class="ge-1024"><nav class="l-nav" aria-label="Main"><a href="#">Career paths</a><a href="#">Labs</a><a href="#">Boss fights</a><a href="#">Exam simulators</a></nav></div>
+<div class="row" style="--g:8px;flex-wrap:nowrap"><button class="btn btn-ghost btn-sm" type="button" data-theme-toggle aria-label="Toggle light or dark theme">◐</button><div class="ge-768"><a class="btn btn-primary btn-sm" href="#">Set off</a></div><div class="lt-1024"><button class="btn btn-ghost btn-sm" type="button" aria-label="Open menu">≡</button></div></div>
+</header>
+<main>
+<section class="wrap l-hero" aria-labelledby="hero-h">
+<div class="label" style="color:var(--ok)">Free · in your browser · no account · works offline</div>
+<h1 class="disp l-h1">Your DevOps expedition <span style="color:var(--pr)">starts here.</span></h1>
+<div class="l-hero-grid">
+<div class="stack" style="--g:22px">
+<p class="l-sub">Learn DevOps by doing it. Every lesson is a hands-on mission in a simulated terminal and cloud. Explore five career islands, face incident bosses, and plant a flag on each summit.</p>
+<div class="l-ctas"><a class="btn btn-primary btn-lg" href="#">Start your first mission</a><a class="btn btn-secondary" href="#">Pick a career path</a><a class="btn btn-ghost" href="#">Try an exam simulator</a></div>
+<p class="cap">Your progress is saved in this browser.</p>
+</div>
+<div class="sandbox">
+<div class="sb-head"><span class="dot"></span>Field terminal · practice-1<span class="sim">SIMULATED</span></div>
+<div class="sb-term"><div class="sb-out" data-sb-out role="log" aria-live="polite" aria-label="Terminal output"></div><label class="sb-in"><span class="c">~ $</span><input data-sb aria-label="Simulated terminal input" placeholder="type here, press Enter" spellcheck="false" autocomplete="off"></label></div>
+<div class="sb-chips" data-sb-chips aria-label="Suggested commands"></div>
+<div class="sb-console"><div><div class="label" style="font-size:12px">Cluster Console<br>(simulated Kubernetes)</div><div class="disp sb-ready" data-sb-ready></div></div><div class="stack" style="--g:6px"><div class="sb-pods" data-sb-pods></div><div class="cap sb-ev" data-sb-ev></div></div></div>
+</div>
+</div>
+</section>
+
+<section class="wrap" aria-label="Numbers"><div class="l-nums">
+<div><div class="disp" style="color:var(--pr)">244</div><div class="cap">hands-on missions</div></div>
+<div><div class="disp">66</div><div class="cap">boss fights</div></div>
+<div><div class="disp">86</div><div class="cap">lessons</div></div>
+<div><div class="disp">92</div><div class="cap">knowledge checks</div></div>
+<div><div class="disp">5</div><div class="cap">career islands</div></div>
+<div><div class="disp">3</div><div class="cap">timed exam simulators</div></div>
+</div></section>
+
+<section class="wrap l-30">
+<div class="stack" style="--g:12px"><div class="label" style="color:var(--ok)">New here?</div><h2 class="disp" style="font-size:clamp(30px,6cqw,44px)">Your first 30 minutes</h2><p class="muted" style="font-size:17px">No setup. You'll type real commands in the simulated terminal from minute one.</p></div>
+<div class="card stack" style="--g:18px">
+<div class="tl"><span class="cap" style="font-weight:600">0–5 min</span><span class="tl-ic" style="border-radius:999px;background:var(--ok)"></span><div><div style="font-weight:700;font-size:17px">Find your way around Linux</div><div class="muted" style="font-size:15px">ls, cd, cat. Read a log file that's trying to tell you something.</div></div></div>
+<div class="tl"><span class="cap" style="font-weight:600">5–15 min</span><span class="tl-ic" style="border-radius:999px;border:3px solid var(--ok)"></span><div><div style="font-weight:700;font-size:17px">Fix a container that won't start</div><div class="muted" style="font-size:15px">Your first Docker mission. Hints are free if you get stuck.</div></div></div>
+<div class="tl"><span class="cap" style="font-weight:600">15–25 min</span><span class="tl-ic" style="transform:rotate(45deg) scale(.8);border:3px solid var(--c-sre)"></span><div><div style="font-weight:700;font-size:17px">Beat your first boss: The Full Disk</div><div class="muted" style="font-size:15px">A server is out of space. Three hearts, no timer.</div></div></div>
+<div class="tl"><span class="cap" style="font-weight:600">25–30 min</span><span class="tl-ic" style="border-radius:6px;background:var(--pr)"></span><div><div style="font-weight:700;font-size:17px">Pick an island</div><div class="muted" style="font-size:15px">DevOps, SRE, Platform, Cloud or ML Engineer. You can switch any time.</div></div></div>
+<div><a class="btn btn-primary" href="#">Start minute one</a></div>
+</div>
+</section>
+
+<section class="wrap" style="padding-bottom:64px">
+<h2 class="disp" style="font-size:clamp(30px,6cqw,44px);margin-bottom:24px">How it works</h2>
+<div class="l-how">
+<div class="card-q stack" style="--g:10px"><div class="ic" style="background:var(--c-cloud)"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="2.5" height="18" style="fill:var(--onacc)"/><path d="M7.5 3 L19 7.5 L7.5 12 Z" style="fill:var(--onacc)"/></svg></div><div class="label">Step 1</div><h3 style="font-size:21px">Pick an island</h3><p class="muted">Choose a career path. All five share the same Base Camp lessons, so nothing you learn is wasted if you switch.</p></div>
+<div class="card-q stack" style="--g:10px"><div class="ic" style="background:var(--pr)"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20 L12 5 L21 20 Z" style="fill:var(--onpr)"/></svg></div><div class="label">Step 2</div><h3 style="font-size:21px">Do the mission</h3><p class="muted">Read a short brief, then work in the simulated terminal and consoles. Break it. Fix it. Learn it.</p></div>
+<div class="card-q stack" style="--g:10px"><div class="ic" style="background:var(--ok)"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" style="stroke:var(--onok)" stroke-width="2.5"/><rect x="8.5" y="8.5" width="7" height="7" transform="rotate(45 12 12)" style="fill:var(--onok)"/></svg></div><div class="label">Step 3</div><h3 style="font-size:21px">Climb the summit</h3><p class="muted">Earn XP, keep a streak, face the island's boss, then test yourself in an exam simulator.</p></div>
+</div>
+</section>
+
+<section class="wrap l-feat" aria-label="Features">
+<div class="card f-card"><div class="label" style="color:var(--pr)">Hands-on labs</div><h3 class="disp">244 missions in a terminal that can't break</h3><p class="muted">Linux, Docker, Git, Kubernetes, Terraform, Ansible, CI/CD and more, all simulated. Run the wrong command; see what happens; try again.</p><div class="term"><div class="c">$ docker logs api</div><div>Error: cannot connect to db:5432</div><div class="c">$ docker network connect app db</div><div class="o">✓ Objective 2 of 3 complete · +20 XP</div></div></div>
+<div class="card f-card"><div class="label" style="color:var(--c-sre)">Boss fights</div><h3 class="disp">66 incidents waiting on the summits</h3><p class="muted">The site is down and the alerts are loud. Find the cause, fix it, write it up. Lose all your hearts and you simply try again.</p><div style="border-radius:14px;background:var(--f-sre);border:2px solid var(--c-sre);padding:14px;display:flex;align-items:center;gap:14px"><div class="ph" style="width:64px;height:64px;padding:4px;font-size:10px;flex:none">boss<br>art</div><div><div class="disp" style="font-size:17px">The 3 a.m. Pager</div><div class="cap" style="color:var(--tx2)">♥ ♥ ♥ · 4 objectives · SRE Isle</div></div></div></div>
+<div class="card f-card"><div class="label" style="color:var(--wa)">Exam simulators</div><h3 class="disp">Timed practice for exam-day nerves</h3><p class="muted">3 timed simulators and 6 practice exams. Exam-style tasks, a countdown and flag-for-review. These are practice tasks, not real exam questions.</p><div style="border-radius:14px;background:var(--bg);border:2px solid var(--bd);padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:12px" class="mono"><span class="disp" style="font-size:24px;color:var(--wa)">01:42:10</span><span class="muted" style="font-size:14px">Task 7 of 17</span><span class="pill" style="border-color:var(--wa);color:var(--wa)">⚑ 2 flagged</span></div></div>
+<div class="card f-card"><div class="label" style="color:var(--in)">Web consoles</div><h3 class="disp">Click or type. It's the same world.</h3><p class="muted">A simulated cloud console, dashboards, a metrics explorer and a GitOps view sit beside the terminal. Change something in one and watch the other react.</p><div style="border-radius:14px;background:var(--f-cloud);border:2px solid var(--c-cloud);padding:12px 14px;display:flex;flex-direction:column;gap:8px;font:13px 'Red Hat Mono',monospace"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px"><span>Cloud Console (simulated AWS)</span><span>est. $4.12 / day</span></div><div style="display:flex;gap:6px"><i style="flex:3;height:10px;border-radius:999px;background:var(--c-cloud)"></i><i style="flex:1;height:10px;border-radius:999px;background:var(--c-plat)"></i><i style="flex:1;height:10px;border-radius:999px;background:var(--bd)"></i></div><div class="muted">3 instances · 1 bucket · 1 load balancer</div></div></div>
+</section>
+
+<section class="wrap" style="padding-top:40px"><div class="strip"><b>FREE · SIMULATED · UNOFFICIAL · BUILT WITH AI ASSISTANCE</b><span style="font-size:14px;line-height:1.5">No ads, no sign-up, nothing to pay. Everything you touch is simulated in your browser. Not affiliated with any vendor or certification body.</span></div></section>
+</main>
+<footer class="wrap l-foot">
+<div class="stack" style="--g:12px"><div class="logo" style="font-size:16px"><svg class="mk" width="26" height="26" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" style="fill:var(--pr)"/><path d="M6 36 A18 10 0 0 1 42 36 Z" style="fill:var(--mk-hill)"/><rect x="22" y="10" width="3" height="22" style="fill:var(--mk-hill)"/><path d="M25 10 L37 15 L25 20 Z" style="fill:var(--mk-flag)"/></svg><span>DevQuest</span></div><p class="cap" style="font-size:13px;line-height:1.6;max-width:360px">An independent, unofficial learning project. Product names describe what is simulated and belong to their owners. Practice achievements are not certifications.</p></div>
+<nav aria-label="About"><div class="label" style="font-size:12px">About</div><a href="#">About &amp; disclaimers</a><a href="#">Privacy</a><a href="#">License</a></nav>
+<nav aria-label="Author"><div class="label" style="font-size:12px">Author</div><a href="#">GitHub</a><a href="#">LinkedIn</a><a href="#">Author's website</a></nav>
+<nav aria-label="Help"><div class="label" style="font-size:12px">Help</div><a href="#">Report a mistake</a><a href="#">Export my progress</a></nav>
+</footer>
+</template>
+<script>
+(function(){
+var W=[320,375,768,1024,1280,1440],T=['dark','light'];
+var tpl=document.getElementById('screen'),host=document.getElementById('frames');
+T.forEach(function(t){var h=document.createElement('h2');h.className='theme-h';h.textContent=t==='dark'?'Dark theme (default)':'Light theme';host.appendChild(h);
+W.forEach(function(w){var fig=document.createElement('figure');fig.className='fig';var cap=document.createElement('figcaption');cap.textContent=w+' px · '+t;var f=document.createElement('div');f.className='frame t-'+t;f.style.width=w+'px';f.setAttribute('role','region');f.setAttribute('aria-label',w+' px, '+t+' theme');var cq=document.createElement('div');cq.className='cq';cq.appendChild(tpl.content.cloneNode(true));f.appendChild(cq);fig.appendChild(cap);fig.appendChild(f);host.appendChild(fig);});});
+function rid(){return Math.random().toString(36).slice(2,7)}
+function sbInit(el){el._st={lines:[['y','Simulated cluster "practice-1" is ready.'],['y','Type a command or tap a suggestion. Mistakes are welcome.']],pods:[{n:'web-'+rid(),s:'Running'},{n:'web-'+rid(),s:'Running'}],ev:['deployment/web created · 2 replicas']};sbRender(el)}
+function sbRender(el){var st=el._st,out=el.querySelector('[data-sb-out]');out.innerHTML='';st.lines.forEach(function(l){var d=document.createElement('div');d.className=l[0];d.textContent=l[1];out.appendChild(d)});out.scrollTop=out.scrollHeight;
+var pods=el.querySelector('[data-sb-pods]');pods.innerHTML='';st.pods.forEach(function(p){var s=document.createElement('span');s.className='pod pod-'+p.s;s.textContent=p.n+' · '+p.s;pods.appendChild(s)});
+var r=st.pods.filter(function(p){return p.s==='Running'}).length,tot=st.pods.filter(function(p){return p.s!=='Terminating'}).length;el.querySelector('[data-sb-ready]').textContent=r+'/'+tot+' ready';
+var ev=el.querySelector('[data-sb-ev]');ev.innerHTML='';st.ev.forEach(function(x){var d=document.createElement('div');d.textContent=x;ev.appendChild(d)});
+var first=(st.pods.filter(function(p){return p.s==='Running'})[0]||{}).n,cmds=['kubectl get pods','kubectl scale deploy web --replicas=4'];if(first)cmds.push('kubectl delete pod '+first);cmds.push('help');
+var ch=el.querySelector('[data-sb-chips]');ch.innerHTML='';cmds.forEach(function(c){var b=document.createElement('button');b.className='chip';b.type='button';b.setAttribute('data-sb-cmd',c);b.textContent=c;ch.appendChild(b)})}
+function sbRun(el,raw){var c=(raw||'').trim().replace(/\s+/g,' ');if(!c)return;var st=el._st,m,settle=false;
+if(c==='clear'){st.lines=[];sbRender(el);return}
+st.lines.push(['c','$ '+c]);function o(t,k){st.lines.push([k||'',t])}
+if(c==='help'){o('Try these (all simulated):');o('  kubectl get pods');o('  kubectl scale deploy web --replicas=4');o('  kubectl delete pod <name>');o('  whoami · clear')}
+else if(/^kubectl get (po|pod|pods)$/.test(c)){if(!st.pods.length)o('No resources found in default namespace.');else{o('NAME             READY  STATUS');st.pods.forEach(function(p){o((p.n+'                 ').slice(0,17)+((p.s==='Running'?'1/1':'0/1')+'       ').slice(0,7)+p.s)})}}
+else if((m=c.match(/^kubectl scale (?:deploy|deployment)[ \/]web --replicas[= ](\d+)$/))){var n=+m[1];if(n>6)o('This practice cluster allows up to 6 replicas. Try a smaller number.','e');else{var alive=st.pods.filter(function(p){return p.s!=='Terminating'});if(n>alive.length){for(var i=alive.length;i<n;i++)st.pods.push({n:'web-'+rid(),s:'Pending'})}else alive.slice(n).forEach(function(p){p.s='Terminating'});o('deployment.apps/web scaled','o');st.ev.push('web scaled to '+n+' replicas');settle=true}}
+else if((m=c.match(/^kubectl delete (?:po|pod|pods) (\S+)$/))){var p=st.pods.filter(function(x){return x.n===m[1]&&x.s!=='Terminating'})[0];if(!p)o('Error: pod "'+m[1]+'" not found. Run kubectl get pods to see names.','e');else{p.s='Terminating';st.pods.push({n:'web-'+rid(),s:'Pending'});o('pod "'+m[1]+'" deleted','o');st.ev.push(m[1]+' deleted · replacement scheduled');settle=true}}
+else if(c==='whoami')o('learner (simulated, no account needed)');
+else if(c.indexOf('kubectl')===0)o('That kubectl command is not in this demo yet. Type help.','e');
+else o(c.split(' ')[0]+': not available in this demo. Type help to see what is.','e');
+st.lines=st.lines.slice(-40);st.ev=st.ev.slice(-3);sbRender(el);
+if(settle){clearTimeout(el._t);el._t=setTimeout(function(){st.pods=st.pods.filter(function(p){return p.s!=='Terminating'}).map(function(p){return {n:p.n,s:'Running'}});sbRender(el)},1500)}}
+document.querySelectorAll('.sandbox').forEach(sbInit);
+document.addEventListener('keydown',function(e){if(e.target.matches&&e.target.matches('[data-sb]')&&e.key==='Enter'){sbRun(e.target.closest('.sandbox'),e.target.value);e.target.value=''}});
+document.addEventListener('input',function(e){if(e.target.matches&&e.target.matches('[data-name]')){var v=e.target.value,scope=e.target.closest('.cq');scope.querySelectorAll('[data-name]').forEach(function(i){if(i!==e.target)i.value=v});scope.querySelectorAll('[data-card-name]').forEach(function(n){n.textContent=v;n.classList.toggle('is-empty',!v.trim())})}});
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-sb-cmd]');if(t){sbRun(t.closest('.sandbox'),t.getAttribute('data-sb-cmd'));return}
+var tb=e.target.closest&&e.target.closest('[data-tab]');if(tb){var g=tb.closest('[data-tabs]'),scope=tb.closest('.cq');g.querySelectorAll('[data-tab]').forEach(function(b){b.setAttribute('aria-selected',b===tb?'true':'false')});scope.querySelectorAll('[data-panel]').forEach(function(p){p.classList.toggle('is-active',p.getAttribute('data-panel')===tb.getAttribute('data-tab'))});return}
+var fm=e.target.closest&&e.target.closest('[data-fmt]');if(fm){var sc=fm.closest('.cq');sc.querySelectorAll('[data-fmt]').forEach(function(b){b.setAttribute('aria-checked',b===fm?'true':'false')});var pv=sc.querySelector('[data-preview]');pv.classList.remove('ac-land','ac-sq','ac-story');pv.classList.add(fm.getAttribute('data-fmt'));return}
+var th=e.target.closest&&e.target.closest('[data-theme-toggle]');if(th){var f=th.closest('.frame'),d=f.classList.contains('t-dark');f.classList.toggle('t-dark',!d);f.classList.toggle('t-light',d)}
+var rp=e.target.closest&&e.target.closest('[data-replay]');if(rp){var mo=rp.closest('.mo');mo.classList.remove('play');void mo.offsetWidth;mo.classList.add('play')}});
+})();
+</script>
+</body>
+</html>

@@ -21,11 +21,11 @@ export const GIT_CHECK_TYPES = ['gitRepo', 'gitBranch', 'gitHead', 'gitClean', '
 
 export const KUBE_CHECK_TYPES = ['kubeResource', 'kubePods', 'kubeRollout', 'kubeEndpoints', 'kubeAvailability', 'meshSplit', 'meshSidecars', 'kubeHttp', 'kubeIngress', 'gatewayHttp', 'kubeCanI', 'kubeSecretEncrypted', 'kubeAdmission', 'helmRelease', 'kubeVolumeFile', 'argoApp', 'argoPassword', 'kubeToken'] as const;
 
-export const CI_CHECK_TYPES = ['ciRun', 'registryImage'] as const;
+export const CI_CHECK_TYPES = ['ciRun', 'registryImage', 'pullRequest', 'branchProtection'] as const;
 
 export const INFRA_CHECK_TYPES = ['packageInstalled', 'ansibleRun', 'awsResource', 'awsHttp', 'tfState', 'tfNoChanges', 'awsRunRate', 'awsBudget', 'awsTagged', 'awsImage', 'awsCan', 'awsReach', 'awsLbHttp'] as const;
 
-export const OPS_CHECK_TYPES = ['promqlMatches', 'logqlMatches', 'alertState', 'ruleLoaded', 'trivyClean', 'configClean', 'secretsClean', 'awsKey', 'reachable', 'sshdSetting', 'certFile', 'imageSigned', 'crossplaneReady', 'grafanaDatasource', 'grafanaDashboard', 'grafanaPassword'] as const;
+export const OPS_CHECK_TYPES = ['promqlMatches', 'logqlMatches', 'alertState', 'ruleLoaded', 'trivyClean', 'configClean', 'secretsClean', 'awsKey', 'reachable', 'sshdSetting', 'certFile', 'imageSigned', 'crossplaneReady', 'grafanaDatasource', 'grafanaDashboard', 'grafanaPassword', 'grafanaAlertRule', 'grafanaContactPoint', 'grafanaNotification', 'grafanaSilence', 'grafanaRoute'] as const;
 
 export const ML_CHECK_TYPES = ['mlRun', 'mlModel', 'dvcTracked', 'dvcStage', 'modelPredicts', 'modelDrift'] as const;
 

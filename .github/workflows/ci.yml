@@ -9,6 +9,7 @@ on:
       - '!docs/**'
       - '!notes/**'
       - '!drafts/**'
+      - '!design/**'
       - '!**/*.md'
       - 'src/**/*.md' # app content (About, author pages): last match wins
       - '!LICENSE'
@@ -20,6 +21,7 @@ on:
       - '!docs/**'
       - '!notes/**'
       - '!drafts/**'
+      - '!design/**'
       - '!**/*.md'
       - 'src/**/*.md' # app content (About, author pages): last match wins
       - '!LICENSE'

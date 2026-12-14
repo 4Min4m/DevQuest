@@ -1,11 +1,12 @@
 /** CI/CD on the simulated hosting platforms: push hooks start pipelines; gh / glab / npm commands. */
-import { onPush } from '../git/hooks';
+import { onPreReceive, onPush } from '../git/hooks';
 import { isHosted, kindOf } from '../forge';
 import { githubOnPush } from './github';
 import { gitlabOnPush } from './gitlab';
 import { gh } from './gh';
 import { glab } from './glab';
 import { node, npm } from './npm';
+import { checksFor, prOnPush, protectionFor, settleAutoMerges } from './pulls';
 
 export { setRunnerShellFactory } from './runner';
 
@@ -14,12 +15,31 @@ onPush((state, url, remote, updates) => {
   for (const u of updates) {
     try {
       if (kindOf(url) === 'gitlab') gitlabOnPush(state, url, remote, u);
-      else githubOnPush(state, url, remote, u);
+      else {
+        githubOnPush(state, url, remote, u);
+        prOnPush(state, url, remote, u);
+      }
     } catch (e) {
       // CI must never break the push itself; the failure shows up as a broken run instead.
       console.error('devquest CI engine error', e);
     }
   }
+  settleAutoMerges(state);
+});
+
+/** GitHub branch protection: direct pushes, required checks, deleting the branch. */
+onPreReceive((state, url, _remote, u) => {
+  if (!isHosted(url) || kindOf(url) !== 'github' || !u.branch) return null;
+  const repo = state.forge?.repos[url];
+  const rule = repo && protectionFor(repo, u.branch);
+  if (!repo || !rule) return null;
+  const head = `remote: error: GH006: Protected branch update failed for refs/heads/${u.branch}.\n`;
+  if (/^0+$/.test(u.after)) return `${head}remote: error: Cannot delete this protected branch\n`;
+  if (rule.requirePullRequest !== false) return `${head}remote: error: Changes must be made through a pull request.\n`;
+  const checks = checksFor(repo, u.after, state.clock);
+  const missing = (rule.requiredChecks ?? []).filter((name) => !checks.some((c) => c.name === name && c.bucket === 'pass'));
+  if (missing.length) return head + missing.map((n) => `remote: error: Required status check "${n}" is expected.\n`).join('');
+  return null;
 });
 
 export const ciCommands = [gh, glab, npm, node];

@@ -1,0 +1,253 @@
+/**
+ * One mission of each web-UI lesson, played the way a learner would: in the 🌐 Browser, with the
+ * terminal only where the lesson asks for it (notes, config files, CLI-only fixes).
+ */
+import { browser, capture, expect, openMission, sh, test } from './fixtures';
+import type { Page } from '@playwright/test';
+
+const solved = (page: Page) => expect(page.getByText(/Boss defeated|Mission complete/).first()).toBeVisible({ timeout: 30_000 });
+
+test('prometheus-ui boss: why HighErrorRate never fired', async ({ page }) => {
+  await openMission(page, 'prometheus-ui', 6);
+  const ui = await browser(page, /Prometheus/);
+  // The errors by status: payments fails with 503, not 500.
+  await ui.getByLabel('Expression').fill('sum by (service, status) (rate(http_requests_total[5m]))');
+  await ui.getByRole('button', { name: 'Execute' }).click();
+  await expect(ui.getByText(/status="503"/).first()).toBeVisible();
+  // The rule only counts status="500".
+  await ui.getByRole('button', { name: 'Rule health' }).click();
+  await expect(ui.getByText(/status="500"/).first()).toBeVisible();
+  await sh(page, `sudo sed -i 's/status="500"/status=~"5.."/' /etc/prometheus/rules/shop.yml`);
+  await sh(page, 'sudo systemctl reload prometheus');
+  await ui.getByRole('button', { name: 'Alerts', exact: true }).click();
+  await expect(ui.getByText('HighErrorRate').first()).toBeVisible();
+  await sh(page, `echo 'the rule only counted status="500"; payments fails with 503' > incident/cause.txt`);
+  await solved(page);
+});
+
+test('grafana-dashboards boss: locked out of Grafana, a blank on-call dashboard', async ({ page }) => {
+  await openMission(page, 'grafana-dashboards', 7);
+  const ui = await browser(page, /Grafana/);
+  await ui.getByPlaceholder('email or username').fill('admin');
+  await ui.getByPlaceholder('password').fill('admin');
+  await ui.getByRole('button', { name: 'Log in' }).click();
+  await expect(ui.getByText('Invalid username or password')).toBeVisible();
+  // Locked out: reset the admin password on the server.
+  await sh(page, 'sudo grafana cli admin reset-admin-password N3w-Admin-Pass');
+  await ui.getByPlaceholder('password').fill('N3w-Admin-Pass');
+  await ui.getByRole('button', { name: 'Log in' }).click();
+  // The dashboard's panels fail: its data source points at the wrong port.
+  await ui.getByRole('button', { name: 'Connections' }).click();
+  await ui.locator('button.graf-ds').filter({ hasText: 'Prometheus' }).first().click();
+  await ui.getByRole('button', { name: 'Test', exact: true }).click();
+  await expect(ui.getByText(/connection refused/).first()).toBeVisible();
+  // Provisioned from a file: fix it there.
+  await sh(page, "sudo sed -i 's#localhost:9091#localhost:9090#' /etc/grafana/provisioning/datasources/prometheus.yaml");
+  await sh(page, 'sudo systemctl restart grafana-server');
+  await ui.getByPlaceholder('email or username').fill('admin');
+  await ui.getByPlaceholder('password').fill('N3w-Admin-Pass');
+  await ui.getByRole('button', { name: 'Log in' }).click();
+  await ui.getByRole('button', { name: 'Dashboards' }).click();
+  await ui.getByText('On-call').first().click();
+  await expect(ui.getByRole('alert')).toHaveCount(0);
+  await solved(page);
+});
+
+test('loki-explore boss: checkout fails quietly', async ({ page }) => {
+  await openMission(page, 'loki-explore', 7);
+  const ui = await browser(page, /Grafana/);
+  await ui.getByPlaceholder('email or username').fill('admin');
+  await ui.getByPlaceholder('password').fill('admin');
+  await ui.getByRole('button', { name: 'Log in' }).click();
+  await ui.getByRole('button', { name: 'Skip' }).click();
+  // The data source points at a host name that resolves nowhere.
+  await ui.getByRole('button', { name: 'Connections' }).click();
+  await ui.locator('button.graf-ds').filter({ hasText: 'Loki' }).first().click();
+  await ui.getByRole('button', { name: 'Test', exact: true }).or(ui.getByRole('button', { name: 'Save & test' })).click();
+  await expect(ui.getByText(/no such host/).first()).toBeVisible();
+  await ui.getByPlaceholder('http://localhost:3100').fill('http://localhost:3100');
+  await ui.getByRole('button', { name: 'Save & test' }).click();
+  await expect(ui.getByText(/Data source successfully connected|successfully/i).first()).toBeVisible();
+  // Explore checkout's error lines: inventory times out far more often than payments fails.
+  await ui.getByRole('button', { name: 'Explore' }).first().click();
+  await ui.getByLabel('Query').fill('{app="checkout"} | json | __error__="" | level="error"');
+  await ui.getByRole('button', { name: 'Run query' }).click();
+  await expect(ui.getByText(/stock check timed out/).first()).toBeVisible();
+  await sh(page, `echo 'sum by (upstream) (count_over_time({app="checkout"} | json | __error__="" | level="error" [15m]))' > incident/failures.logql`);
+  await sh(page, 'echo inventory > incident/upstream.txt');
+  // A dashboard with a Logs panel for the next on-call.
+  await ui.getByRole('button', { name: 'Dashboards' }).click();
+  await ui.getByRole('button', { name: 'New dashboard' }).click();
+  await ui.getByRole('button', { name: '+ Add visualization' }).last().click();
+  await ui.getByRole('textbox', { name: 'Query A' }).fill('{app="checkout"} | json | __error__="" | level="error"');
+  await ui.getByLabel('Panel options').getByRole('combobox').first().selectOption('logs');
+  await ui.getByRole('button', { name: 'Back to dashboard' }).click();
+  await ui.getByRole('button', { name: 'Save dashboard' }).click();
+  const dialog = ui.getByRole('dialog', { name: 'Save dashboard' });
+  await dialog.getByRole('textbox').first().fill('Checkout logs');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await solved(page);
+});
+
+test('argocd-ui boss: 3 a.m., the repo is frozen', async ({ page }) => {
+  await openMission(page, 'argocd-ui', 7);
+  await sh(page, 'kubectl port-forward svc/argocd-server -n argocd 8080:443');
+  const password = await capture(page, "kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d");
+  const ui = await browser(page, /Argo CD/);
+  await ui.getByLabel('Username').fill('admin');
+  await ui.getByLabel('Password').fill(password);
+  await ui.getByRole('button', { name: 'SIGN IN' }).click();
+  const tile = ui.locator('article.ac-tile').filter({ hasText: 'apps/shop' }).first();
+  await expect(tile).toContainText('Degraded', { timeout: 30_000 });
+  await tile.getByRole('button', { name: 'shop', exact: true }).click();
+  // With auto-sync on, a rollback is refused: Argo CD would sync HEAD straight back.
+  await ui.getByRole('button', { name: /HISTORY AND ROLLBACK/ }).click();
+  await ui.getByRole('button', { name: '↺ Rollback' }).first().click();
+  await expect(ui.getByRole('alertdialog', { name: 'Rollback application' })).toContainText('Auto-sync is enabled');
+  await ui.getByRole('button', { name: 'CANCEL' }).click();
+  await ui.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await ui.getByRole('button', { name: /DETAILS/ }).first().click();
+  await ui.getByRole('button', { name: 'DISABLE AUTO-SYNC' }).click();
+  await expect(ui.getByRole('button', { name: 'ENABLE AUTO-SYNC' })).toBeVisible();
+  await ui.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await ui.getByRole('button', { name: /HISTORY AND ROLLBACK/ }).click();
+  await ui.getByRole('button', { name: '↺ Rollback' }).first().click();
+  await ui.getByRole('alertdialog', { name: 'Rollback application' }).getByRole('button', { name: 'OK' }).click();
+  await expect(ui.getByText('Healthy').first()).toBeVisible({ timeout: 30_000 });
+  await solved(page);
+});
+
+test('headlamp-ui boss: Friday, 17:05', async ({ page }) => {
+  await openMission(page, 'headlamp-ui', 6);
+  await sh(page, 'kubectl port-forward -n kube-system svc/my-headlamp 8080:80');
+  const token = await capture(page, 'kubectl create token my-headlamp -n kube-system');
+  const ui = await browser(page, /Headlamp/);
+  await ui.getByLabel('ID token').fill(token);
+  await ui.getByRole('button', { name: 'Authenticate' }).click();
+  const menu = async () => {
+    const btn = ui.getByRole('button', { name: 'Menu' });
+    if (await btn.isVisible()) await btn.click();
+  };
+  await menu();
+  await ui.getByRole('button', { name: 'Deployments', exact: true }).click();
+  await ui.getByRole('button', { name: 'checkout', exact: true }).first().click();
+  // Checkout's pods can't pull 1.9: put the last good image back in the deployment's YAML.
+  await ui.getByRole('button', { name: /Edit/ }).click();
+  const yaml = ui.getByLabel('YAML');
+  await yaml.fill((await yaml.inputValue()).replaceAll('ghcr.io/acme/checkout:1.9', 'ghcr.io/acme/checkout:1.8'));
+  await ui.getByRole('button', { name: 'Save & Apply' }).click();
+  await expect(ui.getByText('Applied changes to checkout.')).toBeVisible();
+  await sh(page, 'kubectl rollout status deploy/checkout -n shop');
+  // RBAC is the terminal's: Headlamp's own token goes down to view, on-call gets edit in shop.
+  await sh(page, 'kubectl delete clusterrolebinding my-headlamp-admin');
+  await sh(page, 'helm upgrade my-headlamp headlamp/headlamp -n kube-system --set clusterRoleBinding.clusterRoleName=view');
+  await sh(page, 'kubectl create rolebinding oncall-edit --clusterrole=edit --serviceaccount=shop:oncall -n shop');
+  await solved(page);
+});
+
+test('vault-ui boss: 3 a.m., Vault is sealed', async ({ page }) => {
+  await openMission(page, 'vault-ui', 6);
+  const keys: string[] = [];
+  for (const n of [1, 2, 3]) keys.push(await capture(page, `grep 'Unseal Key ${n}' ~/vault-keys.txt | cut -d' ' -f4`));
+  const root = await capture(page, "awk '/Initial Root Token/ {print $NF}' ~/vault-keys.txt");
+  const ui = await browser(page, /Vault/);
+  await expect(ui.getByRole('heading', { name: 'Unseal Vault' })).toBeVisible();
+  for (const k of keys) {
+    await ui.getByLabel('Unseal Key Portion').fill(k);
+    await ui.getByRole('button', { name: 'Unseal' }).click();
+  }
+  await ui.getByLabel('Token').fill(root);
+  await ui.getByRole('button', { name: 'Sign in' }).click();
+  // KV v2 serves its data under secret/data/: the policy named the wrong path.
+  await ui.getByRole('button', { name: 'Policies', exact: true }).click();
+  await ui.getByRole('button', { name: 'shop-app', exact: true }).click();
+  await ui.getByRole('button', { name: 'Edit policy' }).click();
+  await ui.getByLabel('Policy').fill('path "secret/data/shop/*" {\n  capabilities = ["read"]\n}\n');
+  await ui.getByRole('button', { name: 'Save' }).click();
+  await expect(ui.getByText('ACL policy "shop-app" was successfully updated.')).toBeVisible();
+  // The contractor's login goes.
+  await ui.getByRole('button', { name: 'Access', exact: true }).click();
+  await ui.getByRole('button', { name: /^userpass/ }).first().click();
+  await ui.locator('.vt-rows li').filter({ has: page.locator('strong', { hasText: /^jo$/ }) }).getByRole('button', { name: 'Delete' }).click();
+  await ui.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(ui.locator('.vt-rows li strong', { hasText: /^jo$/ })).toHaveCount(0);
+  await solved(page);
+});
+
+test("github-ui boss: the release that can't merge", async ({ page }) => {
+  await openMission(page, 'github-ui', 6);
+  const token = await capture(page, 'cat ~/npm-token.txt');
+  const ui = await browser(page, /GitHub/);
+  await ui.getByRole('link', { name: 'acme/shop' }).first().click();
+  // The check's log says NPM_TOKEN is empty: the rotated registry token goes into the repository's Actions secrets.
+  await ui.getByRole('link', { name: 'Settings' }).click();
+  const settings = ui.getByRole('navigation', { name: 'Settings' });
+  await settings.getByRole('link', { name: 'Secrets' }).click();
+  await ui.getByRole('button', { name: 'New repository secret' }).click();
+  const form = ui.getByRole('form', { name: 'New secret' });
+  await form.getByLabel('Name').fill('NPM_TOKEN');
+  await form.getByLabel('Secret').fill(token);
+  await form.getByRole('button', { name: 'Add secret' }).click();
+  // The rule waits for "build", a job renamed to "test" last month.
+  await settings.getByRole('link', { name: 'Branches' }).click();
+  await ui.getByRole('button', { name: 'Edit' }).click();
+  await ui.getByRole('button', { name: 'Remove build' }).click();
+  await ui.getByLabel('Search for status checks').fill('test');
+  await ui.getByRole('button', { name: 'Add check' }).click();
+  await ui.getByRole('button', { name: 'Save changes' }).click();
+  await expect(ui.getByText(/Checks: test$/)).toBeVisible();
+  // Re-run the failed job, now with the secret.
+  await ui.getByRole('link', { name: 'Actions', exact: true }).click();
+  await ui.getByRole('link', { name: /Add gift cards/ }).first().click();
+  await ui.getByRole('button', { name: 'Re-run failed jobs' }).click();
+  // Approve, then squash and merge once the checks are green.
+  await ui.getByRole('link', { name: /Pull requests/ }).first().click();
+  await ui.getByRole('link', { name: 'Add gift cards' }).first().click();
+  const merge = ui.getByRole('region', { name: 'Merge' });
+  await expect(merge.getByText('All checks have passed')).toBeVisible({ timeout: 30_000 });
+  await ui.getByRole('button', { name: 'Review changes ▾' }).click();
+  const review = ui.getByRole('form', { name: 'Review changes' });
+  await review.getByRole('radio', { name: /Approve/ }).check();
+  await review.getByRole('button', { name: 'Submit review' }).click();
+  await merge.getByLabel('Merge method').selectOption('squash');
+  await merge.getByRole('button', { name: 'Squash and merge' }).click();
+  await ui.getByRole('form', { name: 'Confirm merge' }).getByRole('button', { name: 'Confirm squash and merge' }).click();
+  await expect(ui.getByText('Pull request successfully merged and closed')).toBeVisible();
+  await ui.getByRole('button', { name: 'Delete branch' }).click();
+  await solved(page);
+});
+
+test('cl-console boss: on call with read-only access', async ({ page }) => {
+  await openMission(page, 'cl-console', 7);
+  const ui = await browser(page, /AWS Console/);
+  await ui.getByLabel(/^Account ID/).fill('123456789012');
+  await ui.getByLabel('IAM username').fill('student');
+  await ui.getByLabel('Password').fill('OnCall-Night-2026');
+  await ui.getByRole('button', { name: 'Sign in' }).click();
+  // Read-only on purpose: changes go through the ops-admin role.
+  await ui.getByRole('button', { name: /student/ }).first().click();
+  await ui.getByRole('menuitem', { name: 'Switch role' }).click();
+  await ui.getByLabel('Account ID').fill('123456789012');
+  await ui.getByLabel('IAM role name').fill('ops-admin');
+  await ui.getByRole('button', { name: 'Switch Role' }).click();
+  // The miner runs in another Region.
+  await ui.getByRole('button', { name: 'Services' }).click();
+  await ui.getByRole('menuitem', { name: /EC2/ }).click();
+  await ui.getByLabel('Region').selectOption('eu-west-1');
+  await ui.getByRole('link', { name: /^Instances \(all states\)|^Instances$/ }).first().click();
+  await ui.getByRole('row').filter({ hasText: 'xmrig' }).getByRole('checkbox').check();
+  await ui.getByRole('button', { name: /Instance state/ }).click();
+  await ui.getByRole('menuitem', { name: 'Terminate (delete) instance' }).click();
+  await ui.getByRole('button', { name: 'Terminate (delete)' }).click();
+  await expect(ui.getByText(/Successfully initiated termination of/)).toBeVisible();
+  // The backups bucket: Block Public Access back on.
+  await ui.getByRole('button', { name: 'Services' }).click();
+  await ui.getByRole('menuitem', { name: /S3/ }).click();
+  await ui.getByRole('link', { name: 'acme-db-backups' }).click();
+  await ui.getByRole('tab', { name: 'Permissions' }).click();
+  await ui.getByRole('button', { name: 'Edit' }).first().click();
+  await ui.getByRole('checkbox', { name: /Block all public access/ }).check();
+  await ui.getByRole('button', { name: 'Save changes' }).click();
+  await expect(ui.getByText('Successfully edited Block Public Access settings for this bucket.')).toBeVisible();
+  await solved(page);
+});

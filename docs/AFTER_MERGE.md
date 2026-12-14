@@ -1,10 +1,21 @@
 # After merging `claude/clever-heisenberg-v8y8bo` — your to-do list
 
-This branch holds plan steps 88–96 on top of `main` (steps 44–87 came from earlier branches and are already merged).
+This branch holds plan steps 88–105 on top of `main` (steps 44–87 came from earlier branches and are already merged).
 It lists everything **you** have to do or decide; you don't need to have read the chat. Work top to bottom; the
 first block takes about 20 minutes.
 
-**Newest on this branch (steps 88–96): three more web UIs, each with a lesson, and browser tests in CI.**
+**Newest on this branch (steps 97–105): a GitHub-like forge, Grafana alerting, every web-UI lesson in e2e, and the
+pre-launch plan.**
+- **Forge** (steps 97–100): pull requests, reviews, branch protection and Actions runs on the simulated remote, at
+  https://github.com in the 🌐 Browser (neutral look). Lesson *Pull requests in the browser* (also Platform).
+- **Grafana alerting** (steps 101–103): alert rules, contact points (email via `[smtp]`, webhooks), notification
+  policies, silences. Lesson *Alerting in Grafana* (also SRE).
+- **e2e** (step 104): the boss of every web-UI lesson is played in Chromium on each CI run (32 tests).
+- **Pre-launch** (step 105): your brief is in `docs/prelaunch/BRIEF.md`, the design in `design/`, the plan in
+  `docs/prelaunch/PLAN.md`. **Your to-do:** answer decisions **D1–D10** in PLAN.md (the next-session prompt has
+  the recommendations pre-filled), then start a new chat with `docs/NEXT_SESSION_PROMPT.md`.
+
+**Steps 88–96: three more web UIs, each with a lesson, and browser tests in CI.**
 - **Headlamp** (the Kubernetes SIG web UI): installed with Helm, sign in with a ServiceAccount token from
   `kubectl create token`; overview, every common kind, logs, scale, restart, edit, delete, all limited by the
   token's RBAC. Lesson *Kubernetes in the browser* (Kubernetes track, after RBAC & Helm; also Platform).

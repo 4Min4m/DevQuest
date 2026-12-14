@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DevQuest · 06 Achievement cards & share sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Red+Hat+Mono:wght@400;500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#cfc7b6;font-family:'Archivo',system-ui,sans-serif;color:#2a2117;-webkit-font-smoothing:antialiased}
+.doc{padding:32px;display:flex;flex-direction:column;gap:24px}
+.doc-h{display:flex;flex-direction:column;gap:8px;max-width:1100px}
+.doc-h h1{margin:0;font-weight:800;font-stretch:125%;font-size:28px;text-transform:uppercase}
+.doc-h p{margin:0;font-size:15px;line-height:1.55}
+.doc-notes{background:#fbf6ea;border:2px solid #d8c9ab;border-radius:14px;padding:16px 18px;font:13px/1.65 'Red Hat Mono',ui-monospace,monospace;max-width:1100px}
+.doc-notes b{font-weight:700}
+.doc-notes ul{margin:6px 0 0;padding-left:18px}
+#frames{display:flex;flex-direction:column;gap:28px}
+.theme-h{margin:24px 0 0;font-weight:800;font-stretch:125%;font-size:22px;text-transform:uppercase}
+.fig{margin:0;display:flex;flex-direction:column;gap:8px}
+.fig figcaption{font:600 12px 'Red Hat Mono',monospace;color:#4d4031}
+.nojs{padding:16px;background:#fff;border-radius:12px}
+
+.t-dark{--bg:#16130e;--sf:#211c15;--sf2:#2a241b;--bd:#3a3226;--bd2:#4a4030;--tx:#f3ead9;--tx2:#dcd0bb;--mu:#b9ab92;--pr:#ff8a4c;--prp:#a9461a;--onpr:#16130e;--ok:#9ccf74;--onok:#16130e;--wa:#e8c46a;--onwa:#16130e;--da:#ff9a8a;--in:#67b7c9;--sim:#f07f9a;--simt:#f7a6b9;--focus:#67b7c9;--sea:#0f1a1b;--seadot:rgba(103,183,201,.11);--fog:#1e1b16;--fogb:#6b5b45;--c-base:#9ccf74;--f-base:#22301a;--c-devops:#ff8a4c;--f-devops:#3b2618;--c-cloud:#67b7c9;--f-cloud:#16303a;--c-sre:#f07f9a;--f-sre:#3a1a24;--c-plat:#e8c46a;--f-plat:#2b2414;--c-ml:#b59cf0;--f-ml:#241d36;--onacc:#16130e;--pop:0 18px 40px -12px rgba(0,0,0,.67);--halo:0 0 0 5px rgba(255,138,76,.27);--grain:#ffffff06;--mk-hill:#16130e;--mk-flag:#f3ead9;--panel:#1a1611;color-scheme:dark}
+.t-light{--bg:#f3ead8;--sf:#fbf6ea;--sf2:#efe4cf;--bd:#d8c9ab;--bd2:#b9a98a;--tx:#2a2117;--tx2:#4d4031;--mu:#6b5b45;--pr:#b4440f;--prp:#7a2c07;--onpr:#fff;--ok:#3f6b1f;--onok:#fff;--wa:#85600b;--onwa:#fff;--da:#a3321f;--in:#1d6577;--sim:#a8304f;--simt:#a8304f;--focus:#1d6577;--sea:#dce9ea;--seadot:rgba(29,101,119,.14);--fog:#ece2cf;--fogb:#8c7a5e;--c-base:#3f6b1f;--f-base:#dfe8cf;--c-devops:#b4440f;--f-devops:#f7dccb;--c-cloud:#1d6577;--f-cloud:#d6e8ec;--c-sre:#a8304f;--f-sre:#f5d9e0;--c-plat:#85600b;--f-plat:#f3e6c2;--c-ml:#5b4bc4;--f-ml:#e4def8;--onacc:#fff;--pop:0 18px 40px -12px rgba(42,33,23,.35);--halo:0 0 0 4px rgba(180,68,15,.2);--grain:#2a211708;--mk-hill:#2a2117;--mk-flag:#f3ead8;--panel:#efe4cf;color-scheme:light}
+
+.frame{background:var(--bg);color:var(--tx);border-radius:16px;overflow:hidden;background-image:radial-gradient(var(--grain) 1px,transparent 1px);background-size:5px 5px;font-size:16px;line-height:1.5}
+.cq{container-type:inline-size;container-name:s}
+.frame :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.frame a{color:inherit}.frame a:hover{color:var(--pr)}
+.frame p{margin:0}.frame h1,.frame h2,.frame h3{margin:0}
+.disp{font-weight:800;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;line-height:.95}
+.mono{font-family:'Red Hat Mono',ui-monospace,monospace}
+.label{font:600 13px/1.4 'Red Hat Mono',ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
+.cap{font:12px/1.5 'Red Hat Mono',ui-monospace,monospace;color:var(--mu)}
+.muted{color:var(--tx2)}
+.code{font-family:'Red Hat Mono',monospace;color:var(--wa)}
+.stack{display:flex;flex-direction:column;gap:var(--g,16px)}
+.row{display:flex;flex-wrap:wrap;gap:var(--g,10px);align-items:center}
+.wrap{padding-left:20px;padding-right:20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:14px;font:600 15px/1.1 'Archivo',sans-serif;cursor:pointer;border:2px solid transparent;text-decoration:none;text-align:center;transition:transform .1s,box-shadow .1s,border-color .1s;color:var(--tx);background:transparent}
+.btn-primary{background:var(--pr);color:var(--onpr)!important;box-shadow:0 4px 0 var(--prp);font-weight:700}
+.btn-primary:active{transform:translateY(4px);box-shadow:none}
+.btn-secondary{background:var(--sf);border-color:var(--bd2)}
+.btn-ghost{border-color:var(--bd2)}
+.btn-secondary:hover,.btn-ghost:hover{border-color:var(--pr)}
+.btn-lg{min-height:56px;font-size:17px;border-radius:16px;padding:0 24px}
+.btn-sm{min-height:44px;font-size:14px;border-radius:12px;padding:0 12px}
+.btn-block{width:100%}
+.btn-link{background:none;border:0;color:var(--tx2);text-decoration:underline;padding:0 4px;min-height:44px;font:600 14px 'Archivo',sans-serif;cursor:pointer}
+.card{background:var(--sf);border:2px solid var(--bd2);border-radius:20px;padding:22px}
+.card-q{border:2px solid var(--bd);border-radius:20px;padding:22px}
+.sim{display:inline-flex;align-items:center;border:2px solid var(--sim);color:var(--simt);border-radius:999px;padding:2px 10px;font:600 12px/1.4 'Red Hat Mono',monospace;white-space:nowrap}
+.term{background:#0f0d09;color:#f3ead9;border-radius:16px;font:14px/1.6 'Red Hat Mono',monospace;white-space:pre-wrap;word-break:break-word;padding:14px 16px}
+.c{color:#ff8a4c}.o{color:#9ccf74}.e{color:#ff9a8a}.y{color:#b9ab92}
+.caret{display:inline-block;width:9px;height:17px;background:#ff8a4c;vertical-align:-3px}
+.coach{margin-top:8px;border-radius:12px;border:2px solid #4a4030;background:#211c15;padding:12px 14px;font:14px/1.5 'Archivo',sans-serif;color:#f3ead9;white-space:normal;max-width:560px}
+.coach b{color:#e8c46a}
+.chip{min-height:44px;border-radius:12px;border:2px solid var(--bd);background:var(--bg);color:var(--tx);font:13px 'Red Hat Mono',monospace;padding:0 10px;cursor:pointer;flex:none}
+.chip:hover{border-color:var(--pr)}
+.node{width:28px;height:28px;border-radius:999px;flex:none;display:grid;place-items:center;font:700 12px 'Red Hat Mono',monospace}
+.n-lock{border:2px dashed var(--fogb)}.n-av{border:2px solid var(--tx);background:var(--bg)}.n-prog{border:3px solid var(--pr);box-shadow:var(--halo);background:var(--bg)}.n-done{background:var(--ok);color:var(--onok)}
+.bar{height:10px;border-radius:999px;background:var(--sf2);overflow:hidden}.bar>i{display:block;height:100%;background:var(--pr);border-radius:999px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:12px;background:var(--sf);border:2px solid var(--bd);padding:6px 10px;font:600 13px 'Red Hat Mono',monospace;white-space:nowrap}
+.pill-pr{background:var(--pr);color:var(--onpr);border-color:var(--pr)}
+.ph{border:2px dashed var(--bd2);border-radius:16px;display:grid;place-items:center;text-align:center;font:12px/1.5 'Red Hat Mono',monospace;color:var(--mu);background:repeating-linear-gradient(45deg,transparent 0 10px,var(--grain) 10px 11px);padding:12px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-stretch:125%;font-size:18px;text-transform:uppercase}
+.strip{background:var(--ok);color:var(--onok);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.strip b{font:800 15px/1.3 'Archivo';font-stretch:125%;letter-spacing:.02em}
+.sec-label{display:flex;align-items:baseline;gap:10px;padding-top:28px;padding-bottom:12px;border-top:2px dashed var(--bd)}
+.sec-label span{font:700 11px 'Red Hat Mono',monospace;background:var(--tx);color:var(--bg);padding:3px 7px;border-radius:6px}
+.sec-label b{font-weight:800;font-stretch:125%;text-transform:uppercase;font-size:16px}
+
+.ge-768,.ge-1024,.ge-1280,.b-1024{display:none}
+@container s (min-width:768px){.wrap{padding-left:32px;padding-right:32px}.ge-768{display:block}.lt-768{display:none}.term{font-size:15px}}
+@container s (min-width:1024px){.wrap{padding-left:48px;padding-right:48px}.ge-1024{display:block}.lt-1024{display:none}.b-1024{display:block}}
+@container s (min-width:1280px){.ge-1280{display:block}.lt-1280{display:none}.b-1024{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---- screen-specific ---- */
+
+.ac{container-type:inline-size;position:relative;width:100%;border-radius:8px;overflow:hidden;background:var(--cbg);color:var(--cfg);box-shadow:0 10px 24px -12px rgba(0,0,0,.4)}
+.ac-land{aspect-ratio:1200/627;--pad:5.333cqw;--em:26.667cqw;--ti:6.333cqw;--ki:1.667cqw;--nm:2.5cqw;--su:1.833cqw;--st:1.5cqw;--sb:3.667cqw;--ft:1.417cqw;--gp:4cqw;--cg:1.167cqw;--dir:row-reverse}
+.ac-sq{aspect-ratio:1/1;--pad:7.407cqw;--em:33.33cqw;--ti:8.519cqw;--ki:2.037cqw;--nm:3.148cqw;--su:2.222cqw;--st:1.852cqw;--sb:4.815cqw;--ft:1.759cqw;--gp:4.444cqw;--cg:1.481cqw;--dir:column}
+.ac-story{aspect-ratio:1080/1920;--pad:24.07cqw 8.333cqw;--em:48.15cqw;--ti:10.37cqw;--ki:2.407cqw;--nm:3.704cqw;--su:2.778cqw;--st:2.222cqw;--sb:5.926cqw;--ft:2.037cqw;--gp:5.926cqw;--cg:2.037cqw;--dir:column}
+.ac-in{position:absolute;inset:0;display:flex;flex-direction:var(--dir);gap:var(--gp);padding:var(--pad)}
+.ac-em{flex:none;width:var(--em);height:var(--em);border-radius:50%;background:var(--cac);position:relative;overflow:hidden;align-self:center;box-shadow:var(--rings,none)}
+.ac-em .h{position:absolute;left:-10%;right:-10%;bottom:-22%;height:60%;border-radius:50% 50% 0 0;background:var(--cbg)}
+.ac-em .p{position:absolute;left:46%;top:20%;width:6%;height:50%;background:var(--cbg)}
+.ac-em .f{position:absolute;left:52%;top:20%;width:30%;height:20%;background:var(--cflag);clip-path:polygon(0 0,100% 50%,0 100%)}
+.ac-body{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:var(--cg)}.ac-body>*{flex-shrink:0}.ac-brand b{white-space:nowrap}
+.ac-kick{font:600 var(--ki)/1.3 'Red Hat Mono',monospace;letter-spacing:.08em;color:var(--cac)}
+.ac-name{font-weight:600;font-size:var(--nm);line-height:1.2}.ac-name.is-empty{display:none}
+.ac-title{font-weight:800;font-stretch:125%;font-size:var(--ti);line-height:.92}
+.ac-sub{font-size:var(--su);line-height:1.35;color:var(--cmu)}
+.ac-stats{display:flex;gap:var(--gp);font:600 var(--st)/1.3 'Red Hat Mono',monospace}.ac-stats b{display:block;font:800 var(--sb)/1.1 'Archivo';font-stretch:125%;color:var(--cfg)}.ac-stats span{color:var(--cmu)}
+.ac-foot{margin-top:auto;display:flex;flex-direction:column;gap:.5em;font:500 var(--ft)/1.4 'Red Hat Mono',monospace;color:var(--cmu)}.ac-brand{display:flex;justify-content:space-between;gap:1em}.ac-brand b{color:var(--cfg)}
+.tier2{--cbg:#f3ead8;--cfg:#2a2117;--cac:#b4440f;--cmu:#5e4e3a;--cflag:#f3ead8}
+.tier3{--cbg:#1d1015;--cfg:#f3ead9;--cac:#f07f9a;--cmu:#dcd0bb;--cflag:#f3ead9}
+.tier4{--cbg:#16130e;--cfg:#f3ead9;--cac:#e8c46a;--cmu:#dcd0bb;--cflag:#16130e;--rings:0 0 0 1.6cqw #16130e,0 0 0 1.95cqw #e8c46a55,0 0 0 3.8cqw #16130e,0 0 0 4.15cqw #e8c46a33}
+.sh{display:grid;gap:20px;padding-top:24px;padding-bottom:32px}
+.sh-panel{border-radius:24px;background:var(--sf);border:2px solid var(--bd2);padding:18px;display:flex;flex-direction:column;gap:16px}
+.sh-prev{border-radius:16px;background:#0f0d09;padding:16px;display:grid;place-items:center}
+.sh-prev .ac-sq{width:min(100%,380px)}.sh-prev .ac-story{width:min(100%,220px)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg button{min-height:44px;border-radius:12px;background:var(--bg);color:var(--tx);border:2px solid var(--bd2);font:600 12px 'Red Hat Mono',monospace;cursor:pointer}
+.seg button[aria-checked="true"]{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.field{display:flex;flex-direction:column;gap:6px}
+.field input{min-height:48px;border-radius:12px;background:var(--bg);border:2px solid var(--bd2);color:var(--tx);padding:0 14px;font:16px 'Archivo',sans-serif}
+.posttext{border-radius:12px;background:var(--bg);border:2px solid var(--bd);padding:12px;font-size:14px;line-height:1.5;color:var(--tx2)}
+.tier{display:flex;flex-direction:column;gap:12px;padding-top:24px;padding-bottom:24px;border-top:2px dashed var(--bd)}
+.ac-row{display:grid;gap:16px;align-items:start}
+.fmt-l{font:600 12px 'Red Hat Mono',monospace;color:var(--mu);margin-top:6px}
+@container s (min-width:768px){.ac-row{grid-template-columns:1fr .5625fr}.ac-row>.f-land{grid-column:1 / -1}}
+@container s (min-width:1024px){.sh{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
+@container s (min-width:1280px){.ac-row{grid-template-columns:1.914fr 1fr .5625fr}.ac-row>.f-land{grid-column:auto}}
+
+</style>
+</head>
+<body>
+<div class="doc">
+<header class="doc-h"><h1>06 · Achievement cards & share sheet</h1><p>Three tiers × three formats (1200×627, 1080×1080, 1080×1920) and the share sheet with preview, name field, format switch, download, copy text and platform buttons. Type a name in any frame: every card in that frame updates. Format buttons switch the preview.</p></header>
+<div class="doc-notes"><b>Frames:</b> 320 · 375 · 768 · 1024 · 1280 · 1440 px, each in dark and light (stamped from one template by a small inline script). Layout responds to the frame width via container queries, so the same rules work as media queries in production.<ul><li>&lt;1024: share sheet stacks preview over controls (on phones this is a bottom sheet).</li><li>≥1024: preview | controls.</li><li>Card grid: 1 column &lt;768; landscape full width + square | story at 768–1279; all three in a row ≥1280.</li></ul><b>When we ask:</b> Tier 2 = small dismissible toast, never auto-opens. Tier 3 = secondary button on the win screen. Tier 4 = a step in the results with “Not now” equal in weight.<br><b>Every card carries:</b> optional name · achievement + date · key stats · mark + {SITE_HOST} · “Practice achievement on DevQuest. Not an official certification.”<br><b>Motion:</b> sheet slides up 300ms ease-out (desktop: scale .98→1 + fade 200ms); preview cross-fades 150ms on format change. <b>Reduced motion:</b> fades only.</div>
+<div id="frames"></div>
+</div>
+<template id="screen">
+
+<div class="wrap sec-label" style="border-top:0"><span>A</span><b>Share sheet</b></div>
+<section class="wrap sh" aria-label="Share achievement">
+<div class="sh-panel"><div class="sh-prev"><div class="ac ac-land tier3" data-preview><div class="ac-in"><div class="ac-em" aria-hidden="true"><i class="h"></i><i class="p"></i><i class="f"></i></div><div class="ac-body"><div class="ac-kick">BOSS DEFEATED · SRE ISLE</div><div class="ac-name" data-card-name>Alex Rivera</div><div class="ac-title">THE 3 A.M. PAGER</div><div class="ac-sub">Diagnosed and fixed a simulated checkout outage.</div><div class="ac-stats"><div><b>18:42</b><span>time</span></div><div><b>2 / 3</b><span>hearts left</span></div><div><b>1</b><span>hint used</span></div></div><div class="ac-foot"><div class="ac-brand"><b>DEVQUEST · {SITE_HOST}</b><span>13 Dec 2026</span></div><div>Practice achievement on DevQuest. Not an official certification.</div></div></div></div></div></div><div class="seg" role="radiogroup" aria-label="Format"><button type="button" role="radio" aria-checked="true" data-fmt="ac-land">1200×627</button><button type="button" role="radio" aria-checked="false" data-fmt="ac-sq">1080×1080</button><button type="button" role="radio" aria-checked="false" data-fmt="ac-story">1080×1920</button></div></div>
+<div class="sh-panel" role="dialog" aria-label="Share this win">
+<div style="display:flex;justify-content:space-between;align-items:center"><h2 class="disp" style="font-size:22px">Share this win</h2><button class="btn btn-ghost btn-sm" type="button" aria-label="Close">✕</button></div>
+<label class="field"><span class="label" style="font-size:12px">Name on card (optional)</span><input data-name value="Alex Rivera" maxlength="32" placeholder="Leave empty to stay anonymous"><span class="cap">Stays in this browser. Never uploaded.</span></label>
+<a class="btn btn-lg" href="#" style="background:var(--c-sre);color:var(--onacc)">Download image (PNG)</a>
+<div class="field"><span class="label" style="font-size:12px">Post text</span><div class="posttext">I beat “The 3 a.m. Pager”, a simulated incident, in 18:42 on DevQuest. Practice achievement on DevQuest. Not an official certification. {SITE_HOST}</div><div><button class="btn btn-ghost btn-sm" type="button">Copy text</button></div></div>
+<div class="field"><span class="label" style="font-size:12px">Open in</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn btn-secondary btn-sm" type="button">LinkedIn</button><button class="btn btn-secondary btn-sm" type="button">X</button><button class="btn btn-secondary btn-sm" type="button">Copy link</button><button class="btn btn-secondary btn-sm" type="button">More…</button></div><span class="cap">Text-only platform buttons, no third-party logos. “More…” opens the device share menu.</span></div>
+</div>
+</section>
+<div class="wrap"><p class="cap" style="padding-bottom:8px">Achievement cards are fixed-palette images (they look the same in both UI themes). Shown scaled; all sizes are in container units so the export matches the preview exactly.</p></div>
+<section class="wrap tier"><div><b class="disp" style="font-size:17px">Tier 2 · optional share</b><p class="cap" style="margin-top:4px">Mission milestones 10/50/100 · streaks 7/30/100 days · badges. Quiet paper card.</p></div><div class="ac-row"><div class="f-land"><div class="ac ac-land tier2" ><div class="ac-in"><div class="ac-em" aria-hidden="true"><i class="h"></i><i class="p"></i><i class="f"></i></div><div class="ac-body"><div class="ac-kick">MISSION MILESTONE</div><div class="ac-name" data-card-name>Alex Rivera</div><div class="ac-title">50 MISSIONS</div><div class="ac-sub">Hands-on missions completed in the simulated terminal.</div><div class="ac-stats"><div><b>50</b><span>missions</span></div><div><b>12</b><span>day streak</span></div><div><b>7</b><span>level</span></div></div><div class="ac-foot"><div class="ac-brand"><b>DEVQUEST · {SITE_HOST}</b><span>13 Dec 2026</span></div><div>Practice achievement on DevQuest. Not an official certification.</div></div></div></div></div><div class="fmt-l">1200 × 627 · LinkedIn / X</div></div><div><div class="ac ac-sq tier2" ><div class="ac-in"><div class="ac-em" aria-hidden="true"><i class="h"></i><i class="p"></i><i class="f"></i></div><div class="ac-body"><div class="ac-kick">MISSION MILESTONE</div><div class="ac-name" data-card-name>Alex Rivera</div><div class="ac-title">50 MISSIONS</div><div class="ac-sub">Hands-on missions completed in the simulated terminal.</div><div class="ac-stats"><div><b>50</b><span>missions</span></div><div><b>12</b><span>day streak</span></div><div><b>7</b><span>level</span></div></div><div class="ac-foot"><div class="ac-brand"><b>DEVQUEST · {SITE_HOST}</b><span>13 Dec 2026</span></div><div>Practice achievement on DevQuest. Not an official certification.</div></div></div></div></div><div class="fmt-l">1080 × 1080</div></div><div><div class="ac ac-story tier2" ><div class="ac-in"><div class="ac-em" aria-hidden="true"><i class="h"></i><i class="p"></i><i class="f"></i></div><div class="ac-body"><div class="ac-kick">MISSION MILESTONE</div><div class="ac-name" data-card-name>Alex Rivera</div><div class="ac-title">50 MISSIONS</div><div class="ac-sub">Hands-on missions completed in the simulated terminal.</div><div class="ac-stats"><div><b>50</b><span>missions</span></div><div><b>12</b><span>day streak</span></div><div><b>7</b><span>level</span></div></div><div class="ac-foot"><div class="ac-brand"><b>DEVQUEST · {SITE_HOST}</b><span>13 Dec 2026</span></div><div>Practice achievement on DevQuest. Not an official certification.</div></div></div></div></div><div class="fmt-l">1080 × 1920 · stories (250px safe area top/bottom)</div></div></div></section><section class="wrap tier"><div><b class="disp" style="font-size:17px">Tier 3 · share suggested</b><p class="cap" style="margin-top:4px">Boss defeated · path stage completed · project completed. Island colour carries the card.</p></div><div class="ac-row"><div class="f-land"><div class="ac ac-land tier3" ><div class="ac-in"><div class="ac-em" aria-hidden="true"><i class="h"></i><i class="p"></i><i class="f"></i></div><div class="ac-body"><div class="ac-kick">BOSS DEFEATED · SRE ISLE</div><div class="ac-name" data-card-name>Alex Rivera</div><div class="ac-title">THE 3 A.M. PAGER</div><div class="ac-sub">Diagnosed and fixed a simulated checkout outage.</div><div class="ac-stats"><div><b>18:42</b><span>time</span></div><div><b>2 / 3</b><span>hearts left</span></div><div><b>1</b><span>hint used</span></div></div><div class="ac-foot"><div class="ac-brand"><b>DEVQUEST · {SITE_HOST}</b><span>13 Dec 2026</span></div><div>Practice achievement on DevQuest. Not an official certification.</div></div></div></div></div><div class="fmt-l">1200 × 627 · LinkedIn / X</div></div><div><div class="ac ac-sq tier3" ><div class="ac-in"><div class="ac-em" aria-hidden="true"><i class="h"></i><i class="p"></i><i class="f"></i></div><div class="ac-body"><div class="ac-kick">BOSS DEFEATED · SRE ISLE</div><div class="ac-name" data-card-name>Alex Rivera</div><div class="ac-title">THE 3 A.M. PAGER</div><div class="ac-sub">Diagnosed and fixed a simulated checkout outage.</div><div class="ac-stats"><div><b>18:42</b><span>time</span></div><div><b>2 / 3</b><span>hearts left</span></div><div><b>1</b><span>hint used</span></div></div><div class="ac-foot"><div class="ac-brand"><b>DEVQUEST · {SITE_HOST}</b><span>13 Dec 2026</span></div><div>Practice achievement on DevQuest. Not an official certification.</div></div></div></div></div><div class="fmt-l">1080 × 1080</div></div><div><div class="ac ac-story tier3" ><div class="ac-in"><div class="ac-em" aria-hidden="true"><i class="h"></i><i class="p"></i><i class="f"></i></div><div class="ac-body"><div class="ac-kick">BOSS DEFEATED · SRE ISLE</div><div class="ac-name" data-card-name>Alex Rivera</div><div class="ac-title">THE 3 A.M. PAGER</div><div class="ac-sub">Diagnosed and fixed a simulated checkout outage.</div><div class="ac-stats"><div><b>18:42</b><span>time</span></div><div><b>2 / 3</b><span>hearts left</span></div><div><b>1</b><span>hint used</span></div></div><div class="ac-foot"><div class="ac-brand"><b>DEVQUEST · {SITE_HOST}</b><span>13 Dec 2026</span></div><div>Practice achievement on DevQuest. Not an official certification.</div></div></div></div></div><div class="fmt-l">1080 × 1920 · stories (250px safe area top/bottom)</div></div></div></section><section class="wrap tier"><div><b class="disp" style="font-size:17px">Tier 4 · hero card</b><p class="cap" style="margin-top:4px">Exam simulator passed (score + time) · full career path completed. Contour rings mark the hero tier.</p></div><div class="ac-row"><div class="f-land"><div class="ac ac-land tier4" ><div class="ac-in"><div class="ac-em" aria-hidden="true"><i class="h"></i><i class="p"></i><i class="f"></i></div><div class="ac-body"><div class="ac-kick">EXAM SIMULATOR PASSED</div><div class="ac-name" data-card-name>Alex Rivera</div><div class="ac-title">CLUSTER ADMIN A</div><div class="ac-sub">Timed, exam-style practice in a simulated cluster.</div><div class="ac-stats"><div><b>78%</b><span>score</span></div><div><b>1:51:20</b><span>time</span></div><div><b>14 / 17</b><span>tasks</span></div></div><div class="ac-foot"><div class="ac-brand"><b>DEVQUEST · {SITE_HOST}</b><span>13 Dec 2026</span></div><div>Practice achievement on DevQuest. Not an official certification.</div></div></div></div></div><div class="fmt-l">1200 × 627 · LinkedIn / X</div></div><div><div class="ac ac-sq tier4" ><div class="ac-in"><div class="ac-em" aria-hidden="true"><i class="h"></i><i class="p"></i><i class="f"></i></div><div class="ac-body"><div class="ac-kick">EXAM SIMULATOR PASSED</div><div class="ac-name" data-card-name>Alex Rivera</div><div class="ac-title">CLUSTER ADMIN A</div><div class="ac-sub">Timed, exam-style practice in a simulated cluster.</div><div class="ac-stats"><div><b>78%</b><span>score</span></div><div><b>1:51:20</b><span>time</span></div><div><b>14 / 17</b><span>tasks</span></div></div><div class="ac-foot"><div class="ac-brand"><b>DEVQUEST · {SITE_HOST}</b><span>13 Dec 2026</span></div><div>Practice achievement on DevQuest. Not an official certification.</div></div></div></div></div><div class="fmt-l">1080 × 1080</div></div><div><div class="ac ac-story tier4" ><div class="ac-in"><div class="ac-em" aria-hidden="true"><i class="h"></i><i class="p"></i><i class="f"></i></div><div class="ac-body"><div class="ac-kick">EXAM SIMULATOR PASSED</div><div class="ac-name" data-card-name>Alex Rivera</div><div class="ac-title">CLUSTER ADMIN A</div><div class="ac-sub">Timed, exam-style practice in a simulated cluster.</div><div class="ac-stats"><div><b>78%</b><span>score</span></div><div><b>1:51:20</b><span>time</span></div><div><b>14 / 17</b><span>tasks</span></div></div><div class="ac-foot"><div class="ac-brand"><b>DEVQUEST · {SITE_HOST}</b><span>13 Dec 2026</span></div><div>Practice achievement on DevQuest. Not an official certification.</div></div></div></div></div><div class="fmt-l">1080 × 1920 · stories (250px safe area top/bottom)</div></div></div></section>
+
+</template>
+<script>
+(function(){
+var W=[320,375,768,1024,1280,1440],T=['dark','light'];
+var tpl=document.getElementById('screen'),host=document.getElementById('frames');
+T.forEach(function(t){var h=document.createElement('h2');h.className='theme-h';h.textContent=t==='dark'?'Dark theme (default)':'Light theme';host.appendChild(h);
+W.forEach(function(w){var fig=document.createElement('figure');fig.className='fig';var cap=document.createElement('figcaption');cap.textContent=w+' px · '+t;var f=document.createElement('div');f.className='frame t-'+t;f.style.width=w+'px';f.setAttribute('role','region');f.setAttribute('aria-label',w+' px, '+t+' theme');var cq=document.createElement('div');cq.className='cq';cq.appendChild(tpl.content.cloneNode(true));f.appendChild(cq);fig.appendChild(cap);fig.appendChild(f);host.appendChild(fig);});});
+function rid(){return Math.random().toString(36).slice(2,7)}
+function sbInit(el){el._st={lines:[['y','Simulated cluster "practice-1" is ready.'],['y','Type a command or tap a suggestion. Mistakes are welcome.']],pods:[{n:'web-'+rid(),s:'Running'},{n:'web-'+rid(),s:'Running'}],ev:['deployment/web created · 2 replicas']};sbRender(el)}
+function sbRender(el){var st=el._st,out=el.querySelector('[data-sb-out]');out.innerHTML='';st.lines.forEach(function(l){var d=document.createElement('div');d.className=l[0];d.textContent=l[1];out.appendChild(d)});out.scrollTop=out.scrollHeight;
+var pods=el.querySelector('[data-sb-pods]');pods.innerHTML='';st.pods.forEach(function(p){var s=document.createElement('span');s.className='pod pod-'+p.s;s.textContent=p.n+' · '+p.s;pods.appendChild(s)});
+var r=st.pods.filter(function(p){return p.s==='Running'}).length,tot=st.pods.filter(function(p){return p.s!=='Terminating'}).length;el.querySelector('[data-sb-ready]').textContent=r+'/'+tot+' ready';
+var ev=el.querySelector('[data-sb-ev]');ev.innerHTML='';st.ev.forEach(function(x){var d=document.createElement('div');d.textContent=x;ev.appendChild(d)});
+var first=(st.pods.filter(function(p){return p.s==='Running'})[0]||{}).n,cmds=['kubectl get pods','kubectl scale deploy web --replicas=4'];if(first)cmds.push('kubectl delete pod '+first);cmds.push('help');
+var ch=el.querySelector('[data-sb-chips]');ch.innerHTML='';cmds.forEach(function(c){var b=document.createElement('button');b.className='chip';b.type='button';b.setAttribute('data-sb-cmd',c);b.textContent=c;ch.appendChild(b)})}
+function sbRun(el,raw){var c=(raw||'').trim().replace(/\s+/g,' ');if(!c)return;var st=el._st,m,settle=false;
+if(c==='clear'){st.lines=[];sbRender(el);return}
+st.lines.push(['c','$ '+c]);function o(t,k){st.lines.push([k||'',t])}
+if(c==='help'){o('Try these (all simulated):');o('  kubectl get pods');o('  kubectl scale deploy web --replicas=4');o('  kubectl delete pod <name>');o('  whoami · clear')}
+else if(/^kubectl get (po|pod|pods)$/.test(c)){if(!st.pods.length)o('No resources found in default namespace.');else{o('NAME             READY  STATUS');st.pods.forEach(function(p){o((p.n+'                 ').slice(0,17)+((p.s==='Running'?'1/1':'0/1')+'       ').slice(0,7)+p.s)})}}
+else if((m=c.match(/^kubectl scale (?:deploy|deployment)[ \/]web --replicas[= ](\d+)$/))){var n=+m[1];if(n>6)o('This practice cluster allows up to 6 replicas. Try a smaller number.','e');else{var alive=st.pods.filter(function(p){return p.s!=='Terminating'});if(n>alive.length){for(var i=alive.length;i<n;i++)st.pods.push({n:'web-'+rid(),s:'Pending'})}else alive.slice(n).forEach(function(p){p.s='Terminating'});o('deployment.apps/web scaled','o');st.ev.push('web scaled to '+n+' replicas');settle=true}}
+else if((m=c.match(/^kubectl delete (?:po|pod|pods) (\S+)$/))){var p=st.pods.filter(function(x){return x.n===m[1]&&x.s!=='Terminating'})[0];if(!p)o('Error: pod "'+m[1]+'" not found. Run kubectl get pods to see names.','e');else{p.s='Terminating';st.pods.push({n:'web-'+rid(),s:'Pending'});o('pod "'+m[1]+'" deleted','o');st.ev.push(m[1]+' deleted · replacement scheduled');settle=true}}
+else if(c==='whoami')o('learner (simulated, no account needed)');
+else if(c.indexOf('kubectl')===0)o('That kubectl command is not in this demo yet. Type help.','e');
+else o(c.split(' ')[0]+': not available in this demo. Type help to see what is.','e');
+st.lines=st.lines.slice(-40);st.ev=st.ev.slice(-3);sbRender(el);
+if(settle){clearTimeout(el._t);el._t=setTimeout(function(){st.pods=st.pods.filter(function(p){return p.s!=='Terminating'}).map(function(p){return {n:p.n,s:'Running'}});sbRender(el)},1500)}}
+document.querySelectorAll('.sandbox').forEach(sbInit);
+document.addEventListener('keydown',function(e){if(e.target.matches&&e.target.matches('[data-sb]')&&e.key==='Enter'){sbRun(e.target.closest('.sandbox'),e.target.value);e.target.value=''}});
+document.addEventListener('input',function(e){if(e.target.matches&&e.target.matches('[data-name]')){var v=e.target.value,scope=e.target.closest('.cq');scope.querySelectorAll('[data-name]').forEach(function(i){if(i!==e.target)i.value=v});scope.querySelectorAll('[data-card-name]').forEach(function(n){n.textContent=v;n.classList.toggle('is-empty',!v.trim())})}});
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-sb-cmd]');if(t){sbRun(t.closest('.sandbox'),t.getAttribute('data-sb-cmd'));return}
+var tb=e.target.closest&&e.target.closest('[data-tab]');if(tb){var g=tb.closest('[data-tabs]'),scope=tb.closest('.cq');g.querySelectorAll('[data-tab]').forEach(function(b){b.setAttribute('aria-selected',b===tb?'true':'false')});scope.querySelectorAll('[data-panel]').forEach(function(p){p.classList.toggle('is-active',p.getAttribute('data-panel')===tb.getAttribute('data-tab'))});return}
+var fm=e.target.closest&&e.target.closest('[data-fmt]');if(fm){var sc=fm.closest('.cq');sc.querySelectorAll('[data-fmt]').forEach(function(b){b.setAttribute('aria-checked',b===fm?'true':'false')});var pv=sc.querySelector('[data-preview]');pv.classList.remove('ac-land','ac-sq','ac-story');pv.classList.add(fm.getAttribute('data-fmt'));return}
+var th=e.target.closest&&e.target.closest('[data-theme-toggle]');if(th){var f=th.closest('.frame'),d=f.classList.contains('t-dark');f.classList.toggle('t-dark',!d);f.classList.toggle('t-light',d)}
+var rp=e.target.closest&&e.target.closest('[data-replay]');if(rp){var mo=rp.closest('.mo');mo.classList.remove('play');void mo.offsetWidth;mo.classList.add('play')}});
+})();
+</script>
+</body>
+</html>

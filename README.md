@@ -972,6 +972,104 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   UI, Loki in Explore, a lesson for each UI), their gaps and the direction (launch; then a forge UI, Grafana alerting
   and one e2e test per web-UI lesson); `docs/ROADMAP.md`, `docs/AFTER_MERGE.md` and `docs/NEXT_SESSION_PROMPT.md`
   are updated.
+- **Pull requests (step 97):** the simulated GitHub has pull requests (`src/sim/ci/pulls.ts`): opening one starts the
+  workflows `on: pull_request` (activity `types`, base-branch and path filters; `GITHUB_REF=refs/pull/N/merge`,
+  `GITHUB_HEAD_REF`/`GITHUB_BASE_REF`, `github.event.pull_request`) on its head commit, and every push to the branch
+  starts them again. Reviews (approve, request changes, comment; not on your own pull request), branch protection
+  (changes through pull requests, approving reviews, required checks by job name, up to date with the base, stale
+  approvals dismissed, admins included or not) enforced on `git push` (GH006, a pre-receive hook) and on merging.
+  Merging happens on the remote: a merge commit (`Merge pull request #N from owner/branch`), a squash (`Title (#N)` and
+  the commit list) or a rebase; conflicts refuse the merge; the merge is a push to the base branch (its workflows run).
+  `gh pr` create (`--fill`, drafts, reviewers, labels), list, status, view (`--json`/`--jq`), checks (exit 8 pending,
+  1 failing, `--watch`, `--required`), diff, review, comment, merge (`--admin`, `--auto`, `-d` cleans up both
+  branches), close, reopen, ready, checkout, edit, with gh's own texts and exit codes. `git push` of a new branch prints
+  GitHub's "Create a pull request" hint. Starting states: `gitHosted[].branches`, `pullRequests` (back-dated so their
+  checks have run), `branchProtection`; checks `pullRequest` and `branchProtection`.
+- **GitHub on the web, page models (step 98):** `https://github.com` answers the browser with page models and curl
+  with an HTML shell (`src/sim/ci/web/`): the dashboard (your repositories, review requests), code (files at any
+  branch, tag or commit, README, "had recent pushes"), a file, commits with their check status, one commit's diff,
+  branches (ahead/behind, pull requests, protected), pull requests (list, compare to open one, then conversation with
+  the merge box: checks with required ones marked, review decision, the rule's reasons, admin bypass, merge/squash
+  defaults; commits, checks with step logs, files changed), Actions (workflows with manual-run inputs, runs, a run
+  with annotations, a job with its logs as far as the clock has got) and settings (branch rules with the check names
+  seen this week, secret names, variables). `https://api.github.com` is the REST API the pages' buttons call, and curl
+  too (with any `Authorization: token`): pull requests (open, edit, close/reopen, ready), reviews, comments, merge
+  (sha guard, 405 with the rule's reasons), deleting a branch, branch protection (GET/PUT/DELETE, GitHub's body),
+  re-runs, manual runs, secrets and variables, all through the same code as `gh`. `/pull/new/<branch>` (the link
+  `git push` prints) opens the compare page. The renderer comes in step 99.
+- **GitHub in the 🌐 Browser (step 99):** the 🔀 GitHub bookmark draws those pages (`src/ui/browser/apps/forge/`, a
+  lazy chunk, in a neutral style of its own called "Forge": no product logos). Every button calls `api.github.com` with
+  the session's token: open a pull request from the "had recent pushes" banner or the compare page (draft or ready),
+  review (comment, approve, request changes; authors can only comment), comment, edit the title, merge with a method
+  and commit message (bypass the rules as admin), delete the head branch, close/reopen, ready for review, re-run all or
+  failed jobs, run a workflow with its inputs, edit branch rules, add/update/delete secrets and variables. Pages with
+  running checks watch them (2 s of simulated time per poll, with Pause). READMEs, pull request bodies and comments
+  are shown as plain text. Sandbox preset `github` (`#/sandbox/github`): the acme/shop repository with CI on pull
+  requests, a protected `main` (1 approval + the `test` check) and alex-dev's pull request whose test fails.
+  `e2e/forge.e2e.ts`: review on desktop and phone, push → open → watch → merge, settings. Pull request runs are
+  triggered by the pull request's author (`GITHUB_ACTOR`) when opened or reopened.
+- **Lesson "CI/CD in the browser (GitHub)" (step 100):** `github-ui` (lesson 69, Delivery track after GitHub
+  Actions; also on the Platform roadmap's CI/CD branch), played on GitHub's pages in the 🌐 Browser: review a
+  teammate's red pull request (read the job's log, request changes), open a pull request from the "had recent
+  pushes" banner and watch its checks, squash-merge and delete the branch, protect `main` (approval, stale
+  approvals dismissed, the `test` check), a quiz, and the boss "the release that can't merge" (a rotated registry
+  token: add the secret and re-run the failed jobs; a rule still requiring the renamed `build` job; approve,
+  squash). Check `branchProtection` gains `notRequiredChecks`. `gh run list/view --json/--jq` (gh's field names),
+  `gh auth token`, and `gh pr checks --watch` prints its "Refreshing…" line on stdout as gh does.
+  `learn:output --write` now finds the example's own `steps:` (not one inside a seeded workflow file).
+- **Grafana alerting simulator (step 101):** Grafana-managed alerting in `src/sim/grafana/alerting/`. Alert rules in
+  evaluation groups (queries to Prometheus/Loki as of each evaluation, then Reduce / Math / Threshold expressions with
+  an optional recovery threshold; a time series used as the condition fails as Grafana does), instance states Normal →
+  Pending → Alerting (pending period), NoData and Error per the rule's settings (`DatasourceNoData` /
+  `DatasourceError` alerts), missing series resolved after two evaluations, annotations from templates (`$labels`,
+  `$values`, `$value`, humanize, printf...), state history. The scheduler runs between commands and before each
+  request while grafana-server runs. The built-in Alertmanager routes through the notification policy tree (matchers,
+  continue, inherited group_by / group_wait / group_interval / repeat_interval) or a rule's simplified routing, with
+  silences and mute timings. Contact points: email through grafana.ini `[smtp]` into `/var/mail/<user>` (without it,
+  Grafana's "SMTP not configured" error), webhook / Slack / Discord / Teams / Google Chat over the simulated network,
+  Grafana's default title, message and webhook payload, failures logged and shown in the contact point status. HTTP:
+  provisioning API (rules, rule groups, contact points, policies, mute timings; provenance, `X-Disable-Provenance`),
+  `/api/prometheus/grafana/...` rules and alerts, `/api/alertmanager/grafana/...` alerts, groups, silences, receiver
+  status and "Test", `/api/v1/rules/history`. Provisioning files in `provisioning/alerting/` (a bad one stops the
+  start). `webhook-receiver` service for labs (logs each request to `/var/log/webhook-receiver/requests.log`).
+  Seeds `initialState.grafana.alerting` (+ `history` = already evaluating) and `webhookReceiver`; checks
+  `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute`.
+- **Grafana alerting UI (step 102):** Alerting in the 🌐 Browser's Grafana (`src/ui/browser/apps/grafana/alerting/`,
+  page models in `src/sim/grafana/alerting/pages.ts`): alert rule list (folders, groups, search, counts), rule view
+  (state, instances, state history, where notifications go, pause/resume, delete, "Silence notifications"), the rule
+  form (queries, Reduce / Math / Threshold, Preview through `POST /api/v1/eval`, new folder or evaluation group,
+  pending period, no data / error states, contact point or notification policy, annotations), contact points (last
+  delivery attempt and error, Test), the notification policy tree and mute timings, silences (affected instances,
+  expire, recreate) and active notification groups. Every button calls the same HTTP API as curl, as the UI
+  (`X-Disable-Provenance`), so provisioned objects stay read-only. Rule pages watch live (15 s of simulated time
+  every 1.5 s, Pause). The `observability` sandbox preset runs the `webhook-receiver`; `e2e/grafana-alerting.e2e.ts`
+  makes a webhook contact point, a rule that fires and a silence, on desktop and a Pixel 7.
+- **Lesson "Alerting in Grafana" (step 103):** `grafana-alerting` (DevOps lesson 70, branch 🔔 `grafana-alerting`, also
+  on the SRE roadmap's Observability branch and in its "Start here"), played in Grafana's Alerting pages: a first rule
+  (new folder and evaluation group, threshold, pending period, Pending → Firing), the page nobody got (`[smtp]`, an
+  email contact point, the default policy), each team its own pager (a webhook contact point and a child policy on
+  `team=payments`), a maintenance silence for one service only, a quiz, and the boss "the alert that never fired" (a
+  paused rule, a contact point on the wrong port, a week-long silence on `severity=page`). The Alertmanager now
+  rebuilds its aggregation groups when the notification setup changes or Grafana restarts (alerts already firing go
+  to their new receivers after the group wait; what was sent is not repeated), and a failed delivery is tried again
+  at the next flush instead of counting as sent.
+- **Every web-UI lesson in Chromium (step 104):** `e2e/lessons.e2e.ts` plays the boss of each web-UI lesson the way a
+  learner would, in the 🌐 Browser with the terminal only where the lesson asks for it: `prometheus-ui`,
+  `grafana-dashboards`, `loki-explore`, `argocd-ui`, `headlamp-ui`, `vault-ui`, `github-ui` and `cl-console`
+  (`grafana-alerting`'s boss is in `e2e/grafana-alerting.e2e.ts`). The `openMission` helper marks a lesson's
+  prerequisite chain done, then reloads before it opens the mission, so a lesson on another roadmap opens too. LogQL:
+  a numeric label filter parses the label the way its literal is written (a number, a duration or bytes) and, when
+  the label is not one, keeps the line with `__error__="LabelFilterErr"` and `__error_details__` (Go's
+  `strconv.ParseFloat` / `time: invalid duration` text), as Loki does. `logcli query` and `logcli instant-query`
+  print a metric query's result as Loki's JSON (a matrix over `--since` at `--step`, or a vector); the default step
+  is Loki's `floor(range / 250)` s, and more than 11 000 points per series is refused with Loki's own error.
+- **Checkpoint 12 and the pre-launch plan (step 105):** the owner's pre-launch brief (`docs/prelaunch/BRIEF.md`) and
+  the "Expedition" design handoff (`design/`: tokens, components, 11 screens, logos, OG template) are in the
+  repository. `docs/prelaunch/00-discovery.md` maps the app onto them (routing, storage keys and versions, analytics,
+  bundle, assets, names and links, legal findings such as vendor colours in two consoles and a save that a corrupt
+  value would overwrite) and `docs/prelaunch/PLAN.md` turns the brief into steps 106–141 with ten open decisions.
+  `docs/CONTENT_ROADMAP.md` lists content for after launch (roadmaps, lessons, exams, web UIs, authored interview
+  scenarios). Checkpoint 12 in `docs/CHECKPOINT.md`; the next session starts from `docs/NEXT_SESSION_PROMPT.md`.
 
 ### Roadmap (from the knowledge vault)
 

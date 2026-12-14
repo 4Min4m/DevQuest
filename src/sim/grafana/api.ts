@@ -9,6 +9,8 @@ import { appHandlers } from '../systemd/hooks';
 import { glog, syncDashboards, uidFor } from './config';
 import { dashUrl, dsJson, grafanaPage, slugify } from './pages';
 import { dsResource } from './loki';
+import { alertingApi } from './alerting/api';
+import { advance } from './alerting/engine';
 import { healthCheck, intervalFor, interpolate, resolveDs, runQuery, type VarValues } from './query';
 import { GRAFANA_COMMIT, GRAFANA_VERSION, type DashboardModel, type DataSource, type GrafanaState, type GrafanaUser, type Role } from './types';
 import { parseTime, type PanelData } from './units';
@@ -264,12 +266,13 @@ function login(state: SimState, db: GrafanaState, req: Req): HttpResult {
   return json({ message: 'Logged in', redirectUrl: to }, 200, { 'Set-Cookie': `grafana_session=${token}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax\nredirect_to=; Path=/; Max-Age=0` });
 }
 
-const UI = /^\/($|login$|d\/|dashboard\/new$|dashboards(\/|$)|connections\/datasources|explore$|profile)/;
+const UI = /^\/($|login$|d\/|dashboard\/new$|dashboards(\/|$)|connections\/datasources|explore$|profile|alerting(\/|$))/;
 
 export function handle(state: SimState, req: Req): HttpResult {
   const db = state.grafana;
   if (!db) return { kind: 'response', res: { status: 503, body: 'Service Unavailable\n' } };
   syncDashboards(state);
+  advance(state);
   const url = new URL(req.key.replace(/^https?:\/\/[^/]+/, 'http://x'));
   const path = url.pathname.replace(/(.)\/$/, '$1');
   const params = url.searchParams;
@@ -285,6 +288,8 @@ export function handle(state: SimState, req: Req): HttpResult {
   if (path.startsWith('/api/')) {
     if (!who) return unauthorized();
     if (path === '/api/ds/query' && req.method === 'POST') return dsQuery(state, db, req);
+    const alerting = alertingApi(state, db, { login: who.user?.login ?? 'anonymous', canWrite: canWrite(who) }, req, path, params);
+    if (alerting) return alerting;
     return userApi(state, who, req, path) ?? datasourceApi(state, db, who, req, path, params) ?? dashboardApi(state, db, who, req, path, params) ?? json({ message: 'Not found' }, 404);
   }
   if (!UI.test(path)) return { kind: 'response', res: { status: 404, body: '404 page not found\n', headers: { 'Content-Type': 'text/plain; charset=utf-8' } } };

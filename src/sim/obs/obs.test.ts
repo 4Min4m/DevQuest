@@ -69,8 +69,19 @@ describe('logcli', () => {
     const r = t.run('logcli query -q --limit=2 \'{app="checkout"} |= "error" | json | status >= 500\'');
     expect(r.out.split('\n').filter(Boolean)).toHaveLength(2);
     expect(r.out).toContain('payment declined');
-    const c = t.run('logcli query -q \'sum by (order) (count_over_time({app="checkout"} | json | level="error" [1h]))\'');
-    expect(c.out).toBe('{order="B-77"} => 60\n');
+    const q = 'sum by (order) (count_over_time({app="checkout"} | json | level="error" [1h]))';
+    // instant-query: Loki's vector as logcli prints it (Go's json.MarshalIndent).
+    const now = t.state.clock / 1000 + 1;
+    expect(t.run(`logcli instant-query -q '${q}'`).out).toBe(`[\n  {\n    "metric": {\n      "order": "B-77"\n    },\n    "value": [\n      ${now},\n      "60"\n    ]\n  }\n]\n`);
+    // query: a matrix over --since, at Loki's default step (range / 250, rounded down).
+    const m = JSON.parse(t.run(`logcli query -q --since 1h '${q}'`).out);
+    expect(m).toHaveLength(1);
+    expect(m[0].metric).toEqual({ order: 'B-77' });
+    expect(m[0].values.length).toBeLessThanOrEqual(258); // 3600 s / 14 s + 1; steps without lines are left out, as in Loki
+    expect(m[0].values.length).toBeGreaterThan(200);
+    expect(m[0].values[1][0] - m[0].values[0][0]).toBe(14);
+    expect(JSON.parse(t.run(`logcli query -q --since 10m --step 1m '${q}'`).out)[0].values).toHaveLength(11);
+    expect(t.run(`logcli query -q --since 30d --step 1s '${q}'`).err).toContain('exceeded maximum resolution of 11,000 points per timeseries');
     expect(t.run('logcli query \'{app=~".*"}\'').err).toContain('queries require at least one regexp');
   });
 });

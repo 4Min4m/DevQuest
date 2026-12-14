@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>DevQuest · OG image template 1200×630</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Red+Hat+Mono:wght@400;600&display=swap">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#cfc7b6;font-family:'Archivo',sans-serif;padding:32px;display:flex;flex-direction:column;gap:24px;color:#2a2117}
+.note{font:13px/1.6 'Red Hat Mono',monospace;max-width:1200px;background:#fbf6ea;border:2px solid #d8c9ab;border-radius:14px;padding:14px 16px}
+.og{width:1200px;height:630px;flex:none;padding:72px;display:grid;grid-template-columns:1fr 360px;gap:48px;overflow:hidden;position:relative;background-image:radial-gradient(var(--grain) 1px,transparent 1px);background-size:5px 5px;background-color:var(--bg);color:var(--tx)}
+.og-dark{--bg:#16130e;--tx:#f3ead9;--mu:#dcd0bb;--pr:#ff8a4c;--ok:#9ccf74;--flag:#f3ead9;--grain:#ffffff06}
+.og-light{--bg:#f3ead8;--tx:#2a2117;--mu:#4d4031;--pr:#b4440f;--ok:#3f6b1f;--flag:#f3ead8;--grain:#2a211708}
+.og-l{display:flex;flex-direction:column;gap:22px}
+.og-logo{display:flex;align-items:center;gap:14px;font-weight:800;font-stretch:125%;font-size:26px}
+.og-kick{font:600 20px 'Red Hat Mono',monospace;color:var(--ok);letter-spacing:.06em}
+.og-h{font-weight:800;font-stretch:125%;font-size:76px;line-height:.92;text-transform:uppercase}
+.og-eg{display:block;margin-top:10px;font-size:20px;line-height:1.3;font-stretch:100%;font-weight:600;color:var(--mu);font-family:'Red Hat Mono',monospace;text-transform:none}
+.og-foot{margin-top:auto;font:600 20px 'Red Hat Mono',monospace;color:var(--mu)}
+.og-em{align-self:center;width:340px;height:340px;border-radius:50%;background:var(--pr);position:relative;overflow:hidden;box-shadow:0 0 0 18px var(--bg),0 0 0 22px color-mix(in srgb,var(--pr) 35%,transparent),0 0 0 44px var(--bg),0 0 0 48px color-mix(in srgb,var(--pr) 20%,transparent)}
+.og-em .h{position:absolute;left:-10%;right:-10%;bottom:-22%;height:60%;border-radius:50% 50% 0 0;background:var(--bg)}
+.og-em .p{position:absolute;left:46%;top:20%;width:6%;height:50%;background:var(--bg)}
+.og-em .f{position:absolute;left:52%;top:20%;width:30%;height:20%;background:var(--flag);clip-path:polygon(0 0,100% 50%,0 100%)}
+.og-light .og-em .h,.og-light .og-em .p{background:#2a2117}
+</style></head><body>
+<div class="note"><b>OG image template · 1200 × 630.</b> Render server-side or at build time (e.g. headless browser screenshot of this layout). Replace <b>{PAGE_KICKER}</b> (e.g. “SRE ISLE”, max 28 chars), <b>{HEADLINE}</b> (max 2 lines at 76px, uppercase) and <b>{SITE_HOST}</b>. Delete the grey “e.g.” line. Dark is the default; light is for pages that set the light theme. For path pages, swap <code>--pr</code> to the island colour. Keep 72px safe padding; nothing important within 40px of the edge (platform crops).</div>
+<div class="og og-dark" aria-label="OG image dark">
+<div class="og-l"><div class="og-logo"><svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#ff8a4c"/><path d="M6 36 A18 10 0 0 1 42 36 Z" fill="#16130e"/><rect x="22" y="10" width="3" height="22" fill="#16130e"/><path d="M25 10 L37 15 L25 20 Z" fill="#f3ead9"/></svg><span>DEVQUEST</span></div><div class="og-kick">{PAGE_KICKER}</div><div class="og-h">{HEADLINE}<br><span class="og-eg">e.g. LEARN DEVOPS<br>BY DOING IT.</span></div><div class="og-foot">Free · Simulated · Unofficial · {SITE_HOST}</div></div>
+<div class="og-em"><i class="h"></i><i class="p"></i><i class="f"></i></div></div>
+<div class="og og-light" aria-label="OG image light">
+<div class="og-l"><div class="og-logo"><svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#b4440f"/><path d="M6 36 A18 10 0 0 1 42 36 Z" fill="#2a2117"/><rect x="22" y="10" width="3" height="22" fill="#2a2117"/><path d="M25 10 L37 15 L25 20 Z" fill="#f3ead8"/></svg><span>DEVQUEST</span></div><div class="og-kick">{PAGE_KICKER}</div><div class="og-h">{HEADLINE}<br><span class="og-eg">e.g. LEARN DEVOPS<br>BY DOING IT.</span></div><div class="og-foot">Free · Simulated · Unofficial · {SITE_HOST}</div></div>
+<div class="og-em"><i class="h"></i><i class="p"></i><i class="f"></i></div></div>
+</body></html>

@@ -2,7 +2,11 @@ import type { GrafanaPage } from '../../../../sim/grafana/pages';
 import type { AppPageProps } from '../../Browser';
 import { Dashboard } from './Dashboard';
 import { Explore } from './Explore';
+import { Alerting } from './alerting';
+import type { AlertPage } from '../../../../sim/grafana/alerting/pages';
 import { Dashboards, DataSources, EditDataSource, Home, Login, NewDataSource } from './Pages';
+
+const ALERT_PAGES = ['alert-list', 'alert-rule', 'alert-edit', 'contact-points', 'contact-point-edit', 'policies', 'mute-timing-edit', 'silences', 'silence-edit', 'alert-groups'];
 
 /** Grafana's web UI, drawn from the page models grafana-server sends; saves go through its HTTP API. */
 export default function Grafana({ page: raw, url, navigate, api }: AppPageProps) {
@@ -14,9 +18,10 @@ export default function Grafana({ page: raw, url, navigate, api }: AppPageProps)
     ['/', 'Home', true],
     ['/dashboards', 'Dashboards', true],
     ['/explore', 'Explore', p.user.role !== 'Viewer'],
+    ['/alerting/list', 'Alerting', true],
     ['/connections/datasources', 'Connections', p.user.role === 'Admin'],
   ];
-  const active = (to: string) => (to === '/' ? path === '/' : path.startsWith(to) || (to === '/dashboards' && (path.startsWith('/d/') || path.startsWith('/dashboard/'))));
+  const active = (to: string) => (to === '/alerting/list' ? path.startsWith('/alerting') : to === '/' ? path === '/' : path.startsWith(to) || (to === '/dashboards' && (path.startsWith('/d/') || path.startsWith('/dashboard/'))));
   return (
     <div className="graf">
       <header className="graf-head">
@@ -56,6 +61,7 @@ export default function Grafana({ page: raw, url, navigate, api }: AppPageProps)
         {p.page === 'datasource-new' && <NewDataSource p={p} ctx={ctx} />}
         {p.page === 'datasource-edit' && <EditDataSource key={p.ds.uid} p={p} ctx={ctx} />}
         {p.page === 'explore' && <Explore p={p} ctx={ctx} />}
+        {ALERT_PAGES.includes(p.page) && <Alerting p={p as AlertPage} ctx={ctx} />}
         {(p.page === 'denied' || p.page === 'notfound') && (
           <div className="graf-page">
             <h2>{p.page === 'denied' ? 'Access denied' : 'Page not found'}</h2>

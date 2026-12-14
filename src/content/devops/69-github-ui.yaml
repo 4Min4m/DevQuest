@@ -1,0 +1,556 @@
+id: github-ui
+title: CI/CD in the browser (GitHub)
+branch: cicd-ui
+prerequisites: [ci-github-actions]
+sources:
+  - 06-CI-CD/05-GitHub-Actions
+  - written for DevQuest (pull requests, checks and branch rules on GitHub's web UI, played in the Browser view)
+reading:
+  - title: About pull requests
+    url: https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests
+  - title: Reviewing proposed changes in a pull request
+    url: https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/reviewing-proposed-changes-in-a-pull-request
+  - title: About merge methods on GitHub
+    url: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/about-merge-methods-on-github
+  - title: About protected branches
+    url: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
+  - title: Using secrets in GitHub Actions
+    url: https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions
+theory: |
+  A workflow file decides **what** runs. Most of the rest of CI/CD happens on the hosting site, in a
+  browser: a teammate opens a **pull request**, its **checks** go red or green, someone **reviews** it, and
+  a **branch rule** decides whether the green button is allowed to merge it. In this lesson you work on
+  GitHub's web pages: open the 🌐 **Browser** next to the terminal and choose 🔀 **GitHub**. (The pages
+  are drawn in DevQuest's own neutral style; the addresses, rules and behaviour are GitHub's.)
+
+  **Every button is an API call.** The pages call `https://api.github.com`, the same REST API that `gh`
+  and `curl -H "Authorization: token …"` use. So you can always check from the terminal what you did in
+  the browser:
+
+  | In the browser | From the terminal |
+  |---|---|
+  | Pull requests → the list | `gh pr list` |
+  | *Compare & pull request* banner, *Create pull request* | `gh pr create` |
+  | The *Checks* tab, a job's log | `gh pr checks N`, `gh run view ID --log-failed` |
+  | *Files changed* | `gh pr diff N` |
+  | *Review changes* → Comment / Approve / Request changes | `gh pr review N --comment / --approve / --request-changes` |
+  | The merge box: *Merge* / *Squash and merge* / *Rebase and merge* | `gh pr merge N --merge / --squash / --rebase` |
+  | *Delete branch* | `gh pr merge … --delete-branch` |
+  | *Re-run failed jobs* | `gh run rerun ID --failed` |
+  | Settings → Branches (rules) | `PUT /repos/OWNER/REPO/branches/BRANCH/protection` |
+  | Settings → Secrets / Variables | `gh secret set` / `gh variable set` |
+
+  **The merge box** at the bottom of a pull request sums up whether it can be merged, and why not:
+
+  - **Checks** run on the pull request's head commit (`on: pull_request`, again on every push to the
+    branch). A check's name is the **job name** (`test`), shown as `Workflow / job (event)`. *Details*
+    opens the job's log.
+  - **Reviews**: *Approve* counts towards the rule; *Request changes* blocks until that reviewer approves.
+    You can't approve your own pull request.
+  - **The branch rule** (Settings → Branches) for the base branch: require a pull request, *N* approvals,
+    **required status checks** by name, branches up to date, dismiss stale approvals when new commits
+    are pushed, and whether admins may bypass it. A required check that never reports — a typo, or a job
+    that was renamed — shows as **Expected — Waiting for status to be reported** and blocks for ever.
+  - **Merge methods**: a merge commit (`Merge pull request #N from owner/branch`) keeps every commit;
+    **squash** turns the pull request into one commit `Title (#N)`; **rebase** replays the commits
+    without a merge commit. After merging, delete the head branch.
+
+  **Admin bypass** ("Merge without waiting for requirements to be met") exists for emergencies. Using it
+  to skip a red check is how broken code reaches `main`; fix the reason instead.
+learn:
+  concept: |
+    On GitHub, CI/CD comes together on a pull request: the workflows `on: pull_request` run on its head
+    commit and report **checks**, reviewers **approve** or **request changes**, and the **branch rule** on
+    the base branch decides when it may be **merged** — and how (merge commit, squash, rebase). The web
+    pages, `gh` and `curl` all use the same REST API, so anything clicked can be checked in the terminal.
+  example:
+    intro: The acme/shop repository with CI on pull requests, `main` protected (1 approval, the `test` check), and alex-dev's pull request whose test fails.
+    initialState: &shop
+      gitHosted:
+        - url: https://github.com/acme/shop.git
+          message: Initial shop
+          files: &shopFiles
+            package.json: |
+              {
+                "name": "shop",
+                "version": "1.0.0",
+                "scripts": { "test": "jest" }
+              }
+            package-lock.json: |
+              { "name": "shop", "lockfileVersion": 3 }
+            src/cart.js: |
+              export function total(price, discount) {
+                return price - price * discount;
+              }
+            src/cart.test.js: |
+              import { total } from './cart';
+              test('applies a 10% discount', () => expect(total(100, 0.1)).toBe(90));
+            README.md: |
+              # Acme Shop
+
+              The cart and checkout of the Acme shop.
+            .github/workflows/ci.yml: |
+              name: CI
+              on:
+                pull_request:
+                push:
+                  branches: [main]
+              jobs:
+                test:
+                  runs-on: ubuntu-latest
+                  steps:
+                    - uses: actions/checkout@v4
+                    - uses: actions/setup-node@v4
+                      with:
+                        node-version: 20
+                    - run: npm ci
+                    - run: npm test
+          branches:
+            - name: alex/round-totals
+              author: alex-dev
+              message: Round cart totals
+              files:
+                src/cart.js: |
+                  export function total(price, discount) {
+                    return Math.round(price + price * discount);
+                  }
+      projects: &shopTests
+        shop:
+          tests:
+            - suite: src/cart.test.js
+              name: cart › applies a 10% discount
+              file: src/cart.js
+              regex: 'price - price \* discount'
+              failure: "expect(received).toBe(expected) // Object.is equality\n\nExpected: 90\nReceived: 110"
+      branchProtection: &mainRule
+        https://github.com/acme/shop.git:
+          main: { requiredApprovals: 1, requiredChecks: [test], dismissStaleReviews: true }
+      pullRequests:
+        https://github.com/acme/shop.git:
+          - title: Round cart totals
+            head: alex/round-totals
+            author: alex-dev
+            body: "Totals like 89.99999 look odd on the receipt, so this rounds them.\n\nI could not run the tests locally."
+            reviewers: [student]
+            labels: [cart]
+            ageMinutes: 40
+      setup:
+        - git clone -q https://github.com/acme/shop.git
+      cwd: /home/student/shop
+    steps:
+      - cmd: gh pr list
+        output: |-
+
+          Showing 1 of 1 open pull request in acme/shop
+
+          ID  TITLE              BRANCH             CREATED AT
+          #1  Round cart totals  alex/round-totals  about 40 minutes ago
+        note: The repository's Pull requests tab.
+      - cmd: gh pr checks 1
+        output: |-
+          Some checks were not successful
+          0 cancelled, 1 failing, 0 successful, 0 skipped, and 0 pending checks
+
+             NAME                    DESCRIPTION  ELAPSED  URL
+          X  CI/test (pull_request)               23s      https://github.com/acme/shop/actions/runs/11600007919/job/31000015838
+        note: The checks in the merge box (exit status 1 when one fails). The URL is the job's Details link.
+      - cmd: 'curl -s -H "Authorization: token $(gh auth token)" https://api.github.com/repos/acme/shop/pulls/1 | jq -r .mergeable_state'
+        output: |-
+          blocked
+        note: What the page asked the API. `blocked` = the branch rule's requirements are not met.
+      - cmd: 'curl -s -H "Authorization: token $(gh auth token)" https://api.github.com/repos/acme/shop/branches/main/protection | jq -c .required_status_checks.contexts'
+        output: |-
+          ["test"]
+        note: Settings → Branches, from the terminal. Required checks are job names.
+  cheatsheet:
+    - cmd: https://github.com/OWNER/REPO/pull/N
+      does: a pull request (tabs Conversation, Commits, Checks, Files changed)
+    - cmd: gh pr checks N --watch
+      does: the merge box's checks, waiting until they finish
+    - cmd: gh pr review N --request-changes --body "why"
+      does: Review changes → Request changes (a comment is required)
+    - cmd: gh pr merge N --squash --delete-branch
+      does: Squash and merge, then Delete branch
+    - cmd: gh run rerun ID --failed
+      does: Re-run failed jobs (after fixing a secret, for instance)
+    - cmd: 'curl -H "Authorization: token $(gh auth token)" https://api.github.com/repos/O/R/branches/main/protection'
+      does: Settings → Branches as JSON (PUT a new rule, DELETE removes it)
+  mistakes:
+    - mistake: Approving a pull request because the diff looks right while its check is red.
+      fix: Open the failing check's Details first; a red required check means the change breaks something.
+    - mistake: Requesting changes with no explanation.
+      fix: GitHub requires a comment; say what fails and why (the log line, the expected value).
+    - mistake: A required check named after the workflow (`CI`) or a renamed job.
+      fix: Required checks are job names (`test`). One that never reports waits as "Expected" for ever.
+    - mistake: Using the admin bypass to merge past a red check.
+      fix: Fix the cause (code, secret, rule), re-run the failed jobs, merge when green.
+    - mistake: Leaving merged branches behind.
+      fix: Delete branch after merging, or `--delete-branch`; GitHub can also do it automatically.
+missions:
+  - id: ghui-review
+    title: Review a teammate's pull request
+    type: guided
+    prompt: |
+      alex-dev opened **pull request #1, "Round cart totals"** on **acme/shop** and asked you to review it.
+      Its check is red, and alex says they "could not run the tests locally".
+
+      In the 🌐 Browser (🔀 GitHub): open the pull request, find **why** the `test` check fails (the
+      *Checks* tab has the job's log; *Files changed* has the diff), then **request changes** with a comment
+      that tells alex what is wrong.
+    initialState: *shop
+    hints:
+      - text: "Browser → 🔀 GitHub: Review requested → Round cart totals. The Checks tab opens the failing job; the Run npm test step shows Expected and Received."
+        cost: 5
+      - text: "Files changed: the new line adds the discount (price + price * discount) instead of subtracting it."
+        cost: 5
+      - text: "Review changes → write a comment → Request changes → Submit review."
+        cost: 5
+    validator:
+      checks:
+        - type: pullRequest
+          repo: https://github.com/acme/shop.git
+          number: 1
+          reviewedBy: student
+          reviewState: CHANGES_REQUESTED
+    xp: 50
+    par: 3
+    solution:
+      - gh pr checks 1 || true
+      - gh pr diff 1
+      - gh pr review 1 --request-changes --body "The discount is added instead of subtracted, so the test gets 110 instead of 90. Keep price - price * discount and round that."
+    explain: |
+      The *Checks* tab showed the `test` job's log: jest expected `90` and received `110` — `total(100,
+      0.1)` now returns `100 + 10`. *Files changed* showed why: the line changed `-` into `+` while adding
+      `Math.round`. Your review was `POST /repos/acme/shop/pulls/1/reviews` with `event:
+      REQUEST_CHANGES` and a body (GitHub refuses a change request without one). The pull request now
+      shows *Changes requested*, which blocks merging until you approve a fixed version — and since the
+      rule dismisses stale approvals, any approval must be given to the commit that is merged.
+
+  - id: ghui-open
+    title: Open a pull request and watch its checks
+    type: guided
+    prompt: |
+      You documented how to run the tests on a branch **`docs/tests`** and pushed it — `main` is protected,
+      so it has to go in through a pull request.
+
+      In the browser, open a pull request from **`docs/tests`** into **`main`** titled **"Document the
+      tests"**, and stay on it until its **checks have passed**.
+    initialState:
+      gitHosted:
+        - url: https://github.com/acme/shop.git
+          message: Initial shop
+          files: *shopFiles
+      projects: *shopTests
+      branchProtection: *mainRule
+      setup:
+        - git clone -q https://github.com/acme/shop.git
+        - cd shop && git switch -q -c docs/tests && printf '\nRun the tests with `npm ci && npm test`.\n' >> README.md && git commit -qam "Document the tests" && git push -q -u origin docs/tests
+      cwd: /home/student/shop
+    hints:
+      - text: "Code tab: the banner \"docs/tests had recent pushes\" → Compare & pull request (or Pull requests → New pull request, compare: docs/tests)."
+        cost: 5
+      - text: "The title is filled in from the single commit. Create pull request, then watch the merge box: the page updates while the check runs."
+        cost: 5
+    validator:
+      checks:
+        - type: pullRequest
+          repo: https://github.com/acme/shop.git
+          head: docs/tests
+          base: main
+          title: Document the tests
+          author: student
+          checks: pass
+    xp: 50
+    par: 3
+    solution:
+      - gh pr create --base main --head docs/tests --title "Document the tests" --body "How to run the tests." 2>/dev/null
+      - gh pr checks --watch
+    explain: |
+      The banner came from the branch's recent push; *Create pull request* sent `POST /repos/acme/shop/pulls`
+      (`head: docs/tests`, `base: main`), and opening it started the workflow `on: pull_request` on the
+      branch's head commit — `GITHUB_REF` is `refs/pull/1/merge` there. The page watched the run until the
+      `test` check turned green. The merge box still says *Review required*: the rule wants one approval,
+      and the author can't give it. Every new push to `docs/tests` runs the checks again.
+
+  - id: ghui-merge
+    title: Squash, merge and clean up
+    type: guided
+    prompt: |
+      Your pull request **#1 "Document the tests"** is green and alex-dev has approved it.
+
+      **Squash and merge** it (the team keeps `main` one commit per pull request), **delete the
+      branch**, and bring the merged `main` into your clone in `~/shop`.
+    initialState:
+      gitHosted:
+        - url: https://github.com/acme/shop.git
+          message: Initial shop
+          files: *shopFiles
+          branches:
+            - name: docs/tests
+              author: student
+              message: Document the tests
+              files:
+                README.md: |
+                  # Acme Shop
+
+                  The cart and checkout of the Acme shop.
+
+                  Run the tests with `npm ci && npm test`.
+      projects: *shopTests
+      branchProtection: *mainRule
+      pullRequests:
+        https://github.com/acme/shop.git:
+          - title: Document the tests
+            head: docs/tests
+            body: How to run the tests.
+            reviews:
+              - { user: alex-dev, state: APPROVED, body: Thanks! }
+            ageMinutes: 30
+      setup:
+        - git clone -q https://github.com/acme/shop.git
+      cwd: /home/student/shop
+    hints:
+      - text: "In the merge box, change the method next to the green button to Squash and merge, then Confirm squash and merge."
+        cost: 5
+      - text: "After merging, Delete branch. In the terminal: git switch main && git pull."
+        cost: 5
+    validator:
+      checks:
+        - type: pullRequest
+          repo: https://github.com/acme/shop.git
+          number: 1
+          state: merged
+          method: squash
+        - type: gitCommit
+          path: /home/student/shop
+          ref: main
+          pattern: Document the tests \(#1\)
+    xp: 50
+    par: 3
+    solution:
+      - gh pr merge 1 --squash --delete-branch 2>/dev/null
+      - git switch -q main && git pull -q
+      - git log --oneline -2
+    explain: |
+      *Squash and merge* (`PUT /repos/acme/shop/pulls/1/merge` with `merge_method: squash`) made one new
+      commit on `main`, `Document the tests (#1)`, with the branch's commits listed in its message; a merge
+      commit would have kept them and added `Merge pull request #1 from acme/docs/tests`. The merge was a
+      push to `main`, so the workflow's `push` trigger ran there too. *Delete branch* removed
+      `docs/tests` on GitHub; your clone only learns about the new commit with `git pull` (`git fetch
+      --prune` also forgets the deleted branch).
+
+  - id: ghui-protect
+    title: Protect main
+    type: guided
+    prompt: |
+      Someone pushed straight to `main` on **acme/shop** last night and broke the build: the repository has
+      **no branch rule** yet.
+
+      In Settings → Branches, add a rule for **`main`** that requires a **pull request** with **1
+      approval**, **dismisses stale approvals** when new commits are pushed, and requires the **`test`**
+      status check to pass.
+    initialState:
+      gitHosted:
+        - url: https://github.com/acme/shop.git
+          message: Initial shop
+          files: *shopFiles
+      projects: *shopTests
+      setup:
+        - git clone -q https://github.com/acme/shop.git
+        - gh workflow run ci.yml > /dev/null 2>&1 || true
+      cwd: /home/student/shop
+    hints:
+      - text: "Repository → Settings → Branches → Add rule. Branch main."
+        cost: 5
+      - text: "Tick Require a pull request before merging (approvals 1, Dismiss stale…) and Require status checks to pass; add test (it is in the list of checks found in the last week)."
+        cost: 5
+    validator:
+      checks:
+        - type: branchProtection
+          repo: https://github.com/acme/shop.git
+          branch: main
+          requirePullRequest: true
+          requiredApprovals: 1
+          dismissStaleReviews: true
+          requiredChecks: [test]
+    xp: 50
+    par: 2
+    solution:
+      - 'curl -s -X PUT -H "Authorization: token $(gh auth token)" https://api.github.com/repos/acme/shop/branches/main/protection -d ''{"required_status_checks":{"strict":false,"contexts":["test"]},"enforce_admins":false,"required_pull_request_reviews":{"required_approving_review_count":1,"dismiss_stale_reviews":true},"restrictions":null}'' | jq -c .required_status_checks.contexts'
+    explain: |
+      The form sent `PUT /repos/acme/shop/branches/main/protection` with GitHub's four required keys
+      (`required_status_checks`, `enforce_admins`, `required_pull_request_reviews`, `restrictions`) — the
+      same request `curl` can make. The check name `test` is the **job** name; the form offers names seen
+      in the last week so a typo can't sneak in. From now on `git push origin main` with a new commit is
+      refused with `GH006: Protected branch update failed`, and a pull request needs a green `test` and
+      one approval on its latest commit.
+
+  - id: ghui-check
+    title: Knowledge check
+    type: quiz
+    prompt: Pull requests, checks and branch rules.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: The rule on main requires the status check `build`, but the workflow's job is now called `test`. What does the merge box show?
+        options:
+          - It ignores the unknown check
+          - "`build`: Expected — Waiting for status to be reported, and merging stays blocked"
+          - It runs a job called build
+          - An error in the workflow
+        answer: 1
+      - kind: single
+        prompt: You pushed a fix to a pull request that alex had approved, and the rule dismisses stale approvals. What now?
+        options:
+          - The approval still counts
+          - The approval no longer counts; alex has to approve the new commit
+          - The pull request is closed
+          - The checks are skipped
+        answer: 1
+      - kind: single
+        prompt: Which merge method leaves exactly one new commit on main for the pull request, titled "Title (#N)"?
+        options: [Create a merge commit, Squash and merge, Rebase and merge, Fast-forward]
+        answer: 1
+      - kind: single
+        prompt: A check failed because a secret was missing. You add the secret in Settings. What else?
+        options:
+          - Nothing, the check re-runs by itself
+          - Re-run the failed jobs (or push a commit); runs read secrets when they start
+          - Delete the workflow run
+          - Merge with the admin bypass
+        answer: 1
+      - kind: single
+        prompt: What does clicking Approve on a pull request do?
+        options:
+          - Merges it
+          - Sends POST /repos/OWNER/REPO/pulls/N/reviews with event APPROVE — the same API gh pr review --approve uses
+          - Edits the branch rule
+          - Re-runs the checks
+        answer: 1
+
+  - id: boss-ghui-friday
+    title: "Boss: the release that can't merge"
+    type: boss
+    prompt: |
+      🚨 Friday, 16:00. alex-dev's **pull request #1, "Add gift cards"**, must ship today, and it
+      **can't be merged**. You are the repository's maintainer.
+
+      - The code is fine (alex ran the tests), but its `test` check is **red**. The registry token the
+        workflow needs was rotated this week; the platform team left the new one in **`~/npm-token.txt`**.
+      - Even green, the merge box keeps waiting for a check called **`build`**: the job was renamed to
+        `test` last month and the branch rule on `main` was never updated.
+
+      Get it **merged properly**: its checks **green**, **your approval**, **squash** (one commit on main),
+      the rule requiring **`test`** instead of `build` (still a pull request with **1 approval**), and no
+      admin bypass needed. Delete the branch when it's done.
+    initialState:
+      gitHosted:
+        - url: https://github.com/acme/shop.git
+          message: Initial shop
+          files:
+            package.json: |
+              {
+                "name": "shop",
+                "version": "1.0.0",
+                "scripts": { "test": "jest" }
+              }
+            package-lock.json: |
+              { "name": "shop", "lockfileVersion": 3 }
+            src/cart.js: |
+              export function total(price, discount) {
+                return price - price * discount;
+              }
+            src/cart.test.js: |
+              import { total } from './cart';
+              test('applies a 10% discount', () => expect(total(100, 0.1)).toBe(90));
+            README.md: |
+              # Acme Shop
+
+              The cart and checkout of the Acme shop.
+            .github/workflows/ci.yml: |
+              name: CI
+              on:
+                pull_request:
+                push:
+                  branches: [main]
+              jobs:
+                test:
+                  runs-on: ubuntu-latest
+                  steps:
+                    - uses: actions/checkout@v4
+                    - uses: actions/setup-node@v4
+                      with:
+                        node-version: 20
+                    - name: Use the private registry
+                      run: echo "//npm.pkg.github.com/:_authToken=${NPM_TOKEN:?is empty - add the NPM_TOKEN secret}" > ~/.npmrc
+                      env:
+                        NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+                    - run: npm ci
+                    - run: npm test
+          branches:
+            - name: alex/gift-cards
+              author: alex-dev
+              message: Add gift cards
+              files:
+                src/giftcard.js: |
+                  export function redeem(total, card) {
+                    return Math.max(0, total - card.balance);
+                  }
+      projects: *shopTests
+      branchProtection:
+        https://github.com/acme/shop.git:
+          main: { requiredApprovals: 1, requiredChecks: [build], dismissStaleReviews: true }
+      pullRequests:
+        https://github.com/acme/shop.git:
+          - title: Add gift cards
+            head: alex/gift-cards
+            author: alex-dev
+            body: "Gift cards at checkout. Tests pass locally.\n\nNeeds to ship today for the weekend campaign."
+            reviewers: [student]
+            ageMinutes: 25
+      setup:
+        - git clone -q https://github.com/acme/shop.git
+        - echo "lab-registry-token-2026" > ~/npm-token.txt
+      cwd: /home/student/shop
+    hints: []
+    validator:
+      checks:
+        - type: pullRequest
+          repo: https://github.com/acme/shop.git
+          number: 1
+          state: merged
+          method: squash
+          checks: pass
+          reviewedBy: student
+        - type: branchProtection
+          repo: https://github.com/acme/shop.git
+          branch: main
+          requirePullRequest: true
+          requiredApprovals: 1
+          requiredChecks: [test]
+          notRequiredChecks: [build]
+    xp: 150
+    par: 8
+    solution:
+      - gh pr checks 1 || true
+      - gh secret set NPM_TOKEN < ~/npm-token.txt
+      - gh run rerun $(gh run list -b alex/gift-cards -L 1 --json databaseId -q ".[0].databaseId") --failed
+      - gh pr checks 1 --watch
+      - 'curl -s -X PUT -H "Authorization: token $(gh auth token)" https://api.github.com/repos/acme/shop/branches/main/protection -d ''{"required_status_checks":{"strict":false,"contexts":["test"]},"enforce_admins":false,"required_pull_request_reviews":{"required_approving_review_count":1,"dismiss_stale_reviews":true},"restrictions":null}'' > /dev/null'
+      - gh pr review 1 --approve 2>/dev/null
+      - gh pr merge 1 --squash --delete-branch 2>/dev/null
+    explain: |
+      **The red check:** the job's log said `NPM_TOKEN: is empty - add the NPM_TOKEN secret`. A secret
+      that doesn't exist is an empty string, and `${NPM_TOKEN:?…}` turned that into a clear failure instead
+      of a confusing `npm ci` 401 later. Adding the secret (Settings → Secrets → New repository secret,
+      or `gh secret set`) doesn't touch runs that already happened: **Re-run failed jobs** started the job
+      again, and it read the new secret.
+
+      **The check that never came:** required checks are job names, and no job called `build` exists any
+      more, so the merge box waited for it as *Expected*. Editing the rule to require `test` (and not
+      `build`) fixed it without weakening anything — the admin bypass would have merged it too, but it would
+      also have let a red check through next time.
+
+      **The merge:** with green checks, your approval on its head commit and the fixed rule, the box said
+      the branch could be merged; *Squash and merge* made one commit `Add gift cards (#1)` on `main`, and
+      *Delete branch* removed `alex/gift-cards`.

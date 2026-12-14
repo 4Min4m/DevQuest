@@ -5,10 +5,12 @@ import { computeVariables, healthCheck, panelData } from '../sim/grafana/query';
 import type { Panel } from '../sim/grafana/types';
 import type { SimState } from '../sim/state';
 import type { Check } from './types';
+import { describeGrafanaAlert, evaluateGrafanaAlert, GRAFANA_ALERT_CHECKS, type GrafanaAlertCheck } from './grafanaAlertChecks';
 
-export type GrafanaCheck = Extract<Check, { type: 'grafanaDatasource' | 'grafanaDashboard' | 'grafanaPassword' }>;
+export type GrafanaCheck = Extract<Check, { type: 'grafanaDatasource' | 'grafanaDashboard' | 'grafanaPassword' }> | GrafanaAlertCheck;
 type PanelSpec = NonNullable<Extract<Check, { type: 'grafanaDashboard' }>['panels']>[number];
 
+const isAlertCheck = (c: GrafanaCheck): c is GrafanaAlertCheck => GRAFANA_ALERT_CHECKS.includes(c.type);
 const flat = (ps: Panel[] = []): Panel[] => ps.flatMap((p) => (p.type === 'row' ? (p.panels ?? []) : [p]));
 const kind = (t: string) => (t === 'graph' ? 'timeseries' : t === 'singlestat' ? 'stat' : t);
 const key = (l: Record<string, string>) => formatLabels(Object.fromEntries(Object.entries(l).filter(([k]) => k !== '__name__')));
@@ -35,6 +37,7 @@ function matchesReference(state: SimState, data: ReturnType<typeof panelData>, r
 }
 
 export function evaluateGrafana(check: GrafanaCheck, state: SimState): boolean {
+  if (isAlertCheck(check)) return evaluateGrafanaAlert(check, state);
   const db = state.grafana;
   if (!db) return false;
   switch (check.type) {
@@ -99,6 +102,7 @@ function panelMatches(state: SimState, p: Panel, want: PanelSpec, data: (p: Pane
 }
 
 export function describeGrafana(check: GrafanaCheck): string {
+  if (isAlertCheck(check)) return describeGrafanaAlert(check);
   switch (check.type) {
     case 'grafanaPassword':
       return check.is !== undefined ? `Grafana user \`${check.login}\` should have the expected password` : `Grafana user \`${check.login}\` should no longer use the password \`${check.not}\``;

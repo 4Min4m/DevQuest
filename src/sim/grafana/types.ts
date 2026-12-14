@@ -134,6 +134,8 @@ export interface GrafanaRuntime {
   startedAt: number;
   /** Lines of the last start's provisioning (warnings shown in the log). */
   dashboardProviders: { name: string; folder: string; path: string; allowUiUpdates: boolean; disableDeletion: boolean }[];
+  /** [smtp]: how alert emails go out. */
+  smtp?: { enabled: boolean; host: string; fromAddress: string; fromName: string };
 }
 
 export interface GrafanaState {
@@ -145,4 +147,6 @@ export interface GrafanaState {
   dashboards: StoredDashboard[];
   nextId: number;
   runtime?: GrafanaRuntime;
+  /** Grafana-managed alerting (created on first use). */
+  alerting?: import('./alerting/types').AlertingState;
 }

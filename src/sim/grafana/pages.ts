@@ -2,6 +2,7 @@
 import type { WebPage } from '../browser';
 import type { SimState } from '../state';
 import type { Viewer } from './api';
+import { alertingPage, type AlertPage } from './alerting/pages';
 import { parseLogQL } from '../obs/logql';
 import { type LogsVolume, logsVolume } from './loki';
 import { computeVariables, LOKI_LINE_LIMIT, panelData, SUPPORTED_DS, timeRange, type VarView } from './query';
@@ -47,6 +48,7 @@ export type GrafanaPage = WebPage & { app: 'grafana'; user: { login: string; nam
     | { page: 'explore'; datasources: DsSummary[]; ds?: string; expr: string; time: { from: string; to: string; label: string; fromMs: number; toMs: number }; data?: PanelData; lineLimit?: number; volume?: LogsVolume }
     | { page: 'denied'; message: string }
     | { page: 'notfound'; message: string }
+    | AlertPage
   );
 
 const DS_TYPES = [
@@ -146,6 +148,7 @@ export function grafanaPage(state: SimState, db: GrafanaState, v: Viewer, path: 
     if (!ds) return { ...base, title: 'Not found - Grafana', page: 'notfound', message: 'Data source not found' };
     return { ...base, title: `${ds.name} - Data sources - Connections - Grafana`, page: 'datasource-edit', ds: { ...dsJson(ds), ...(ds.provisioned ? { provisioned: ds.provisioned } : {}) } };
   }
+  if (path === '/alerting' || path.startsWith('/alerting/')) return { ...base, now: state.clock, ...alertingPage(state, db, v, path, params) } as GrafanaPage;
   if (path === '/explore') {
     if (v.role === 'Viewer') return { ...base, title: 'Access denied - Grafana', page: 'denied', message: 'Explore needs the Editor role (or viewers_can_edit).' };
     const usable = db.datasources.filter((x) => SUPPORTED_DS.includes(x.type));

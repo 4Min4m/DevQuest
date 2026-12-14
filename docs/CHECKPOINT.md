@@ -9,6 +9,66 @@ merge: `docs/AFTER_MERGE.md`.
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
 
+## Checkpoint 12 — 2026-12-14, after step 105 (branch `claude/clever-heisenberg-v8y8bo`, forge + alerting, pre-launch plan)
+
+Checkpoint 11 recommended finishing the web UIs: a forge UI, Grafana alerting, and the lesson playthroughs in the e2e
+suite. Steps 97–104 did all three. Step 105 brought in the owner's **pre-launch brief** and the **"Expedition"
+redesign** and turned them into a plan; nothing of the redesign is built yet.
+
+### The journey so far
+
+| Phase | Steps | What it built |
+|---|---|---|
+| Foundations → more web UIs | 1–96 | See Checkpoints 1–11 |
+| Forge | 97–100 | Pull requests on the simulated remote (`pull_request` runs, reviews, branch protection enforced on push and merge, merge/squash/rebase, `gh pr`); https://github.com page models + api.github.com REST; the neutral "Forge" renderer; lesson *Pull requests in the browser* (`github-ui`) |
+| Grafana alerting | 101–103 | Grafana-managed alert rules (Reduce/Math/Threshold, pending, no-data/error states), Alertmanager (policy tree, groups that regroup on change, silences, mute timings), email via `[smtp]` and webhooks, provisioning with provenance; the Alerting pages; lesson *Alerting in Grafana* (`grafana-alerting`) |
+| Lessons in e2e + LogQL | 104 | `e2e/lessons.e2e.ts` plays the boss of every web-UI lesson; `openMission` works across roadmaps; `LabelFilterErr`; logcli metric output as Loki JSON |
+| Pre-launch plan | 105 | `design/` (the Expedition handoff), `docs/prelaunch/` (brief, discovery, plan), `docs/CONTENT_ROADMAP.md`, this checkpoint, the next-session prompt |
+
+### 1. What exists
+
+- **Content:** five roadmaps on one library of **94 lessons** (DevOps 70, SRE 29, Platform 37, Cloud 26, ML 14);
+  234 guided + 45 free missions, **74 boss fights**, **100 knowledge checks**; 5 capstones (28 stages), 6 practice
+  exams, 3 exam simulators (49 tasks); 236 terminal commands. **Nine lessons are played in a web UI.**
+- **Web UIs:** eight apps in the 🌐 Browser (Prometheus, Grafana with Explore/Loki and Alerting, AWS Console, Argo CD,
+  Headlamp, Vault, a GitHub-like forge), each a page model on the simulator and a lazy renderer.
+- **Engineering:** 2229 unit tests, 32 Playwright tests (desktop + Pixel 7) in CI; first load 281 of 300 kB.
+- **Design and plan:** the Expedition design handoff in `design/` (tokens, components, 11 screens, logos, OG template);
+  `docs/prelaunch/BRIEF.md` (the owner's brief, verbatim), `00-discovery.md` (how the app maps onto it, risks
+  found), `PLAN.md` (steps 106–141, ten open decisions D1–D10).
+
+### 2. Known gaps
+
+- **The pre-launch brief is not implemented yet** (all of `docs/prelaunch/PLAN.md`): config module and `SITE_URL`,
+  legal/content audit, similarity check, FSL licence switch, Cloudflare Pages, monitoring/backups/runbook, the whole
+  redesign (tokens, fonts, themes, landing, map, mission, boss, exam, cards, moments, states), path routing and
+  prerendering, analytics events, progress safety, design QA, Lighthouse.
+- **Found in discovery:** a save that can't be read is replaced by a fresh start and then overwritten (fix in the
+  storage layer, step 120); the AWS Console and Grafana renderers use their vendors' own colours and layouts;
+  web-UI titles carry no "simulated" label; badge "Certified (sort of)"; "Report a problem" mails the last
+  commands; no service worker, no theme setting, no first-visit notice; the repository is still private
+  (`REPO_PUBLIC = false`).
+- **Checkpoint 7's "sponsorship" idea is dropped:** the brief fixes **no monetization of any kind**.
+- Content gaps are listed in `docs/CONTENT_ROADMAP.md` (ML hands-on depth, placeholder theory 50–53, traces,
+  SRE/Platform exams, authored interview scenarios).
+
+### 3. Must-haves before going public
+
+Replaced by the brief's own checklist: `docs/LAUNCH-READINESS.md` (step 140) — Phase 1 audit closed, legal pages,
+landing + meta + OG + sitemap, Cloudflare Pages live with the Netlify mirror redirect, monitoring tested, export/
+import/transfer tested, achievement cards, design reviewed, contrast and Lighthouse budgets, a five-person friend
+test. Checkpoint 7 §3's owner to-dos (merge, CI, counter, `npm run check:links`) still apply.
+
+### 4. Direction
+
+1. **Recommended next body of work: the pre-launch program**, steps 106–141 in `docs/prelaunch/PLAN.md`, **in a new
+   chat** started with `docs/NEXT_SESSION_PROMPT.md`. Answer decisions D1–D10 first (most have a recommendation).
+2. **No new lessons until launch** (the brief). After launch, `docs/CONTENT_ROADMAP.md`: an SRE/Platform practice
+   exam and a Linux admin roadmap first, then authored interview scenarios, a DevSecOps roadmap, tracing.
+3. Accounts stay out of this release (fixed decision); the storage layer keeps a sync-ready interface.
+
+---
+
 ## Checkpoint 11 — 2026-12-07, after step 96 (branch `claude/clever-heisenberg-v8y8bo`, more web UIs)
 
 Checkpoint 10 recommended more web UIs on simulators that already exist, each with its own lesson and kept apart from
@@ -44,15 +104,15 @@ stay parked.
 ### 2. Known gaps
 
 - **Owner's launch to-dos are still open** (Checkpoint 7 §3): merge, Netlify/CI, GoatCounter, `npm run check:links`.
-- **No forge UI** yet (pull requests and Actions runs for the CI lessons).
+- ~~**No forge UI** yet (pull requests and Actions runs for the CI lessons).~~ ✅ steps 97–100 (Checkpoint 12).
 - **Web UIs are subsets:** Headlamp has no metrics charts, maps or plugins; Vault's UI has KV, policies,
   userpass/AppRole and seal/unseal only (no PKI, Transit, OIDC or namespaces); Explore has no live tail, no
   "Add to dashboard" and no level filter from the volume legend, and dashboard Logs panels still show the plain list
   (no details or dedup). Checkpoint 10 §2 still applies to the AWS Console, Argo CD, Grafana and Prometheus.
-- **LogQL subset:** no `unpack`, `label_replace`, `vector()`, `absent_over_time`, `offset`; a numeric label filter on
+- **LogQL subset:** no `unpack`, `label_replace`, `vector()`, `absent_over_time`, `offset`; ~~a numeric label filter on
   a value that isn't a number drops the line (Loki keeps it with `__error__="LabelFilterErr"`); `logcli` prints
-  metric results as `{labels} => value`, not Loki's JSON.
-- **Lesson playthroughs are still scripts in the session scratchpad.** The e2e suite covers each UI and one
+  metric results as `{labels} => value`, not Loki's JSON.~~ ✅ both fixed in step 104.
+- ✅ *(step 104: `e2e/lessons.e2e.ts` plays every web-UI lesson's boss)* ~~**Lesson playthroughs are still scripts in the session scratchpad.**~~ The e2e suite covers each UI and one
   mission, not each web-UI lesson's missions.
 - Everything in Checkpoint 7 §2 (AWS services not simulated, no prose review, PostgreSQL subset) still applies.
 
@@ -67,7 +127,7 @@ Further reading links.
 
 1. **Launch** (Checkpoint 7 §4): merge, check Netlify and both CI jobs, the counter, the links. LinkedIn
    screenshot: Explore's logs volume next to the terminal, or Headlamp with a crash-looping pod.
-2. **Recommended next body of work: finish the web UIs and make them teach more.** A **forge UI** (pull requests,
+2. ✅ *(steps 97–104)* **Recommended next body of work: finish the web UIs and make them teach more.** A **forge UI** (pull requests,
    reviews, Actions runs and logs for the CI/CD lessons; the last UI Checkpoint 10 named), **Grafana alerting** (alert
    rules on Prometheus and Loki queries, contact points that mail `/var/mail`), and the lesson playthroughs moved
    into the e2e suite (one test per web-UI lesson, the first mission and the boss).
