@@ -65,7 +65,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   is true: no accounts, local storage keys of discovery §4, GoatCounter per its own docs, the event list of
   step 134, self-hosted fonts, how to clear data, contact), Terms, Sources, License page. Markdown in
   `src/content/pages/`, linked from the footer; the current About/Author pages fold into them.
-- [ ] **113 · License switch** (S). Also `src/content/pages/license.md`. `git tag last-mit-release` on the commit before the switch and push the tag;
+- [x] **113 · License switch** (S). *Done: tag `last-mit-release` on 2fca69b (created; the session's git proxy refused to push a tag, so **the owner pushes it**: `git push origin last-mit-release`); `LICENSE` = the FSL project's `FSL-1.1-MIT.template.md` (commit 85f3fc7) with year and licensor filled in, nothing else changed; `LICENSE-CONTENT.md`: content = `src/content/` only (design files and docs go with the code); package.json, README, footer, License page; `src/license.test.ts`.* Also `src/content/pages/license.md`. `git tag last-mit-release` on the commit before the switch and push the tag;
   `LICENSE` = official FSL-1.1-MIT text (fetch it from the FSL project, do not retype), licensor Amin Amini, 2026;
   `LICENSE-CONTENT` (CC BY-NC-SA 4.0, folders: `src/content/`, `design/` artwork?, docs prose — confirm with owner);
   `package.json` `"license": "SEE LICENSE IN LICENSE"`; README + footer say "source-available"; README note

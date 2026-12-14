@@ -157,9 +157,9 @@ whose IAM and VPC networking now decide like AWS.
 - [x] **Analytics:** decided — GoatCounter (step 57), anonymous, honours Do Not Track, opt-out on the About
       page. It is the only runtime network call.
 - [x] **Name:** decided — **DevQuest** (step 56), like the repository. `APP_NAME` in `src/brand.ts`.
-- [ ] **Licenses:** MIT (code) and CC BY-NC-SA 4.0 (content, so nobody can sell your lessons). The
+- [x] **Licenses:** MIT (code) and CC BY-NC-SA 4.0 (content, so nobody can sell your lessons). The
       copyright line in `LICENSE` uses your GitHub handle `4Min4m`; put your real name there if you
-      prefer.
+      prefer. *Superseded by step 113 (2026-12-14): code FSL-1.1-MIT, licensor Amin Amini; content unchanged.*
 - [ ] **The ML paths** in `src/content/ml-engineer/guide/start.yaml` are my proposal.
 - [ ] **The Cloud roadmap** (`CLOUD` in `src/game/roadmaps.ts`): which DevOps lessons it borrows and in what
       order, and its "Start here" path (`src/content/cloud/guide/start.yaml`) are my proposal.

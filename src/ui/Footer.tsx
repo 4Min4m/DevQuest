@@ -12,7 +12,7 @@ export function Footer({ route }: { route: Route }) {
   ].filter((l): l is { label: string; href: string } => !!l);
   return (
     <footer className="app-footer">
-      <span className="muted">{APP_NAME} · free · runs in your browser · all tools are simulated</span>
+      <span className="muted">{APP_NAME} · free · source-available · runs in your browser · all tools are simulated</span>
       <nav className="footer-links" aria-label="About this site">
         {PAGE_IDS.map((p) => (
           <a key={p} href={routeHash({ view: 'page', page: p })} aria-current={route.view === 'page' && route.page === p ? 'page' : undefined}>

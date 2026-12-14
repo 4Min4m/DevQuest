@@ -1,6 +1,6 @@
 # DevQuest
 
-A free, fully client-side, gamified app for learning DevOps and platform engineering in a simulated
+A free, source-available, fully client-side, gamified app for learning DevOps and platform engineering in a simulated
 browser terminal — Linux, Docker, Git, Kubernetes, CI/CD and GitOps, AWS, Terraform, Ansible,
 observability, security and incident response. No backend, no runtime network calls, no cost.
 
@@ -1167,7 +1167,14 @@ push and pull request. The app's name, tagline and repository link live in `src/
 
 ## License
 
-Code: MIT (`LICENSE`). Lesson content in `src/content/`: CC BY-NC-SA 4.0 (`LICENSE-CONTENT.md`).
+DevQuest is **source-available**. The code (everything outside `src/content/`) is under the
+[Functional Source License, Version 1.1, MIT Future License](LICENSE) (FSL-1.1-MIT): you may use, copy, modify and
+share it for any purpose except a competing commercial product or service, and each version becomes MIT-licensed
+two years after it is published. The learning content in `src/content/` is under CC BY-NC-SA 4.0
+([`LICENSE-CONTENT.md`](LICENSE-CONTENT.md)). Third-party parts keep their own licences
+([`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).
+
+Versions up to `last-mit-release` were published under MIT.
 
 ## Game rules
 

@@ -215,6 +215,23 @@ EUPL-1.2. `scripts/third-party.json` and the notices are updated. D5 (own sender
   visitor counter does send page visits.
 - The terms are a plain-language "as is, no warranty, educational use" page, not legal advice.
 
+## Step 113 · License switch
+
+- **Tag:** `last-mit-release` points at `2fca69b` (step 112, the last commit under MIT). It was created here but
+  the session's git proxy only lets this session push its branch, so the tag push was refused. **Owner:** run
+  `git fetch origin claude/practical-ritchie-bom7vx` and then `git tag -a last-mit-release 2fca69b -m "Last MIT release"`
+  and `git push origin last-mit-release` (or push the tag from this branch's clone).
+- **`LICENSE`:** the official `FSL-1.1-MIT.template.md` from github.com/getsentry/fsl.software (commit
+  `85f3fc7`, 2026-05-29), with `${year}` = 2026 and `${licensor name}` = Amin Amini; no other change. A test
+  checks the header, the filled notice and that no placeholder is left.
+- **`LICENSE-CONTENT.md`:** CC BY-NC-SA 4.0 for `src/content/` only (lessons, guides, exam texts and the site
+  pages). The plan asked whether `design/` artwork and the docs prose count as content: **recommended and done:
+  no**, they go with the code under FSL (the design folder holds tokens and HTML/CSS, and the docs describe the
+  code). Say if you want either under CC BY-NC-SA instead; it is a one-line change.
+- **Everywhere else:** `package.json` `"license": "SEE LICENSE IN LICENSE"`; README "source-available" + the
+  `last-mit-release` note; the footer says "source-available"; the License page explains both licences. No text
+  calls DevQuest "open source" (a test checks the README, the licence files and every page).
+
 ## C2 answers (2026-12-14)
 
 The owner accepted every recommendation: F107-2 keep the Bitnami chart text with attribution; F108-1…6 accept the
