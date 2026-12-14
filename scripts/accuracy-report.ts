@@ -101,7 +101,10 @@ function cheatsheets() {
 const VERSION_COMMANDS: [tool: string, cmd: string][] = [
   ['Workstation (Ubuntu-like, own name)', 'grep ^NAME /etc/os-release'],
   ['kubectl / Kubernetes', 'kubectl version'],
-  ['Helm', 'helm version'],
+  ['Bash', 'bash --version'],
+  ['AWS CLI', 'aws --version'],
+  ['jq', 'jq --version'],
+  ['Helm', 'helm version --short'],
   ['Docker Engine', 'docker --version'],
   ['Git', 'git --version'],
   ['Terraform', 'terraform version'],
@@ -121,6 +124,11 @@ const VERSION_COMMANDS: [tool: string, cmd: string][] = [
   ['Kustomize', 'kustomize version'],
   ['OpenSSL', 'openssl version'],
   ['Python', 'python3 --version'],
+  ['Prometheus (promtool)', 'promtool --version'],
+  ['Alertmanager (amtool)', 'amtool --version'],
+  ['Loki (logcli)', 'logcli --version'],
+  ['PostgreSQL (psql)', 'psql --version'],
+  ['Kafka', 'kafka-topics.sh --version'],
   ['MLflow', 'mlflow --version'],
   ['DVC', 'dvc --version'],
 ];
@@ -128,11 +136,7 @@ const VERSION_COMMANDS: [tool: string, cmd: string][] = [
 /** Versions that no command prints in a fresh workstation: read from the simulator's own constants. */
 const FROM_CODE: [tool: string, version: string, where: string][] = [
   ['Terraform AWS provider', '5.72.1', 'src/sim/terraform/providers.ts'],
-  ['Prometheus', '3.0.1', 'src/sim/obs/web.ts'],
   ['Grafana', '11.3.0', 'src/sim/grafana/types.ts'],
-  ['Loki', '3.x (behaviour; no version string is printed)', 'src/sim/obs/logs.ts, src/sim/grafana/loki.ts'],
-  ['PostgreSQL', '16.4', 'src/sim/pg/server.ts'],
-  ['Kafka', '3.6.2', 'src/sim/kafka/cluster.ts'],
   ['Falco', '0.39.2', 'src/sim/falco/defaults.ts'],
   ['nginx (Ubuntu package)', '1.24.0', 'src/sim/web/nginx.ts'],
   ['Ubuntu (servers reached by ssh)', '24.04.1 LTS', 'src/sim/machines/ssh.ts'],

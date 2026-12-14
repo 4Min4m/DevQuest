@@ -1,4 +1,5 @@
 import type { CommandDef } from '../../shell/types';
+import type { SimState } from '../../state';
 
 export const SIGNALS: Record<string, number> = {
   HUP: 1,
@@ -14,7 +15,24 @@ export const SIGNALS: Record<string, number> = {
 
 const SHELL_PID = 1001;
 
-function parseSignal(spec: string): number | null {
+/**
+ * Delivers a signal as the current user. Terminating signals remove the process unless it ignores them; the
+ * learner's own shell ignores SIGTERM.
+ */
+export function signalProcess(state: SimState, pid: number, signal: number): 'ok' | 'none' | 'denied' {
+  const idx = state.processes.findIndex((p) => p.pid === pid);
+  if (idx < 0) return 'none';
+  const proc = state.processes[idx];
+  if (state.user !== 'root' && proc.user !== state.user) return 'denied';
+  if (signal === 0) return 'ok';
+  if (signal === SIGNALS.STOP) proc.stat = 'T' + proc.stat.slice(1);
+  else if (signal === SIGNALS.CONT) proc.stat = 'S' + proc.stat.slice(1);
+  else if (pid === SHELL_PID) return 'ok';
+  else if (signal === SIGNALS.KILL || !proc.ignoresTerm) state.processes.splice(idx, 1);
+  return 'ok';
+}
+
+export function parseSignal(spec: string): number | null {
   if (/^\d+$/.test(spec)) {
     const n = Number(spec);
     return n === 0 || Object.values(SIGNALS).includes(n) ? n : null;
@@ -67,28 +85,13 @@ export const kill: CommandDef = {
         continue;
       }
       const pid = Number(a);
-      const idx = state.processes.findIndex((p) => p.pid === pid);
-      if (idx < 0) {
+      const r = signalProcess(state, pid, signal);
+      if (r === 'none') {
         ctx.err(`bash: kill: (${pid}) - No such process\n`);
         code = 1;
-        continue;
-      }
-      const proc = state.processes[idx];
-      if (state.user !== 'root' && proc.user !== state.user) {
+      } else if (r === 'denied') {
         ctx.err(`bash: kill: (${pid}) - Operation not permitted\n`);
         code = 1;
-        continue;
-      }
-      if (signal === 0) continue;
-      if (signal === SIGNALS.STOP) {
-        proc.stat = 'T' + proc.stat.slice(1);
-      } else if (signal === SIGNALS.CONT) {
-        proc.stat = 'S' + proc.stat.slice(1);
-      } else if (pid === SHELL_PID) {
-        // An interactive bash ignores SIGTERM; we never let the learner kill their own shell.
-        continue;
-      } else if (signal === SIGNALS.KILL || !proc.ignoresTerm) {
-        state.processes.splice(idx, 1);
       }
     }
     return code;

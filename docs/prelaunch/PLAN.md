@@ -57,6 +57,10 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   cheatsheet command is accepted by the simulator (mostly exists: `learn.test.ts`), a "Versions this content
   follows" table (tool versions the simulators model: kubectl, Terraform aws provider 5.72.1, Grafana 11, Loki 3,
   Vault 1.18, …, read from the code). `docs/prelaunch/accuracy-review.md` lists doubts; never fix silently.
+- [x] **111b · Accuracy fixes accepted at C2** (S). *Done: `--version` of aws, jq, bash, psql, promtool, amtool,
+  logcli, kafka-topics.sh and `helm version --short` print what the real tools print; `umask` builtin (the mask
+  reaches new files, directories, `cp` and `chmod +x`); `pkill` (-f, -x, -e, -u, -SIGNAL); `ansible-galaxy` says
+  "not simulated"; the iostat and ansible-galaxy cheatsheet lines say they are not simulated.*
 - [ ] **112 · Legal pages** (M). About & disclaimers (the brief's base text + trademark list), Privacy (only what
   is true: no accounts, local storage keys of discovery §4, GoatCounter per its own docs, the event list of
   step 134, self-hosted fonts, how to clear data, contact), Terms, Sources, License page. Markdown in
@@ -68,6 +72,11 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   "Versions up to `last-mit-release` were published under MIT." Grep: no "open source" claims.
 - [ ] **114 · Monetization sweep** (S). None found in code (discovery §11); add a test that fails on
   donate/sponsor/ko-fi/FUNDING.yml/ads; note in Checkpoint 12 that Checkpoint 7's "sponsorship" idea is dropped.
+- **C2 answered (2026-12-14): all recommendations accepted.** Bitnami chart text kept with attribution (F107-2);
+  vendor-like console looks accepted until the step 127 restyle (F108-1…6); versions table goes on the Sources page
+  (112); Node.js 20 → 22/24 in the CI lessons at the next content pass (parked, `docs/CONTENT_ROADMAP.md`);
+  `--version` fixes, `umask`, `pkill` and cheatsheet marks in 111b; quoting `$(...)` in Learn examples at the next
+  edit of those lessons.
 - **→ C2** if 107–111 leave anything for the owner (flagged assets, look-alike consoles, unsafe rewrites,
   accuracy doubts). Write `docs/prelaunch/01-legal-report.md`.
 

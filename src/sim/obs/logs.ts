@@ -1,5 +1,6 @@
 /** Loki: its HTTP API over the log streams of the models, and logcli. The query language is in `logql.ts`. */
 import type { CommandDef } from '../shell/types';
+import { buildInfo, LOKI_BUILD } from './buildinfo';
 import type { SimState } from '../state';
 import { appHandlers } from '../systemd/hooks';
 import { allLines, apply, parseLogQL, runLogQL } from './logql';
@@ -147,6 +148,10 @@ export const logcli: CommandDef = {
   name: 'logcli',
   summary: 'query Loki logs with LogQL (logcli query \'{app="api"} |= "error"\')',
   run(ctx) {
+    if (ctx.args[0] === '--version') {
+      ctx.out(buildInfo('logcli', LOKI_BUILD));
+      return 0;
+    }
     const args = [...ctx.args];
     const flags: Record<string, string> = {};
     const pos: string[] = [];

@@ -78,6 +78,14 @@ end. Same engine (MissionSession + quiz), a new `interviews/` content folder, 3�
 
 Effort: M for the engine and the first 6, then S per scenario. This is the most job-relevant feature after launch.
 
+## 6. Maintenance passes (from the pre-launch accuracy review, C2)
+
+- **Node.js 20 → 22 or 24** in the CI lessons (`28-ci-github-actions`, `29-pipeline-design-gitlab`, `69-github-ui`):
+  Node 20 reached end of life in April 2026. The offline image catalog and the expected outputs change with it.
+- **Quote `$(...)` and `$VAR`** in Learn examples when those lessons are next edited (ShellCheck SC2046/SC2086;
+  `docs/prelaunch/accuracy-report.md` lists them).
+- **`kubectl debug`** is the most useful command a cheatsheet mentions that is not simulated (CKA/CKAD material).
+
 ## Recommended order after launch
 
 1. **3.1 + 1.2** (cheap, fills obvious gaps), 2. **interview scenarios** (§5), 3. **1.1 DevSecOps** with 2.3,

@@ -47,7 +47,7 @@ function copyTree(ctx: CommandContext, srcAbs: string, destAbs: string): void {
     const content = ctx.vfs.readFile(srcAbs);
     const existed = ctx.vfs.exists(destAbs);
     ctx.vfs.writeFile(destAbs, content);
-    if (!existed) ctx.vfs.chmod(destAbs, node.mode & ~UMASK);
+    if (!existed) ctx.vfs.chmod(destAbs, node.mode & ~(ctx.vfs.user.umask ?? UMASK));
     return;
   }
   if (!ctx.vfs.exists(destAbs)) ctx.vfs.mkdir(destAbs);

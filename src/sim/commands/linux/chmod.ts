@@ -5,7 +5,7 @@ import { UMASK } from '../../vfs/vfs';
 import { errText, formatMode } from './util';
 
 /** Apply an octal or symbolic mode (`755`, `u+x`, `go-w,a+r`, `+x`) to an existing mode. */
-export function applyMode(spec: string, current: number, isDir: boolean): number | null {
+export function applyMode(spec: string, current: number, isDir: boolean, umask?: number): number | null {
   if (/^[0-7]{1,4}$/.test(spec)) return parseInt(spec, 8);
   let mode = current;
   for (const clause of spec.split(',')) {
@@ -32,7 +32,7 @@ export function applyMode(spec: string, current: number, isDir: boolean): number
         }
       }
       // Without an explicit "who", the umask limits which bits are added.
-      if (who === '') bits &= ~UMASK;
+      if (who === '') bits &= ~(umask ?? UMASK);
       const allBits = bits | special;
       if (action === '+') mode |= allBits;
       else if (action === '-') mode &= ~allBits;
@@ -54,7 +54,7 @@ function chmodOne(ctx: CommandContext, display: string, abs: string, spec: strin
     ctx.err(`chmod: cannot access '${display}': ${errText(e)}\n`);
     return 1;
   }
-  const next = applyMode(spec, node.mode, node.type === 'dir');
+  const next = applyMode(spec, node.mode, node.type === 'dir', ctx.vfs.user.umask);
   if (next === null) return 1;
   let code = 0;
   try {

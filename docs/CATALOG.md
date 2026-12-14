@@ -29,7 +29,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Capstone projects | 5 (28 stages) |
 | Practice exams | 6 |
 | Exam simulators | 3 (49 tasks) |
-| Terminal commands | 236 |
+| Terminal commands | 237 |
 | Kubernetes kinds | 57 |
 | Terraform resource types | 52 |
 | Installable packages (apt) | 20 |
@@ -514,6 +514,7 @@ Shell built-ins, Linux tools, services, networking, users, cron, nginx, DNS, fir
 | `paste` | merge lines of files side by side (-d delimiters, -s serial) |
 | `pgrep` | find process IDs by name (-a: with command line, -f: match full command) |
 | `ping` | send ICMP echo requests (defaults to 4 in devquest) |
+| `pkill` | signal processes by name (-f: full command, -u USER, -x exact, -SIGNAL) |
 | `printenv` | print all or part of the environment |
 | `printf` | format and print data (printf FORMAT [ARGUMENT]...) |
 | `ps` | report a snapshot of the current processes |

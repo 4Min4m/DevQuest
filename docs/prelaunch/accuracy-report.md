@@ -109,7 +109,7 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## Cheatsheets
 
-501 entries are shell commands, 163 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
+503 entries are shell commands, 163 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
 
 ### Answered with a `devquest:` note (9)
 
@@ -123,14 +123,12 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - users-sudo: `sudo passwd alice` — devquest: passwords are not simulated (accounts here log in with SSH keys or sudo). passwd supports -l USER and -u USER.
 - secrets-vault: `vault operator unseal` — devquest: `vault operator unseal` cannot prompt for the key here; pass it as an argument: vault operator unseal <key>
 
-### Starting with a word the simulator does not know (48)
+### Starting with a word the simulator does not know (46)
 
 Either a real command that is not simulated or a fragment (a flag, a subcommand) that leans on the entry above it.
 
 - files-permissions: `go-w`
 - files-permissions: `a+r`
-- files-permissions: `umask`
-- processes: `pkill NAME`
 - volumes-networks: `-v pgdata:/var/lib/postgresql/data`
 - volumes-networks: `-v ./site:/usr/share/nginx/html:ro`
 - volumes-networks: `inspect`
@@ -184,7 +182,10 @@ What the simulated tools print, on a fresh workstation:
 |---|---|---|
 | Workstation (Ubuntu-like, own name) | `grep ^NAME /etc/os-release` | NAME="DevQuest Linux" |
 | kubectl / Kubernetes | `kubectl version` | Client Version: v1.31.2<br>Kustomize Version: v5.4.2<br>Server Version: v1.31.2 |
-| Helm | `helm version` | version.BuildInfo{Version:"v3.16.2", GitCommit:"13654a52f7c70a143b1dd51416d633e1071faffb", GitTreeState:"clean", GoVersion:"go1.22.7"} |
+| Bash | `bash --version` | GNU bash, version 5.2.21(1)-release (x86_64-pc-linux-gnu) |
+| AWS CLI | `aws --version` | aws-cli/2.22.2 Python/3.12.6 Linux/6.8.0-1015-aws exe/x86_64.ubuntu.24 |
+| jq | `jq --version` | jq-1.7.1 |
+| Helm | `helm version --short` | v3.16.2+g13654a5 |
 | Docker Engine | `docker --version` | Docker version 27.3.1, build ce12230 |
 | Git | `git --version` | git version 2.43.0 |
 | Terraform | `terraform version` | Terraform v1.9.8 |
@@ -204,6 +205,11 @@ What the simulated tools print, on a fresh workstation:
 | Kustomize | `kustomize version` | v5.4.2 |
 | OpenSSL | `openssl version` | OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024) |
 | Python | `python3 --version` | Python 3.12.7 |
+| Prometheus (promtool) | `promtool --version` | promtool, version 3.0.1 (branch: HEAD, revision: f2b2c5b0a4b6e7e2) |
+| Alertmanager (amtool) | `amtool --version` | amtool, version 0.27.0 (branch: HEAD, revision: 0aa3c2aad14cff039931923ab16b26b7481783b5) |
+| Loki (logcli) | `logcli --version` | logcli, version 3.3.0 (branch: HEAD, revision: e2ecb8f1) |
+| PostgreSQL (psql) | `psql --version` | psql (PostgreSQL) 16.4 (Ubuntu 16.4-0ubuntu0.24.04.1) |
+| Kafka | `kafka-topics.sh --version` | 3.6.2 (Commit:a7f8f8b6b3e8ad4b) |
 | MLflow | `mlflow --version` | mlflow, version 2.17.2 |
 | DVC | `dvc --version` | 3.56.0 |
 
@@ -212,11 +218,7 @@ Versions no command prints there, read from the simulator code:
 | Tool | Version | Source |
 |---|---|---|
 | Terraform AWS provider | 5.72.1 | `src/sim/terraform/providers.ts` |
-| Prometheus | 3.0.1 | `src/sim/obs/web.ts` |
 | Grafana | 11.3.0 | `src/sim/grafana/types.ts` |
-| Loki | 3.x (behaviour; no version string is printed) | `src/sim/obs/logs.ts, src/sim/grafana/loki.ts` |
-| PostgreSQL | 16.4 | `src/sim/pg/server.ts` |
-| Kafka | 3.6.2 | `src/sim/kafka/cluster.ts` |
 | Falco | 0.39.2 | `src/sim/falco/defaults.ts` |
 | nginx (Ubuntu package) | 1.24.0 | `src/sim/web/nginx.ts` |
 | Ubuntu (servers reached by ssh) | 24.04.1 LTS | `src/sim/machines/ssh.ts` |

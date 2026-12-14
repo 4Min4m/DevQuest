@@ -151,7 +151,7 @@ learn:
     - cmd: '{{ var }} in templates · group_vars/web.yml'
       does: per-group configuration
     - cmd: ansible-galaxy init roles/web
-      does: scaffold a role
+      does: scaffold a role (not simulated here)
   mistakes:
     - mistake: Using `shell:` / `command:` for everything.
       fix: They always report changed and aren't idempotent. Use the module for the job (apt, copy, service...).

@@ -30,6 +30,8 @@ export interface SimState {
   cronMinute?: number;
   /** Shell functions by name (each one is the parsed body, plain data). */
   functions?: Record<string, unknown>;
+  /** The shell's file-creation mask (`umask`); 022 when unset. */
+  umask?: number;
   /** Shell aliases (`alias ll='ls -l'`): expanded at the interactive prompt only. */
   aliases?: Record<string, string>;
   users: UserEntry[];

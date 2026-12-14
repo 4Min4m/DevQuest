@@ -14,8 +14,6 @@
   "unknown": [
     "files-permissions: go-w",
     "files-permissions: a+r",
-    "files-permissions: umask",
-    "processes: pkill NAME",
     "volumes-networks: -v pgdata:/var/lib/postgresql/data",
     "volumes-networks: -v ./site:/usr/share/nginx/html:ro",
     "volumes-networks: inspect",

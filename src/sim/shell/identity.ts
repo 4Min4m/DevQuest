@@ -14,7 +14,7 @@ export function groupsOf(state: SimState, user: string): string[] {
 }
 
 export function identityOf(state: SimState): Identity {
-  return { name: state.user, groups: groupsOf(state, state.user) };
+  return { name: state.user, groups: groupsOf(state, state.user), ...(state.umask !== undefined ? { umask: state.umask } : {}) };
 }
 
 export function homeOf(state: SimState): string {

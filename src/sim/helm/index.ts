@@ -381,6 +381,10 @@ export const helm: CommandDef = {
       return 0;
     }
     if (sub === 'version') {
+      if (rest.includes('--short')) {
+        ctx.out('v3.16.2+g13654a5\n');
+        return 0;
+      }
       ctx.out('version.BuildInfo{Version:"v3.16.2", GitCommit:"13654a52f7c70a143b1dd51416d633e1071faffb", GitTreeState:"clean", GoVersion:"go1.22.7"}\n');
       return 0;
     }

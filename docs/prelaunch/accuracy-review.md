@@ -17,6 +17,8 @@ below was changed in the content or the simulator: every item is a doubt for the
 
 ## Doubts
 
+C2 (2026-12-14): the owner accepted every recommendation below.
+
 ### A. Pinned versions are from late 2024 (recommend: state them, don't chase them)
 
 The simulators model the tools as they were in late 2024: Kubernetes 1.31, Terraform 1.9.8 with AWS provider
@@ -32,7 +34,7 @@ Kafka 4). What the lessons teach is still valid for them, with two exceptions wo
 Recommend: show the versions table on the Sources page (step 112) as "Versions this content follows", so learners
 know what the outputs match.
 
-### B. `--version` flags the simulator gets wrong (fidelity bugs; recommend fixing in one small step)
+### B. `--version` flags the simulator gets wrong (fidelity bugs; recommend fixing in one small step) — **fixed in 111b**
 
 | Command | Simulator prints | Real tool prints |
 |---|---|---|
@@ -46,7 +48,7 @@ know what the outputs match.
 
 None of these appear in lessons, but learners type them first. No lesson text changes.
 
-### C. Real commands in cheatsheets the simulator does not have
+### C. Real commands in cheatsheets the simulator does not have — **fixed in 111b** (`umask`, `pkill` simulated; the other two marked)
 
 `umask`, `pkill` (files-permissions, processes), `iostat` (performance; `vmstat` works), `ansible-galaxy init`
 (ansible). Learners who try them get "command not found" or a "not simulated" note. Recommend: simulate `umask`

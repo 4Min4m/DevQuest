@@ -1,5 +1,6 @@
 /** `psql`: connect (flags, PG* variables, URIs, ~/.pgpass), run -c / -f / stdin scripts, meta-commands. */
 import type { CommandContext, CommandDef } from '../shell/types';
+import { PG_VERSION } from './server';
 import { copyIn, execute, Result, Session } from './engine';
 import { Grid, render } from './format';
 import { connect, Connected, reloadCluster } from './server';
@@ -247,6 +248,10 @@ export const psql: CommandDef = {
   name: 'psql',
   summary: 'PostgreSQL interactive terminal (scripts, -c, -f)',
   run(ctx) {
+    if (ctx.args[0] === '--version' || ctx.args[0] === '-V') {
+      ctx.out(`psql (PostgreSQL) ${PG_VERSION} (Ubuntu ${PG_VERSION}-0ubuntu0.24.04.1)\n`);
+      return 0;
+    }
     let parsed;
     try {
       parsed = parseFlags(ctx.args);

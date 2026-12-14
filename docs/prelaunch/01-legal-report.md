@@ -185,6 +185,12 @@ exam title, on a badge that promises anything, on a changed notice, and on an ex
 
 **No owner decision needed.**
 
+## C2 answers (2026-12-14)
+
+The owner accepted every recommendation: F107-2 keep the Bitnami chart text with attribution; F108-1…6 accept the
+vendor-like console looks until the restyle (step 127); the accuracy doubts as recommended in
+[accuracy-review.md](accuracy-review.md) (B and C fixed in step 111b).
+
 ## Decisions for the owner (C2)
 
 - F107-2: keep the Bitnami chart text with attribution (recommended), or rewrite it?
