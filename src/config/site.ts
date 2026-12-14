@@ -113,6 +113,18 @@ export function examTrademark(modelledOn: string): string {
 export const EXAM_DISCLAIMER =
   'Exam-style practice written for DevQuest: no real exam questions, not affiliated with or endorsed by the certification owners. LFCS, CKA, CKAD and CKS are trademarks of The Linux Foundation; Terraform of HashiCorp, Inc.; AWS of Amazon.com, Inc. or its affiliates.';
 
+/** The fixed line on every achievement card (components.md §9): never removable. */
+export const ACHIEVEMENT_DISCLAIMER = `Practice achievement on ${APP_NAME}. Not an official certification.`;
+
+/**
+ * Where the share sheet's text-only platform buttons open (components.md §10): the platforms' own share pages, opened
+ * by the visitor's click in a new tab. The app itself never contacts them, and no logos are used.
+ */
+export const SHARE_TARGETS = {
+  linkedin: (url: string) => `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`,
+  x: (text: string, url: string) => `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
+};
+
 /**
  * The privacy-friendly visitor counter (GoatCounter: no personal data). An empty string switches it off. It only
  * runs in production builds and honours Do Not Track, Global Privacy Control and the opt-out on the Privacy page

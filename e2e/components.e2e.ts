@@ -194,3 +194,76 @@ test('HUD: losing a heart updates what is read out @phone', async ({ page }) => 
   await expect(hud.getByRole('timer')).toHaveText('14:32');
   await expect(hud.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '38');
 });
+
+test('map: arrows walk the waypoints, Enter opens a popover, Esc gives the focus back @phone', async ({ page }) => {
+  const trail = page.getByRole('group', { name: 'Base Camp lessons' });
+  const current = trail.getByRole('button', { name: 'Processes, in progress' });
+  await current.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(trail.getByRole('button', { name: 'Text processing, not started' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  const locked = trail.getByRole('button', { name: 'systemd, locked. Opens after Text processing' });
+  await expect(locked).toBeFocused();
+  await page.keyboard.press('Enter');
+  const pop = page.getByRole('dialog', { name: 'systemd' });
+  await expect(pop).toBeFocused();
+  await expect(pop).toContainText('Opens after Text processing');
+  await page.keyboard.press('Escape');
+  await expect(pop).toBeHidden();
+  await expect(locked).toBeFocused();
+  // A click opens one, a click elsewhere closes it.
+  await current.click();
+  await expect(page.getByRole('dialog', { name: 'Processes' }).getByRole('button', { name: 'Continue' })).toBeVisible();
+  await page.getByRole('heading', { name: '9 · Map: waypoints and islands' }).click();
+  await expect(page.getByRole('dialog', { name: 'Processes' })).toBeHidden();
+});
+
+test('map: the fog lifts off an island', async ({ page }) => {
+  const isle = page.getByRole('region', { name: 'Fog lift, not reached yet' });
+  await isle.getByRole('button', { name: 'Lift the fog' }).click();
+  await expect(page.getByRole('region', { name: /^Fog lift, / })).not.toHaveClass(/is-fog/);
+  await expect(page.getByRole('region', { name: /^Fog lift, / })).toHaveClass(/is-lifting/);
+});
+
+test('achievement cards are drawn at their export size', async ({ page }) => {
+  const cards = page.locator('#cards canvas');
+  await expect(cards).toHaveCount(9);
+  await expect.poll(() => cards.first().evaluate((c: HTMLCanvasElement) => `${c.width}x${c.height}`)).toBe('1200x627');
+  const sizes = await cards.evaluateAll((cs) => cs.map((c) => `${(c as HTMLCanvasElement).width}x${(c as HTMLCanvasElement).height}`));
+  expect(sizes.slice(0, 3)).toEqual(['1200x627', '1080x1080', '1080x1920']);
+  // Something was painted: more than one colour in the image.
+  const colours = await cards.nth(4).evaluate((c: HTMLCanvasElement) => {
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    const seen = new Set<number>();
+    for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+    return seen.size;
+  });
+  expect(colours).toBeGreaterThan(3);
+});
+
+test('share sheet: format, name, download, copy, plain links, close @phone', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+  await page.getByRole('button', { name: 'Share this win' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Share this win' });
+  await expect(sheet).toBeVisible();
+  const preview = sheet.getByRole('img');
+  await sheet.getByRole('radio', { name: '1080×1920' }).check();
+  await expect.poll(() => sheet.locator('canvas').evaluate((c: HTMLCanvasElement) => `${c.width}x${c.height}`)).toBe('1080x1920');
+  const name = sheet.getByRole('textbox', { name: 'Name on card (optional)' });
+  await expect(name).toHaveAttribute('maxlength', '32');
+  await name.fill('Sam');
+  await expect(preview).toHaveAttribute('aria-label', /, Sam$/);
+  const [download] = await Promise.all([page.waitForEvent('download'), sheet.getByRole('button', { name: 'Download image (PNG)' }).click()]);
+  expect(download.suggestedFilename()).toBe('devquest-the-3-a-m-pager-1080x1920.png');
+  await expect(sheet.getByRole('status')).toHaveText('Image saved to your downloads.');
+  await sheet.getByRole('button', { name: 'Copy text' }).click();
+  await expect(sheet.getByRole('status')).toHaveText(/Post text copied\.|Copying is blocked here/);
+  // The platforms are links the visitor opens; nothing is sent by the page (the fixture fails on another host).
+  const linkedin = sheet.getByRole('link', { name: 'LinkedIn' });
+  await expect(linkedin).toHaveAttribute('href', /^https:\/\/www\.linkedin\.com\/sharing\/share-offsite\/\?url=https%3A%2F%2Fexample\.org%2Fbosses%2Fpager$/);
+  await expect(linkedin).toHaveAttribute('target', '_blank');
+  await expect(sheet.getByRole('link', { name: 'X' })).toHaveAttribute('href', /^https:\/\/x\.com\/intent\/post\?text=/);
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Share this win' })).toBeFocused();
+});

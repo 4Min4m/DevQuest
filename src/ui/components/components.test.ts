@@ -11,6 +11,11 @@ import { ToastView } from './Toast';
 import { AUTO_DISMISS_MS, Clock, createToastStore, EXIT_MS } from './toasts';
 import { ConsolePanel, EventList, PodGrid, ReplicaControl, ResourceCard, visibleEvents } from './Console';
 import { formatTimer, heartsLabel, Hud } from './Hud';
+import { ACHIEVEMENT_DISCLAIMER, SHARE_TARGETS } from '../../config/site';
+import { ratio, readTokens } from '../../../scripts/lib/contrast';
+import { CardData, cardFileName, cardName, cardPalette, CardTier, DARK, FORMATS, ISLAND_COLOURS, layoutCard, LIGHT, Measure, TextOp, wrap } from './achievementCard';
+import { Island, WaypointTrail, waypointLabel } from './Map';
+import { defaultPostText, ShareSheet } from './ShareSheet';
 import { CoachNote, KEY_BAR, KeyBar, TerminalCrashed, TerminalFrame, TerminalInput, TerminalLog, typeOnCount } from './Terminal';
 
 // Loosely typed on purpose: the tests pass children positionally, as JSX would.
@@ -282,7 +287,11 @@ describe('component styles', () => {
   const css = readFileSync(join(__dirname, 'components.css'), 'utf8');
   it('use only tokens for colours (hex only for the #fff/#000 mixes and the console panel literal of components.md §5)', () => {
     const hexes = [...css.matchAll(/#[0-9a-f]{3,8}\b/gi)].map((m) => m[0].toLowerCase());
-    expect(new Set(hexes)).toEqual(new Set(['#fff', '#000', '#1a1611']));
+    expect(new Set(hexes)).toEqual(new Set(['#fff', '#000', '#1a1611', '#f3ead8', '#2a2117']));
+    // The map popover is light paper in both themes (components.md §6): the light theme's bg and text.
+    const light = readTokens(readFileSync(join(__dirname, '../design/tokens.css'), 'utf8')).light;
+    expect(css).toContain(`--dq-c-popover-bg: ${light.bg};`);
+    expect(css).toContain(`--dq-c-popover-fg: ${light.text};`);
     for (const v of css.matchAll(/var\((--dq-[a-z0-9-]+)/g)) {
       if (v[1].startsWith('--dq-c-')) continue; // component-local variables
       expect(readFileSync(join(__dirname, '../design/tokens.css'), 'utf8')).toContain(`${v[1]}:`);
@@ -292,5 +301,130 @@ describe('component styles', () => {
   it('every interactive element has the focus ring and a 44 px minimum', () => {
     expect(css).toMatch(/outline: 3px solid var\(--dq-focus\);\s*outline-offset: 3px;/);
     for (const cls of ['.dq-btn {', '.dq-tab {']) expect(css.slice(css.indexOf(cls), css.indexOf('}', css.indexOf(cls)))).toContain('min-height: var(--dq-touch-min)');
+  });
+});
+
+describe('Map (components.md §6)', () => {
+  const items = [
+    { id: 'a', title: 'Linux basics', state: 'done' as const },
+    { id: 'b', title: 'Processes', state: 'in-progress' as const },
+    { id: 'c', title: 'systemd', state: 'locked' as const, opensAfter: 'Processes' },
+  ];
+  it('a waypoint says its title and state; a locked one says what opens it', () => {
+    expect(waypointLabel(items[1])).toBe('Processes, in progress');
+    expect(waypointLabel(items[2])).toBe('systemd, locked. Opens after Processes');
+  });
+  it('the trail is one tab stop: the first waypoint not done is focusable, every waypoint opens a dialog', () => {
+    const out = html(h(WaypointTrail, { items, label: 'Base Camp lessons', popover: () => null }));
+    expect(out).toMatch(/^<div class="dq-trail" role="group" aria-label="Base Camp lessons"/);
+    expect(out.match(/tabindex="0"/g)).toHaveLength(1);
+    expect(out.match(/aria-haspopup="dialog"/g)).toHaveLength(3);
+    expect(out).toContain('tabindex="0" aria-label="Processes, in progress"');
+  });
+  it('an island is a region named with its state, a flag on the summit', () => {
+    const fog = html(h(Island, { name: 'Cloud Isle', tone: 'cloud', state: 'fog' }));
+    expect(fog).toContain('aria-label="Cloud Isle, not reached yet"');
+    expect(fog).not.toContain('dq-island__flag');
+    expect(html(h(Island, { name: 'SRE Isle', tone: 'sre', state: 'summit' }))).toContain('dq-island__flag');
+  });
+});
+
+describe('achievement card (components.md §9)', () => {
+  const tokens = readTokens(readFileSync(join(__dirname, '../design/tokens.css'), 'utf8'));
+  // A measurer of fixed proportions: 0.6 em per character (1.2 for the expanded display face).
+  const measure: Measure = (t, f, spacing = 0) => {
+    const size = Number(/(\d+)px/.exec(f)![1]);
+    return t.length * size * (f.includes('expanded') ? 1.2 : 0.6) + spacing * t.length;
+  };
+  const card = (over: Partial<CardData> = {}): CardData => ({
+    kicker: 'Boss defeated · SRE Isle',
+    title: 'The 3 a.m. pager',
+    sub: 'Diagnosed and fixed a simulated checkout outage.',
+    stats: [
+      { value: '18:42', label: 'time' },
+      { value: '2 / 3', label: 'hearts left' },
+      { value: '1', label: 'hint used' },
+    ],
+    name: 'Alex Rivera',
+    date: new Date(Date.UTC(2026, 11, 13)),
+    tier: 3,
+    island: 'sre',
+    ...over,
+  });
+  const texts = (ops: { kind: string }[]) => ops.filter((o): o is TextOp => o.kind === 'text');
+
+  it('its colours are the tokens', () => {
+    expect(LIGHT).toEqual({ bg: tokens.light.bg, text: tokens.light.text, text2: tokens.light['text-2'], primary: tokens.light.primary });
+    expect(DARK).toEqual({ bg: tokens.dark.bg, text: tokens.dark.text, text2: tokens.dark['text-2'], warning: tokens.dark.warning });
+    for (const [tone, c] of Object.entries(ISLAND_COLOURS)) expect(c).toEqual({ stroke: tokens.dark[`island-${tone}`], fill: tokens.dark[`island-${tone}-fill`] });
+  });
+
+  it('every text on every card reaches 4.5:1', () => {
+    for (const tier of [2, 3, 4] as CardTier[])
+      for (const island of Object.keys(ISLAND_COLOURS) as (keyof typeof ISLAND_COLOURS)[]) {
+        const p = cardPalette(tier, island);
+        for (const fg of [p.fg, p.muted, p.accent]) expect(ratio(fg, p.bg), `${tier} ${island} ${fg} on ${p.bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+  });
+
+  it('wraps on words and ends a cut text with an ellipsis', () => {
+    expect(wrap('one two three', 60, '10px x', measure)).toEqual(['one two', 'three']);
+    expect(wrap('one two three four', 60, '10px x', measure, 1)).toEqual(['one two…']);
+    expect(wrap('abcdefghij klm', 40, '10px x', measure, 1)).toEqual(['abcde…']);
+  });
+
+  it('keeps every text inside the card, the disclaimer always, and the story card out of the platform overlays', () => {
+    for (const format of Object.keys(FORMATS) as (keyof typeof FORMATS)[])
+      for (const data of [card(), card({ title: 'Cluster administration', tier: 4 }), card({ title: 'A very long achievement title that keeps going and going', sub: 'x '.repeat(200) })]) {
+        const { spec, ops } = layoutCard(data, format, measure);
+        const t = texts(ops);
+        expect(t.some((o) => o.text.includes('Not an official certification.'))).toBe(true);
+        for (const o of t) {
+          const w = measure(o.text, o.font, o.spacing);
+          const left = o.align === 'right' ? o.x - w : o.x;
+          expect(left, o.text).toBeGreaterThanOrEqual(0);
+          expect(left + w, `${format}: ${o.text}`).toBeLessThanOrEqual(spec.width - spec.padX + 0.5);
+          expect(o.y, o.text).toBeGreaterThanOrEqual(spec.padY);
+          expect(o.y + o.size, o.text).toBeLessThanOrEqual(spec.height - spec.padY + 0.5);
+          if (format === 'story') expect(o.y).toBeLessThanOrEqual(1920 - 250);
+        }
+        // Body text never runs under the emblem of a landscape card.
+        if (spec.row)
+          for (const o of t) {
+            const right = o.align === 'right' ? o.x : o.x + measure(o.text, o.font, o.spacing);
+            expect(right, o.text).toBeLessThanOrEqual(spec.width - spec.padX - spec.emblem - spec.gap + 0.5);
+          }
+      }
+  });
+
+  it('the disclaimer is never smaller than 17 px on a 1200 px card', () => {
+    const { ops } = layoutCard(card({ sub: 'x '.repeat(200) }), 'landscape', measure);
+    expect(texts(ops).find((o) => o.text.startsWith('Practice achievement'))!.size).toBeGreaterThanOrEqual(17);
+  });
+
+  it('shrinks a long title instead of overflowing; the name is optional and at most 32 characters', () => {
+    expect(layoutCard(card({ title: 'Pager' }), 'landscape', measure).titleSize).toBe(FORMATS.landscape.title);
+    expect(layoutCard(card({ title: 'Administration' }), 'landscape', measure).titleSize).toBeLessThan(FORMATS.landscape.title);
+    expect(texts(layoutCard(card({ name: '' }), 'square', measure).ops).some((o) => o.text === 'Alex Rivera')).toBe(false);
+    expect(cardName('  ' + 'n'.repeat(40))).toHaveLength(32);
+  });
+
+  it('names its file and its post text says it is practice', () => {
+    expect(cardFileName(card(), 'story')).toBe('devquest-the-3-a-m-pager-1080x1920.png');
+    expect(defaultPostText(card())).toContain(ACHIEVEMENT_DISCLAIMER);
+  });
+});
+
+describe('share sheet (components.md §10)', () => {
+  const card = { kicker: 'Boss defeated', title: 'The pager', sub: 'x', stats: [], date: new Date(0), tier: 2 as const };
+  it('offers the formats, a name kept local, and plain links (no device share without navigator.share)', () => {
+    const out = html(h(ShareSheet, { open: false, onClose: () => {}, card, name: 'Sam', onNameChange: () => {}, url: 'https://example.org/b' }));
+    expect(out.match(/type="radio"/g)).toHaveLength(3);
+    expect(out).toContain('maxLength="32"');
+    expect(out).toContain('Stays in this browser. Never uploaded.');
+    expect(out).toContain(`href="${SHARE_TARGETS.linkedin('https://example.org/b').replace(/&/g, '&amp;')}" target="_blank" rel="noopener noreferrer"`);
+    expect(SHARE_TARGETS.linkedin('https://example.org/b')).toMatch(/^https:\/\/www\.linkedin\.com\//);
+    expect(SHARE_TARGETS.x('t', 'u')).toMatch(/^https:\/\/x\.com\/intent\/post\?/);
+    expect(out).not.toContain('More…');
   });
 });

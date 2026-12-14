@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import type { Theme } from '../../storage';
 import {
   Button,
@@ -26,8 +26,12 @@ import {
   ToastRegion,
   ToastView,
   Tone,
+  Island,
+  paintCard,
+  ShareSheet,
+  WaypointTrail,
 } from '../components';
-import type { Toast } from '../components';
+import type { CardData, CardFormat, IslandState, Toast, WaypointItem } from '../components';
 import { progressStore } from '../state';
 import { setPageTheme, THEME_LABEL } from '../theme';
 import './gallery.css';
@@ -99,6 +103,64 @@ function TerminalDemo() {
   );
 }
 
+const TRAIL: WaypointItem[] = [
+  { id: 'l1', title: 'Linux basics', state: 'done', at: { x: 12, y: 70 } },
+  { id: 'l2', title: 'Files & permissions', state: 'done', at: { x: 30, y: 45 } },
+  { id: 'l3', title: 'Processes', state: 'in-progress', at: { x: 50, y: 62 } },
+  { id: 'l4', title: 'Text processing', state: 'available', at: { x: 68, y: 38 } },
+  { id: 'l5', title: 'systemd', state: 'locked', opensAfter: 'Text processing', at: { x: 86, y: 60 } },
+];
+const ISLAND_STATES: IslandState[] = ['fog', 'available', 'exploring', 'summit'];
+
+const DAY = new Date(Date.UTC(2026, 11, 13));
+const CARDS: Omit<CardData, 'name'>[] = [
+  {
+    tier: 2,
+    kicker: 'Mission milestone',
+    title: '50 missions',
+    sub: 'Hands-on missions completed in the simulated terminal.',
+    stats: [
+      { value: '50', label: 'missions' },
+      { value: '12', label: 'day streak' },
+      { value: '7', label: 'level' },
+    ],
+    date: DAY,
+  },
+  {
+    tier: 3,
+    island: 'sre',
+    kicker: 'Boss defeated · SRE Isle',
+    title: 'The 3 a.m. Pager',
+    sub: 'Diagnosed and fixed a simulated checkout outage.',
+    stats: [
+      { value: '18:42', label: 'time' },
+      { value: '2 / 3', label: 'hearts left' },
+      { value: '1', label: 'hint used' },
+    ],
+    date: DAY,
+  },
+  {
+    tier: 4,
+    kicker: 'Exam-style practice · passed',
+    title: 'Cluster administration',
+    sub: 'A timed, exam-style practice run on a simulated cluster.',
+    stats: [
+      { value: '84%', label: 'score' },
+      { value: '1:52', label: 'time' },
+      { value: '17/18', label: 'tasks' },
+    ],
+    date: DAY,
+  },
+];
+
+function CardPreview({ card, format, name }: { card: Omit<CardData, 'name'>; format: CardFormat; name: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    void document.fonts.ready.then(() => ref.current && paintCard(ref.current, { ...card, name }, format));
+  }, [card, format, name]);
+  return <canvas ref={ref} className={`dq-gallery__card dq-gallery__card--${format}`} role="img" aria-label={`Tier ${card.tier} card, ${format}`} />;
+}
+
 export function ComponentsGallery() {
   const [theme, setTheme] = useState<Theme>(() => progressStore.getState().settings.theme);
   useEffect(() => {
@@ -114,6 +176,9 @@ export function ComponentsGallery() {
   const [toastStore] = useState(() => createToastStore());
   const [modal, setModal] = useState<'none' | 'dialog' | 'moment'>('none');
   const [closedBy, setClosedBy] = useState('');
+  const [fogged, setFogged] = useState(true);
+  const [cardName, setCardName] = useState('Alex Rivera');
+  const [share, setShare] = useState(false);
   const [boot, setBoot] = useState(0);
   const [replicas, setReplicas] = useState(2);
   const [hearts, setHearts] = useState(3);
@@ -159,6 +224,9 @@ export function ComponentsGallery() {
           ['terminal', 'Terminal'],
           ['console', 'Console panel'],
           ['hud', 'HUD'],
+          ['map', 'Map'],
+          ['cards', 'Achievement cards'],
+          ['share', 'Share sheet'],
         ].map(([id, t]) => (
           <a key={id} href={`#${id}`}>
             {t}
@@ -421,6 +489,57 @@ export function ComponentsGallery() {
             Refill
           </Button>
         </Row>
+      </Section>
+
+      <Section id="map" title="9 · Map: waypoints and islands">
+        <div className="dq-gallery__sea">
+          <Island name="Base Camp" tone="basecamp" state="exploring" shape={2}>
+            <WaypointTrail
+              label="Base Camp lessons"
+              items={TRAIL}
+              popover={(w, close) => (
+                <Button size="sm" disabled={w.state === 'locked'} onClick={close}>
+                  {w.state === 'done' ? 'Replay' : w.state === 'in-progress' ? 'Continue' : 'Start'}
+                </Button>
+              )}
+            />
+          </Island>
+        </div>
+        <div className="dq-gallery__islands">
+          {ISLAND_STATES.map((st, i) => (
+            <Island key={st} name={`${st} isle`} tone={(['cloud', 'sre', 'platform', 'ml'] as const)[i]} state={st} shape={((i % 5) + 1) as 1 | 2 | 3 | 4 | 5}>
+              <p className="dq-gallery__island-note">{st}</p>
+            </Island>
+          ))}
+          <Island name="Fog lift" tone="devops" state={fogged ? 'fog' : 'available'} shape={5}>
+            <Button variant="secondary" size="sm" onClick={() => setFogged((f) => !f)}>
+              {fogged ? 'Lift the fog' : 'Fog again'}
+            </Button>
+          </Island>
+        </div>
+      </Section>
+
+      <Section id="cards" title="10 · Achievement cards">
+        <Row label="name">
+          <input className="dq-gallery__input" aria-label="Name on the sample cards" value={cardName} maxLength={32} onChange={(e) => setCardName(e.target.value)} />
+        </Row>
+        {CARDS.map((c) => (
+          <div key={c.tier} className="dq-gallery__cards">
+            <h3>Tier {c.tier}</h3>
+            <div className="dq-gallery__card-row">
+              {(['landscape', 'square', 'story'] as CardFormat[]).map((f) => (
+                <CardPreview key={f} card={c} format={f} name={cardName} />
+              ))}
+            </div>
+          </div>
+        ))}
+      </Section>
+
+      <Section id="share" title="11 · Share sheet">
+        <Button variant="context" tone="sre" onClick={() => setShare(true)}>
+          Share this win
+        </Button>
+        <ShareSheet open={share} onClose={() => setShare(false)} card={CARDS[1]} name={cardName} onNameChange={setCardName} url="https://example.org/bosses/pager" />
       </Section>
     </main>
   );

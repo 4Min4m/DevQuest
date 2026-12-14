@@ -174,7 +174,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   *Done:* `src/ui/router.ts` (pushState, `ROUTE_EVENT`, same-origin link interception, `upgradeLegacyUrl`), `NotFound.tsx`
   (screen 10), boss links resolve to their lesson, `/achievements/<badge>` highlights it; `base: '/'`, no `404.html`
   (Cloudflare SPA mode), Netlify rewrite; counter counts paths (two segments); `e2e/routing.e2e.ts`.
-- [ ] **122 · Components + `/dev/components`** (L). Every component of `components.md` with all states (button,
+- [x] **122 · Components + `/dev/components`** (L). Every component of `components.md` with all states (button,
   card, tabs, terminal frame, console panel, map node + island, toast, modal/sheet, achievement card, share
   sheet, HUD), both themes, excluded from production and the sitemap.
   *Split:* **122a** button, card, tabs, toast, modal/sheet + the gallery; **122b** terminal frame, console panel,
@@ -191,6 +191,14 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     titled from `config/consoles.ts`, `ResourceCard`, `PodTile`/`PodGrid`, `ReplicaControl`, `EventList` newest three);
     `Hud.tsx` (island fill, hearts with the loss animation, objective bar, timer). Contrast pairs for the console chips
     and the success panel added (139/139). The live terminal stays xterm.js; screens adopt these in 123–133.
+  - [x] *122c:* `Map.tsx` (`WaypointTrail`: one tab stop, arrows, a popover dialog with Esc back to the waypoint,
+    "Opens after …" on a locked one, opens above near the bottom; `Island` in fog/available/exploring/summit with the
+    fog lift); `achievementCard.ts` (pure `layoutCard` for 1200×627, 1080×1080, 1080×1920; tiers 2/3/4 in token colours;
+    the disclaimer always on the card at ≥ 17 px; long titles and stats shrink, never overflow; story text kept out of
+    the top and bottom 250 px; `paintCard` → PNG at 1×); `ShareSheet.tsx` (format switch, name kept in the browser and
+    never uploaded, Download PNG, post text + Copy, LinkedIn/X as plain text links from `SHARE_TARGETS`, Copy link,
+    "More…" only with `navigator.share`). `ACHIEVEMENT_DISCLAIMER` and `SHARE_TARGETS` live in `config/site.ts`.
+    Nothing is wired into screens yet (bundle unchanged, 292 kB).
 
 ## Phase 4 — Screens and launch features
 

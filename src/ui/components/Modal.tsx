@@ -40,9 +40,11 @@ export interface ModalProps {
   actions?: ReactNode;
   children?: ReactNode;
   className?: string;
+  /** A × button in the corner (dialogs whose actions don't include a way out, e.g. the share sheet). */
+  closeButton?: boolean;
 }
 
-export function Modal({ open, onClose, title, kind = 'dialog', actions, children, className }: ModalProps) {
+export function Modal({ open, onClose, title, kind = 'dialog', actions, children, className, closeButton }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const close = useRef(onClose);
@@ -103,9 +105,16 @@ export function Modal({ open, onClose, title, kind = 'dialog', actions, children
     >
       <div className="dq-modal__inner">
         {!moment && <span className="dq-modal__handle" aria-hidden="true" />}
-        <h2 id={titleId} className="dq-modal__title">
-          {title}
-        </h2>
+        <div className="dq-modal__head">
+          <h2 id={titleId} className="dq-modal__title">
+            {title}
+          </h2>
+          {closeButton && !moment && (
+            <button type="button" className="dq-modal__close" aria-label="Close" onClick={() => close.current()}>
+              ×
+            </button>
+          )}
+        </div>
         {children && (
           <div id={bodyId} className="dq-modal__body">
             {children}

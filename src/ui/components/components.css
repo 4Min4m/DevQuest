@@ -5,6 +5,9 @@
 
 /* Theme-dependent component values, switched like the tokens (dark default, light by data-theme or the system). */
 :root {
+  /* The map popover is a light card in both themes (components.md §6): the light theme's bg and text. */
+  --dq-c-popover-bg: #f3ead8;
+  --dq-c-popover-fg: #2a2117;
   --dq-c-raised-shadow: var(--dq-shadow-popover);
   --dq-c-console-bg: #1a1611; /* components.md §5: the console panel's dark background */
 }
@@ -37,6 +40,9 @@
 .dq-tab:focus-visible,
 .dq-toast__close:focus-visible,
 .dq-term :focus-visible,
+.dq-waypoint:focus-visible,
+.dq-map-popover :focus-visible,
+.dq-share :focus-visible,
 .dq-modal :focus-visible {
   outline: 3px solid var(--dq-focus);
   outline-offset: 3px;
@@ -396,6 +402,147 @@ button.dq-card { width: 100%; }
 .dq-hud__fill { display: block; height: 100%; border-radius: inherit; background: var(--dq-c-island); }
 .dq-hud__timer { padding: 4px 12px; border-radius: var(--dq-radius-pill); background: var(--dq-bg); font: 700 16px/1.2 var(--dq-font-mono); }
 
+/* ---------- 6. Map: waypoints, islands, popover ---------- */
+.dq-trail { position: relative; display: flex; flex-wrap: wrap; gap: var(--dq-space-2); align-items: center; }
+.dq-trail.is-placed { display: block; min-height: 220px; }
+.dq-waypoint {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--dq-touch-min);
+  height: var(--dq-touch-min);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.dq-waypoint.is-placed { position: absolute; transform: translate(-50%, -50%); }
+.dq-waypoint__dot {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: var(--dq-border-width) solid var(--dq-text);
+  background: var(--dq-bg);
+  color: var(--dq-bg);
+  font: 700 15px/1 var(--dq-font-mono);
+  transition: transform var(--dq-dur-instant) var(--dq-ease-out);
+}
+.dq-waypoint:hover .dq-waypoint__dot { transform: scale(1.08); }
+.dq-waypoint.is-locked .dq-waypoint__dot { border-style: dashed; border-color: var(--dq-fog-border); background: transparent; }
+.dq-waypoint.is-in-progress .dq-waypoint__dot { border: 3px solid var(--dq-primary); box-shadow: var(--dq-halo); }
+.dq-waypoint.is-done .dq-waypoint__dot { border-color: var(--dq-c-island, var(--dq-success)); background: var(--dq-c-island, var(--dq-success)); }
+.dq-waypoint__flag { position: absolute; left: 50%; bottom: 60%; width: 18px; height: 22px; }
+.dq-flag__pole { fill: var(--dq-text); }
+.dq-flag__pennant { fill: var(--dq-primary); }
+@media (max-width: 767px) { .dq-waypoint__dot { width: 28px; height: 28px; } }
+
+.dq-island {
+  position: relative;
+  box-sizing: border-box;
+  padding: var(--dq-space-6) var(--dq-space-7);
+  border: 3px solid var(--dq-c-island);
+  background: var(--dq-c-island-fill);
+  color: var(--dq-text);
+}
+.dq-island__name { display: flex; align-items: flex-end; gap: var(--dq-space-2); margin: 0 0 var(--dq-space-3); font-size: var(--dq-text-title-s); font-weight: 800; font-stretch: var(--dq-stretch-display); text-transform: uppercase; }
+.dq-island__flag { width: 22px; height: 26px; }
+.dq-island.is-exploring { box-shadow: inset 0 0 0 12px color-mix(in srgb, var(--dq-c-island) 10%, transparent), inset 0 0 0 26px color-mix(in srgb, var(--dq-c-island) 7%, transparent); }
+.dq-island.is-summit { background: var(--dq-c-island); color: var(--dq-on-primary); }
+.dq-island.is-summit .dq-flag__pole { fill: var(--dq-on-primary); }
+.dq-island.is-fog {
+  border-style: dashed;
+  border-color: var(--dq-fog-border);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--dq-fog-border) 22%, transparent) 0 2px, transparent 2px 10px), var(--dq-fog);
+  color: var(--dq-text-muted);
+}
+.dq-island.is-lifting { animation: dq-fog-lift var(--dq-dur-slow) var(--dq-ease-out) both; }
+@keyframes dq-fog-lift { from { opacity: 0.35; filter: grayscale(1); } to { opacity: 1; filter: none; } }
+
+.dq-map-popover {
+  position: absolute;
+  z-index: var(--dq-z-popover);
+  width: max-content;
+  max-width: min(300px, 80vw);
+  margin-top: 28px;
+  transform: translateX(-50%);
+  padding: var(--dq-space-4);
+  border-radius: var(--dq-radius-lg);
+  background: var(--dq-c-popover-bg);
+  color: var(--dq-c-popover-fg);
+  box-shadow: var(--dq-shadow-popover);
+}
+.dq-map-popover.is-above { margin-top: 0; transform: translate(-50%, calc(-100% - 28px)); }
+.dq-trail:not(.is-placed) .dq-map-popover { position: static; transform: none; flex-basis: 100%; margin-top: var(--dq-space-2); }
+.dq-map-popover:focus { outline: none; }
+.dq-map-popover__title { margin: 0 0 4px; font-size: 17px; font-weight: 700; }
+.dq-map-popover__state { margin: 0 0 var(--dq-space-3); font: 600 13px/1.3 var(--dq-font-mono); text-transform: uppercase; letter-spacing: var(--dq-tracking-label); }
+.dq-map-popover .dq-btn--secondary { --dq-c-fill: var(--dq-c-popover-bg); color: var(--dq-c-popover-fg); }
+
+/* ---------- 8a. Dialog header + close ---------- */
+.dq-modal__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--dq-space-3); }
+.dq-modal__close {
+  flex: none;
+  width: var(--dq-touch-min);
+  height: var(--dq-touch-min);
+  margin: -10px -10px 0 0;
+  border: var(--dq-border-width) solid var(--dq-border-strong);
+  border-radius: var(--dq-radius-md);
+  background: transparent;
+  color: var(--dq-text);
+  font-size: 22px;
+  cursor: pointer;
+}
+.dq-modal__close:hover { border-color: var(--dq-primary); }
+
+/* ---------- 10. Share sheet ---------- */
+.dq-modal.dq-share { width: min(1040px, calc(100vw - 32px)); }
+.dq-share__grid { display: grid; gap: var(--dq-space-5); }
+.dq-share__preview { display: grid; gap: var(--dq-space-3); }
+.dq-share__frame { display: grid; place-items: center; padding: var(--dq-space-4); border-radius: var(--dq-radius-xl); background: var(--dq-terminal-bg); }
+.dq-share__canvas { display: block; width: 100%; height: auto; border-radius: 8px; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.4); animation-duration: 150ms; }
+.dq-share__canvas--square { width: min(100%, 380px); }
+.dq-share__canvas--story { width: min(100%, 220px); }
+.dq-share__formats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.dq-share__formats label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: var(--dq-touch-min);
+  border: var(--dq-border-width) solid var(--dq-border-strong);
+  border-radius: var(--dq-radius-md);
+  background: var(--dq-bg);
+  font: 600 12px/1 var(--dq-font-mono);
+  cursor: pointer;
+}
+.dq-share__formats input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.dq-share__formats label.is-checked { background: var(--dq-text); color: var(--dq-bg); border-color: var(--dq-text); }
+.dq-share__formats label:focus-within { outline: 3px solid var(--dq-focus); outline-offset: 3px; }
+.dq-share__controls { display: flex; flex-direction: column; gap: var(--dq-space-4); }
+.dq-field { display: flex; flex-direction: column; gap: 6px; }
+.dq-field label, .dq-field__label { font: 600 12px/1.4 var(--dq-font-mono); letter-spacing: var(--dq-tracking-label); text-transform: uppercase; color: var(--dq-text-muted); }
+.dq-field input {
+  min-height: 48px;
+  padding: 0 14px;
+  border: var(--dq-border-width) solid var(--dq-border-input);
+  border-radius: var(--dq-radius-md);
+  background: var(--dq-bg);
+  color: var(--dq-text);
+  font: 16px var(--dq-font-sans);
+}
+.dq-field input:focus-visible { outline: 3px solid var(--dq-focus); outline-offset: 3px; }
+.dq-field__help { font: 12px/1.5 var(--dq-font-mono); color: var(--dq-text-muted); }
+.dq-share__text { margin: 0; padding: 12px; border: var(--dq-border-width) solid var(--dq-border); border-radius: var(--dq-radius-md); background: var(--dq-bg); color: var(--dq-text-2); font-size: 14px; line-height: 1.5; }
+.dq-share__targets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dq-share__targets .dq-btn { margin-bottom: 0; }
+.dq-share__status { min-height: 1.5em; margin: 0; color: var(--dq-text-2); font-size: 14px; }
+@media (min-width: 1024px) {
+  .dq-share__grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
+}
+
 /* ---------- 7. Toast ---------- */
 .dq-toasts {
   position: fixed;
@@ -505,4 +652,6 @@ button.dq-card { width: 100%; }
   .dq-btn:active { transform: none !important; }
   .dq-heart.is-losing { animation: none; }
   .dq-term__caret { animation: none; }
+  .dq-island.is-lifting { animation: none; }
+  .dq-waypoint:hover .dq-waypoint__dot { transform: none; }
 }

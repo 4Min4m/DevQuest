@@ -19,3 +19,8 @@ export { ConsolePanel, EventList, PodGrid, PodTile, ReplicaControl, ResourceCard
 export type { PodState, ResourceStatus } from './Console';
 export { formatTimer, heartsLabel, Hud, HudHearts } from './Hud';
 export type { IslandTone } from './Hud';
+export { FlagMarker, Island, ISLAND_STATE_TEXT, WAYPOINT_STATE_TEXT, WaypointTrail, waypointLabel } from './Map';
+export type { IslandState, WaypointItem, WaypointState } from './Map';
+export { cardPalette, FORMATS, layoutCard, paintCard, wrap } from './achievementCard';
+export type { CardData, CardFormat, CardTier } from './achievementCard';
+export { defaultPostText, ShareSheet } from './ShareSheet';
