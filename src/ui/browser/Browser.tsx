@@ -26,6 +26,7 @@ const RENDERERS: Record<string, ComponentType<AppPageProps>> = {
   argocd: lazy(() => import('./apps/argocd')),
   headlamp: lazy(() => import('./apps/headlamp')),
   vault: lazy(() => import('./apps/vault')),
+  forge: lazy(() => import('./apps/forge')),
 };
 
 interface Props {

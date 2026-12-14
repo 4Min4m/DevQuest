@@ -112,8 +112,14 @@ function repoRoute(c: RepoCtx, parts: string[], q: URLSearchParams): HttpResult 
   return notFound();
 }
 
-/** One request to github.com (already on https). */
+/** One request to github.com (already on https). Page models carry the clock (`now`) for relative times. */
 export function githubWeb(state: SimState, req: Request): HttpResult {
+  const r = webRoute(state, req);
+  if (r.kind === 'response' && r.res.headers?.['Content-Type'] === PAGE_TYPE) r.res.body = JSON.stringify({ ...JSON.parse(r.res.body as string), now: state.clock });
+  return r;
+}
+
+function webRoute(state: SimState, req: Request): HttpResult {
   const url = new URL(req.key.replace(/^http:/, 'https:'));
   const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   if (parts[0] === 'login' || parts[0] === 'session') return redirect('/');

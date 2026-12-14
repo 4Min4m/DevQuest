@@ -215,6 +215,57 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
       ],
     },
   },
+  {
+    id: 'github',
+    title: 'GitHub pull requests',
+    icon: '🔀',
+    summary: 'A shop repository on GitHub with CI on pull requests, a protected main branch and a teammate’s pull request whose test fails.',
+    tips: [
+      'The repository is cloned in \x1b[1m~/shop\x1b[0m. Try \x1b[1mgh pr list\x1b[0m, \x1b[1mgh pr checks 1\x1b[0m, \x1b[1mgh pr diff 1\x1b[0m.',
+      'Open \x1b[1m🌐 Browser\x1b[0m above → 🔀 GitHub: review alex’s pull request, read the failing job’s log, look at Settings → Branches.',
+      'main is protected (a pull request, 1 approval and the \x1b[1mtest\x1b[0m check): push a branch, open a pull request, and watch the merge box.',
+    ],
+    spec: {
+      gitHosted: [
+        {
+          url: 'https://github.com/acme/shop.git',
+          message: 'Initial shop',
+          files: {
+            'package.json': '{\n  "name": "shop",\n  "version": "1.0.0",\n  "scripts": { "test": "jest" }\n}\n',
+            'package-lock.json': '{ "name": "shop", "lockfileVersion": 3 }\n',
+            'src/cart.js': 'export function total(price, discount) {\n  return price - price * discount;\n}\n',
+            'src/cart.test.js': "import { total } from './cart';\ntest('applies a 10% discount', () => expect(total(100, 0.1)).toBe(90));\n",
+            'README.md': '# Acme Shop\n\nThe cart and checkout of the Acme shop.\n\nRun the tests with `npm test`.\n',
+            '.github/workflows/ci.yml':
+              'name: CI\non:\n  pull_request:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 20\n      - run: npm ci\n      - run: npm test\n',
+          },
+          branches: [
+            {
+              name: 'alex/round-totals',
+              files: { 'src/cart.js': 'export function total(price, discount) {\n  return Math.round(price + price * discount);\n}\n' },
+              message: 'Round cart totals',
+              author: 'alex-dev',
+            },
+          ],
+        },
+      ],
+      projects: {
+        shop: {
+          tests: [
+            { suite: 'src/cart.test.js', name: 'cart › applies a 10% discount', file: 'src/cart.js', regex: 'price - price \\* discount', failure: 'expect(received).toBe(expected) // Object.is equality\n\nExpected: 90\nReceived: 110' },
+          ],
+        },
+      },
+      branchProtection: { 'https://github.com/acme/shop.git': { main: { requiredApprovals: 1, requiredChecks: ['test'], dismissStaleReviews: true } } },
+      pullRequests: {
+        'https://github.com/acme/shop.git': [
+          { title: 'Round cart totals', head: 'alex/round-totals', author: 'alex-dev', body: 'Totals like 89.99999 look odd on the receipt, so this rounds them.\n\nI could not run the tests locally.', reviewers: ['student'], labels: ['cart'], ageMinutes: 40 },
+        ],
+      },
+      setup: ['git clone -q https://github.com/acme/shop.git'],
+      cwd: '/home/student/shop',
+    },
+  },
 ];
 
 export const findPreset = (id: string | undefined): SandboxPreset => SANDBOX_PRESETS.find((p) => p.id === id) ?? SANDBOX_PRESETS[0];

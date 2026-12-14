@@ -997,6 +997,17 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   (sha guard, 405 with the rule's reasons), deleting a branch, branch protection (GET/PUT/DELETE, GitHub's body),
   re-runs, manual runs, secrets and variables, all through the same code as `gh`. `/pull/new/<branch>` (the link
   `git push` prints) opens the compare page. The renderer comes in step 99.
+- **GitHub in the 🌐 Browser (step 99):** the 🔀 GitHub bookmark draws those pages (`src/ui/browser/apps/forge/`, a
+  lazy chunk, in a neutral style of its own called "Forge": no product logos). Every button calls `api.github.com` with
+  the session's token: open a pull request from the "had recent pushes" banner or the compare page (draft or ready),
+  review (comment, approve, request changes; authors can only comment), comment, edit the title, merge with a method
+  and commit message (bypass the rules as admin), delete the head branch, close/reopen, ready for review, re-run all or
+  failed jobs, run a workflow with its inputs, edit branch rules, add/update/delete secrets and variables. Pages with
+  running checks watch them (2 s of simulated time per poll, with Pause). READMEs, pull request bodies and comments
+  are shown as plain text. Sandbox preset `github` (`#/sandbox/github`): the acme/shop repository with CI on pull
+  requests, a protected `main` (1 approval + the `test` check) and alex-dev's pull request whose test fails.
+  `e2e/forge.e2e.ts`: review on desktop and phone, push → open → watch → merge, settings. Pull request runs are
+  triggered by the pull request's author (`GITHUB_ACTOR`) when opened or reopened.
 
 ### Roadmap (from the knowledge vault)
 

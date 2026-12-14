@@ -171,6 +171,8 @@ export interface GhEvent {
   before?: string;
   changed: string[];
   inputs?: Record<string, string>;
+  /** Who triggered it (default: the learner). */
+  actor?: string;
   /** pull_request: the pull request and the activity type (opened, synchronize, reopened). */
   pr?: { number: number; base: string; head: string; title: string; action: string; baseSha: string };
 }
@@ -317,7 +319,7 @@ function newRun(host: SimState, repo: ForgeRepo, workflow: string, file: string,
     tag: ev.tag,
     sha: ev.sha,
     title: message.split('\n')[0],
-    actor: 'student',
+    actor: ev.actor ?? 'student',
     createdAt: host.clock,
     jobs: [],
     inputs: ev.inputs,
@@ -650,10 +652,10 @@ export function githubOnPush(host: SimState, url: string, remote: Repo, update: 
 }
 
 /** A pull request was opened, reopened or its head branch moved: start its pull_request runs. */
-export function githubOnPullRequest(host: SimState, url: string, remote: Repo, pr: NonNullable<GhEvent['pr']>, headSha: string): CiRun[] {
+export function githubOnPullRequest(host: SimState, url: string, remote: Repo, pr: NonNullable<GhEvent['pr']>, headSha: string, actor?: string): CiRun[] {
   const base = remote.heads[pr.base] ?? pr.baseSha;
   const from = base && remote.objects.commits[base] ? mergeBase(remote, base, headSha) ?? undefined : undefined;
-  return startGithubRuns(host, url, remote, { name: 'pull_request', branch: pr.head, sha: headSha, changed: changedFiles(remote, from, headSha), pr });
+  return startGithubRuns(host, url, remote, { name: 'pull_request', branch: pr.head, sha: headSha, changed: changedFiles(remote, from, headSha), pr, actor });
 }
 
 /** Re-run a run (all jobs, or only failed ones and what depends on them). */
