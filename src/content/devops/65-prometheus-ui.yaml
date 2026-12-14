@@ -141,7 +141,7 @@ missions:
       files:
         /home/student/incident/README: "Notes for the current incident go in this directory.\n"
     hints:
-      - text: "🌐 Browser → 🔥 Prometheus, then Target health."
+      - text: "🌐 Browser → 📈 Prometheus, then Target health."
         cost: 5
       - text: "The `apps` pool shows 2/3 up; the DOWN row has the instance and the scrape error."
         cost: 5

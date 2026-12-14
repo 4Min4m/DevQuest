@@ -30,7 +30,7 @@ export const BADGES: BadgeDef[] = [
     icon: '🐧',
     earned: (p, l) => LINUX.every((id) => lessonDone(id)(p, l)),
   },
-  { id: 'container-captain', roadmap: 'devops', title: 'Container captain', description: 'Complete Docker Basics', icon: '🐳', earned: lessonDone('docker-basics') },
+  { id: 'container-captain', roadmap: 'devops', title: 'Container captain', description: 'Complete Docker Basics', icon: '📦', earned: lessonDone('docker-basics') },
   { id: 'image-smith', roadmap: 'devops', title: 'Image smith', description: 'Complete Images & Dockerfile', icon: '📦', earned: lessonDone('images-dockerfile') },
   { id: 'conductor', roadmap: 'devops', title: 'Conductor', description: 'Complete Docker Compose', icon: '🧩', earned: lessonDone('compose') },
   { id: 'infra-coder', roadmap: 'devops', title: 'Infrastructure coder', description: 'Complete Terraform basics', icon: '🧱', earned: lessonDone('terraform-basics') },

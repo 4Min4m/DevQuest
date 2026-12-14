@@ -60,7 +60,7 @@ export default function ArgoCd({
       <div className="ac-shell">
         <nav className={`ac-side${nav ? " open" : ""}`} aria-label="Argo CD">
           <div className="ac-logo">
-            <span aria-hidden>🐙</span>
+            <span aria-hidden>⛵</span>
             <div>
               <strong>Argo</strong>
               <small>{p.version.split("+")[0]}</small>

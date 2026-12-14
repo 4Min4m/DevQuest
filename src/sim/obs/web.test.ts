@@ -39,7 +39,7 @@ const page = (r: BrowseResult) => {
 describe('Prometheus web UI', () => {
   it('bookmarks the running server and redirects / to the query page', () => {
     const t = lab();
-    expect(bookmarks(t.state)).toEqual([{ app: 'prometheus', title: 'Prometheus', icon: '🔥', url: 'http://localhost:9090/query' }]);
+    expect(bookmarks(t.state)).toEqual([{ app: 'prometheus', title: 'Prometheus', icon: '📈', url: 'http://localhost:9090/query' }]);
     const r = browse(t.state, 'localhost:9090');
     expect(r.url).toBe('http://localhost:9090/query');
     const p = page(r);

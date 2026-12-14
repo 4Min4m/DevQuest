@@ -378,7 +378,7 @@ export function wireArgoWeb(): void {
   registerWebApp({
     id: 'argocd',
     title: 'Argo CD',
-    icon: '🐙',
+    icon: '⛵',
     homes: (state) => {
       const ks = state.kube;
       if (!ks || !argoInstalled(ks)) return [];

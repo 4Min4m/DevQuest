@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from 'react';
 import { apiCall, bookmarks, browse, normaliseUrl, type ApiResult, type BrowseResult, type WebPage } from '../../sim/browser';
 import type { SimState } from '../../sim/state';
+import { ConsoleFooter, ConsoleTitle } from '../SimulatedLabel';
 
 /** What an app's page renderer receives. */
 export interface AppPageProps {
@@ -80,6 +81,8 @@ export default function Browser({ state, tick, onChange }: Props) {
     return r;
   };
 
+  const app = result.kind === 'page' ? result.page.app : undefined;
+
   return (
     <div className="browser">
       <form
@@ -112,9 +115,12 @@ export default function Browser({ state, tick, onChange }: Props) {
           ))}
         </nav>
       )}
+      {/* Every page says it is simulated: an app's page names the console and its owner, anything else is the browser's. */}
+      <ConsoleTitle id={app} fallback="Browser (simulated)" />
       <div className="browser-page">
         <Content result={result} navigate={navigate} api={api} />
       </div>
+      {app && <ConsoleFooter id={app} />}
     </div>
   );
 }

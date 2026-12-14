@@ -2,7 +2,7 @@
 
 **{APP_NAME}** is a free place to learn DevOps, platform and ML engineering **by doing**. Every lesson
 ends in a terminal where you fix, build and ship things on simulated machines, clusters and cloud
-accounts, with Duolingo-style progression: XP, levels, streaks, hearts and badges.
+accounts, with game-style progression: XP, levels, streaks, hearts and badges.
 
 It runs **entirely in your browser**. There is no account, no server and no cost; once loaded it works
 offline.

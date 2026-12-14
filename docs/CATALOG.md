@@ -81,7 +81,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 
 | Lesson | Id | Missions |
 |---|---|---|
-| 🐳 Your first containers | `docker-basics` | 2 guided, 1 free |
+| 📦 Your first containers | `docker-basics` | 2 guided, 1 free |
 | 📦 Building images | `images-dockerfile` | 1 guided, 1 free |
 | 🔌 Data and networking | `volumes-networks` | 1 guided, 1 free |
 | 🧩 Docker Compose | `compose` | 1 guided |
@@ -99,7 +99,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 
 | Lesson | Id | Missions |
 |---|---|---|
-| ☸️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🎛️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🔗 Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
 | 🩺 Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
 | 💾 Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
@@ -122,9 +122,9 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 |---|---|---|
 | 🚀 CI pipelines with GitHub Actions | `ci-github-actions` | 3 guided, 1 boss, 1 quiz |
 | 🔀 CI/CD in the browser (GitHub) | `github-ui` | 4 guided, 1 boss, 1 quiz |
-| 🦊 Pipeline design with GitLab CI | `pipeline-design-gitlab` | 3 guided, 1 boss, 1 quiz |
+| ⛓️ Pipeline design with GitLab CI | `pipeline-design-gitlab` | 3 guided, 1 boss, 1 quiz |
 | 🐤 Deployment strategies | `deployment-strategies` | 3 guided, 1 boss, 1 quiz |
-| 🐙 GitOps with Argo CD | `gitops-argocd` | 3 guided, 1 boss, 1 quiz |
+| ⛵ GitOps with Argo CD | `gitops-argocd` | 3 guided, 1 boss, 1 quiz |
 | 🖱️ Argo CD in the browser | `argocd-ui` | 4 guided, 1 free, 1 boss, 1 quiz |
 
 **Cloud & IaC** — Terraform, Ansible, AWS
@@ -144,7 +144,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | Lesson | Id | Missions |
 |---|---|---|
 | 📊 Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
-| 🔥 The Prometheus web UI | `prometheus-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 📈 The Prometheus web UI | `prometheus-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 📈 Dashboards with Grafana | `grafana-dashboards` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🛡️ DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🔑 Secrets management with HashiCorp Vault | `secrets-vault` | 3 guided, 1 boss, 1 quiz |
@@ -153,7 +153,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | 🔔 Alerting in Grafana | `grafana-alerting` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 📨 Event streaming with Apache Kafka | `kafka` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🚨 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
-| 🐒 Chaos engineering | `chaos-engineering` | 3 guided, 1 boss, 1 quiz |
+| 🎲 Chaos engineering | `chaos-engineering` | 3 guided, 1 boss, 1 quiz |
 
 ### 📈 Site Reliability Engineer (`sre`)
 
@@ -187,10 +187,10 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 
 | Lesson | Id | Missions |
 |---|---|---|
-| 🐳 Your first containers | `docker-basics` | 2 guided, 1 free |
-| ☸️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
-| ☸️ Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
-| ☸️ Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| 📦 Your first containers | `docker-basics` | 2 guided, 1 free |
+| 🎛️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🎛️ Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
+| 🎛️ Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Quotas & limits | `k8s-quotas` | 3 guided, 1 free, 1 boss, 1 quiz |
@@ -208,7 +208,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 | 🚨 DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🚨 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
 | 📟 On call — from page to postmortem | `sre-oncall` | 4 guided, 1 boss, 1 quiz |
-| 🐒 Chaos engineering | `chaos-engineering` | 3 guided, 1 boss, 1 quiz |
+| 🎲 Chaos engineering | `chaos-engineering` | 3 guided, 1 boss, 1 quiz |
 
 ### 🛤️ Platform Engineer (`platform`)
 
@@ -231,8 +231,8 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 | 🐧 Permissions & ownership | `files-permissions` | 1 guided, 1 free |
 | 🐧 Processes & signals | `processes` | 1 guided, 1 free |
 | 🐧 Slicing logs with pipes | `text-processing` | 1 guided, 1 free |
-| 🐳 Your first containers | `docker-basics` | 2 guided, 1 free |
-| 🐳 Building images | `images-dockerfile` | 1 guided, 1 free |
+| 📦 Your first containers | `docker-basics` | 2 guided, 1 free |
+| 📦 Building images | `images-dockerfile` | 1 guided, 1 free |
 | 🛠️ Services with systemd | `systemd` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🛠️ Network troubleshooting | `network-tools` | 2 guided, 1 boss, 1 quiz |
 
@@ -240,9 +240,9 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 
 | Lesson | Id | Missions |
 |---|---|---|
-| ☸️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
-| ☸️ Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
-| ☸️ Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| 🎛️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🎛️ Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
+| 🎛️ Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Quotas & limits | `k8s-quotas` | 3 guided, 1 free, 1 boss, 1 quiz |
@@ -260,8 +260,8 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 | 🔁 CI/CD in the browser (GitHub) | `github-ui` | 4 guided, 1 boss, 1 quiz |
 | 🔁 Pipeline design with GitLab CI | `pipeline-design-gitlab` | 3 guided, 1 boss, 1 quiz |
 | 🔁 Deployment strategies | `deployment-strategies` | 3 guided, 1 boss, 1 quiz |
-| 🐙 GitOps with Argo CD | `gitops-argocd` | 3 guided, 1 boss, 1 quiz |
-| 🐙 Argo CD in the browser | `argocd-ui` | 4 guided, 1 free, 1 boss, 1 quiz |
+| ⛵ GitOps with Argo CD | `gitops-argocd` | 3 guided, 1 boss, 1 quiz |
+| ⛵ Argo CD in the browser | `argocd-ui` | 4 guided, 1 free, 1 boss, 1 quiz |
 
 **Infrastructure & self-service** — Cloud, Terraform, secrets and Crossplane
 
@@ -864,8 +864,8 @@ Drawings next to the terminal of what exists right now, refreshed after every co
 
 | View | Pack |
 |---|---|
-| 🐳 Docker | docker |
-| ☸ Kubernetes | kube |
+| 📦 Docker | docker |
+| 🎛️ Kubernetes | kube |
 | ☁ AWS | cloud |
 | 📈 Chart | ops |
 
@@ -875,11 +875,11 @@ The Browser view opens web UIs over the simulated network: the page only loads w
 
 | Web app | Id |
 |---|---|
-| 🐙 Argo CD | `argocd` |
+| ⛵ Argo CD | `argocd` |
 | 🔀 GitHub | `forge` |
 | 🔦 Headlamp | `headlamp` |
 | ☁️ AWS Console | `aws-console` |
-| 🔥 Prometheus | `prometheus` |
+| 📈 Prometheus | `prometheus` |
 | 📊 Grafana | `grafana` |
 | 🔐 Vault | `vault` |
 

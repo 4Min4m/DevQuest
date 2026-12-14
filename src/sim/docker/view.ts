@@ -6,7 +6,7 @@ export const dockerView: TopologyView = {
   kind: 'topology',
   id: 'docker',
   title: 'Docker',
-  icon: '🐳',
+  icon: '📦',
   available: (state: SimState) => (state.docker?.containers.length ?? 0) > 0,
   build(state) {
     const docker = state.docker;

@@ -109,7 +109,7 @@ paths:
         note: Timed, no hints. Retake it until you pass comfortably.
   - id: cka
     title: Kubernetes administrator (CKA)
-    icon: ☸️
+    icon: 🎛️
     goal: You run clusters, or are preparing for the CKA exam.
     summary: |
       Enough Linux and containers to feel at home, then the Kubernetes track with the administrator's

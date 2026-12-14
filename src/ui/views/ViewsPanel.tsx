@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { bookmarks } from '../../sim/browser';
 import type { SimState } from '../../sim/state';
 import { viewsFor } from '../../sim/views';
+import { SimulatedConsole } from '../SimulatedLabel';
 import { Chart } from './Chart';
 import { Topology } from './Topology';
 
@@ -53,7 +54,11 @@ export function ViewsPanel({ state, tick, onChange }: Props) {
         </div>
       )}
       {view && (
-        <div className="views-body">{view.kind === 'chart' ? <Chart view={view} state={state} tick={tick} /> : <Topology key={tick} sections={view.build(state)} />}</div>
+        <div className="views-body">
+          <SimulatedConsole id={view.id}>
+            {view.kind === 'chart' ? <Chart view={view} state={state} tick={tick} /> : <Topology key={tick} sections={view.build(state)} />}
+          </SimulatedConsole>
+        </div>
       )}
     </div>
   );

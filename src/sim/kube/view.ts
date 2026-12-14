@@ -91,7 +91,7 @@ export const kubeView: TopologyView = {
   kind: 'topology',
   id: 'kube',
   title: 'Kubernetes',
-  icon: '☸',
+  icon: '🎛️',
   available: (state: SimState) => !!state.kube && kubeView.build(state).length > 0,
   build(state) {
     const ks = state.kube;

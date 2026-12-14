@@ -27,7 +27,7 @@ export default function Prometheus({ page: raw, url, navigate }: AppPageProps) {
     <div className="webapp prom">
       <header className="webapp-head">
         <strong>
-          <span aria-hidden>🔥</span> Prometheus
+          <span aria-hidden>📈</span> Prometheus
         </strong>
         <nav aria-label="Prometheus">
           {NAV.map(([path, label]) => (

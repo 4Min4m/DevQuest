@@ -62,7 +62,7 @@ export default function AwsConsole({ page: raw, url, navigate, api }: AppPagePro
     <div className="aws">
       <header className="aws-top">
         <button type="button" className="aws-brand" onClick={() => go('/console/home')} aria-label="Console Home">
-          <span aria-hidden>☁️</span> aws
+          <span aria-hidden>☁️</span> Console
         </button>
         <button type="button" className="aws-top-btn" aria-expanded={menu === 'services'} onClick={() => setMenu(menu === 'services' ? null : 'services')}>
           Services

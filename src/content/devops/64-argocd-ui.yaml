@@ -167,7 +167,7 @@ missions:
     initialState:
       argocd: true
     hints:
-      - text: "`kubectl port-forward svc/argocd-server -n argocd 8080:443`, then 🌐 Browser → 🐙 Argo CD."
+      - text: "`kubectl port-forward svc/argocd-server -n argocd 8080:443`, then 🌐 Browser → ⛵ Argo CD."
         cost: 5
       - text: "The initial password: `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`"
         cost: 5

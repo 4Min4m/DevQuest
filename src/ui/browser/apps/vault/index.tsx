@@ -63,7 +63,7 @@ export default function Vault({ page: raw, url, navigate, api }: AppPageProps) {
           ☰
         </button>
         <button type="button" className="vt-brand" onClick={() => go('/ui/vault/dashboard')} aria-label="Vault home">
-          <span aria-hidden>⬢</span> Vault
+          <span aria-hidden>🔐</span> Vault
         </button>
         <span className="vt-spacer" />
         <div className="vt-user">

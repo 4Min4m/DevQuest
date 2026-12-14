@@ -49,6 +49,74 @@ wheels bundle no GPL libraries (no libgfortran in the Pyodide build).
   OFL text to the notices.
 - The notices file is not yet linked from the site: the License/Sources pages (step 112) will link it.
 
+## Step 108 · Trademark and trade-dress scan (2026-12-14)
+
+**What I did**
+
+- **Every simulated console is labelled now**, in one place: `src/config/consoles.ts` names each console by what it
+  does, the product it simulates and that product's owner; `src/ui/SimulatedLabel.tsx` draws the title
+  "<name> Console (simulated <product>)", the **SIMULATED** badge (Expedition token colours) and the footer
+  "Simulation for learning. Not affiliated with <owner>." It covers the 7 web apps in the 🌐 Browser and the 4 views
+  above the terminal; any other page in the browser (an nginx page, an error) says "Browser (simulated)".
+  `consoles.test.ts` fails if a web app or view is registered without a label; `e2e/simulated.e2e.ts` checks the
+  labels in Chromium (desktop + phone).
+
+  | Console | Title | Not affiliated with |
+  |---|---|---|
+  | Prometheus UI | Metrics Console (simulated Prometheus) | the Prometheus project or the CNCF |
+  | Grafana | Dashboards Console (simulated Grafana) | Grafana Labs |
+  | AWS Console | Cloud Console (simulated AWS Management Console) | Amazon Web Services |
+  | Argo CD | GitOps Console (simulated Argo CD) | the Argo project or the CNCF |
+  | Headlamp | Cluster Explorer Console (simulated Headlamp) | the Headlamp project or the CNCF |
+  | Vault | Secrets Console (simulated Vault) | HashiCorp |
+  | GitHub-like forge | Code Hosting Console (simulated GitHub) | GitHub |
+  | Views: Docker / Kubernetes / AWS / Chart | Containers / Cluster / Cloud Network / Chart Console (simulated …) | Docker, Inc. / the Kubernetes project or the CNCF / Amazon Web Services / the Prometheus project or the CNCF |
+
+- **Removed marks that read as vendor logos or mascots** (no image or logo file was ever shipped; these were emoji
+  and text):
+
+  | Was | Where | Why | Now |
+  |---|---|---|---|
+  | 🐙 | Argo CD bookmark, sidebar, login, tree root; GitOps branches; sandbox preset; a lesson hint | Argo's mascot is an octopus | ⛵ |
+  | "Let's get stuff deployed!" | Argo CD login | Argo CD's own login slogan | "Sign in to Argo CD" |
+  | ☁️ **aws** | AWS Console top bar and sign-in | imitates AWS's lowercase wordmark | ☁️ Console / Cloud Console |
+  | 🔥 | Prometheus bookmark, UI header, branch, sandbox text, a lesson hint | Prometheus's logo is a flame | 📈 (🔥 stays for streaks and incidents) |
+  | ⬢ | Vault header and sign-in | echoes HashiCorp's hexagon mark | 🔐 |
+  | ☸️ | Kubernetes branches, guide path, Kubernetes view | the Kubernetes helm-wheel logo | 🎛️ |
+  | 🐳 | Docker branches, badge, Docker view | Docker's whale logo | 📦 |
+  | 🦊 | GitLab CI branch | GitLab's fox logo | ⛓️ |
+  | 🐒 | Chaos engineering branches | Netflix's Chaos Monkey mascot | 🎲 |
+  | "Duolingo-style progression" | About page | the brief lists Duolingo among the marks to avoid | "game-style progression" |
+
+- No certification badge, logo or image exists in the app (checked: no image files, no vendor SVGs; step 107).
+
+**For the owner's review (trade dress, C2)** — these consoles still *look* like their products (colours, layout,
+some UI wording). None uses the vendor's code, CSS, icons or fonts, but the brief wants each to look original:
+
+| # | Console | What resembles the product |
+|---|---|---|
+| F108-1 | AWS Console (`apps/aws/`, `styles.css` `.aws`) | AWS's dark console palette (navy `#0f1b2a`, panels `#192534`, orange `#ff9900`), top bar with Services and Region menus, service page layouts and wording ("Sign in as IAM user", "Launch instance") |
+| F108-2 | Grafana (`apps/grafana/`, `.graf`) | Grafana's dark palette (`#111217`, `#181b1f`, text `#ccccdc`, blue `#3d71d9`), the Inter font stack, side navigation, panel chrome, "Welcome to Grafana" |
+| F108-3 | Argo CD (`apps/argocd/`, `.ac`) | Argo CD's navy sidebar (`#0f2733`), cyan buttons (`#0dadea`), app tiles and resource-tree layout, upper-case SIGN IN |
+| F108-4 | Vault (`apps/vault/vault.css`) | Vault's black sidebar (`#0c0c0e`), blue `#1060ff`, secrets-engine page layouts |
+| F108-5 | Headlamp (`apps/headlamp/headlamp.css`) | Headlamp's light Material-style look (greys, green `#2e7d32`), sidebar of resource kinds |
+| F108-6 | Prometheus UI (`apps/Prometheus.tsx`) | Prometheus 3's query page layout (Table/Graph tabs, Alerts, Target health) on the app's own colours: low risk |
+| — | Forge (GitHub-like) | already neutral since step 99 (own name, own colours, no GitHub marks): no action |
+
+**Recommendation:** accept these until **step 127**, which restyles every console into the Expedition
+"console panel" language (`design/handoff/components.md` §5: own palette, never mimics a vendor console; D10 light
+theme), and records each in `design-gaps.md`. Until then the site is not public, and every console already carries
+the SIMULATED badge, the "(simulated X)" title and the not-affiliated footer. Product names stay where they say
+what is simulated (bookmarks, lesson text): nominative use.
+
+**Kept on purpose:** 🐧 for Linux (Tux is a free mascot, not a trademark logo) and 🔦 for Headlamp (a generic lamp,
+not Headlamp's logo). The trademark attribution list ("AWS … are trademarks of Amazon.com, Inc. …") comes with the
+About page in step 112.
+
+**Not done here:** the terminal's own SIMULATED badge (components.md §4) needs a terminal header, which the mission
+screen redesign adds (step 125); until then the site footer says "all tools are simulated".
+
 ## Decisions for the owner (C2)
 
 - F107-2: keep the Bitnami chart text with attribution (recommended), or rewrite it?
+- F108-1…6: accept the vendor-like look of the consoles until the step 127 restyle (recommended)?

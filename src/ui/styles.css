@@ -1656,6 +1656,43 @@ body {
   overflow: auto;
 }
 
+/* Simulated consoles: "<name> Console (simulated <product>)" + SIMULATED badge, and the not-affiliated footer
+   (step 108; colours are the Expedition tokens, with their dark values until the tokens are imported). */
+.sim-console-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-family: var(--dq-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dq-text-muted, var(--muted));
+}
+
+.sim-console > .sim-console-title {
+  margin-bottom: 8px;
+}
+
+.sim-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 2px solid var(--dq-simulated, #f07f9a);
+  border-radius: 999px;
+  color: var(--dq-simulated-text, #f7a6b9);
+  font-family: var(--dq-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.4;
+}
+
+.sim-console-footer {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--dq-text-muted, var(--muted));
+}
+
 .browser-error {
   padding: 24px;
   text-align: center;

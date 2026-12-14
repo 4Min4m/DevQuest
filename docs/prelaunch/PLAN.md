@@ -38,7 +38,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   react-dom, scheduler, zustand, @xterm/*, marked, yaml, pyodide + the Pyodide packages in
   `scripts/pyodide-packages.json`), fonts (added in 118), emoji usage. Flag copyleft/unknown/vendor-derived;
   a script `scripts/licenses.mjs` so it can be re-run. Report → `docs/prelaunch/01-legal-report.md`.
-- [ ] **108 · Trademark and trade-dress scan** (M). List every vendor name, colour and layout taken from a
+- [x] **108 · Trademark and trade-dress scan** (M). *Done: `src/config/consoles.ts` + `SimulatedLabel.tsx` label all 7 web apps and 4 views; logo-like emoji, the `aws` wordmark and Argo CD's slogan replaced; consoles' look reported as F108-1…6 for step 127; terminal badge moves to 125.* List every vendor name, colour and layout taken from a
   product (discovery §11: AWS Console colours, Grafana palette, Argo CD/Prometheus/Headlamp/Vault layouts,
   emoji that read as logos). Add to **every** console now (before the restyle): the SIMULATED badge, the title
   "<Name> Console (simulated <thing>)" and the footer "Simulation for learning. Not affiliated with <owner>."
