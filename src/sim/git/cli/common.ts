@@ -86,6 +86,8 @@ export interface GitCtx {
   out: (t: string) => void;
   err: (t: string) => void;
   note: (t: string) => void;
+  /** -q: also leave out what quiet git keeps off stdout (the upstream tracking summary). */
+  quiet?: boolean;
 }
 
 export function repoOf(g: GitCtx): Repo {

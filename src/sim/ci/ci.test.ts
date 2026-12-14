@@ -226,7 +226,7 @@ jobs:
     expect(w.runs()[1].jobs[0].steps.flatMap((s) => s.log)).toContain('to staging');
     w.push('.github/workflows/bad.yml', 'on: push\njobs:\n  a:\n    steps: []\n');
     expect(w.run(`gh run view ${w.runs()[2].id}`).out).toContain('X This run likely failed because of a workflow file issue.\n\nANNOTATIONS\nX Invalid workflow file: .github/workflows/bad.yml#L3');
-    expect(w.run('gh pr list').err).toContain("'gh pr' is real, but not simulated here");
+    expect(w.run('gh issue list').err).toContain("'gh issue' is real, but not simulated here");
   });
 
   it('only reaches the cluster with a kubeconfig', () => {

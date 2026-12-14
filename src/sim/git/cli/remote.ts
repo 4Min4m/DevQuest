@@ -1,6 +1,6 @@
 /** git clone, remote, fetch, pull, push — against simulated remotes (no network). */
 import { basename, joinPath, resolvePath } from '../../vfs/path';
-import { firePush, PushUpdate } from '../hooks';
+import { firePush, preReceive, PushUpdate } from '../hooks';
 import type { SimState } from '../../state';
 import { copyReachable, shortSha } from '../objects';
 import { checkoutTree } from '../ops';
@@ -11,6 +11,22 @@ import { GitCtx, parseArgs, repoOf } from './common';
 
 /** CI runs on the hosting side: pushes from a CI runner still belong to the learner's world. */
 const hostState = (s: SimState): SimState => s.runner?.host ?? s;
+
+/** What GitHub and GitLab print after a new branch arrives: where to open a pull/merge request. */
+function newBranchHint(url: string, remote: Repo, updates: PushUpdate[]): string {
+  const m = /^https?:\/\/(github\.com|gitlab\.com)\/(.+?)(?:\.git)?\/?$/.exec(url);
+  if (!m) return '';
+  const def = remoteHeadBranch(remote);
+  let out = '';
+  for (const u of updates) {
+    if (!u.branch || u.before || u.branch === def) continue;
+    out +=
+      m[1] === 'github.com'
+        ? `remote: \nremote: Create a pull request for '${u.branch}' on GitHub by visiting:\nremote:      https://github.com/${m[2]}/pull/new/${u.branch}\nremote: \n`
+        : `remote: \nremote: To create a merge request for ${u.branch}, visit:\nremote:   https://gitlab.com/${m[2]}/-/merge_requests/new?merge_request%5Bsource_branch%5D=${encodeURIComponent(u.branch)}\nremote: \n`;
+  }
+  return out;
+}
 
 const NOT_A_REPO = (name: string) =>
   `fatal: '${name}' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.`;
@@ -225,6 +241,7 @@ const DIVERGENT =
 
 export function gitPull(g: GitCtx): number {
   const p = parseArgs(g.args, { bool: ['rebase', 'r', 'no-rebase', 'ff-only', 'no-ff', 'q', 'quiet', 'no-edit'], alias: { r: 'rebase', quiet: 'q' } }, 'usage: git pull [<options>] [<repository> [<refspec>...]]');
+  if (p.flags.q) g = { ...g, quiet: true };
   const { ctx } = g;
   const repo = repoOf(g);
   const b = currentBranch(repo);
@@ -299,7 +316,7 @@ export function gitPush(g: GitCtx): number {
   }
   if (p.flags.tags) refspecs.push(...Object.keys(repo.tags).map((t) => `refs/tags/${t}`));
   const lines: string[] = [];
-  const rejected: { line: string; why: 'fetch first' | 'non-fast-forward' | 'stale info' | 'protected' }[] = [];
+  const rejected: { line: string; why: 'fetch first' | 'non-fast-forward' | 'stale info' | 'protected'; remote?: string }[] = [];
   let sent = 0;
   const upstreamSet: string[] = [];
   const updates: PushUpdate[] = [];
@@ -312,6 +329,11 @@ export function gitPush(g: GitCtx): number {
     if (p.flags.d || (srcRaw === '' && dstRaw)) {
       const target = p.flags.d ? src : dst;
       if (!remote.heads[target]) throw new GitError(`error: unable to delete '${target}': remote ref does not exist\nerror: failed to push some refs to '${url}'`, 1);
+      const declined = p.flags['dry-run'] ? null : preReceive(hostState(g.ctx.state), url, remote, { branch: target, before: remote.heads[target], after: '0'.repeat(40) });
+      if (declined) {
+        rejected.push({ line: ` ! [remote rejected] ${target} (protected branch hook declined)`, why: 'protected', remote: declined });
+        continue;
+      }
       delete remote.heads[target];
       delete repo.remoteRefs[`${remoteName}/${target}`];
       lines.push(` - [deleted]         ${target}`);
@@ -334,7 +356,7 @@ export function gitPush(g: GitCtx): number {
     const label = `${src === 'HEAD' ? 'HEAD' : src} -> ${dst}`;
     if (old === sha) continue;
     if (remote.protectedBranches?.includes(dst) && !p.flags['dry-run']) {
-      rejected.push({ line: ` ! [remote rejected] ${label} (protected branch hook declined)`, why: 'protected' });
+      rejected.push({ line: ` ! [remote rejected] ${label} (protected branch hook declined)`, why: 'protected', remote: `remote: error: GH006: Protected branch update failed for refs/heads/${dst}.\nremote: error: Changes must be made through a pull request.\n` });
       continue;
     }
     if (old && p.flags['force-with-lease'] && repo.remoteRefs[`${remoteName}/${dst}`] !== old) {
@@ -344,6 +366,11 @@ export function gitPush(g: GitCtx): number {
     if (old && !force && !p.flags['force-with-lease'] && !(repo.objects.commits[old] && isAncestor(repo, old, sha))) {
       const known = !!repo.objects.commits[old];
       rejected.push({ line: ` ! [rejected]        ${label} (${known ? 'non-fast-forward' : 'fetch first'})`, why: known ? 'non-fast-forward' : 'fetch first' });
+      continue;
+    }
+    const declined = p.flags['dry-run'] ? null : preReceive(hostState(g.ctx.state), url, remote, { branch: dst, before: old, after: sha });
+    if (declined) {
+      rejected.push({ line: ` ! [remote rejected] ${label} (protected branch hook declined)`, why: 'protected', remote: declined });
       continue;
     }
     sent += revList(repo, [sha], old && repo.objects.commits[old] ? [old] : []).length;
@@ -374,13 +401,13 @@ export function gitPush(g: GitCtx): number {
       hint =
         "hint: Updates were rejected because the tip of your current branch is behind\nhint: its remote counterpart. If you want to integrate the remote changes,\nhint: use 'git pull' before pushing again.\nhint: See the 'Note about fast-forwards' in 'git push --help' for details.\n";
     }
-    const pre = why === 'protected' ? 'remote: error: GH006: Protected branch update failed for refs/heads/' + rejected[0].line.split('-> ')[1].split(' ')[0] + '.\nremote: error: Changes must be made through a pull request.\n' : '';
+    const pre = rejected.map((r) => r.remote ?? '').join('');
     g.err(`${pre}To ${url}\n${[...lines, ...rejected.map((r) => r.line)].join('\n')}\nerror: failed to push some refs to '${url}'\n${hint}`);
     firePush(hostState(g.ctx.state), url, remote, updates);
     return 1;
   }
   // -q: only errors are printed.
-  if (!p.flags.q) g.note(`${sent ? progress(sent, 'Writing') : ''}To ${url}\n${lines.join('\n')}\n`);
+  if (!p.flags.q) g.note(`${sent ? progress(sent, 'Writing') : ''}${newBranchHint(url, remote, updates)}To ${url}\n${lines.join('\n')}\n`);
   if (!p.flags.q) for (const u of upstreamSet) g.out(`branch '${u}' set up to track '${remoteName}/${repo.branches[u].merge.replace(/^refs\/heads\//, '')}'.\n`);
   firePush(hostState(g.ctx.state), url, remote, updates);
   return 0;

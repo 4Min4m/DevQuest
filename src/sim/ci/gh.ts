@@ -1,63 +1,11 @@
-/** The GitHub CLI (`gh`) for Actions: runs, logs, reruns, dispatches, secrets and variables. */
+/** The GitHub CLI (`gh`): pull requests (`ghpr.ts`), Actions runs, logs, reruns, dispatches, secrets and variables. */
+import { ago, elapsed, iso, jobState, runEnd, runState, webUrl } from '../forge';
 import type { Repo } from '../git/types';
-import { ago, elapsed, findBySlug, forgeRepo, iso, jobState, repoForCwd, runEnd, runState, webUrl } from '../forge';
 import type { CiJob, CiRun, ForgeRepo } from '../forge/types';
 import type { CommandContext, CommandDef } from '../shell/types';
 import { dispatchGithub, rerunGithub } from './github';
-
-class GhError extends Error {
-  constructor(
-    message: string,
-    public code = 1,
-  ) {
-    super(message);
-  }
-}
-
-interface Parsed {
-  flags: Record<string, string | true>;
-  multi: Record<string, string[]>;
-  args: string[];
-}
-
-function parse(argv: string[], bool: string[], value: string[], alias: Record<string, string> = {}): Parsed {
-  const al = { R: 'repo', ...alias };
-  const out: Parsed = { flags: {}, multi: {}, args: [] };
-  const vals = new Set(['repo', ...value]);
-  const set = (k: string, v: string | true) => {
-    const key = al[k as keyof typeof al] ?? k;
-    out.flags[key] = v;
-    if (typeof v === 'string') (out.multi[key] ??= []).push(v);
-  };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    const long = /^--([\w-]+)(?:=(.*))?$/.exec(a);
-    const short = /^-([A-Za-z])$/.exec(a);
-    if (long || short) {
-      const name = long ? long[1] : al[short![1] as keyof typeof al] ?? short![1];
-      if (vals.has(name)) {
-        const v = long?.[2] ?? argv[++i];
-        if (v === undefined) throw new GhError(`flag needs an argument: ${a}`);
-        set(name, v);
-      } else if (bool.includes(name)) set(name, true);
-      else throw new GhError(`unknown flag: ${a}\n\nUsage:  see \`gh --help\``);
-      continue;
-    }
-    out.args.push(a);
-  }
-  return out;
-}
-
-function target(ctx: CommandContext, p: Parsed): { url: string; remote: Repo; repo: ForgeRepo } {
-  if (typeof p.flags.repo === 'string') {
-    const hit = findBySlug(ctx.state, p.flags.repo, 'github');
-    if (!hit) throw new GhError(`HTTP 404: Not Found (https://api.github.com/repos/${p.flags.repo})`);
-    return { ...hit, repo: forgeRepo(ctx.state, hit.url) };
-  }
-  const r = repoForCwd(ctx, 'github');
-  if ('error' in r) throw new GhError(r.error);
-  return { ...r, repo: forgeRepo(ctx.state, r.url) };
-}
+import { GhError, parse, target, table } from './ghcore';
+import { ghPr } from './ghpr';
 
 const ICON: Record<string, string> = { success: '✓', failure: 'X', cancelled: 'X', skipped: '-', manual: '!' };
 
@@ -81,12 +29,6 @@ function findRun(repo: ForgeRepo, id: string | undefined, ctx: CommandContext): 
   const run = repo.runs.find((r) => String(r.id) === id);
   if (!run) throw new GhError(`failed to get run: HTTP 404: Not Found (https://api.github.com/repos/${repo.slug}/actions/runs/${id}?exclude_pull_requests=true)`);
   return run;
-}
-
-function table(rows: string[][]): string {
-  const w: number[] = [];
-  for (const r of rows) r.forEach((c, i) => (w[i] = Math.max(w[i] ?? 0, [...c].length)));
-  return rows.map((r) => r.map((c, i) => (i === r.length - 1 ? c : c + ' '.repeat(w[i] - [...c].length))).join('  ') + '\n').join('');
 }
 
 // ------------------------------------------------------------------ gh run
@@ -347,6 +289,7 @@ USAGE
 
 CORE COMMANDS (simulated)
   auth:        Authenticate gh and git with GitHub
+  pr:          Manage pull requests
   run:         View details about workflow runs
   workflow:    View details about GitHub Actions workflows
   secret:      Manage GitHub secrets
@@ -355,7 +298,7 @@ CORE COMMANDS (simulated)
 
 export const gh: CommandDef = {
   name: 'gh',
-  summary: 'GitHub CLI (simulated: run, workflow, secret, variable, auth)',
+  summary: 'GitHub CLI (simulated: pr, run, workflow, secret, variable, auth)',
   run(ctx) {
     const [sub, ...rest] = ctx.args;
     try {
@@ -384,18 +327,19 @@ export const gh: CommandDef = {
         case 'variable':
           return ghSecret(ctx, rest, 'variable');
         case 'pr':
+          return ghPr(ctx, rest);
         case 'issue':
         case 'repo':
         case 'release':
         case 'api':
         case 'browse':
         case 'cache':
-          throw new GhError(`devquest: 'gh ${sub}' is real, but not simulated here (simulated: run, workflow, secret, variable, auth)`);
+          throw new GhError(`devquest: 'gh ${sub}' is real, but not simulated here (simulated: pr, run, workflow, secret, variable, auth)`);
       }
       throw new GhError(`unknown command "${sub}" for "gh"\n\nUsage:  gh <command> <subcommand> [flags]`);
     } catch (e) {
       if (e instanceof GhError) {
-        ctx.err(e.message + '\n');
+        if (e.message) ctx.err(e.message + '\n');
         return e.code;
       }
       throw e;

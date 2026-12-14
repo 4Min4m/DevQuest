@@ -73,6 +73,74 @@ export interface CiRun {
   inputs?: Record<string, string>;
   /** Artifacts uploaded by jobs: name → files. */
   artifacts: Record<string, Record<string, string>>;
+  /** pull_request runs: the pull request (the run tests its head commit). */
+  pr?: { number: number; base: string; head: string };
+}
+
+export type ReviewState = 'APPROVED' | 'CHANGES_REQUESTED' | 'COMMENTED' | 'DISMISSED';
+
+export interface PrReview {
+  id: number;
+  user: string;
+  state: ReviewState;
+  body: string;
+  /** The head commit the review was given on (stale once the branch moves). */
+  sha: string;
+  at: number;
+}
+
+export interface PrComment {
+  id: number;
+  user: string;
+  body: string;
+  at: number;
+}
+
+/** A GitHub pull request (GitLab merge requests are not simulated). */
+export interface PullRequest {
+  number: number;
+  title: string;
+  body: string;
+  /** Branch names on the same repository. */
+  head: string;
+  base: string;
+  author: string;
+  state: 'open' | 'closed' | 'merged';
+  draft?: boolean;
+  /** Tip of the head branch (kept after the branch is deleted). */
+  headSha: string;
+  createdAt: number;
+  updatedAt: number;
+  closedAt?: number;
+  mergedAt?: number;
+  mergedBy?: string;
+  mergeCommit?: string;
+  /** Tip of the base branch just before the merge (to list the PR's commits afterwards). */
+  baseSha?: string;
+  mergeMethod?: 'merge' | 'squash' | 'rebase';
+  /** `gh pr merge --auto`: merge as soon as the base branch's rules are met. */
+  autoMerge?: 'merge' | 'squash' | 'rebase';
+  reviews: PrReview[];
+  comments: PrComment[];
+  /** Reviewers asked for a review who haven't answered yet. */
+  requestedReviewers: string[];
+  labels: string[];
+}
+
+/** A branch protection rule (Settings → Branches). */
+export interface BranchProtection {
+  /** Changes must go through a pull request (direct pushes are rejected). Default true. */
+  requirePullRequest?: boolean;
+  /** Approving reviews needed before merging. */
+  requiredApprovals?: number;
+  /** A new push dismisses earlier approvals. */
+  dismissStaleReviews?: boolean;
+  /** Check names (job names) that must pass on the head commit. */
+  requiredChecks?: string[];
+  /** The branch must be up to date with the base before merging. */
+  strict?: boolean;
+  /** Administrators can't bypass the rule (`gh pr merge --admin`). */
+  enforceAdmins?: boolean;
 }
 
 export interface ForgeVariable {
@@ -99,6 +167,10 @@ export interface ForgeRepo {
   caches: Record<string, Record<string, string>>;
   /** Tags of the GitLab runners available to this project (default: the shared SaaS runners). */
   runnerTags?: string[];
+  /** Pull requests (GitHub), numbered from 1. */
+  pulls?: PullRequest[];
+  /** Branch protection rules by branch name. */
+  protection?: Record<string, BranchProtection>;
 }
 
 export interface ForgeState {

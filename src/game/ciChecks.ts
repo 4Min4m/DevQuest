@@ -1,12 +1,13 @@
-/** Validator checks for CI/CD missions: pipeline runs on the simulated forges and the container registry. */
+/** Validator checks for CI/CD missions: pipeline runs, pull requests and branch protection on the simulated forges, and the container registry. */
 import { fullImageRef, jobState, registryHas, runState } from '../sim/forge';
 import type { SimState } from '../sim/state';
+import { checksFor, latestReviews, protectionFor, pullsOf, reviewDecision } from '../sim/ci/pulls';
 import type { Check } from './types';
 import { CI_CHECK_TYPES } from './checkTypes';
 
 export { CI_CHECK_TYPES };
 
-export type CiCheck = Extract<Check, { type: 'ciRun' | 'registryImage' }>;
+export type CiCheck = Extract<Check, { type: 'ciRun' | 'registryImage' | 'pullRequest' | 'branchProtection' }>;
 
 
 function headOf(state: SimState, repo: string, branch: string): string | undefined {
@@ -50,6 +51,39 @@ export function evaluateCi(check: CiCheck, state: SimState): boolean {
       }
       return registryHas(state, ref) === (check.exists ?? true);
     }
+    case 'pullRequest': {
+      const repo = state.forge?.repos[check.repo];
+      if (!repo) return false;
+      return pullsOf(repo).some((pr) => {
+        if (check.number !== undefined && pr.number !== check.number) return false;
+        if (check.head && pr.head !== check.head) return false;
+        if (check.base && pr.base !== check.base) return false;
+        if (check.author && pr.author !== check.author) return false;
+        if (check.title && !pr.title.toLowerCase().includes(check.title.toLowerCase())) return false;
+        if (pr.state !== (check.state ?? 'open')) return false;
+        if (check.method && pr.mergeMethod !== check.method) return false;
+        if (check.draft !== undefined && !!pr.draft !== check.draft) return false;
+        if (check.label && !pr.labels.includes(check.label)) return false;
+        if (check.checks) {
+          const cs = checksFor(repo, pr.headSha, state.clock);
+          const got = !cs.length ? 'none' : cs.some((c) => c.bucket === 'fail' || c.bucket === 'cancel') ? 'fail' : cs.some((c) => c.bucket === 'pending') ? 'pending' : 'pass';
+          if (got !== check.checks) return false;
+        }
+        if (check.review && (reviewDecision(repo, pr) || 'NONE') !== check.review) return false;
+        if (check.reviewedBy && latestReviews(pr).get(check.reviewedBy)?.state !== (check.reviewState ?? 'APPROVED')) return false;
+        return true;
+      });
+    }
+    case 'branchProtection': {
+      const repo = state.forge?.repos[check.repo];
+      const rule = repo && protectionFor(repo, check.branch);
+      if (!rule) return false;
+      if (check.requirePullRequest !== undefined && (rule.requirePullRequest !== false) !== check.requirePullRequest) return false;
+      if (check.requiredApprovals !== undefined && (rule.requiredApprovals ?? 0) < check.requiredApprovals) return false;
+      if (check.requiredChecks && !check.requiredChecks.every((c) => rule.requiredChecks?.includes(c))) return false;
+      for (const k of ['dismissStaleReviews', 'strict', 'enforceAdmins'] as const) if (check[k] !== undefined && !!rule[k] !== check[k]) return false;
+      return true;
+    }
   }
 }
 
@@ -61,6 +95,29 @@ export function describeCi(check: CiCheck): string {
       if (check.job && check.jobStatus === 'absent') return `${what}${on} should not contain the job \`${check.job}\``;
       if (check.job) return `${what}${on}: job \`${check.job}\` should be ${check.jobStatus ?? 'success'}`;
       return `${what}${on} should finish with ${check.status ?? 'success'}`;
+    }
+    case 'pullRequest': {
+      const which = check.number !== undefined ? `pull request #${check.number}` : `a pull request${check.head ? ` from \`${check.head}\`` : ''}${check.base ? ` into \`${check.base}\`` : ''}`;
+      const bits = [
+        check.state === 'merged' ? `merged${check.method ? ` (${check.method})` : ''}` : check.state === 'closed' ? 'closed' : 'open',
+        check.checks ? `checks ${check.checks === 'pass' ? 'passing' : check.checks === 'fail' ? 'failing' : 'pending'}` : '',
+        check.review ? `review decision ${check.review.toLowerCase().replace('_', ' ')}` : '',
+        check.reviewedBy ? `${(check.reviewState ?? 'APPROVED').toLowerCase().replace('_', ' ')} by ${check.reviewedBy}` : '',
+        check.draft !== undefined ? (check.draft ? 'a draft' : 'ready for review') : '',
+        check.label ? `labelled \`${check.label}\`` : '',
+      ].filter(Boolean);
+      return `${which} should be ${bits.join(', ')}`;
+    }
+    case 'branchProtection': {
+      const bits = [
+        check.requirePullRequest ? 'changes through pull requests' : '',
+        check.requiredApprovals ? `${check.requiredApprovals} approving review${check.requiredApprovals === 1 ? '' : 's'}` : '',
+        check.requiredChecks?.length ? `required checks ${check.requiredChecks.map((c) => `\`${c}\``).join(', ')}` : '',
+        check.strict ? 'branches up to date' : '',
+        check.dismissStaleReviews ? 'stale approvals dismissed' : '',
+        check.enforceAdmins ? 'no admin bypass' : '',
+      ].filter(Boolean);
+      return `\`${check.branch}\` should be protected${bits.length ? `: ${bits.join(', ')}` : ''}`;
     }
     case 'registryImage':
       return `image \`${fullImageRef(check.ref.replace(/\{(sha|short8|short)\}/, '<commit>'))}\` should ${check.exists === false ? 'not ' : ''}be in the registry`;

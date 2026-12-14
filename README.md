@@ -972,6 +972,19 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   UI, Loki in Explore, a lesson for each UI), their gaps and the direction (launch; then a forge UI, Grafana alerting
   and one e2e test per web-UI lesson); `docs/ROADMAP.md`, `docs/AFTER_MERGE.md` and `docs/NEXT_SESSION_PROMPT.md`
   are updated.
+- **Pull requests (step 97):** the simulated GitHub has pull requests (`src/sim/ci/pulls.ts`): opening one starts the
+  workflows `on: pull_request` (activity `types`, base-branch and path filters; `GITHUB_REF=refs/pull/N/merge`,
+  `GITHUB_HEAD_REF`/`GITHUB_BASE_REF`, `github.event.pull_request`) on its head commit, and every push to the branch
+  starts them again. Reviews (approve, request changes, comment; not on your own pull request), branch protection
+  (changes through pull requests, approving reviews, required checks by job name, up to date with the base, stale
+  approvals dismissed, admins included or not) enforced on `git push` (GH006, a pre-receive hook) and on merging.
+  Merging happens on the remote: a merge commit (`Merge pull request #N from owner/branch`), a squash (`Title (#N)` and
+  the commit list) or a rebase; conflicts refuse the merge; the merge is a push to the base branch (its workflows run).
+  `gh pr` create (`--fill`, drafts, reviewers, labels), list, status, view (`--json`/`--jq`), checks (exit 8 pending,
+  1 failing, `--watch`, `--required`), diff, review, comment, merge (`--admin`, `--auto`, `-d` cleans up both
+  branches), close, reopen, ready, checkout, edit, with gh's own texts and exit codes. `git push` of a new branch prints
+  GitHub's "Create a pull request" hint. Starting states: `gitHosted[].branches`, `pullRequests` (back-dated so their
+  checks have run), `branchProtection`; checks `pullRequest` and `branchProtection`.
 
 ### Roadmap (from the knowledge vault)
 

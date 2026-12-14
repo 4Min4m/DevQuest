@@ -12,6 +12,8 @@ import { clusterOf, clusterSpec, createKubeState, putObj } from '../../sim/kube/
 import { addCluster, withContext } from '../../sim/kube/contexts';
 import { reconcile } from '../../sim/kube/controllers';
 import { admit } from '../../sim/kube/manifest';
+import { forgeRepo } from '../../sim/forge';
+import { seedPulls } from '../../sim/ci/seed';
 import { CiCheck, describeCi, evaluateCi } from '../ciChecks';
 import { CI_CHECK_TYPES } from '../checkTypes';
 import { registerSeeder } from '../initialState';
@@ -91,5 +93,10 @@ registerSeeder('kube', {
         reconcile(state);
       }
     }
+  },
+  after(state, spec) {
+    // After setup: setup commands may push the branches these pull requests come from.
+    for (const [url, rules] of Object.entries(spec.branchProtection ?? {})) forgeRepo(state, url).protection = structuredClone(rules);
+    for (const [url, pulls] of Object.entries(spec.pullRequests ?? {})) seedPulls(state, url, pulls);
   },
 });

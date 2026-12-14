@@ -105,7 +105,7 @@ function switchTo(g: GitCtx, repo: Repo, target: { branch?: string; sha?: string
   const sha = target.branch ? repo.heads[target.branch] : target.sha!;
   if (target.branch && currentBranch(repo) === target.branch) {
     g.note(`Already on '${target.branch}'\n`);
-    g.out(trackingText(repo));
+    if (!g.quiet) g.out(trackingText(repo));
     return;
   }
   if (sha) checkoutTree(g.ctx.vfs, repo, commitTree(repo, sha), 'checkout', force);
@@ -118,7 +118,7 @@ function switchTo(g: GitCtx, repo: Repo, target: { branch?: string; sha?: string
   repo.reflog.push({ sha: sha ?? '', message: `checkout: moving from ${fromName} to ${target.branch ?? target.rev ?? sha}` });
   if (target.branch) {
     g.note(`${warn}${warn ? 'Previous HEAD position was ' + describeCommit(repo, fromDetached!) + '\n' : ''}Switched to branch '${target.branch}'\n`);
-    g.out(trackingText(repo));
+    if (!g.quiet) g.out(trackingText(repo));
   } else {
     g.note(warn + (fromDetached ? `Previous HEAD position was ${describeCommit(repo, fromDetached)}\nHEAD is now at ${describeCommit(repo, sha!)}\n` : DETACHED_ADVICE(target.rev ?? sha!, sha!, repo)));
   }
@@ -185,7 +185,7 @@ function startNewBranch(g: GitCtx, repo: Repo, name: string, start: string | und
 
 export function gitSwitch(g: GitCtx): number {
   const p = parseArgs(g.args, { bool: ['detach', 'd', 'f', 'force', 'discard-changes', 'q', 'quiet'], value: ['c', 'create', 'C', 'force-create'], alias: { create: 'c', 'force-create': 'C', d: 'detach', quiet: 'q' } }, 'usage: git switch [<options>] [<branch>]');
-  if (p.flags.q) g = { ...g, note: () => {} };
+  if (p.flags.q) g = { ...g, note: () => {}, quiet: true };
   const repo = repoOf(g);
   const force = !!(p.flags.f || p.flags.force || p.flags['discard-changes']);
   const create = (p.flags.c ?? p.flags.C) as string | undefined;
@@ -213,7 +213,7 @@ export function gitSwitch(g: GitCtx): number {
 
 export function gitCheckout(g: GitCtx): number {
   const p = parseArgs(g.args, { bool: ['f', 'force', 'detach', 'ours', 'theirs', 'q', 'quiet'], value: ['b', 'B'], alias: { force: 'f', quiet: 'q' } }, 'usage: git checkout [<options>] <branch>\n   or: git checkout [<options>] [<branch>] -- <file>...');
-  if (p.flags.q) g = { ...g, note: () => {} };
+  if (p.flags.q) g = { ...g, note: () => {}, quiet: true };
   const repo = repoOf(g);
   const force = !!p.flags.f;
   const create = (p.flags.b ?? p.flags.B) as string | undefined;
@@ -471,7 +471,7 @@ export function doMerge(g: GitCtx, repo: Repo, name: string, opts: { noFf?: bool
     return 0;
   }
   if (isAncestor(repo, theirs, head)) {
-    g.out('Already up to date.\n');
+    if (!g.quiet) g.out('Already up to date.\n');
     return 0;
   }
   const canFf = isAncestor(repo, head, theirs);
@@ -544,6 +544,7 @@ export function gitMerge(g: GitCtx): number {
     { bool: ['no-ff', 'ff-only', 'ff', 'squash', 'abort', 'continue', 'no-edit', 'edit', 'no-commit', 'commit', 'quit', 'q', 'quiet'], value: ['m', 'message'], alias: { message: 'm' } },
     'usage: git merge [<options>] [<commit>...]',
   );
+  if (p.flags.q) g = { ...g, quiet: true };
   const repo = repoOf(g);
   if (p.flags.abort || p.flags.quit) {
     if (repo.op?.kind !== 'merge') throw new GitError('fatal: There is no merge to abort (MERGE_HEAD missing).');
