@@ -20,6 +20,7 @@
     "check:links": "node scripts/check-links.mjs",
     "catalog": "vite-node scripts/catalog.ts",
     "licenses": "node scripts/licenses.mjs",
+    "accuracy": "vite-node scripts/accuracy-report.ts",
     "similarity": "vite-node scripts/similarity-check.ts --"
   },
   "dependencies": {

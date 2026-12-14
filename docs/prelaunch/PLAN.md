@@ -52,7 +52,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
 - [x] **110 · Exam content** (S). *Done: `EXAM_NOTICE` + `examTrademark` in `src/config/site.ts`, `ExamNotice` on both start screens, badge "Exam-ready (practice)" (id kept, so saves still hold it), `src/game/examWording.test.ts`; titles were already neutral, one guide line renamed.* Wording sweep (`official`, `real exam`, `certified`, `guaranteed`; badge
   "Certified (sort of)" → e.g. "Exam-ready (practice)"), the brief's exact notice at the start of every practice
   exam and simulator, neutral titles (D8). Tests: a content test that fails on the banned phrases in exam text.
-- [ ] **111 · Technical accuracy** (M). YAML validation (already strict via schema), shellcheck on solution
+- [x] **111 · Technical accuracy** (M). *Done: `npm run accuracy` → `accuracy-report.md` (ShellCheck, cheatsheets, versions table), `scripts/lib/cheatsheet.test.ts` + reviewed `scripts/cheatsheet-allow.json`, doubts A–F in `accuracy-review.md`, nothing fixed silently.* YAML validation (already strict via schema), shellcheck on solution
   lines/learn commands where it can run (as a report: the shell is a bash subset), a test that every learn/
   cheatsheet command is accepted by the simulator (mostly exists: `learn.test.ts`), a "Versions this content
   follows" table (tool versions the simulators model: kubectl, Terraform aws provider 5.72.1, Grafana 11, Loki 3,
