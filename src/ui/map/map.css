@@ -97,3 +97,66 @@
 .dq-summits a { color: var(--dq-text); font-weight: 600; }
 .dq-summits a:hover { color: var(--dq-primary); }
 .dq-summits span { flex: none; font-size: var(--dq-text-caption); color: var(--dq-text-muted); }
+
+/* The sea (≥ 768): islands placed in % of 880:600, trails from Base Camp. */
+.dq-sea {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 880 / 600;
+  border-radius: var(--dq-radius-2xl);
+  background: radial-gradient(var(--dq-map-sea-dot) 1.2px, transparent 1.2px) 0 0 / 14px 14px, var(--dq-map-sea);
+}
+.dq-sea__trails { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dq-sea__trail { fill: none; stroke: var(--dq-fog-border); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0.004 0.018; }
+.dq-sea__trail.is-open { stroke: var(--dq-c-tone); stroke-dasharray: 1 0; }
+.dq-sea__trail.is-filling { stroke-dasharray: 1 1; animation: dq-trail-fill var(--dq-dur-slow) var(--dq-ease-out) both; }
+@keyframes dq-trail-fill { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+.dq-island.dq-sea__isle {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--dq-space-1);
+  padding: var(--dq-space-2);
+  text-align: center;
+}
+.dq-sea__isle:focus-within { z-index: 2; }
+.dq-sea__isle .dq-island__name { margin: 0; justify-content: center; font-size: var(--dq-text-body-m); }
+.dq-sea__caption { font: 600 var(--dq-text-caption) / 1.3 var(--dq-font-mono); }
+.dq-island.is-fog .dq-sea__caption { font-family: var(--dq-font-sans); font-weight: 500; }
+.dq-sea__open { color: inherit; font-size: var(--dq-text-caption); font-weight: 600; }
+.dq-sea__open:hover { color: var(--dq-primary); }
+.dq-island.is-summit .dq-sea__open:hover { color: inherit; }
+.dq-sea__open:focus-visible { outline: 3px solid var(--dq-focus); outline-offset: 2px; }
+
+/* Waypoints on an island: 36 px targets with 22 px dots; Base Camp in three columns. */
+.dq-sea__trail-nodes { justify-content: center; gap: var(--dq-space-1); }
+.dq-sea__trail-nodes .dq-waypoint { width: 36px; height: 36px; }
+.dq-sea__trail-nodes .dq-waypoint__dot { width: 22px; height: 22px; font-size: 11px; }
+.dq-sea__trail-nodes .dq-waypoint__flag { width: 14px; height: 18px; animation: dq-flag-hop var(--dq-dur-base) var(--dq-ease-in-out) both; }
+@keyframes dq-flag-hop { 0% { transform: translateY(0); } 50% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
+.is-camp .dq-sea__trail-nodes { display: grid; grid-template-columns: repeat(3, 36px); }
+.is-camp .dq-sea__trail-nodes > .dq-map-popover { grid-column: 1 / -1; }
+
+/* The popover floats over the sea: below the waypoints, or above them on the lower islands. */
+.dq-sea .dq-trail:not(.is-placed) .dq-map-popover {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 240px;
+  margin-top: var(--dq-space-2);
+  transform: translateX(-50%);
+  text-align: left;
+}
+.dq-sea .is-low .dq-trail:not(.is-placed) .dq-map-popover { top: auto; bottom: 100%; margin: 0 0 var(--dq-space-2); }
+
+@media (min-width: 1024px) {
+  .dq-sea__isle .dq-island__name { font-size: var(--dq-text-title-s); }
+  .dq-island.dq-sea__isle { gap: var(--dq-space-2); padding: var(--dq-space-2) var(--dq-space-4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dq-sea__trail.is-filling, .dq-sea__trail-nodes .dq-waypoint__flag { animation: none; }
+  .dq-sea__trail.is-filling { stroke-dasharray: 1 0; }
+}

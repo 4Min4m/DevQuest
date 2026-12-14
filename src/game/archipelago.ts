@@ -141,9 +141,13 @@ export function archipelago(p: ProgressState, all: LessonMeta[], catalogOf: (r: 
   return { baseCamp, islands };
 }
 
-/** Up to `size` waypoints around the first one not done (the window an island shows on the map). */
+/**
+ * Up to `size` waypoints around the one to play next (the window an island shows on the map): the first in progress,
+ * else the first open, else the first not done. A path's lessons branch, so an open one can sit after locked ones.
+ */
 export function trailWindow(trail: Waypoint[], size = 5): Waypoint[] {
-  const at = trail.findIndex((w) => w.state !== 'done');
+  const first = (s: WaypointState) => trail.findIndex((w) => w.state === s);
+  const at = [first('in-progress'), first('available'), trail.findIndex((w) => w.state !== 'done')].find((i) => i >= 0) ?? -1;
   const cur = at < 0 ? trail.length - 1 : at;
   const start = Math.max(0, Math.min(cur - 2, trail.length - size));
   return trail.slice(start, start + size);

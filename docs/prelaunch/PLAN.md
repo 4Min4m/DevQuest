@@ -224,7 +224,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     up. The Cluster console panel (title from `config/consoles.ts`) shows the pods, `n/n ready` and the newest three
     events that tell the story (scale, create, stop, warnings). It never reads or writes progress, storage or the
     counter (`miniEngine.test.ts`, `e2e/landing.e2e.ts`). First-load 295 kB.
-- [ ] **124 · Archipelago map** (L, D2). Islands from roadmap data, colours from tokens; island list < 768; SVG
+- [x] **124 · Archipelago map** (L, D2). Islands from roadmap data, colours from tokens; island list < 768; SVG
   archipelago ≥ 768 with keyboard waypoints, popover, side panel; locked/available/in-progress/done.
   Split in two:
   - [x] *124a:* the map model `src/game/archipelago.ts` (tested): Base Camp = the lessons at least 4 of the 5 career
@@ -239,8 +239,15 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     active role). Header link renamed "Map". `Island` gained `shape="card"`; `FlagMarker` moved to `Flag.tsx` and the
     landing imports components by file, so the map components stay out of the first-load chunk (296 kB).
     `e2e/map.e2e.ts`.
-  - [ ] *124b:* the SVG archipelago at 768 px and up (islands in % of 880:600, trails from Base Camp, placed
-    waypoints, fog lift and trail motion), side panel 320 px from 1280 and below the map from 768 to 1279.
+  - [x] *124b:* from 768 px `/map` draws the archipelago (`SeaMap.tsx`): the sea at 880:600 (`--dq-map-sea` dots),
+    islands placed in % with their organic outlines (`layout.ts`, tested: inside the sea, no overlaps), SVG trails
+    from Base Camp's centre to each island (dotted fog border until the island opens, then solid in its colour; they
+    fill outward in 500 ms when the fog lifts), a waypoint window per island (Base Camp six in three columns, 36 px
+    targets), one tab stop per island and arrow keys inside it, popovers that open upwards on the lower islands, a
+    300 ms flag hop; reduced motion swaps instantly. Below 768 px the island list stays (`useWide`). Side panel 320 px
+    from 1280, two columns below the map from 768 to 1279. The waypoint window now centres on the lesson to play
+    next (an open lesson can follow locked ones on a branching path). Locked waypoints on an island draw their dashed
+    ring in `text-muted`: the fog border is under 3:1 on the dark island fills (no token changed); 193/193 pairs.
 - [ ] **125 · Mission screen** (L). Lesson / Terminal / Console; tabs < 1024, drawer 1024–1279, docked ≥ 1280;
   objectives, hint/success/error/stuck states; mobile key bar; terminal `role="log"` live region.
 - [ ] **126 · Boss fight + moments** (M). Boss intro, HUD (hearts, objectives, optional timer, simulated metrics),

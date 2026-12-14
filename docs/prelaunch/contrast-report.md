@@ -6,7 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**163 of 163 pairs pass.**
+**193 of 193 pairs pass.**
 
 ## Dark theme
 
@@ -96,6 +96,21 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `fog-border` #756652 | `bg` #16130e | 3.33 | 3 | pass | locked waypoint (dashed) |
 | `fog-border` #756652 | `surface` #211c15 | 3.04 | 3 | pass | locked card (dashed) |
 | `text` #f3ead9 | `map-sea` #0f1a1b | 14.85 | 3 | pass | available waypoint ring on the map |
+| `text-muted` #b9ab92 | `fog` #1e1b16 | 7.60 | 4.5 | pass | island in the fog: name and "clears after" caption |
+| `fog-border` #756652 | `map-sea` #0f1a1b | 3.19 | 3 | pass | fogged island outline and dotted trail on the sea |
+| `text-muted` #b9ab92 | `island-basecamp-fill` #22301a | 6.18 | 3 | pass | locked waypoint (dashed) on the basecamp island |
+| `text-muted` #b9ab92 | `island-devops-fill` #3b2618 | 6.30 | 3 | pass | locked waypoint (dashed) on the devops island |
+| `text-muted` #b9ab92 | `island-cloud-fill` #16303a | 6.13 | 3 | pass | locked waypoint (dashed) on the cloud island |
+| `text-muted` #b9ab92 | `island-sre-fill` #3a1a24 | 6.88 | 3 | pass | locked waypoint (dashed) on the sre island |
+| `text-muted` #b9ab92 | `island-platform-fill` #2b2414 | 6.81 | 3 | pass | locked waypoint (dashed) on the platform island |
+| `text-muted` #b9ab92 | `island-ml-fill` #241d36 | 7.13 | 3 | pass | locked waypoint (dashed) on the ml island |
+| `text-muted` #b9ab92 | `fog` #1e1b16 | 7.60 | 3 | pass | locked waypoint (dashed) on a fogged island |
+| `island-basecamp` #9ccf74 | `map-sea` #0f1a1b | 9.79 | 3 | pass | basecamp island outline and trail on the sea |
+| `island-devops` #ff8a4c | `map-sea` #0f1a1b | 7.60 | 3 | pass | devops island outline and trail on the sea |
+| `island-cloud` #67b7c9 | `map-sea` #0f1a1b | 7.77 | 3 | pass | cloud island outline and trail on the sea |
+| `island-sre` #f07f9a | `map-sea` #0f1a1b | 6.93 | 3 | pass | sre island outline and trail on the sea |
+| `island-platform` #e8c46a | `map-sea` #0f1a1b | 10.59 | 3 | pass | platform island outline and trail on the sea |
+| `island-ml` #b59cf0 | `map-sea` #0f1a1b | 7.58 | 3 | pass | ml island outline and trail on the sea |
 
 ## Light theme
 
@@ -180,3 +195,18 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `fog-border` #8c7a5e | `bg` #f3ead8 | 3.47 | 3 | pass | locked waypoint (dashed) |
 | `fog-border` #8c7a5e | `surface` #fbf6ea | 3.85 | 3 | pass | locked card (dashed) |
 | `text` #2a2117 | `map-sea` #dce9ea | 12.71 | 3 | pass | available waypoint ring on the map |
+| `text-muted` #6b5b45 | `fog` #ece2cf | 5.10 | 4.5 | pass | island in the fog: name and "clears after" caption |
+| `fog-border` #8c7a5e | `map-sea` #dce9ea | 3.34 | 3 | pass | fogged island outline and dotted trail on the sea |
+| `text-muted` #6b5b45 | `island-basecamp-fill` #dfe8cf | 5.17 | 3 | pass | locked waypoint (dashed) on the basecamp island |
+| `text-muted` #6b5b45 | `island-devops-fill` #f7dccb | 5.01 | 3 | pass | locked waypoint (dashed) on the devops island |
+| `text-muted` #6b5b45 | `island-cloud-fill` #d6e8ec | 5.18 | 3 | pass | locked waypoint (dashed) on the cloud island |
+| `text-muted` #6b5b45 | `island-sre-fill` #f5d9e0 | 4.95 | 3 | pass | locked waypoint (dashed) on the sre island |
+| `text-muted` #6b5b45 | `island-platform-fill` #f3e6c2 | 5.27 | 3 | pass | locked waypoint (dashed) on the platform island |
+| `text-muted` #6b5b45 | `island-ml-fill` #e4def8 | 5.02 | 3 | pass | locked waypoint (dashed) on the ml island |
+| `text-muted` #6b5b45 | `fog` #ece2cf | 5.10 | 3 | pass | locked waypoint (dashed) on a fogged island |
+| `island-basecamp` #3f6b1f | `map-sea` #dce9ea | 5.06 | 3 | pass | basecamp island outline and trail on the sea |
+| `island-devops` #b4440f | `map-sea` #dce9ea | 4.47 | 3 | pass | devops island outline and trail on the sea |
+| `island-cloud` #1d6577 | `map-sea` #dce9ea | 5.31 | 3 | pass | cloud island outline and trail on the sea |
+| `island-sre` #a8304f | `map-sea` #dce9ea | 5.28 | 3 | pass | sre island outline and trail on the sea |
+| `island-platform` #85600b | `map-sea` #dce9ea | 4.59 | 3 | pass | platform island outline and trail on the sea |
+| `island-ml` #5b4bc4 | `map-sea` #dce9ea | 5.20 | 3 | pass | ml island outline and trail on the sea |

@@ -1,43 +1,15 @@
 import { useMemo } from 'react';
 import { catalog, catalogOf } from '../../content/catalog';
-import { archipelago, clearsFogOf, currentWaypoint, ISLAND_NAMES, IslandModel, summitsInSight, trailWindow, Waypoint } from '../../game/archipelago';
+import { archipelago, clearsFogOf, currentWaypoint, IslandModel, summitsInSight, Waypoint } from '../../game/archipelago';
 import { ROADMAPS } from '../../game/roadmaps';
-import { Button, Island, WaypointItem, WaypointTrail } from '../components';
+import { Button, Island } from '../components';
 import { routePath } from '../router';
 import { actions, useProgress, useRoadmap } from '../state';
 import { TodayPanel } from '../tree/TodayPanel';
 import './map.css';
-
-const lessonHref = (w: Waypoint) => routePath({ view: 'lesson', lessonId: w.lessonId, mission: w.next });
-const shortName = (id: keyof typeof ISLAND_NAMES) => ISLAND_NAMES[id].replace(/ Isle$/, '');
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-
-const toItem = (w: Waypoint): WaypointItem => ({ id: w.lessonId, title: w.title, state: w.state, opensAfter: w.opensAfter?.title });
-
-/** What a waypoint's popover says: its missions and bosses, and the way in. */
-function WaypointDetails({ w }: { w: Waypoint }) {
-  const what = `${plural(w.missions, 'mission')}${w.bosses ? `, ${plural(w.bosses, 'boss')}` : ''}.`;
-  if (w.state === 'locked') return <p className="dq-map-popover__body">{what}</p>;
-  const label = w.state === 'done' ? 'Replay' : w.state === 'in-progress' ? `Continue mission ${w.next + 1}` : 'Start';
-  return (
-    <>
-      <p className="dq-map-popover__body">
-        {what}
-        {w.state === 'in-progress' && ` ${w.missionsDone} done.`}
-      </p>
-      <Button size="sm" href={lessonHref(w)}>
-        {label}
-      </Button>
-    </>
-  );
-}
-
-function Trail({ isle }: { isle: IslandModel }) {
-  const byId = new Map(isle.trail.map((w) => [w.lessonId, w]));
-  const shown = trailWindow(isle.trail);
-  if (!shown.length) return null;
-  return <WaypointTrail items={shown.map(toItem)} label={`${isle.name} waypoints`} popover={(item) => <WaypointDetails w={byId.get(item.id)!} />} />;
-}
+import { lessonHref, plural, shortName, Trail } from './parts';
+import { SeaMap } from './SeaMap';
+import { useWide } from './useWide';
 
 function IslandEntry({ isle, expanded, here }: { isle: IslandModel; expanded: boolean; here?: Waypoint }) {
   return (
@@ -85,6 +57,7 @@ function IslandEntry({ isle, expanded, here }: { isle: IslandModel; expanded: bo
 export function Archipelago() {
   const progress = useProgress();
   const { roadmap } = useRoadmap();
+  const wide = useWide();
   const map = useMemo(() => archipelago(progress, catalog, catalogOf), [progress]);
   const here = currentWaypoint(map, roadmap.id);
   const opens = here ? clearsFogOf(map, here.lessonId) : [];
@@ -104,13 +77,17 @@ export function Archipelago() {
       </header>
       <div className="dq-archipelago__body">
         <div className="dq-archipelago__map">
-          <ol className="dq-isles" aria-label="Islands">
-            <IslandEntry isle={map.baseCamp} expanded here={hereIsland === map.baseCamp ? here : undefined} />
-            {active && <IslandEntry isle={active} expanded here={hereIsland === active ? here : undefined} />}
-            {others.map((i) => (
-              <IslandEntry key={i.id} isle={i} expanded={false} />
-            ))}
-          </ol>
+          {wide ? (
+            <SeaMap map={map} />
+          ) : (
+            <ol className="dq-isles" aria-label="Islands">
+              <IslandEntry isle={map.baseCamp} expanded here={hereIsland === map.baseCamp ? here : undefined} />
+              {active && <IslandEntry isle={active} expanded here={hereIsland === active ? here : undefined} />}
+              {others.map((i) => (
+                <IslandEntry key={i.id} isle={i} expanded={false} />
+              ))}
+            </ol>
+          )}
           <ul className="dq-map-legend" aria-label="Legend">
             <li className="is-done">Done</li>
             <li className="is-in-progress">In progress</li>

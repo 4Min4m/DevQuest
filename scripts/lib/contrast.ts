@@ -78,6 +78,11 @@ export const PAIRS: Pair[] = [
   { fg: 'fog-border', bg: 'bg', kind: 'ui', use: 'locked waypoint (dashed)' },
   { fg: 'fog-border', bg: 'surface', kind: 'ui', use: 'locked card (dashed)' },
   { fg: 'text', bg: 'map-sea', kind: 'ui', use: 'available waypoint ring on the map' },
+  { fg: 'text-muted', bg: 'fog', kind: 'text', use: 'island in the fog: name and "clears after" caption' },
+  { fg: 'fog-border', bg: 'map-sea', kind: 'ui', use: 'fogged island outline and dotted trail on the sea' },
+  ...ISLANDS.map((i) => ({ fg: 'text-muted', bg: `island-${i}-fill`, kind: 'ui' as Kind, use: `locked waypoint (dashed) on the ${i} island` })),
+  { fg: 'text-muted', bg: 'fog', kind: 'ui', use: 'locked waypoint (dashed) on a fogged island' },
+  ...ISLANDS.map((i) => ({ fg: `island-${i}`, bg: 'map-sea', kind: 'ui' as Kind, use: `${i} island outline and trail on the sea` })),
 ];
 
 /** Token name → value for each theme, from tokens.css (dark = :root, light = :root[data-theme="light"]). */

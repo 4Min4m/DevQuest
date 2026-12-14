@@ -56,3 +56,39 @@ test('My path switches the role; a path\'s full trail opens at /map/<roadmap>', 
   await page.getByRole('link', { name: '← The Archipelago' }).click();
   await expect(page).toHaveURL(/\/map$/);
 });
+
+test('from 768 px the islands are drawn on the sea; below it they are a list @phone', async ({ page }) => {
+  await page.goto('/map');
+  const wide = (page.viewportSize()?.width ?? 0) >= 768;
+  const sea = page.getByRole('region', { name: /^Archipelago map/ });
+  if (!wide) {
+    await expect(sea).toHaveCount(0);
+    await expect(page.getByRole('list', { name: 'Islands' })).toBeVisible();
+    return;
+  }
+  await expect(sea).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Islands' })).toHaveCount(0);
+  // Every island sits on the sea, and every path has a trail from Base Camp.
+  const box = (await sea.boundingBox())!;
+  for (const name of ['Base Camp', 'DevOps Isle', 'SRE Isle', 'Platform Isle', 'Cloud Isle', 'ML Isle']) {
+    const b = (await sea.getByRole('region', { name: new RegExp(`^${name},`) }).boundingBox())!;
+    expect(b.x, name).toBeGreaterThanOrEqual(box.x);
+    expect(b.y + b.height, name).toBeLessThanOrEqual(box.y + box.height + 1);
+  }
+  await expect(sea.locator('line.dq-sea__trail')).toHaveCount(5);
+  await expect(sea.locator('line[data-island="ml-engineer"]')).toHaveClass(/is-open/);
+  await expect(sea.locator('line[data-island="sre"]')).not.toHaveClass(/is-open/);
+  // A lower island opens its popover upwards, over the sea.
+  const ml = sea.getByRole('group', { name: 'ML Isle waypoints' }).getByRole('button').first();
+  await ml.click();
+  const pop = page.getByRole('dialog');
+  await expect(pop).toBeVisible();
+  const p = (await pop.boundingBox())!;
+  expect(p.y + p.height).toBeLessThanOrEqual((await ml.boundingBox())!.y);
+  expect(p.y).toBeGreaterThanOrEqual(box.y);
+  // Tab moves from one island's trail to the next island's links.
+  await page.keyboard.press('Escape');
+  await expect(ml).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(sea.getByRole('region', { name: /^ML Isle/ }).getByRole('link', { name: 'Open the full trail' })).toBeFocused();
+});

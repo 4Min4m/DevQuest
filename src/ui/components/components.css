@@ -433,6 +433,8 @@ button.dq-card { width: 100%; }
 }
 .dq-waypoint:hover .dq-waypoint__dot { transform: scale(1.08); }
 .dq-waypoint.is-locked .dq-waypoint__dot { border-style: dashed; border-color: var(--dq-fog-border); background: transparent; }
+/* On an island's fill the fog border is too faint (under 3:1): the dashed ring takes the muted text colour. */
+.dq-island .dq-waypoint.is-locked .dq-waypoint__dot { border-color: var(--dq-text-muted); }
 .dq-waypoint.is-in-progress .dq-waypoint__dot { border: 3px solid var(--dq-primary); box-shadow: var(--dq-halo); }
 .dq-waypoint.is-done .dq-waypoint__dot { border-color: var(--dq-c-island, var(--dq-success)); background: var(--dq-c-island, var(--dq-success)); }
 .dq-waypoint__flag { position: absolute; left: 50%; bottom: 60%; width: 18px; height: 22px; }

@@ -63,6 +63,9 @@ describe('the archipelago (D2)', () => {
     const trail = Array.from({ length: 12 }, (_, i) => ({ lessonId: `l${i}`, state: i < 6 ? 'done' : 'locked' }) as Waypoint);
     expect(trailWindow(trail).map((w) => w.lessonId)).toEqual(['l4', 'l5', 'l6', 'l7', 'l8']);
     expect(trailWindow(trail.slice(0, 3)).length).toBe(3);
+    // An open lesson after locked ones (branches) is the one shown.
+    const branched = trail.map((w, i) => (i === 10 ? { ...w, state: 'available' as const } : w));
+    expect(trailWindow(branched).map((w) => w.lessonId)).toEqual(['l7', 'l8', 'l9', 'l10', 'l11']);
     expect(trailWindow(trail.map((w) => ({ ...w, state: 'done' as const }))).map((w) => w.lessonId)).toEqual(['l7', 'l8', 'l9', 'l10', 'l11']);
   });
 
