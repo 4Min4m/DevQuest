@@ -14,7 +14,7 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
 - Vite + React + TypeScript (strict), xterm.js terminal, Zustand store persisted to localStorage
   (export/import progress as JSON), `yaml` for content and manifests.
 - Vitest: ~2150 tests. The simulators **and every lesson's reference solution** are tested.
-- Playwright e2e (`e2e/*.e2e.ts`, `playwright.config.ts`): every web UI in the 🌐 Browser (Prometheus, Grafana, AWS Console, Argo CD, Headlamp, Vault, GitHub) and a first mission, played in Chromium against the production build; tests tagged `@phone` also run on a Pixel 7. The `e2e/fixtures.ts` fixture opts out of the counter and fails any test whose page asks for another host. `npm run e2e` (build + run), `npm run e2e:only` (reuse `dist/`); helpers `sandbox`, `sh`, `capture`, `browser`.
+- Playwright e2e (`e2e/*.e2e.ts`, `playwright.config.ts`): every web UI in the 🌐 Browser (Prometheus, Grafana incl. Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub) and a first mission, played in Chromium against the production build; tests tagged `@phone` also run on a Pixel 7. The `e2e/fixtures.ts` fixture opts out of the counter and fails any test whose page asks for another host. `npm run e2e` (build + run), `npm run e2e:only` (reuse `dist/`); helpers `sandbox`, `sh`, `capture`, `browser`.
 - Static hosting: Netlify builds `main` (`netlify.toml`); `ci.yml` runs the unit tests and the e2e suite, and skips changes to docs, notes, drafts, Markdown outside `src/`, licences and hosting config. Name (DevQuest), tagline, repo URL (`REPO_PUBLIC`), report email, author (`AUTHOR`, page text `src/content/author.md`) and the counter URL: `src/brand.ts`.
   Licenses: MIT (code, `LICENSE`), CC BY-NC-SA 4.0 (`src/content/`, `LICENSE-CONTENT.md`). About page text: `src/content/about.md`.
 - Scripts: `npm run dev | test | e2e | typecheck | build | preview | check:bundle` (first-load budget, also in CI), `npm run sim -- 'cmd' 'cmd'` (drive the
@@ -113,7 +113,7 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
      `template.ts` annotation templates, `engine.ts` scheduler + instance states (ticks and before each request), `dispatch.ts` Alertmanager: policy tree,
      groups, silences, mute timings, `notify.ts` email via `[smtp]` to /var/mail + webhook/chat, `provision.ts` files, `api.ts` provisioning/Prometheus/Alertmanager
      APIs, `receiver.ts` = the `webhook-receiver` lab service; seeds `initialState.grafana.alerting`, checks `grafanaAlertRule`/`grafanaContactPoint`/
-     `grafanaNotification`/`grafanaSilence`/`grafanaRoute`). UI: `src/ui/browser/apps/grafana/`.
+     `grafanaNotification`/`grafanaSilence`/`grafanaRoute`; `alerting/pages.ts` = the Alerting page models, `POST /api/v1/eval` = the rule form's Preview). UI: `src/ui/browser/apps/grafana/` (Alerting in `alerting/`, buttons send `X-Disable-Provenance`).
    - **Packs:** `src/sim/core.ts` is the always-loaded core (`createShell`); `registry.ts` lists the packs
      (`git`, `docker`, `kube` = kubectl/istioctl/Helm/Argo CD/CI, `cloud` = AWS/Terraform/Ansible/Packer, `ops` =
      observability/security/Crossplane, `ml` = python3 training/MLflow/DVC, `platform` = Vault, PostgreSQL, Kafka and later platform tools, `storage` = partitions, filesystems, LVM, swap), what they require and their command names; `packs/*.ts` register them.

@@ -11,7 +11,7 @@ import { silencedBy } from './dispatch';
 import { advance, alertingOf, isFiring, retire } from './engine';
 import { render, send } from './notify';
 import { buildIntegration, buildMuteTiming, setPolicy, usesReceiver, usesTiming } from './provision';
-import { buildRule, RuleError, type RuleInput } from './rules';
+import { buildRule, evalRule, RuleError, valueString, type RuleInput } from './rules';
 import { DEFAULT_RECEIVER, type AlertRule, type AlertingState, type Provenance, type Silence } from './types';
 import { fmtDur, iso, silenceState, uuidFor } from './util';
 
@@ -41,7 +41,7 @@ export function ruleJson(r: AlertRule) {
   return { id: r.id, uid: r.uid, orgID: 1, folderUID: r.folderUid, ruleGroup: r.ruleGroup, title: r.title, condition: r.condition, data: r.data, updated: iso(r.updated), noDataState: r.noDataState, execErrState: r.execErrState, for: fmtDur(r.for), annotations: r.annotations, labels: r.labels, provenance: r.provenance, isPaused: r.isPaused, ...(r.notificationSettings ? { notification_settings: r.notificationSettings } : {}), record: null };
 }
 
-const integrationsJson = (al: AlertingState) => al.contactPoints.flatMap((c) => c.integrations.map((i) => ({ uid: i.uid, name: c.name, type: i.type, settings: i.settings, disableResolveMessage: i.disableResolveMessage, provenance: c.provenance })));
+export const integrationsJson = (al: AlertingState) => al.contactPoints.flatMap((c) => c.integrations.map((i) => ({ uid: i.uid, name: c.name, type: i.type, settings: i.settings, disableResolveMessage: i.disableResolveMessage, provenance: c.provenance })));
 
 export function silenceJson(s: Silence, now: number) {
   return { id: s.id, status: { state: silenceState(s, now) }, updatedAt: iso(s.updatedAt), comment: s.comment, createdBy: s.createdBy, endsAt: iso(s.endsAt), matchers: s.matchers, startsAt: iso(s.startsAt) };
@@ -102,7 +102,7 @@ export function amAlertsJson(al: AlertingState, now: number) {
     });
 }
 
-function receiversStatus(al: AlertingState) {
+export function receiversStatus(al: AlertingState) {
   return al.contactPoints.map((c) => ({
     active: usesReceiver(al.policy, c.name) || al.rules.some((r) => r.notificationSettings?.receiver === c.name),
     integrations: c.integrations.map((i) => {
@@ -382,9 +382,23 @@ function alertmanagerApi(state: SimState, al: AlertingState, who: Who, req: Req,
   return undefined;
 }
 
+/** The rule editor's Preview: evaluate queries and expressions now, without saving (POST /api/v1/eval). */
+function preview(state: SimState, db: GrafanaState, req: Req) {
+  const b = parseBody(req) as { data?: AlertRule['data']; condition?: string } | null;
+  const data = b?.data ?? [];
+  const refs = data.map((q) => q.refId);
+  if (!data.length) return { status: 'error', error: 'no queries or expressions are found' };
+  if (!refs.includes(String(b?.condition))) return { status: 'error', error: `condition ${b?.condition ?? ''} does not exist, must be one of [${refs.join(' ')}]` };
+  const rule = { uid: 'preview', title: 'preview', folderUid: '', ruleGroup: '', condition: String(b!.condition), data, for: 0, noDataState: 'NoData', execErrState: 'Error', labels: {}, annotations: {}, isPaused: false, provenance: '', updated: state.clock, version: 0, id: 0 } as AlertRule;
+  const out = evalRule(state, db, rule, state.clock, () => false);
+  if (out.kind === 'error') return { status: 'error', error: out.error };
+  if (out.kind === 'nodata') return { status: 'success', instances: [{ labels: {}, state: 'NoData', values: {}, value: '' }] };
+  return { status: 'success', instances: out.items.map((i) => ({ labels: i.labels, state: i.firing === true ? 'Alerting' : i.firing === null ? 'NoData' : 'Normal', values: Object.fromEntries(Object.entries(i.values).map(([k, v]) => [k, v.value])), value: valueString(i.values) })) };
+}
+
 /** Everything alerting under /api; undefined when the path is someone else's. */
 export function alertingApi(state: SimState, db: GrafanaState, who: Who, req: Req, path: string, params: URLSearchParams): HttpResult | undefined {
-  const alerting = path.startsWith('/api/v1/provisioning/') || path.startsWith('/api/prometheus/grafana/') || path.startsWith('/api/alertmanager/grafana') || path === '/api/v1/rules/history';
+  const alerting = path.startsWith('/api/v1/provisioning/') || path.startsWith('/api/prometheus/grafana/') || path.startsWith('/api/alertmanager/grafana') || path === '/api/v1/rules/history' || path === '/api/v1/eval';
   if (!alerting) return undefined;
   const al = alertingOf(db, state.clock);
   advance(state);
@@ -392,6 +406,7 @@ export function alertingApi(state: SimState, db: GrafanaState, who: Who, req: Re
   try {
     if (path === '/api/prometheus/grafana/api/v1/rules') return json(promRules(db, al));
     if (path === '/api/prometheus/grafana/api/v1/alerts') return json({ status: 'success', data: { alerts: Object.values(al.instances).flat().filter((i) => i.state !== 'Normal').map((i) => ({ labels: i.labels, annotations: i.annotations, state: i.state, activeAt: iso(i.activeAt ?? i.since), value: i.valueString ?? '' })) } });
+    if (path === '/api/v1/eval' && req.method === 'POST') return json(preview(state, db, req));
     if (path === '/api/v1/rules/history') {
       const uid = params.get('ruleUID');
       const from = Number(params.get('from') ?? 0) * 1000;

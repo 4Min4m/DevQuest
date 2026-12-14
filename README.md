@@ -1034,6 +1034,16 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   start). `webhook-receiver` service for labs (logs each request to `/var/log/webhook-receiver/requests.log`).
   Seeds `initialState.grafana.alerting` (+ `history` = already evaluating) and `webhookReceiver`; checks
   `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute`.
+- **Grafana alerting UI (step 102):** Alerting in the 🌐 Browser's Grafana (`src/ui/browser/apps/grafana/alerting/`,
+  page models in `src/sim/grafana/alerting/pages.ts`): alert rule list (folders, groups, search, counts), rule view
+  (state, instances, state history, where notifications go, pause/resume, delete, "Silence notifications"), the rule
+  form (queries, Reduce / Math / Threshold, Preview through `POST /api/v1/eval`, new folder or evaluation group,
+  pending period, no data / error states, contact point or notification policy, annotations), contact points (last
+  delivery attempt and error, Test), the notification policy tree and mute timings, silences (affected instances,
+  expire, recreate) and active notification groups. Every button calls the same HTTP API as curl, as the UI
+  (`X-Disable-Provenance`), so provisioned objects stay read-only. Rule pages watch live (15 s of simulated time
+  every 1.5 s, Pause). The `observability` sandbox preset runs the `webhook-receiver`; `e2e/grafana-alerting.e2e.ts`
+  makes a webhook contact point, a rule that fires and a silence, on desktop and a Pixel 7.
 
 ### Roadmap (from the knowledge vault)
 

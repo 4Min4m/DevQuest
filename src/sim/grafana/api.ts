@@ -266,7 +266,7 @@ function login(state: SimState, db: GrafanaState, req: Req): HttpResult {
   return json({ message: 'Logged in', redirectUrl: to }, 200, { 'Set-Cookie': `grafana_session=${token}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax\nredirect_to=; Path=/; Max-Age=0` });
 }
 
-const UI = /^\/($|login$|d\/|dashboard\/new$|dashboards(\/|$)|connections\/datasources|explore$|profile)/;
+const UI = /^\/($|login$|d\/|dashboard\/new$|dashboards(\/|$)|connections\/datasources|explore$|profile|alerting(\/|$))/;
 
 export function handle(state: SimState, req: Req): HttpResult {
   const db = state.grafana;
