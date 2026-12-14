@@ -985,6 +985,18 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   branches), close, reopen, ready, checkout, edit, with gh's own texts and exit codes. `git push` of a new branch prints
   GitHub's "Create a pull request" hint. Starting states: `gitHosted[].branches`, `pullRequests` (back-dated so their
   checks have run), `branchProtection`; checks `pullRequest` and `branchProtection`.
+- **GitHub on the web, page models (step 98):** `https://github.com` answers the browser with page models and curl
+  with an HTML shell (`src/sim/ci/web/`): the dashboard (your repositories, review requests), code (files at any
+  branch, tag or commit, README, "had recent pushes"), a file, commits with their check status, one commit's diff,
+  branches (ahead/behind, pull requests, protected), pull requests (list, compare to open one, then conversation with
+  the merge box: checks with required ones marked, review decision, the rule's reasons, admin bypass, merge/squash
+  defaults; commits, checks with step logs, files changed), Actions (workflows with manual-run inputs, runs, a run
+  with annotations, a job with its logs as far as the clock has got) and settings (branch rules with the check names
+  seen this week, secret names, variables). `https://api.github.com` is the REST API the pages' buttons call, and curl
+  too (with any `Authorization: token`): pull requests (open, edit, close/reopen, ready), reviews, comments, merge
+  (sha guard, 405 with the rule's reasons), deleting a branch, branch protection (GET/PUT/DELETE, GitHub's body),
+  re-runs, manual runs, secrets and variables, all through the same code as `gh`. `/pull/new/<branch>` (the link
+  `git push` prints) opens the compare page. The renderer comes in step 99.
 
 ### Roadmap (from the knowledge vault)
 

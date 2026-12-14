@@ -152,7 +152,8 @@ export interface Mergeability {
   allowed: boolean;
 }
 
-function cleanMerge(remote: Repo, pr: PullRequest): boolean {
+/** Would the head merge into the base without conflicts? */
+export function cleanMerge(remote: Repo, pr: Pick<PullRequest, 'base' | 'head' | 'headSha'>): boolean {
   const base = remote.heads[pr.base];
   if (!base) return false;
   const mb = mergeBase(remote, base, pr.headSha);
