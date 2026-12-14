@@ -1017,6 +1017,23 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   squash). Check `branchProtection` gains `notRequiredChecks`. `gh run list/view --json/--jq` (gh's field names),
   `gh auth token`, and `gh pr checks --watch` prints its "Refreshing…" line on stdout as gh does.
   `learn:output --write` now finds the example's own `steps:` (not one inside a seeded workflow file).
+- **Grafana alerting simulator (step 101):** Grafana-managed alerting in `src/sim/grafana/alerting/`. Alert rules in
+  evaluation groups (queries to Prometheus/Loki as of each evaluation, then Reduce / Math / Threshold expressions with
+  an optional recovery threshold; a time series used as the condition fails as Grafana does), instance states Normal →
+  Pending → Alerting (pending period), NoData and Error per the rule's settings (`DatasourceNoData` /
+  `DatasourceError` alerts), missing series resolved after two evaluations, annotations from templates (`$labels`,
+  `$values`, `$value`, humanize, printf...), state history. The scheduler runs between commands and before each
+  request while grafana-server runs. The built-in Alertmanager routes through the notification policy tree (matchers,
+  continue, inherited group_by / group_wait / group_interval / repeat_interval) or a rule's simplified routing, with
+  silences and mute timings. Contact points: email through grafana.ini `[smtp]` into `/var/mail/<user>` (without it,
+  Grafana's "SMTP not configured" error), webhook / Slack / Discord / Teams / Google Chat over the simulated network,
+  Grafana's default title, message and webhook payload, failures logged and shown in the contact point status. HTTP:
+  provisioning API (rules, rule groups, contact points, policies, mute timings; provenance, `X-Disable-Provenance`),
+  `/api/prometheus/grafana/...` rules and alerts, `/api/alertmanager/grafana/...` alerts, groups, silences, receiver
+  status and "Test", `/api/v1/rules/history`. Provisioning files in `provisioning/alerting/` (a bad one stops the
+  start). `webhook-receiver` service for labs (logs each request to `/var/log/webhook-receiver/requests.log`).
+  Seeds `initialState.grafana.alerting` (+ `history` = already evaluating) and `webhookReceiver`; checks
+  `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute`.
 
 ### Roadmap (from the knowledge vault)
 

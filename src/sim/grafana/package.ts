@@ -49,6 +49,17 @@ export const GRAFANA_INI = `##################### Grafana Configuration Example 
 # specify role for unauthenticated users
 ;org_role = Viewer
 
+#################################### SMTP / Emailing ##########################
+[smtp]
+;enabled = false
+;host = localhost:25
+;user =
+# If the password contains # or ; you have to wrap it with triple quotes. Ex """#password;"""
+;password =
+;skip_verify = false
+;from_address = admin@grafana.localhost
+;from_name = Grafana
+
 #################################### Auth ####################################
 [auth]
 # Set to true to disable (hide) the login form, useful if you use OAuth, defaults to false

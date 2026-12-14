@@ -237,6 +237,36 @@ export type Check = CheckBase &
         variableValues?: Record<string, string>;
         healthy?: boolean;
       }
+    /**
+     * A Grafana alert rule by title: where it lives, its query, pending period, labels, annotations, no-data /
+     * error handling, and its current state (`firing` = an instance Alerting/NoData/Error, `quiet` = none firing
+     * or pending; `instance` narrows to instances with these labels). `healthy` = evaluating without errors.
+     */
+    | {
+        type: 'grafanaAlertRule';
+        title: string;
+        folder?: string;
+        group?: string;
+        interval?: string;
+        queryContains?: string;
+        for?: string;
+        labels?: Record<string, string>;
+        annotation?: Record<string, string>;
+        noDataState?: string;
+        execErrState?: string;
+        paused?: boolean;
+        state?: 'firing' | 'quiet' | 'Normal' | 'Pending' | 'Alerting' | 'NoData' | 'Error';
+        instance?: Record<string, string>;
+        healthy?: boolean;
+      }
+    /** A Grafana contact point: an integration type, settings containing text, `delivered` = its last attempt worked. */
+    | { type: 'grafanaContactPoint'; name: string; integration?: string; settingContains?: Record<string, string>; delivered?: boolean }
+    /** Grafana delivered a notification (to a contact point, firing/resolved, for an alert name, within `since` seconds). */
+    | { type: 'grafanaNotification'; contactPoint?: string; status?: 'firing' | 'resolved'; alertname?: string; integration?: string; since?: number }
+    /** Alerts with these labels are (or with `silenced: false` are not) silenced in Grafana now; `notAlso` must stay unsilenced. */
+    | { type: 'grafanaSilence'; labels: Record<string, string>; silenced?: boolean; notAlso?: Record<string, string> }
+    /** The notification policies send alerts with these labels to a contact point (`only` = nowhere else), with a mute timing or timings. */
+    | { type: 'grafanaRoute'; labels: Record<string, string>; contactPoint: string; only?: boolean; muteTiming?: string; groupWait?: string; repeatInterval?: string }
     /** A Grafana user's password is no longer `not` (or is `is`). */
     | { type: 'grafanaPassword'; login: string; not?: string; is?: string }
     /** A Prometheus alert's current state (active = pending or firing). */

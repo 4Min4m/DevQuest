@@ -109,7 +109,11 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: `docs/NEXT_SESSION
      Explore asks Loki for `categorize-labels` (indexed / parsed / structured-metadata labels kept apart, as Loki 3 answers Grafana 11);
      `logrows.ts` = row levels, detected fields, dedup, "Filter for/out value" query edits (shared with the UI);
      `pages.ts` = page models; `units.ts` = units/reducers/thresholds shared with the UI; `cli.ts` =
-     `grafana cli admin reset-admin-password`. UI: `src/ui/browser/apps/grafana/`.
+     `grafana cli admin reset-admin-password`; `alerting/` = Grafana-managed alerting (`rules.ts` validation + evaluation, `expr.ts` Reduce/Math/Threshold,
+     `template.ts` annotation templates, `engine.ts` scheduler + instance states (ticks and before each request), `dispatch.ts` Alertmanager: policy tree,
+     groups, silences, mute timings, `notify.ts` email via `[smtp]` to /var/mail + webhook/chat, `provision.ts` files, `api.ts` provisioning/Prometheus/Alertmanager
+     APIs, `receiver.ts` = the `webhook-receiver` lab service; seeds `initialState.grafana.alerting`, checks `grafanaAlertRule`/`grafanaContactPoint`/
+     `grafanaNotification`/`grafanaSilence`/`grafanaRoute`). UI: `src/ui/browser/apps/grafana/`.
    - **Packs:** `src/sim/core.ts` is the always-loaded core (`createShell`); `registry.ts` lists the packs
      (`git`, `docker`, `kube` = kubectl/istioctl/Helm/Argo CD/CI, `cloud` = AWS/Terraform/Ansible/Packer, `ops` =
      observability/security/Crossplane, `ml` = python3 training/MLflow/DVC, `platform` = Vault, PostgreSQL, Kafka and later platform tools, `storage` = partitions, filesystems, LVM, swap), what they require and their command names; `packs/*.ts` register them.
