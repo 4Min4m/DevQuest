@@ -32,6 +32,11 @@ export function terminalFontSize(): number {
   return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches ? 14 : 15;
 }
 
+/** The visitor asked for less motion (the terminal cursor then stays still: nothing loops). */
+export function reducedMotion(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
 /** Resolves once the mono web font can be used (or straight away when fonts cannot be loaded). */
 export function monoFontReady(): Promise<void> {
   if (typeof document === 'undefined' || !document.fonts) return Promise.resolve();

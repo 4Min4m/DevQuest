@@ -9,7 +9,7 @@ const read = (f: string) => readFileSync(join(root, f), 'utf8');
 describe('design foundations', () => {
   it('the app imports the design tokens unchanged (design/handoff/tokens.css is the single source)', () => {
     expect(read('src/ui/design/tokens.css')).toBe(read('design/handoff/tokens.css'));
-    expect(read('src/main.tsx')).toMatch(/import '\.\/ui\/design\/tokens\.css';\nimport '\.\/ui\/design\/fonts\.css';\nimport '\.\/ui\/styles\.css';/);
+    expect(read('src/main.tsx')).toMatch(/import '\.\/ui\/design\/tokens\.css';\nimport '\.\/ui\/design\/fonts\.css';\nimport '\.\/ui\/design\/motion\.css';\nimport '\.\/ui\/styles\.css';/);
   });
 
   it('a stored dark choice beats a light system preference: the system rule applies only without data-theme', () => {

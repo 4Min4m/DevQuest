@@ -23,6 +23,8 @@
     "catalog": "vite-node scripts/catalog.ts",
     "licenses": "node scripts/licenses.mjs",
     "accuracy": "vite-node scripts/accuracy-report.ts",
+    "contrast": "vite-node scripts/contrast.ts",
+    "icons": "vite-node scripts/icons.ts",
     "similarity": "vite-node scripts/similarity-check.ts --"
   },
   "dependencies": {

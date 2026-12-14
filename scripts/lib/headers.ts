@@ -67,6 +67,8 @@ export function headerRules(): { path: string; headers: Record<string, string> }
     { path: '/assets/*', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } },
     // The Python runtime keeps its file names across versions: cache for a week.
     { path: '/pyodide/*', headers: { 'Cache-Control': 'public, max-age=604800' } },
+    // Icons keep their names when the logo changes: cache for a day.
+    { path: '/icons/*', headers: { 'Cache-Control': 'public, max-age=86400' } },
     ...[...HTML_PATHS, ...WORKER_PATHS].map((path) => ({ path, headers: { 'Cache-Control': 'no-cache' } })),
   ];
 }

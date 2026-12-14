@@ -11,7 +11,7 @@ import { Editor } from './Editor';
 import { promptParts } from '../../sim/prompt';
 import { EXTRA_KEYS, withCtrl } from './extraKeys';
 import { LineEditor } from './lineEditor';
-import { MONO_FALLBACK, monoFont, monoFontReady, terminalFontSize, terminalTheme } from '../design/theme';
+import { MONO_FALLBACK, monoFont, monoFontReady, reducedMotion, terminalFontSize, terminalTheme } from '../design/theme';
 
 const GREEN = '\x1b[1;32m';
 const BLUE = '\x1b[1;34m';
@@ -74,7 +74,7 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
   useEffect(() => {
     if (!host.current) return;
     const term = new Terminal({
-      cursorBlink: true,
+      cursorBlink: !reducedMotion(),
       fontFamily: MONO_FALLBACK,
       fontSize: terminalFontSize(),
       theme: terminalTheme(),

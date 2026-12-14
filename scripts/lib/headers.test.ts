@@ -32,6 +32,7 @@ describe('hosting headers (step 115)', () => {
   it('hashed assets are immutable for a year, pages are revalidated', () => {
     const rules = new Map(headerRules().map((r) => [r.path, r.headers]));
     expect(rules.get('/assets/*')!['Cache-Control']).toBe('public, max-age=31536000, immutable');
+    expect(rules.get('/icons/*')!['Cache-Control']).toBe('public, max-age=86400');
     for (const p of HTML_PATHS) expect(rules.get(p)!['Cache-Control']).toBe('no-cache');
   });
 

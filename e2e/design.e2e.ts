@@ -24,3 +24,34 @@ test('the fonts load from this site and the terminal uses the mono font', async 
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^Archivo/);
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('.xterm-rows')!).fontFamily)).toMatch(/Red Hat Mono/);
 });
+
+/** Step 119: icons, the install manifest and reduced motion. */
+test('the icons and the manifest are served from this site', async ({ page, request }) => {
+  await page.goto('/');
+  const manifest = await request.get('/manifest.webmanifest');
+  expect(manifest.ok()).toBe(true);
+  const m = await manifest.json();
+  expect(m.theme_color).toBe('#16130e');
+  for (const icon of m.icons as { src: string }[]) expect((await request.get(`/${icon.src}`)).headers()['content-type']).toBe('image/png');
+  const fav = await request.get('/favicon.svg');
+  expect(fav.headers()['content-type']).toMatch(/image\/svg\+xml/);
+  expect(await fav.text()).toContain('prefers-color-scheme:dark');
+});
+
+test('reduced motion: animations are 200 ms at most, play once, and the cursor does not blink', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#/lesson/linux-basics/1');
+  await page.locator('.xterm').first().waitFor({ state: 'attached' });
+  const probe = await page.evaluate(() => {
+    const el = document.createElement('div');
+    el.className = 'dq-rise-in';
+    el.style.transition = 'transform 2s';
+    document.body.append(el);
+    const s = getComputedStyle(el);
+    const r = [s.animationName, s.animationDuration, s.animationIterationCount, s.transitionDuration];
+    el.remove();
+    return r;
+  });
+  expect(probe).toEqual(['dq-fade', '0.2s', '1', '0.2s']);
+  expect(await page.locator('.xterm-cursor-blink').count()).toBe(0);
+});

@@ -141,6 +141,14 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   utilities from duration/easing tokens + the global reduced-motion rule (200 ms opacity, nothing loops); icons
   from the SVGs (favicon 16 = mono mark, 32, 180, 192, 512, maskable) generated at build with the browser already
   in the toolchain (Playwright) — no new dependency; `manifest.webmanifest` colours from dark tokens.
+  Done (except the token decision): `scripts/lib/contrast.ts` + `npm run contrast` (TypeScript via vite-node,
+  like the other scripts) → `contrast-report.md`, kept current by `contrast.test.ts`: **112/120 pass; 8 fail →
+  C3**, proposal in `docs/prelaunch/contrast-c3.md` (input border, dark fog border, terminal header in the light
+  theme); no token changed. Motion: `src/ui/design/motion.css` (utilities from the tokens + the global
+  reduced-motion rule; the xterm cursor stops blinking). Icons: `npm run icons` renders `public/icons/*.png` with
+  Playwright; they are **committed**, not built, because host builds have no browser. `scripts/icons-hash.txt` +
+  `icons.test.ts` catch stale PNGs. The build writes `favicon.svg` (mono mark, primary of each scheme) and
+  `manifest.webmanifest` (name from the config, dark-token colours); both are in the service worker's shell.
 - [ ] **120 · Storage layer** (M, brief 4.1 "do this first" for Phase 4). `src/storage/`: one module for progress,
   settings (theme, display name, analytics opt-out, guide paths), notes, achievements; versioned schema (v5) with
   migrations from v1–v4 and **no data loss**; corrupt data kept under a backup key and reported (fixes the risk in

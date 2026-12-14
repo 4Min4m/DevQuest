@@ -6,6 +6,7 @@ import { lessonIndex } from './scripts/lesson-index';
 import { APP_NAME, APP_TAGLINE } from './src/config/site';
 import { headersFile, notFoundPage, securityHeaders } from './scripts/lib/headers';
 import { serviceWorkerSource, swOffFiles } from './scripts/lib/sw';
+import { darkTokens, faviconSvg, webManifest } from './scripts/lib/icons';
 import { OFFLINE_SUPPORT } from './src/config/site';
 
 // Each host's build names itself on the Privacy page: Cloudflare Pages sets CF_PAGES, Netlify sets NETLIFY.
@@ -38,6 +39,21 @@ export default defineConfig({
         },
       },
     },
+    // The tab icon and the install manifest (scripts/lib/icons.ts): drawn from the logo SVGs, named from the site config.
+    {
+      name: 'app-icons',
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          const file = appIconFiles()[(req.url ?? '').split('?')[0].replace(/^\//, '')];
+          if (!file) return next();
+          res.setHeader('Content-Type', file.type);
+          res.end(file.source);
+        });
+      },
+      generateBundle() {
+        for (const [fileName, { source }] of Object.entries(appIconFiles())) this.emitFile({ type: 'asset', fileName, source });
+      },
+    },
     // Hosting files read by Cloudflare Pages and Netlify alike (scripts/lib/headers.ts).
     {
       name: 'hosting',
@@ -54,7 +70,7 @@ export default defineConfig({
       generateBundle(_options, bundle) {
         const entry = Object.values(bundle).find((f) => f.type === 'chunk' && f.isEntry);
         const css = entry && 'viteMetadata' in entry ? [...(entry.viteMetadata?.importedCss ?? [])] : [];
-        const shell = entry && entry.type === 'chunk' ? ['./', entry.fileName, ...entry.imports, ...css] : ['./'];
+        const shell = entry && entry.type === 'chunk' ? ['./', entry.fileName, ...entry.imports, ...css, ...Object.keys(appIconFiles())] : ['./'];
         const assets = Object.keys(bundle).filter((f) => f.startsWith('assets/')).sort();
         const pyodide = (JSON.parse(readFileSync('scripts/pyodide-packages.json', 'utf8')) as { version: string }).version;
         this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorkerSource({ shell, assets, pyodide }, OFFLINE_SUPPORT) });
@@ -75,3 +91,13 @@ export default defineConfig({
     setupFiles: ['src/game/packs/all.ts', 'src/testSetup.ts'],
   },
 });
+
+/** favicon.svg and manifest.webmanifest, built from the logo, the dark tokens and the site config. */
+function appIconFiles(): Record<string, { source: string; type: string }> {
+  const root = process.cwd();
+  const t = darkTokens(root);
+  return {
+    'favicon.svg': { source: faviconSvg(root, t.lightPrimary, t.primary), type: 'image/svg+xml' },
+    'manifest.webmanifest': { source: webManifest(root, APP_NAME, APP_TAGLINE), type: 'application/manifest+json' },
+  };
+}
