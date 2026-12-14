@@ -57,8 +57,19 @@ export const REPO_PUBLIC = false;
 /** Where "Report a problem" sends a pre-filled email (while the repository is private, and as the fallback). */
 export const REPORT_EMAIL = 'm.a.amini2011@gmail.com';
 
-/** Who serves the site's files, named on the Privacy page (change it when the host changes). */
-export const HOSTING_PROVIDER = 'Netlify';
+/** The primary host (owner's plan, step 115): Cloudflare Pages, with a mirror on Netlify. */
+export const PRIMARY_HOST = 'Cloudflare Pages';
+/** The hosts a build may name; anything else falls back to the primary host. */
+export const HOSTS = ['Cloudflare Pages', 'Netlify'] as const;
+
+/**
+ * Who serves the files of this build, named on the Privacy page. `vite.config.ts` sets `VITE_HOSTING_PROVIDER`
+ * from the host's own build variables (`CF_PAGES`, `NETLIFY`), so each host's copy names itself.
+ */
+export function hostingProvider(raw: string | undefined): string {
+  return HOSTS.find((h) => h === raw?.trim()) ?? PRIMARY_HOST;
+}
+export const HOSTING_PROVIDER = hostingProvider(env?.VITE_HOSTING_PROVIDER);
 
 /**
  * The author, for the footer and the "Who made it" section of the About page (text in

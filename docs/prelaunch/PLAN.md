@@ -87,11 +87,19 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
 
 ## Phase 2 — Hosting, monitoring, continuity
 
-- [ ] **115 · Cloudflare Pages + Netlify mirror** (M). Also `HOSTING_PROVIDER` in `src/config/site.ts` (Privacy page). `public/_headers` (immutable `/assets/*`, `no-cache` HTML,
+- [x] **115 · Cloudflare Pages + Netlify mirror** (M). Also `HOSTING_PROVIDER` in `src/config/site.ts` (Privacy page). `public/_headers` (immutable `/assets/*`, `no-cache` HTML,
   CSP allowing self + the GoatCounter endpoint only, `X-Content-Type-Options`, `Referrer-Policy`,
   `Permissions-Policy`), `public/_redirects` (SPA fallback once routing is path-based), same headers in
   `netlify.toml` + a commented-out 301 to `SITE_URL`. Check the Pyodide files against Cloudflare's per-file
   limit (R3). `docs/ops/cloudflare-pages-setup.md`. Depends: 106.
+  Done: one source, `scripts/lib/headers.ts` → `dist/_headers` (both hosts read it; `netlify.toml` has no headers
+  left) + `dist/404.html`; `vite preview` sends the same security headers and the e2e fixture fails on any CSP
+  violation (`e2e/hosting.e2e.ts` also runs Python under the policy). CSP: `'self'`, `'wasm-unsafe-eval'` (Pyodide),
+  `style-src 'unsafe-inline'` (xterm.js), the GoatCounter script and endpoint (step 134 drops the script host).
+  `HOSTING_PROVIDER` comes from the host's build (`CF_PAGES`/`NETLIFY`), default Cloudflare Pages. R3 clear: largest
+  Python file 13 MiB, 26 files (tested). No `_redirects` yet: hash routing; step 121 adds the SPA fallback, switches
+  `base` to `/` and adds its HTML paths to `HTML_PATHS`. `.nvmrc` = 22. Owner: create the Pages project
+  (`docs/ops/cloudflare-pages-setup.md`, AFTER_MERGE).
 - [ ] **116 · Service worker** (M, D6). Versioned caches, update prompt, never traps users on an old build after a
   host move, kill switch. e2e: offline reload works; a new build shows the prompt.
 - [ ] **117 · Monitoring, backups, runbook** (M). `monitor.yml` (every 30 min + manual): Playwright smoke against

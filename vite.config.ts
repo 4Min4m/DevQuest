@@ -4,6 +4,10 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { lessonIndex } from './scripts/lesson-index';
 import { APP_NAME, APP_TAGLINE } from './src/config/site';
+import { headersFile, notFoundPage, securityHeaders } from './scripts/lib/headers';
+
+// Each host's build names itself on the Privacy page: Cloudflare Pages sets CF_PAGES, Netlify sets NETLIFY.
+process.env.VITE_HOSTING_PROVIDER ??= process.env.CF_PAGES ? 'Cloudflare Pages' : process.env.NETLIFY ? 'Netlify' : '';
 
 export default defineConfig({
   plugins: [
@@ -20,7 +24,18 @@ export default defineConfig({
         if (existsSync('THIRD_PARTY_NOTICES.md')) this.emitFile({ type: 'asset', fileName: 'third-party-notices.txt', source: readFileSync('THIRD_PARTY_NOTICES.md', 'utf8') });
       },
     },
+    // Hosting files read by Cloudflare Pages and Netlify alike (scripts/lib/headers.ts).
+    {
+      name: 'hosting',
+      apply: 'build',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile() });
+        this.emitFile({ type: 'asset', fileName: '404.html', source: notFoundPage(APP_NAME) });
+      },
+    },
   ],
+  // `vite preview` (the e2e server) sends the production security headers, CSP included.
+  preview: { headers: securityHeaders() },
   // Relative base so the build works at the site root (Netlify) and from any sub-path.
   base: './',
   test: {

@@ -2,6 +2,7 @@ name: CI
 
 # Only changes to what the app is built or tested from run CI: documentation, notes, drafts, Markdown outside
 # src/, licences and hosting config don't (Netlify skips its build for those too, see netlify.toml).
+# The hosting headers are code (scripts/lib/headers.ts), so changing them does run CI.
 on:
   push:
     paths:

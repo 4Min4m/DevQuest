@@ -5,7 +5,8 @@ import { parse } from 'yaml';
 
 /**
  * Every test: the visitor counter is opted out (no page views from CI), and the app may not ask for any host
- * but its own — DevQuest makes no runtime network calls, so any other request fails the test.
+ * but its own — DevQuest makes no runtime network calls, so any other request fails the test. A Content Security
+ * Policy violation fails it too.
  */
 export const test = base.extend<{ localOnly: void }>({
   localOnly: [
@@ -21,6 +22,10 @@ export const test = base.extend<{ localOnly: void }>({
       );
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
+      // The preview server sends the production Content-Security-Policy (scripts/lib/headers.ts): nothing may break it.
+      page.on('console', (m) => {
+        if (m.type() === 'error' && /Content Security Policy/i.test(m.text())) errors.push(m.text());
+      });
       await use();
       expect(external, 'requests to other hosts').toEqual([]);
       expect(errors, 'uncaught errors in the page').toEqual([]);

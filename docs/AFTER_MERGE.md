@@ -86,6 +86,9 @@ whose IAM and VPC networking now decide like AWS.
   git push origin main
   ```
 
+- [ ] **Cloudflare Pages (primary host, step 115):** create the Pages project and set `VITE_SITE_URL`, following
+      `docs/ops/cloudflare-pages-setup.md`; then set Netlify's `VITE_SITE_URL` to the Cloudflare address and run
+      the checks in that file on both hosts.
 - [ ] **Netlify:** open the site's *Deploys* page and check the build of `main` used `netlify.toml`
       (build command `npm run fetch:python && npm run build`, publish `dist`). The file overrides any
       build command set in the Netlify UI.

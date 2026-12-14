@@ -19,7 +19,7 @@ nothing costs money, and you can't break anything that a **Reset machine** won't
 
 ## 1. Start it
 
-**Hosted:** Netlify builds `main` on every push (settings in `netlify.toml`). Open the site and play.
+**Hosted:** Cloudflare Pages (primary) and Netlify (mirror, settings in `netlify.toml`) build `main` on every push; see `docs/ops/cloudflare-pages-setup.md`. Open the site and play.
 Any static host works too (Cloudflare Pages, S3…): upload `dist/`.
 
 **Locally** (Node 20+):
