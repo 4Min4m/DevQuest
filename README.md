@@ -1053,6 +1053,16 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   rebuilds its aggregation groups when the notification setup changes or Grafana restarts (alerts already firing go
   to their new receivers after the group wait; what was sent is not repeated), and a failed delivery is tried again
   at the next flush instead of counting as sent.
+- **Every web-UI lesson in Chromium (step 104):** `e2e/lessons.e2e.ts` plays the boss of each web-UI lesson the way a
+  learner would, in the 🌐 Browser with the terminal only where the lesson asks for it: `prometheus-ui`,
+  `grafana-dashboards`, `loki-explore`, `argocd-ui`, `headlamp-ui`, `vault-ui`, `github-ui` and `cl-console`
+  (`grafana-alerting`'s boss is in `e2e/grafana-alerting.e2e.ts`). The `openMission` helper marks a lesson's
+  prerequisite chain done, then reloads before it opens the mission, so a lesson on another roadmap opens too. LogQL:
+  a numeric label filter parses the label the way its literal is written (a number, a duration or bytes) and, when
+  the label is not one, keeps the line with `__error__="LabelFilterErr"` and `__error_details__` (Go's
+  `strconv.ParseFloat` / `time: invalid duration` text), as Loki does. `logcli query` and `logcli instant-query`
+  print a metric query's result as Loki's JSON (a matrix over `--since` at `--step`, or a vector); the default step
+  is Loki's `floor(range / 250)` s, and more than 11 000 points per series is refused with Loki's own error.
 
 ### Roadmap (from the knowledge vault)
 

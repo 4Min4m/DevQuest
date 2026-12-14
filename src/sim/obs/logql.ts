@@ -95,7 +95,8 @@ export function re2(src: string, anchored = false): RegExp {
 
 // ---------------------------------------------------------------- query model
 
-type Cond = { name: string; op: string; v: string | number };
+/** A label filter; a numeric one remembers how its literal was written (Loki parses the label the same way). */
+type Cond = { name: string; op: string; v: string | number; kind?: 'num' | 'dur' | 'bytes' };
 type Stage =
   | { k: 'line'; op: '|=' | '!=' | '|~' | '!~'; vs: string[] }
   | { k: 'json' }
@@ -137,15 +138,16 @@ function parseCond(rest: string): { c: Cond; len: number } | null {
   if (!x) return null;
   const raw = x[3];
   let v: string | number;
+  let kind: Cond['kind'];
   if (raw.startsWith('"')) v = raw.slice(1, -1).replace(/\\(.)/g, '$1');
   else if (raw.startsWith('`')) v = raw.slice(1, -1);
-  else if (!Number.isNaN(Number(raw))) v = Number(raw);
-  else if (/^\d+(\.\d+)?(b|kb|mb|gb|kib|mib|gib|B|KB|MB|GB)$/i.test(raw)) v = bytesOf(raw);
+  else if (!Number.isNaN(Number(raw))) [v, kind] = [Number(raw), 'num'];
+  else if (/^\d+(\.\d+)?(b|kb|mb|gb|kib|mib|gib|B|KB|MB|GB)$/i.test(raw)) [v, kind] = [bytesOf(raw), 'bytes'];
   else {
-    v = goDurationSeconds(raw);
+    [v, kind] = [goDurationSeconds(raw), 'dur'];
     if (Number.isNaN(v)) throw new LogQLError(`parse error : invalid duration ${raw}`);
   }
-  return { c: { name: x[1], op: x[2], v }, len: x[0].length };
+  return { c: { name: x[1], op: x[2], v, kind }, len: x[0].length };
 }
 
 function bytesOf(v: string): number {
@@ -344,11 +346,25 @@ const template = (tpl: string, labels: Labels, line: string) =>
     })
     .replace(/\\"/g, '"');
 
-function condOk(c: Cond, labels: Labels, meta: Labels): boolean {
+/** Go's strconv.ParseFloat: the whole text must be a number. */
+const parseFloatGo = (v: string) => (/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$|^[-+]?(inf|infinity|nan)$/i.test(v.trim()) && v.trim() === v ? Number(v.replace(/^([-+]?)inf(inity)?$/i, '$1Infinity')) : NaN);
+
+/** A numeric filter whose label can't be read: Loki keeps the line, marked with these labels. */
+export interface FilterErr {
+  details: string;
+}
+
+function condOk(c: Cond, labels: Labels, meta: Labels, err?: (e: FilterErr) => void): boolean {
   const v = labels[c.name] ?? meta[c.name];
   if (typeof c.v === 'number') {
-    if (v === undefined || v === '') return false;
-    const a = Number.isNaN(Number(v)) ? (/[a-zµ]$/i.test(v) && /b$/i.test(v) ? bytesOf(v) : durationOf(v)) : Number(v);
+    // Like Loki: a line already in error passes numeric filters (only __error__ matchers drop it).
+    if (labels.__error__) return true;
+    if (v === undefined) return false;
+    const a = c.kind === 'dur' ? durationOf(v) : c.kind === 'bytes' ? bytesOf(v) : parseFloatGo(v);
+    if (Number.isNaN(a)) {
+      err?.({ details: c.kind === 'dur' ? `time: invalid duration ${JSON.stringify(v)}` : c.kind === 'bytes' ? `strconv.ParseFloat: parsing ${JSON.stringify(v)}: invalid syntax` : `strconv.ParseFloat: parsing ${JSON.stringify(v)}: invalid syntax` });
+      return true;
+    }
     const b = c.v;
     return c.op === '=' || c.op === '==' ? a === b : c.op === '!=' ? a !== b : c.op === '>' ? a > b : c.op === '<' ? a < b : c.op === '>=' ? a >= b : c.op === '<=' ? a <= b : false;
   }
@@ -442,7 +458,10 @@ export function apply(q: LogQuery, l: LogLine): Applied | null {
       else value = n;
       labels = Object.fromEntries(Object.entries(labels).filter(([k]) => k !== st.name));
     } else if (st.k === 'label') {
-      if (!st.any.some((all) => all.every((c) => condOk(c, labels, meta)))) return null;
+      let failed: FilterErr | undefined;
+      const onErr = (e: FilterErr) => (failed ??= e);
+      if (!st.any.some((all) => all.every((c) => condOk(c, labels, meta, onErr)))) return null;
+      if (failed && !labels.__error__) labels = { ...labels, __error__: 'LabelFilterErr', __error_details__: failed.details };
     }
   }
   return { labels, line, meta, value };

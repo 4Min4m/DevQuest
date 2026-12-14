@@ -95,6 +95,29 @@ describe('LogQL', () => {
     expect(() => vec(t, 'count_over_time({app="worker"} | json [10m])')).toThrow("pipeline error: 'JSONParserErr'");
   });
 
+  it('numeric label filters parse the label the way the literal is written; LabelFilterErr like Loki', () => {
+    const t = lab();
+    // `took > 0.5` is a number filter: "2.4s" is not a number, so the line stays, marked with the error.
+    const marked = lines(t, '{app="checkout"} | json | took > 0.5');
+    expect(marked.length).toBeGreaterThan(0);
+    expect(marked.every((l) => l.labels.__error__ === 'LabelFilterErr')).toBe(true);
+    expect(marked[0].labels.__error_details__).toMatch(/^strconv\.ParseFloat: parsing "(120ms|2\.4s)": invalid syntax$/);
+    expect(lines(t, '{app="checkout"} | json | took > 0.5 | __error__=""')).toHaveLength(0);
+    // A duration literal reads durations; a number literal reads numbers.
+    expect(lines(t, '{app="checkout"} | json | took > 1s').every((l) => l.labels.took === '2.4s' && !l.labels.__error__)).toBe(true);
+    expect(lines(t, '{app="checkout"} | json | ms > 1000').every((l) => l.labels.ms === '2400')).toBe(true);
+    const bad = lines(t, '{app="checkout"} | json | msg > 1s');
+    expect(bad.length).toBeGreaterThan(0);
+    expect(bad[0].labels).toMatchObject({ __error__: 'LabelFilterErr', __error_details__: expect.stringMatching(/^time: invalid duration "/) });
+    // A missing label drops the line; a line already in error passes numeric filters.
+    expect(lines(t, '{app="checkout"} | json | nope > 1')).toHaveLength(0);
+    const worker = lines(t, '{app="worker"} | json | ms > 1');
+    expect(worker.length).toBeGreaterThan(0);
+    expect(worker.every((l) => l.labels.__error__ === 'JSONParserErr')).toBe(true);
+    // In a metric query the marked lines stop it, as in Loki.
+    expect(() => vec(t, 'count_over_time({app="checkout"} | json | took > 0.5 [10m])')).toThrow("pipeline error: 'LabelFilterErr'");
+  });
+
   it('topk, without, arithmetic and comparisons between vectors (an error ratio)', () => {
     const t = lab();
     const top = vec(t, 'topk(1, sum by (path) (count_over_time({app="nginx"} | pattern `<_> "<_> <path> <_>` [10m])))');

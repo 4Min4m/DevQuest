@@ -132,8 +132,9 @@ export async function openMission(page: Page, lesson: string, n: number): Promis
     for (const id of ids as string[]) shared.missions[id] = { bestXp: 0, completions: 1, firstCompletedAt: new Date().toISOString(), noHints: true, onPar: true };
     localStorage.setItem(k as string, JSON.stringify(saved));
   }, [STORAGE_KEY, [...done]] as const);
-  await page.goto(`/#/lesson/${lesson}/${n}`);
+  // Reload before navigating: opening another roadmap's lesson saves the store, which would write the old profile back.
   await page.reload();
+  await page.goto(`/#/lesson/${lesson}/${n}`);
   await page.locator('.xterm').first().waitFor({ state: 'attached', timeout: 60_000 });
   await expect.poll(async () => PROMPT.test((await screen(page)).split('\n').filter((l) => l.trim()).pop() ?? ''), { timeout: 60_000 }).toBe(true);
 }
