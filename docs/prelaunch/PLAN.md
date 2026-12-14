@@ -108,11 +108,17 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   wins, cache after 4 s or a network error). Host-move guard: `sw.js` redirected, 404/410 or answered with HTML →
   unregister + clear. Kill switches: `/sw-off` (worker answers; `sw-off.html` without one) and `OFFLINE_SUPPORT`
   (self-destroying worker). Privacy lists the cache. e2e `offline.e2e.ts` (5 tests); other e2e block workers.
-- [ ] **117 · Monitoring, backups, runbook** (M). `monitor.yml` (every 30 min + manual): Playwright smoke against
+- [x] **117 · Monitoring, backups, runbook** (M). `monitor.yml` (every 30 min + manual): Playwright smoke against
   `SITE_URL` (load, open the first mission, run one command, assert output), opens/updates an `outage` issue on
   failure; `release.yml` (on tag: build, zip, GitHub Release); optional mirror push with a secret (D9);
   `docs/ops/monitoring.md`, `RUNBOOK.md`, `BCP.md` (RTO 1 h, RPO last tag, the 6 scenarios, user-message
   templates, quarterly drill log).
+  Done: `monitor/site.mon.ts` + `playwright.monitor.config.ts` (`npm run monitor`, address from `.env` or
+  `MONITOR_URL`; service workers blocked, counter opted out, one retry); `monitor.yml` (:07/:37, primary + `vars.MIRROR_URL`,
+  one `outage` issue opened/commented, closed on recovery); `release.yml` (tag `v*` or manual: unit tests, build with
+  Python, `devquest-<tag>.zip` + `.sha256` on a Release); `mirror.yml` (Codeberg, skipped without the secret);
+  `docs/ops/monitoring.md` (UptimeRobot + status page by hand), `RUNBOOK.md`, `BCP.md` (6 scenarios with detection,
+  steps, verification, message; drill log). Workflows pass actionlint. Owner to-dos in AFTER_MERGE.
 
 ## Phase 3 — Design system foundations
 

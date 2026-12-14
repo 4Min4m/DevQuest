@@ -1,0 +1,44 @@
+name: Mirror
+
+# A copy of the repository on Codeberg (decision D9, docs/ops/BCP.md): every push to main and every tag is pushed
+# there. Off until the owner adds the secret CODEBERG_TOKEN and the variable CODEBERG_REPO (owner/name); see
+# docs/ops/RUNBOOK.md "Codeberg mirror".
+on:
+  push:
+    branches: [main]
+    tags: ['*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror
+  cancel-in-progress: false
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+      REPO: ${{ vars.CODEBERG_REPO }}
+    steps:
+      - name: Skip when the mirror is not set up
+        if: env.TOKEN == '' || env.REPO == ''
+        run: echo "No CODEBERG_TOKEN secret or CODEBERG_REPO variable; nothing to mirror."
+      - uses: actions/checkout@v4
+        if: env.TOKEN != '' && env.REPO != ''
+        with:
+          fetch-depth: 0
+      - name: Push main and the tags to Codeberg
+        if: env.TOKEN != '' && env.REPO != ''
+        run: |
+          git fetch --tags --force origin
+          remote="https://oauth2:${TOKEN}@codeberg.org/${REPO}.git"
+          # A tag push moves no branch; a push to main (or a manual run) sends main as it is on GitHub.
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            git fetch origin main
+            git push --force "$remote" "FETCH_HEAD:refs/heads/main"
+          fi
+          git push --force "$remote" --tags

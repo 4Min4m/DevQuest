@@ -89,6 +89,10 @@ whose IAM and VPC networking now decide like AWS.
 - [ ] **Cloudflare Pages (primary host, step 115):** create the Pages project and set `VITE_SITE_URL`, following
       `docs/ops/cloudflare-pages-setup.md`; then set Netlify's `VITE_SITE_URL` to the Cloudflare address and run
       the checks in that file on both hosts.
+- [ ] **Operations (step 117, `docs/ops/`):** after the merge, run *Actions → Monitor* once by hand. Set the
+      repository variable `MIRROR_URL` to the Netlify address. Set up the uptime monitor and status page
+      (`monitoring.md` §2). Add the Codeberg secret and variable (`RUNBOOK.md` "Codeberg mirror"). Tag the first
+      release (`v1.0.0` at launch) and check that its zip appears.
 - [ ] **Netlify:** open the site's *Deploys* page and check the build of `main` used `netlify.toml`
       (build command `npm run fetch:python && npm run build`, publish `dist`). The file overrides any
       build command set in the Netlify UI.

@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "e2e": "vite build && playwright test",
     "e2e:only": "playwright test",
+    "monitor": "playwright test -c playwright.monitor.config.ts --trace off",
     "sim": "vite-node scripts/sim-cli.ts",
     "check:bundle": "node scripts/check-bundle.mjs",
     "fetch:python": "node scripts/fetch-pyodide.mjs",
