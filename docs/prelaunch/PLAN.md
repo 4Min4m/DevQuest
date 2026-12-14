@@ -1,0 +1,193 @@
+# Pre-launch plan (steps 106–141)
+
+The brief is [`BRIEF.md`](BRIEF.md) (kept verbatim); the facts behind this plan are in
+[`00-discovery.md`](00-discovery.md). The design package is in [`/design`](../../design/README.md).
+Written at step 105 (2026-12-14). **Keep this file current:** tick a step when it is committed, add tasks you
+discover under the phase they belong to, and never delete a line (strike it through and say why).
+
+**Owner's amendments to the brief (2026-12-14):** chat summaries in English are fine (no Persian needed);
+this plan replaces the "stop after the plan" of C1 — starting the next session with
+`docs/NEXT_SESSION_PROMPT.md` is the "go". Checkpoints **C2, C3, C4** and the "any time" stops of §1.3 of the brief
+still apply. The repository's working rules (CLAUDE.md) still apply: one numbered step at a time, tests +
+typecheck after each, commit + push, no pull requests, summarize and wait for "start step N".
+
+Sizes: **S** ≤ half a session, **M** about one session, **L** more than one session (split it when you start it).
+
+## Open decisions (owner) — answer before the step that needs them
+
+| # | Decision | Recommendation | Needed by |
+|---|---|---|---|
+| D1 | Make the GitHub repository public at launch? (FSL is "source-available": the code is meant to be readable; "Report a mistake" opens GitHub issues) | Yes, at launch (step 139); until then reports keep the mail fallback | 129 |
+| D2 | What is **Base Camp**? The design has Base Camp (shared lessons) + one island per career path | Base Camp = the lessons every roadmap borrows (theory, Linux basics, Git, Docker basics, networking); islands = the 5 roadmaps; a lesson on Base Camp is not repeated on the islands | 123 |
+| D3 | Final product name and host (`devquest.pages.dev` / `devopsquest.pages.dev` are taken) | Keep everything behind `SITE_URL`/`APP_NAME` config; pick before step 139 | 139 |
+| D4 | Move from hash URLs (`#/lesson/x/2`) to path URLs (`/lessons/x/2`)? Needed for prerendering, canonical URLs, sitemap, per-page OG | Yes; old `#/` links redirect on load | 121 |
+| D5 | GoatCounter: keep loading `count.js` from `gc.zgo.at`, or send hits with our own ~20-line `fetch`/`sendBeacon` to the documented `/count` endpoint (no third-party script, no EUPL code) | Own sender (after checking GoatCounter's API docs) | 134 |
+| D6 | Add a service worker for offline use? (none exists; the brief tests "offline mode") | Yes, small and hand-written: versioned caches, network-first HTML, "New version available" prompt, a kill switch (`/sw-off`) and self-unregister if the origin changes | 113 |
+| D7 | "Report a mistake": include the learner's last commands? (today's email does) | Not by default; an opt-in checkbox "include my last commands" | 129 |
+| D8 | Exam titles name certifications ("CKA simulator"). The design says "Exam simulator · Cluster Admin" | Follow the design: neutral titles ("Cluster Admin practice"); the start notice names what it is modelled on with the trademark line | 110 |
+| D9 | Mirror for backups: Codeberg or GitLab | Codeberg | 115 |
+| D10 | Light theme for the simulated web consoles | Yes (tokens give it for free), terminal stays dark | 127 |
+
+## Phase 1 — Legal and content audit
+
+- [ ] **106 · Config module + site URL** (S). `src/config/site.ts` (name, tagline, `SITE_URL` from
+  `import.meta.env.VITE_SITE_URL` with a default, author name/LinkedIn/website/GitHub, repo, report email,
+  counter); `src/brand.ts` re-exports it. Nothing else hard-codes a URL. Test: a grep test that fails on
+  `netlify.app`, `devquest.app` or `{SITE_HOST}` in `src/`.
+- [ ] **107 · Third-party inventory** (M). `THIRD_PARTY_NOTICES.md` from `npm ls --prod` + licence files (react,
+  react-dom, scheduler, zustand, @xterm/*, marked, yaml, pyodide + the Pyodide packages in
+  `scripts/pyodide-packages.json`), fonts (added in 118), emoji usage. Flag copyleft/unknown/vendor-derived;
+  a script `scripts/licenses.mjs` so it can be re-run. Report → `docs/prelaunch/01-legal-report.md`.
+- [ ] **108 · Trademark and trade-dress scan** (M). List every vendor name, colour and layout taken from a
+  product (discovery §11: AWS Console colours, Grafana palette, Argo CD/Prometheus/Headlamp/Vault layouts,
+  emoji that read as logos). Add to **every** console now (before the restyle): the SIMULATED badge, the title
+  "<Name> Console (simulated <thing>)" and the footer "Simulation for learning. Not affiliated with <owner>."
+  (owner names in config). Report items for review. Depends: 106.
+- [ ] **109 · Similarity check** (L). `scripts/similarity-check.mjs`: shallow-clone the docs repos to a cache
+  dir (not committed), normalize (lowercase, strip Markdown/code/YAML/flags), word 8-gram shingles, flag ≥ 12
+  consecutive shared words or > 15 % shingle overlap with one page; ignore technical tokens. Report →
+  `docs/prelaunch/similarity-report.md`. Non-blocking CI job (`workflow_dispatch` + weekly). Rewrite flagged
+  prose (lesson text only; ask first if a rewrite is substantial — brief §1.3 stop). CC BY material stays only
+  with attribution on the Sources page.
+- [ ] **110 · Exam content** (S). Wording sweep (`official`, `real exam`, `certified`, `guaranteed`; badge
+  "Certified (sort of)" → e.g. "Exam-ready (practice)"), the brief's exact notice at the start of every practice
+  exam and simulator, neutral titles (D8). Tests: a content test that fails on the banned phrases in exam text.
+- [ ] **111 · Technical accuracy** (M). YAML validation (already strict via schema), shellcheck on solution
+  lines/learn commands where it can run (as a report: the shell is a bash subset), a test that every learn/
+  cheatsheet command is accepted by the simulator (mostly exists: `learn.test.ts`), a "Versions this content
+  follows" table (tool versions the simulators model: kubectl, Terraform aws provider 5.72.1, Grafana 11, Loki 3,
+  Vault 1.18, …, read from the code). `docs/prelaunch/accuracy-review.md` lists doubts; never fix silently.
+- [ ] **112 · Legal pages** (M). About & disclaimers (the brief's base text + trademark list), Privacy (only what
+  is true: no accounts, local storage keys of discovery §4, GoatCounter per its own docs, the event list of
+  step 134, self-hosted fonts, how to clear data, contact), Terms, Sources, License page. Markdown in
+  `src/content/pages/`, linked from the footer; the current About/Author pages fold into them.
+- [ ] **113 · License switch** (S). `git tag last-mit-release` on the commit before the switch and push the tag;
+  `LICENSE` = official FSL-1.1-MIT text (fetch it from the FSL project, do not retype), licensor Amin Amini, 2026;
+  `LICENSE-CONTENT` (CC BY-NC-SA 4.0, folders: `src/content/`, `design/` artwork?, docs prose — confirm with owner);
+  `package.json` `"license": "SEE LICENSE IN LICENSE"`; README + footer say "source-available"; README note
+  "Versions up to `last-mit-release` were published under MIT." Grep: no "open source" claims.
+- [ ] **114 · Monetization sweep** (S). None found in code (discovery §11); add a test that fails on
+  donate/sponsor/ko-fi/FUNDING.yml/ads; note in Checkpoint 12 that Checkpoint 7's "sponsorship" idea is dropped.
+- **→ C2** if 107–111 leave anything for the owner (flagged assets, look-alike consoles, unsafe rewrites,
+  accuracy doubts). Write `docs/prelaunch/01-legal-report.md`.
+
+## Phase 2 — Hosting, monitoring, continuity
+
+- [ ] **115 · Cloudflare Pages + Netlify mirror** (M). `public/_headers` (immutable `/assets/*`, `no-cache` HTML,
+  CSP allowing self + the GoatCounter endpoint only, `X-Content-Type-Options`, `Referrer-Policy`,
+  `Permissions-Policy`), `public/_redirects` (SPA fallback once routing is path-based), same headers in
+  `netlify.toml` + a commented-out 301 to `SITE_URL`. Check the Pyodide files against Cloudflare's per-file
+  limit (R3). `docs/ops/cloudflare-pages-setup.md`. Depends: 106.
+- [ ] **116 · Service worker** (M, D6). Versioned caches, update prompt, never traps users on an old build after a
+  host move, kill switch. e2e: offline reload works; a new build shows the prompt.
+- [ ] **117 · Monitoring, backups, runbook** (M). `monitor.yml` (every 30 min + manual): Playwright smoke against
+  `SITE_URL` (load, open the first mission, run one command, assert output), opens/updates an `outage` issue on
+  failure; `release.yml` (on tag: build, zip, GitHub Release); optional mirror push with a secret (D9);
+  `docs/ops/monitoring.md`, `RUNBOOK.md`, `BCP.md` (RTO 1 h, RPO last tag, the 6 scenarios, user-message
+  templates, quarterly drill log).
+
+## Phase 3 — Design system foundations
+
+- [ ] **118 · Tokens, fonts, themes** (M). Import `design/handoff/tokens.css` as `src/ui/design/tokens.css`
+  (verbatim, plus one line: `[data-theme="dark"]` must beat `prefers-color-scheme`); alias old variables
+  (`--bg`, `--panel`, `--accent`…) to tokens so nothing breaks; self-host Archivo (variable wdth/wght) and Red
+  Hat Mono (Latin subset, `font-display: swap`, preload 2 files) from their upstream releases with the OFL text
+  in `THIRD_PARTY_NOTICES.md`; theme: system preference on first visit, stored choice wins (storage layer, 120).
+  Report tokens with no match in `docs/prelaunch/design-gaps.md`.
+- [ ] **119 · Contrast script + motion + brand assets** (M). `scripts/contrast.mjs` (WCAG 2.1 AA for every
+  text/background pair used, both themes, incl. text on primary, SIMULATED badge, muted text, terminal lines) →
+  `docs/prelaunch/contrast-report.md` (**C3** if a token must change: propose, never change silently); motion
+  utilities from duration/easing tokens + the global reduced-motion rule (200 ms opacity, nothing loops); icons
+  from the SVGs (favicon 16 = mono mark, 32, 180, 192, 512, maskable) generated at build with the browser already
+  in the toolchain (Playwright) — no new dependency; `manifest.webmanifest` colours from dark tokens.
+- [ ] **120 · Storage layer** (M, brief 4.1 "do this first" for Phase 4). `src/storage/`: one module for progress,
+  settings (theme, display name, analytics opt-out, guide paths), notes, achievements; versioned schema (v5) with
+  migrations from v1–v4 and **no data loss**; corrupt data kept under a backup key and reported (fixes the risk in
+  discovery §4); memory fallback with a warning; an interface (`load/save/subscribe/export/import`) that a remote
+  sync could implement later (not built). Unit tests for every migration. Stop and ask if any change could lose data.
+- [ ] **121 · Path routing + deep links** (M, D4). `/`, `/map`, `/paths/<roadmap>`, `/lessons/<id>`,
+  `/lessons/<id>/<n>`, `/bosses/<missionId>`, `/projects/<id>`, `/exams/<id>`, `/exam-sims/<id>`,
+  `/achievements/<type>`, legal pages, `/sandbox/<preset>`; `#/…` redirects; 404 page. e2e helpers updated.
+- [ ] **122 · Components + `/dev/components`** (L). Every component of `components.md` with all states (button,
+  card, tabs, terminal frame, console panel, map node + island, toast, modal/sheet, achievement card, share
+  sheet, HUD), both themes, excluded from production and the sitemap.
+
+## Phase 4 — Screens and launch features
+
+- [ ] **123 · Landing page** (L). Sections in the brief's order; live mini-sandbox on the real `core` engine in an
+  isolated state (lazy, after first paint; never touches progress); numbers computed at build; footer links from
+  config; honesty strip.
+- [ ] **124 · Archipelago map** (L, D2). Islands from roadmap data, colours from tokens; island list < 768; SVG
+  archipelago ≥ 768 with keyboard waypoints, popover, side panel; locked/available/in-progress/done.
+- [ ] **125 · Mission screen** (L). Lesson / Terminal / Console; tabs < 1024, drawer 1024–1279, docked ≥ 1280;
+  objectives, hint/success/error/stuck states; mobile key bar; terminal `role="log"` live region.
+- [ ] **126 · Boss fight + moments** (M). Boss intro, HUD (hearts, objectives, optional timer, simulated metrics),
+  win/lose; level-up, streak and badge moments with reduced-motion versions, no loops, no sound.
+- [ ] **127 · Simulated consoles restyle** (L, split per app). Original "console panel" language from
+  `components.md` §5 for Cluster/Metrics, then AWS-like, Grafana-like, Argo-like, Prometheus-like, Headlamp-like,
+  Vault-like and Forge; nothing that looks like the vendor product; each recorded in `design-gaps.md`. e2e tests
+  keep passing (they use roles and labels, not colours).
+- [ ] **128 · Exam simulator + practice exams + projects + quizzes** (M). Notice, countdown, task list,
+  flag-for-review, results; the undesigned screens restyled with tokens (design gaps).
+- [ ] **129 · Progress safety + feedback** (M, D1, D7). First-visit notice, export with schema version + date +
+  checksum, import with validation, summary, merge (keep higher) or replace (second confirm), reminder every 10
+  missions (exists), "Move my progress to a new address" (compressed progress in the URL **fragment**, size
+  fallback to file); "Report a mistake" → prefilled GitHub issue (id, step, app version) with mail fallback;
+  issue templates (Content mistake, Bug, Lesson request); "Suggest a lesson" in the footer.
+- [ ] **130 · Achievement cards + share sheet** (L). Tiers 1–4 per the brief's table; SVG → canvas → PNG at
+  1200×627, 1080×1080, 1080×1920 after `document.fonts.ready`; fixed palette; the exact honesty line; share sheet
+  (preview, name stored locally, format, Download PNG, Copy post text, Web Share with files, text links for
+  LinkedIn share-offsite, X, Bluesky, Reddit, Mastodon (ask instance), Telegram, WhatsApp); never LinkedIn's
+  "Add license/certification".
+- [ ] **131 · States** (S). Empty, loading, offline, global error boundary with "Report this", 404.
+- [ ] **132 · Remaining screens** (M). Start here, Profile/settings (theme picker, display name, backups,
+  analytics opt-out), Sandbox, Interview, Learn sections, notebooks, mobile menu — tokens + design gaps.
+- [ ] **133 · SEO + prerendering** (L). Build-time prerender (Vite SSR build + `react-dom/server`, no new
+  dependency) of landing, legal pages, path overviews, lesson index, one page per achievement type; unique
+  title/description, OG + Twitter tags, canonical from `SITE_URL`; OG images 1200×630 rendered from
+  `og-template.html` with Playwright at build (kicker, ≤ 2-line headline, island accent); `robots.txt`,
+  `sitemap.xml`, `<noscript>`.
+- [ ] **134 · Analytics events** (S, D5). The brief's 17 events, no personal data or free text, campaign tagging
+  on inbound links per GoatCounter's docs; `docs/ops/analytics.md`; Privacy page lists them.
+
+## Phase 5 — Quality
+
+- [ ] **135 · Tests** (M). Unit: storage, migrations, export/import, transfer link. e2e: a new visitor finishes the
+  first mission with no docs, export/import round trip, transfer link round trip, cards in all sizes, offline,
+  theme toggle. CI on every push.
+- [ ] **136 · Design QA** (M). Screenshot tests at 320/375/768/1024/1280/1440 × dark/light (+ reduced-motion
+  moments), compared with `design/screens/`; `docs/prelaunch/design-qa.md` lists every deviation and why.
+- [ ] **137 · Budgets + accessibility + robustness** (M). Lighthouse mobile on the landing (Perf ≥ 90, A11y ≥ 95,
+  SEO ≥ 95, BP ≥ 95; run with the pre-installed Chromium); bundle before/after; keyboard-only (terminal, map),
+  focus, 44 px targets; zero console errors on the main flows (an e2e fixture that fails on `console.error`).
+- [ ] **138 · Friend test script** (S). `docs/qa/FRIEND-TEST.md` per brief 5.6.
+- **→ C4** when Phase 5 is green.
+
+## Phase 6 — Repository and launch readiness
+
+- [ ] **139 · README + repository files** (M). Pitch, hero GIF placeholder, "Try it" from config, features with
+  computed counts, "How the simulator works" diagram (one world shared by terminal and consoles), honesty block,
+  AI-assistance statement, licences ("source-available"), contributing; `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`,
+  `SECURITY.md`, suggested topics, 1280×640 social preview from the OG template.
+- [ ] **140 · `docs/LAUNCH-READINESS.md`** (S). The brief's checklist, each line linked to its evidence.
+- [ ] **141 · Checkpoint 13 + handover** (S).
+
+## Dependencies (short)
+
+106 → everything that shows a URL or name. 120 → 118 (theme storage), 129, 130. 121 → 123–133 (routes),
+115 (`_redirects`). 118/119 → 122 → 123–132. 127 depends on 108 (labels) and 122 (console panel). 133 depends on
+121 + 123. 135–137 last. 113 is independent (do it early so every later commit is under FSL).
+
+## Risks
+
+| # | Risk | Mitigation |
+|---|---|---|
+| R1 | Path routing breaks shared links and GoatCounter history | `#/` → path redirect; keep counted paths identical (`/lesson/<id>` mapping) |
+| R2 | Restyling 4000 lines of CSS regresses screens | alias old variables first (118), move screen by screen, screenshot tests (136); e2e uses roles, not classes |
+| R3 | Cloudflare Pages per-file limit vs Pyodide packages | check sizes in 115; if a file is too big, serve Pyodide from the Netlify mirror or a GitHub Release asset — needs owner OK (third-party host) |
+| R4 | First-load budget (281/300 kB) with a landing page and mini-sandbox | landing without `core`; lazy sandbox; fonts as files; re-measure in every step |
+| R5 | Similarity check flags unavoidable technical phrases | token filters + a reviewed allow-list in the report, never auto-rewrite |
+| R6 | Licence text retyped wrongly | fetch the official FSL-1.1-MIT text; diff it |
+| R7 | Progress loss in the storage migration | keep the old key until the new one is written and read back; tests for v1–v4 fixtures |
+| R8 | Transfer link too long for some apps | compress (deflate via `CompressionStream`), measure, fall back to the file |
+| R9 | One session runs out of context on L steps | split L steps when starting them; this file is the shared memory |

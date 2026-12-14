@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DevQuest · 04 Boss fight</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Red+Hat+Mono:wght@400;500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#cfc7b6;font-family:'Archivo',system-ui,sans-serif;color:#2a2117;-webkit-font-smoothing:antialiased}
+.doc{padding:32px;display:flex;flex-direction:column;gap:24px}
+.doc-h{display:flex;flex-direction:column;gap:8px;max-width:1100px}
+.doc-h h1{margin:0;font-weight:800;font-stretch:125%;font-size:28px;text-transform:uppercase}
+.doc-h p{margin:0;font-size:15px;line-height:1.55}
+.doc-notes{background:#fbf6ea;border:2px solid #d8c9ab;border-radius:14px;padding:16px 18px;font:13px/1.65 'Red Hat Mono',ui-monospace,monospace;max-width:1100px}
+.doc-notes b{font-weight:700}
+.doc-notes ul{margin:6px 0 0;padding-left:18px}
+#frames{display:flex;flex-direction:column;gap:28px}
+.theme-h{margin:24px 0 0;font-weight:800;font-stretch:125%;font-size:22px;text-transform:uppercase}
+.fig{margin:0;display:flex;flex-direction:column;gap:8px}
+.fig figcaption{font:600 12px 'Red Hat Mono',monospace;color:#4d4031}
+.nojs{padding:16px;background:#fff;border-radius:12px}
+
+.t-dark{--bg:#16130e;--sf:#211c15;--sf2:#2a241b;--bd:#3a3226;--bd2:#4a4030;--tx:#f3ead9;--tx2:#dcd0bb;--mu:#b9ab92;--pr:#ff8a4c;--prp:#a9461a;--onpr:#16130e;--ok:#9ccf74;--onok:#16130e;--wa:#e8c46a;--onwa:#16130e;--da:#ff9a8a;--in:#67b7c9;--sim:#f07f9a;--simt:#f7a6b9;--focus:#67b7c9;--sea:#0f1a1b;--seadot:rgba(103,183,201,.11);--fog:#1e1b16;--fogb:#6b5b45;--c-base:#9ccf74;--f-base:#22301a;--c-devops:#ff8a4c;--f-devops:#3b2618;--c-cloud:#67b7c9;--f-cloud:#16303a;--c-sre:#f07f9a;--f-sre:#3a1a24;--c-plat:#e8c46a;--f-plat:#2b2414;--c-ml:#b59cf0;--f-ml:#241d36;--onacc:#16130e;--pop:0 18px 40px -12px rgba(0,0,0,.67);--halo:0 0 0 5px rgba(255,138,76,.27);--grain:#ffffff06;--mk-hill:#16130e;--mk-flag:#f3ead9;--panel:#1a1611;color-scheme:dark}
+.t-light{--bg:#f3ead8;--sf:#fbf6ea;--sf2:#efe4cf;--bd:#d8c9ab;--bd2:#b9a98a;--tx:#2a2117;--tx2:#4d4031;--mu:#6b5b45;--pr:#b4440f;--prp:#7a2c07;--onpr:#fff;--ok:#3f6b1f;--onok:#fff;--wa:#85600b;--onwa:#fff;--da:#a3321f;--in:#1d6577;--sim:#a8304f;--simt:#a8304f;--focus:#1d6577;--sea:#dce9ea;--seadot:rgba(29,101,119,.14);--fog:#ece2cf;--fogb:#8c7a5e;--c-base:#3f6b1f;--f-base:#dfe8cf;--c-devops:#b4440f;--f-devops:#f7dccb;--c-cloud:#1d6577;--f-cloud:#d6e8ec;--c-sre:#a8304f;--f-sre:#f5d9e0;--c-plat:#85600b;--f-plat:#f3e6c2;--c-ml:#5b4bc4;--f-ml:#e4def8;--onacc:#fff;--pop:0 18px 40px -12px rgba(42,33,23,.35);--halo:0 0 0 4px rgba(180,68,15,.2);--grain:#2a211708;--mk-hill:#2a2117;--mk-flag:#f3ead8;--panel:#efe4cf;color-scheme:light}
+
+.frame{background:var(--bg);color:var(--tx);border-radius:16px;overflow:hidden;background-image:radial-gradient(var(--grain) 1px,transparent 1px);background-size:5px 5px;font-size:16px;line-height:1.5}
+.cq{container-type:inline-size;container-name:s}
+.frame :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.frame a{color:inherit}.frame a:hover{color:var(--pr)}
+.frame p{margin:0}.frame h1,.frame h2,.frame h3{margin:0}
+.disp{font-weight:800;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;line-height:.95}
+.mono{font-family:'Red Hat Mono',ui-monospace,monospace}
+.label{font:600 13px/1.4 'Red Hat Mono',ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
+.cap{font:12px/1.5 'Red Hat Mono',ui-monospace,monospace;color:var(--mu)}
+.muted{color:var(--tx2)}
+.code{font-family:'Red Hat Mono',monospace;color:var(--wa)}
+.stack{display:flex;flex-direction:column;gap:var(--g,16px)}
+.row{display:flex;flex-wrap:wrap;gap:var(--g,10px);align-items:center}
+.wrap{padding-left:20px;padding-right:20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:14px;font:600 15px/1.1 'Archivo',sans-serif;cursor:pointer;border:2px solid transparent;text-decoration:none;text-align:center;transition:transform .1s,box-shadow .1s,border-color .1s;color:var(--tx);background:transparent}
+.btn-primary{background:var(--pr);color:var(--onpr)!important;box-shadow:0 4px 0 var(--prp);font-weight:700}
+.btn-primary:active{transform:translateY(4px);box-shadow:none}
+.btn-secondary{background:var(--sf);border-color:var(--bd2)}
+.btn-ghost{border-color:var(--bd2)}
+.btn-secondary:hover,.btn-ghost:hover{border-color:var(--pr)}
+.btn-lg{min-height:56px;font-size:17px;border-radius:16px;padding:0 24px}
+.btn-sm{min-height:44px;font-size:14px;border-radius:12px;padding:0 12px}
+.btn-block{width:100%}
+.btn-link{background:none;border:0;color:var(--tx2);text-decoration:underline;padding:0 4px;min-height:44px;font:600 14px 'Archivo',sans-serif;cursor:pointer}
+.card{background:var(--sf);border:2px solid var(--bd2);border-radius:20px;padding:22px}
+.card-q{border:2px solid var(--bd);border-radius:20px;padding:22px}
+.sim{display:inline-flex;align-items:center;border:2px solid var(--sim);color:var(--simt);border-radius:999px;padding:2px 10px;font:600 12px/1.4 'Red Hat Mono',monospace;white-space:nowrap}
+.term{background:#0f0d09;color:#f3ead9;border-radius:16px;font:14px/1.6 'Red Hat Mono',monospace;white-space:pre-wrap;word-break:break-word;padding:14px 16px}
+.c{color:#ff8a4c}.o{color:#9ccf74}.e{color:#ff9a8a}.y{color:#b9ab92}
+.caret{display:inline-block;width:9px;height:17px;background:#ff8a4c;vertical-align:-3px}
+.coach{margin-top:8px;border-radius:12px;border:2px solid #4a4030;background:#211c15;padding:12px 14px;font:14px/1.5 'Archivo',sans-serif;color:#f3ead9;white-space:normal;max-width:560px}
+.coach b{color:#e8c46a}
+.chip{min-height:44px;border-radius:12px;border:2px solid var(--bd);background:var(--bg);color:var(--tx);font:13px 'Red Hat Mono',monospace;padding:0 10px;cursor:pointer;flex:none}
+.chip:hover{border-color:var(--pr)}
+.node{width:28px;height:28px;border-radius:999px;flex:none;display:grid;place-items:center;font:700 12px 'Red Hat Mono',monospace}
+.n-lock{border:2px dashed var(--fogb)}.n-av{border:2px solid var(--tx);background:var(--bg)}.n-prog{border:3px solid var(--pr);box-shadow:var(--halo);background:var(--bg)}.n-done{background:var(--ok);color:var(--onok)}
+.bar{height:10px;border-radius:999px;background:var(--sf2);overflow:hidden}.bar>i{display:block;height:100%;background:var(--pr);border-radius:999px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:12px;background:var(--sf);border:2px solid var(--bd);padding:6px 10px;font:600 13px 'Red Hat Mono',monospace;white-space:nowrap}
+.pill-pr{background:var(--pr);color:var(--onpr);border-color:var(--pr)}
+.ph{border:2px dashed var(--bd2);border-radius:16px;display:grid;place-items:center;text-align:center;font:12px/1.5 'Red Hat Mono',monospace;color:var(--mu);background:repeating-linear-gradient(45deg,transparent 0 10px,var(--grain) 10px 11px);padding:12px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-stretch:125%;font-size:18px;text-transform:uppercase}
+.strip{background:var(--ok);color:var(--onok);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.strip b{font:800 15px/1.3 'Archivo';font-stretch:125%;letter-spacing:.02em}
+.sec-label{display:flex;align-items:baseline;gap:10px;padding-top:28px;padding-bottom:12px;border-top:2px dashed var(--bd)}
+.sec-label span{font:700 11px 'Red Hat Mono',monospace;background:var(--tx);color:var(--bg);padding:3px 7px;border-radius:6px}
+.sec-label b{font-weight:800;font-stretch:125%;text-transform:uppercase;font-size:16px}
+
+.ge-768,.ge-1024,.ge-1280,.b-1024{display:none}
+@container s (min-width:768px){.wrap{padding-left:32px;padding-right:32px}.ge-768{display:block}.lt-768{display:none}.term{font-size:15px}}
+@container s (min-width:1024px){.wrap{padding-left:48px;padding-right:48px}.ge-1024{display:block}.lt-1024{display:none}.b-1024{display:block}}
+@container s (min-width:1280px){.ge-1280{display:block}.lt-1280{display:none}.b-1024{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---- screen-specific ---- */
+
+.bs{--ac:var(--c-sre);--af:var(--f-sre)}
+.b-intro{display:grid;gap:24px;padding-top:28px;padding-bottom:36px;background:radial-gradient(circle at 50% 22%,var(--af) 0 40%,transparent 40.2%)}
+.b-art{width:min(100%,280px);aspect-ratio:1;margin:0 auto;border-radius:52% 48% 60% 40% / 45% 55% 45% 55%;border-color:var(--ac);color:var(--tx2)}
+.b-h1{font-size:40px;line-height:.92}
+.b-meta{display:flex;flex-wrap:wrap;gap:8px}
+.b-btn{background:var(--ac);color:var(--onacc)!important;box-shadow:0 4px 0 color-mix(in srgb,var(--ac) 60%,#000)}
+.tog{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--tx2);min-height:44px}
+.tog i{width:40px;height:24px;border-radius:999px;background:var(--bd2);position:relative;flex:none}.tog i::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:999px;background:var(--bg)}
+.b-hudbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding-top:12px;padding-bottom:12px;background:var(--af)}
+.b-hud{display:grid;gap:0}
+.b-hud>*{padding:16px 20px}
+.b-obj{display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--bd)}
+.b-metrics{background:var(--panel);display:flex;flex-direction:column;gap:10px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:90px}.bars i{flex:1;border-radius:3px 3px 0 0;background:var(--ac)}.bars i.q{background:var(--fogb)}
+.b-end{display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px;padding-top:48px;padding-bottom:48px}
+.b-end h2{font-size:38px}
+.b-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+@container s (min-width:768px){.b-intro{grid-template-columns:minmax(0,320px) minmax(0,1fr);align-items:center;gap:40px;background:radial-gradient(circle at 20% 50%,var(--af) 0 220px,transparent 221px)}.b-h1{font-size:56px}.b-end h2{font-size:54px}}
+@container s (min-width:1024px){.b-hud{grid-template-columns:230px minmax(0,1fr) 300px;min-height:420px}.b-obj{border-bottom:0;border-right:1px solid var(--bd)}.b-hud .term{border-radius:0}}
+
+</style>
+</head>
+<body>
+<div class="doc">
+<header class="doc-h"><h1>04 · Boss fight</h1><p>Intro, in-fight heads-up display (hearts, objectives, optional timer, live simulated metrics), win and lose. Bosses take their island colour; this example is SRE (rose). No guilt copy, hearts refill on retry.</p></header>
+<div class="doc-notes"><b>Frames:</b> 320 · 375 · 768 · 1024 · 1280 · 1440 px, each in dark and light (stamped from one template by a small inline script). Layout responds to the frame width via container queries, so the same rules work as media queries in production.<ul><li>&lt;768: intro stacks art over text; HUD bar wraps (severity bar on its own line); objectives, terminal, metrics stack.</li><li>≥768: intro becomes art | text.</li><li>≥1024: HUD becomes objectives 230 | terminal | metrics 300.</li></ul><b>Motion:</b> Intro 1.2s total: art rises 24px + fades (400ms ease-out); title stamps scale 1.06→1 (160ms, 300ms delay); any key skips. Heart loss: heart scales 1→1.25→0.9 and fades to 35% (300ms). Win: flag drops from 40px with one overshoot (500ms spring), stats count up 600ms. <b>Reduced motion:</b> 200ms fades only, heart changes colour without scaling, no count-up.</div>
+<div id="frames"></div>
+</div>
+<template id="screen">
+
+<div class="bs">
+<div class="wrap sec-label" style="border-top:0"><span>A</span><b>Intro</b></div>
+<section class="wrap b-intro" aria-labelledby="b1">
+<div class="ph b-art">boss art<br>“The 3 a.m. Pager”<br>inked landmark, 3 colours</div>
+<div class="stack" style="--g:16px">
+<div class="label" style="color:var(--ac)">SRE Isle · summit boss</div>
+<h1 class="disp b-h1">The 3 a.m.<br>Pager</h1>
+<p class="muted" style="font-size:17px;max-width:460px">Checkout is returning errors and the alert won't stop. Find the cause, fix it, and get error rates back under 1%.</p>
+<div class="b-meta"><span class="pill" style="color:var(--ac)">♥ ♥ ♥ 3 hearts</span><span class="pill">4 objectives</span><span class="pill">+250 XP</span></div>
+<label class="tog"><i></i>Play with a 25-minute timer (optional)</label>
+<div class="row" style="--g:10px"><a class="btn btn-lg b-btn" href="#">Face the boss</a><a class="btn btn-ghost btn-lg" href="#">Not now</a><button class="btn-link" type="button">Skip intro (Esc)</button></div>
+</div>
+</section>
+<div class="wrap sec-label"><span>B</span><b>In-fight HUD</b></div>
+<section aria-label="Boss fight">
+<div class="wrap b-hudbar">
+<b class="disp" style="font-size:15px;color:var(--tx)">The 3 a.m. Pager</b>
+<span class="mono" style="font-weight:700;font-size:16px;letter-spacing:3px;color:var(--ac)" aria-label="2 of 3 hearts left">♥♥<span style="opacity:.35">♥</span></span>
+<div style="flex:1 1 220px;display:flex;align-items:center;gap:10px" class="cap"><span style="font-weight:600;color:var(--tx)">Error rate</span><div class="bar" style="flex:1;background:var(--bg)"><i style="width:38%;background:var(--ac)"></i></div><span style="color:var(--tx)">6.2% → &lt;1%</span></div>
+<span class="pill mono" role="timer" style="background:var(--bg)">14:32</span>
+</div>
+<div class="b-hud">
+<div class="b-obj"><div class="label" style="font-size:12px">Objectives 2 / 4</div><div class="obj muted" style="display:flex;gap:8px"><span style="color:var(--ok)">✓</span>Find the failing service</div><div class="muted" style="display:flex;gap:8px"><span style="color:var(--ok)">✓</span>Read its recent logs</div><div style="display:flex;gap:8px;font-weight:600"><span style="color:var(--ac)">●</span>Fix the bad config</div><div style="display:flex;gap:8px;color:var(--mu)"><span>○</span>Confirm errors &lt; 1%</div><p class="cap" style="border-radius:12px;background:var(--sf2);padding:10px;margin-top:6px">Hearts drop only on harmful actions (e.g. deleting the database).</p></div>
+<div class="term" role="log"><div class="c">$ kubectl logs deploy/checkout --tail=3</div><div>ERROR payment: dial tcp: lookup pay-svc
+ERROR payment: dial tcp: lookup pay-svc</div><div class="c">$ kubectl get configmap checkout -o yaml</div><div>  PAYMENT_HOST: pay-svc</div><div class="o">✓ Objective 2 complete</div><div class="c">$ <span class="caret"></span></div></div>
+<div class="b-metrics"><div class="cap" style="font-weight:600">Metrics Board (simulated Grafana)</div><div class="card" style="padding:12px"><div class="cap" style="font-weight:600;color:var(--tx);margin-bottom:8px">checkout · 5xx rate</div><div class="bars" aria-label="Error rate rising from 1% to 9%, now 6%"><i class="q" style="height:10%"></i><i class="q" style="height:12%"></i><i style="height:55%"></i><i style="height:85%"></i><i style="height:90%"></i><i style="height:70%"></i><i style="height:62%"></i></div></div><div class="card cap" style="padding:12px"><b style="color:var(--ac)">FIRING · CheckoutErrors</b><br>since 02:58 (simulated)</div></div>
+</div>
+</section>
+<div class="wrap sec-label"><span>C</span><b>Win</b></div>
+<section class="wrap b-end" aria-label="Boss defeated">
+<svg width="60" height="72" viewBox="0 0 22 26" aria-hidden="true"><rect x="0" y="0" width="2.5" height="26" style="fill:var(--tx)"/><path d="M2.5 0 L20 5.5 L2.5 11 Z" style="fill:var(--ac)"/></svg>
+<div class="label" style="color:var(--ok)">Summit reached · SRE Isle</div>
+<h2 class="disp">Pager silenced.</h2>
+<div class="b-stats"><span class="pill">18:42 time</span><span class="pill">♥ 2 / 3</span><span class="pill">1 hint</span><span class="pill pill-pr">+250 XP</span></div>
+<div class="row" style="--g:10px;justify-content:center"><a class="btn btn-lg" href="#" style="background:var(--ok);color:var(--onok)">Share this win</a><a class="btn btn-ghost btn-lg" href="#">Back to the map</a></div>
+</section>
+<div class="wrap sec-label"><span>D</span><b>Lose</b></div>
+<section class="wrap b-end" aria-label="Out of hearts">
+<div class="label" style="color:var(--ac)">Out of hearts</div>
+<h2 class="disp">The pager wins<br>this round.</h2>
+<p class="muted" style="font-size:17px;max-width:480px">You found the failing service and read the logs. That's the hard part. Hearts refill now, and you keep the XP from completed objectives.</p>
+<div class="card-q cap" style="text-align:left;max-width:480px;padding:14px 16px;line-height:1.6"><b style="color:var(--wa)">WHAT COST A HEART</b><br>kubectl delete deploy/checkout · took the service fully offline</div>
+<div class="row" style="--g:10px;justify-content:center"><a class="btn btn-lg b-btn" href="#">Try again</a><a class="btn btn-ghost btn-lg" href="#">Read the walkthrough</a></div>
+</section>
+</div>
+</template>
+<script>
+(function(){
+var W=[320,375,768,1024,1280,1440],T=['dark','light'];
+var tpl=document.getElementById('screen'),host=document.getElementById('frames');
+T.forEach(function(t){var h=document.createElement('h2');h.className='theme-h';h.textContent=t==='dark'?'Dark theme (default)':'Light theme';host.appendChild(h);
+W.forEach(function(w){var fig=document.createElement('figure');fig.className='fig';var cap=document.createElement('figcaption');cap.textContent=w+' px · '+t;var f=document.createElement('div');f.className='frame t-'+t;f.style.width=w+'px';f.setAttribute('role','region');f.setAttribute('aria-label',w+' px, '+t+' theme');var cq=document.createElement('div');cq.className='cq';cq.appendChild(tpl.content.cloneNode(true));f.appendChild(cq);fig.appendChild(cap);fig.appendChild(f);host.appendChild(fig);});});
+function rid(){return Math.random().toString(36).slice(2,7)}
+function sbInit(el){el._st={lines:[['y','Simulated cluster "practice-1" is ready.'],['y','Type a command or tap a suggestion. Mistakes are welcome.']],pods:[{n:'web-'+rid(),s:'Running'},{n:'web-'+rid(),s:'Running'}],ev:['deployment/web created · 2 replicas']};sbRender(el)}
+function sbRender(el){var st=el._st,out=el.querySelector('[data-sb-out]');out.innerHTML='';st.lines.forEach(function(l){var d=document.createElement('div');d.className=l[0];d.textContent=l[1];out.appendChild(d)});out.scrollTop=out.scrollHeight;
+var pods=el.querySelector('[data-sb-pods]');pods.innerHTML='';st.pods.forEach(function(p){var s=document.createElement('span');s.className='pod pod-'+p.s;s.textContent=p.n+' · '+p.s;pods.appendChild(s)});
+var r=st.pods.filter(function(p){return p.s==='Running'}).length,tot=st.pods.filter(function(p){return p.s!=='Terminating'}).length;el.querySelector('[data-sb-ready]').textContent=r+'/'+tot+' ready';
+var ev=el.querySelector('[data-sb-ev]');ev.innerHTML='';st.ev.forEach(function(x){var d=document.createElement('div');d.textContent=x;ev.appendChild(d)});
+var first=(st.pods.filter(function(p){return p.s==='Running'})[0]||{}).n,cmds=['kubectl get pods','kubectl scale deploy web --replicas=4'];if(first)cmds.push('kubectl delete pod '+first);cmds.push('help');
+var ch=el.querySelector('[data-sb-chips]');ch.innerHTML='';cmds.forEach(function(c){var b=document.createElement('button');b.className='chip';b.type='button';b.setAttribute('data-sb-cmd',c);b.textContent=c;ch.appendChild(b)})}
+function sbRun(el,raw){var c=(raw||'').trim().replace(/\s+/g,' ');if(!c)return;var st=el._st,m,settle=false;
+if(c==='clear'){st.lines=[];sbRender(el);return}
+st.lines.push(['c','$ '+c]);function o(t,k){st.lines.push([k||'',t])}
+if(c==='help'){o('Try these (all simulated):');o('  kubectl get pods');o('  kubectl scale deploy web --replicas=4');o('  kubectl delete pod <name>');o('  whoami · clear')}
+else if(/^kubectl get (po|pod|pods)$/.test(c)){if(!st.pods.length)o('No resources found in default namespace.');else{o('NAME             READY  STATUS');st.pods.forEach(function(p){o((p.n+'                 ').slice(0,17)+((p.s==='Running'?'1/1':'0/1')+'       ').slice(0,7)+p.s)})}}
+else if((m=c.match(/^kubectl scale (?:deploy|deployment)[ \/]web --replicas[= ](\d+)$/))){var n=+m[1];if(n>6)o('This practice cluster allows up to 6 replicas. Try a smaller number.','e');else{var alive=st.pods.filter(function(p){return p.s!=='Terminating'});if(n>alive.length){for(var i=alive.length;i<n;i++)st.pods.push({n:'web-'+rid(),s:'Pending'})}else alive.slice(n).forEach(function(p){p.s='Terminating'});o('deployment.apps/web scaled','o');st.ev.push('web scaled to '+n+' replicas');settle=true}}
+else if((m=c.match(/^kubectl delete (?:po|pod|pods) (\S+)$/))){var p=st.pods.filter(function(x){return x.n===m[1]&&x.s!=='Terminating'})[0];if(!p)o('Error: pod "'+m[1]+'" not found. Run kubectl get pods to see names.','e');else{p.s='Terminating';st.pods.push({n:'web-'+rid(),s:'Pending'});o('pod "'+m[1]+'" deleted','o');st.ev.push(m[1]+' deleted · replacement scheduled');settle=true}}
+else if(c==='whoami')o('learner (simulated, no account needed)');
+else if(c.indexOf('kubectl')===0)o('That kubectl command is not in this demo yet. Type help.','e');
+else o(c.split(' ')[0]+': not available in this demo. Type help to see what is.','e');
+st.lines=st.lines.slice(-40);st.ev=st.ev.slice(-3);sbRender(el);
+if(settle){clearTimeout(el._t);el._t=setTimeout(function(){st.pods=st.pods.filter(function(p){return p.s!=='Terminating'}).map(function(p){return {n:p.n,s:'Running'}});sbRender(el)},1500)}}
+document.querySelectorAll('.sandbox').forEach(sbInit);
+document.addEventListener('keydown',function(e){if(e.target.matches&&e.target.matches('[data-sb]')&&e.key==='Enter'){sbRun(e.target.closest('.sandbox'),e.target.value);e.target.value=''}});
+document.addEventListener('input',function(e){if(e.target.matches&&e.target.matches('[data-name]')){var v=e.target.value,scope=e.target.closest('.cq');scope.querySelectorAll('[data-name]').forEach(function(i){if(i!==e.target)i.value=v});scope.querySelectorAll('[data-card-name]').forEach(function(n){n.textContent=v;n.classList.toggle('is-empty',!v.trim())})}});
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-sb-cmd]');if(t){sbRun(t.closest('.sandbox'),t.getAttribute('data-sb-cmd'));return}
+var tb=e.target.closest&&e.target.closest('[data-tab]');if(tb){var g=tb.closest('[data-tabs]'),scope=tb.closest('.cq');g.querySelectorAll('[data-tab]').forEach(function(b){b.setAttribute('aria-selected',b===tb?'true':'false')});scope.querySelectorAll('[data-panel]').forEach(function(p){p.classList.toggle('is-active',p.getAttribute('data-panel')===tb.getAttribute('data-tab'))});return}
+var fm=e.target.closest&&e.target.closest('[data-fmt]');if(fm){var sc=fm.closest('.cq');sc.querySelectorAll('[data-fmt]').forEach(function(b){b.setAttribute('aria-checked',b===fm?'true':'false')});var pv=sc.querySelector('[data-preview]');pv.classList.remove('ac-land','ac-sq','ac-story');pv.classList.add(fm.getAttribute('data-fmt'));return}
+var th=e.target.closest&&e.target.closest('[data-theme-toggle]');if(th){var f=th.closest('.frame'),d=f.classList.contains('t-dark');f.classList.toggle('t-dark',!d);f.classList.toggle('t-light',d)}
+var rp=e.target.closest&&e.target.closest('[data-replay]');if(rp){var mo=rp.closest('.mo');mo.classList.remove('play');void mo.offsetWidth;mo.classList.add('play')}});
+})();
+</script>
+</body>
+</html>

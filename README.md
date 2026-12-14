@@ -1063,6 +1063,13 @@ example with real output, cheat-sheet, common mistakes). See [CLAUDE.md](CLAUDE.
   `strconv.ParseFloat` / `time: invalid duration` text), as Loki does. `logcli query` and `logcli instant-query`
   print a metric query's result as Loki's JSON (a matrix over `--since` at `--step`, or a vector); the default step
   is Loki's `floor(range / 250)` s, and more than 11 000 points per series is refused with Loki's own error.
+- **Checkpoint 12 and the pre-launch plan (step 105):** the owner's pre-launch brief (`docs/prelaunch/BRIEF.md`) and
+  the "Expedition" design handoff (`design/`: tokens, components, 11 screens, logos, OG template) are in the
+  repository. `docs/prelaunch/00-discovery.md` maps the app onto them (routing, storage keys and versions, analytics,
+  bundle, assets, names and links, legal findings such as vendor colours in two consoles and a save that a corrupt
+  value would overwrite) and `docs/prelaunch/PLAN.md` turns the brief into steps 106–141 with ten open decisions.
+  `docs/CONTENT_ROADMAP.md` lists content for after launch (roadmaps, lessons, exams, web UIs, authored interview
+  scenarios). Checkpoint 12 in `docs/CHECKPOINT.md`; the next session starts from `docs/NEXT_SESSION_PROMPT.md`.
 
 ### Roadmap (from the knowledge vault)
 

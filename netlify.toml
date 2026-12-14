@@ -6,7 +6,7 @@
   # changed since the last deploy: docs, notes, tests (unit and e2e) and CI files only. git exits 1 when there are
   # changes (build) and 0 when there are none (skip); with no previous deploy to compare, it fails and
   # Netlify builds.
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)docs' ':(exclude)README.md' ':(exclude)CLAUDE.md' ':(exclude)LICENSE' ':(exclude)LICENSE-CONTENT.md' ':(exclude).github' ':(exclude)drafts' ':(exclude).gitignore' ':(exclude)notes' ':(exclude)e2e' ':(exclude)playwright.config.ts' ':(glob,exclude)**/*.test.ts' ':(glob,exclude)**/*.test.tsx'"
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)docs' ':(exclude)README.md' ':(exclude)CLAUDE.md' ':(exclude)LICENSE' ':(exclude)LICENSE-CONTENT.md' ':(exclude).github' ':(exclude)drafts' ':(exclude)design' ':(exclude).gitignore' ':(exclude)notes' ':(exclude)e2e' ':(exclude)playwright.config.ts' ':(glob,exclude)**/*.test.ts' ':(glob,exclude)**/*.test.tsx'"
 
 [build.environment]
   NODE_VERSION = "22"
