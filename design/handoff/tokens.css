@@ -9,6 +9,7 @@
   --dq-surface-2: #2a241b;
   --dq-border: #3a3226;
   --dq-border-strong: #4a4030;
+  --dq-border-input: #756d61;    /* text inputs: 3:1 on bg, surface, surface-2 (WCAG 1.4.11, step 119) */
   --dq-text: #f3ead9;            /* 15.8:1 on bg */
   --dq-text-2: #dcd0bb;          /* 12.4:1 */
   --dq-text-muted: #b9ab92;      /*  8.3:1 */
@@ -33,11 +34,14 @@
   --dq-terminal-err: #ff9a8a;
   --dq-terminal-sys: #b9ab92;
   --dq-terminal-divider: #2a241b;
+  --dq-terminal-header: #b9ab92;     /* terminal header row, both themes (the terminal stays dark) */
+  --dq-terminal-badge: #f07f9a;      /* SIMULATED badge border on the terminal, both themes */
+  --dq-terminal-badge-text: #f7a6b9; /* SIMULATED badge text on the terminal, both themes */
 
   --dq-map-sea: #0f1a1b;
   --dq-map-sea-dot: rgba(103, 183, 201, 0.11);
   --dq-fog: #1e1b16;
-  --dq-fog-border: #6b5b45;
+  --dq-fog-border: #756652;
 
   /* Islands (paths) · stroke / fill / tint */
   --dq-island-basecamp: #9ccf74;  --dq-island-basecamp-fill: #22301a;
@@ -157,6 +161,7 @@
   --dq-surface-2: #efe4cf;
   --dq-border: #d8c9ab;
   --dq-border-strong: #b9a98a;
+  --dq-border-input: #8e826a;
   --dq-text: #2a2117;            /* 13.9:1 on bg */
   --dq-text-2: #4d4031;          /*  8.9:1 */
   --dq-text-muted: #6b5b45;      /*  5.6:1 */
@@ -200,6 +205,7 @@
     --dq-surface-2: #efe4cf;
     --dq-border: #d8c9ab;
     --dq-border-strong: #b9a98a;
+    --dq-border-input: #8e826a;
     --dq-text: #2a2117;            /* 13.9:1 on bg */
     --dq-text-2: #4d4031;          /*  8.9:1 */
     --dq-text-muted: #6b5b45;      /*  5.6:1 */

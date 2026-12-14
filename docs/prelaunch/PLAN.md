@@ -135,16 +135,17 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   notices; terminal colours/font from tokens (`src/ui/design/theme.ts`), 15 px (14 px on phones). Privacy's fonts
   paragraph updated. System preference works now; the toggle and stored choice come with the storage layer (120).
   Gaps: `docs/prelaunch/design-gaps.md`.
-- [ ] **119 · Contrast script + motion + brand assets** (M). `scripts/contrast.mjs` (WCAG 2.1 AA for every
+- [x] **119 · Contrast script + motion + brand assets** (M). `scripts/contrast.mjs` (WCAG 2.1 AA for every
   text/background pair used, both themes, incl. text on primary, SIMULATED badge, muted text, terminal lines) →
   `docs/prelaunch/contrast-report.md` (**C3** if a token must change: propose, never change silently); motion
   utilities from duration/easing tokens + the global reduced-motion rule (200 ms opacity, nothing loops); icons
   from the SVGs (favicon 16 = mono mark, 32, 180, 192, 512, maskable) generated at build with the browser already
   in the toolchain (Playwright) — no new dependency; `manifest.webmanifest` colours from dark tokens.
-  Done (except the token decision): `scripts/lib/contrast.ts` + `npm run contrast` (TypeScript via vite-node,
+  Done. `scripts/lib/contrast.ts` + `npm run contrast` (TypeScript via vite-node,
   like the other scripts) → `contrast-report.md`, kept current by `contrast.test.ts`: **112/120 pass; 8 fail →
   C3**, proposal in `docs/prelaunch/contrast-c3.md` (input border, dark fog border, terminal header in the light
-  theme); no token changed. Motion: `src/ui/design/motion.css` (utilities from the tokens + the global
+  theme). **C3 decided: all three applied** (new `--dq-border-input` for text fields, dark `--dq-fog-border` `#756652`,
+  terminal header/badge tokens with the dark values in both themes); 124/124 pairs pass. Motion: `src/ui/design/motion.css` (utilities from the tokens + the global
   reduced-motion rule; the xterm cursor stops blinking). Icons: `npm run icons` renders `public/icons/*.png` with
   Playwright; they are **committed**, not built, because host builds have no browser. `scripts/icons-hash.txt` +
   `icons.test.ts` catch stale PNGs. The build writes `favicon.svg` (mono mark, primary of each scheme) and

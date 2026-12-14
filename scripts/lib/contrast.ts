@@ -40,8 +40,8 @@ export const PAIRS: Pair[] = [
   ),
   { fg: 'simulated-text', bg: 'bg', kind: 'text', use: 'SIMULATED badge text (11–12px 600)' },
   { fg: 'simulated-text', bg: 'surface', kind: 'text', use: 'SIMULATED badge on a panel' },
-  { fg: 'simulated-text', bg: 'terminal-bg', kind: 'text', use: 'SIMULATED badge on the terminal header' },
-  { fg: 'text-2', bg: 'terminal-bg', kind: 'text', use: 'terminal header row' },
+  { fg: 'terminal-badge-text', bg: 'terminal-bg', kind: 'text', use: 'SIMULATED badge on the terminal header' },
+  { fg: 'terminal-header', bg: 'terminal-bg', kind: 'text', use: 'terminal header row' },
   ...['terminal-text', 'terminal-prompt', 'terminal-ok', 'terminal-err', 'terminal-sys'].map((t) => ({
     fg: t,
     bg: 'terminal-bg',
@@ -57,12 +57,14 @@ export const PAIRS: Pair[] = [
   // Non-text (WCAG 1.4.11): boundaries a user needs to see.
   { fg: 'focus', bg: 'bg', kind: 'ui', use: 'focus ring on the page' },
   { fg: 'focus', bg: 'surface', kind: 'ui', use: 'focus ring on a card' },
-  { fg: 'border-strong', bg: 'bg', kind: 'ui', use: 'text input and secondary button border' },
-  { fg: 'border-strong', bg: 'surface', kind: 'ui', use: 'text input border inside a card' },
+  { fg: 'border-input', bg: 'bg', kind: 'ui', use: 'text input border' },
+  { fg: 'border-input', bg: 'surface', kind: 'ui', use: 'text input border inside a card' },
+  { fg: 'border-input', bg: 'surface-2', kind: 'ui', use: 'text input border on a raised panel' },
   { fg: 'simulated', bg: 'bg', kind: 'ui', use: 'SIMULATED badge border' },
-  { fg: 'simulated', bg: 'terminal-bg', kind: 'ui', use: 'SIMULATED badge border on the terminal' },
+  { fg: 'terminal-badge', bg: 'terminal-bg', kind: 'ui', use: 'SIMULATED badge border on the terminal' },
   { fg: 'primary', bg: 'bg', kind: 'ui', use: 'primary button shape, in-progress waypoint' },
   { fg: 'fog-border', bg: 'bg', kind: 'ui', use: 'locked waypoint (dashed)' },
+  { fg: 'fog-border', bg: 'surface', kind: 'ui', use: 'locked card (dashed)' },
   { fg: 'text', bg: 'map-sea', kind: 'ui', use: 'available waypoint ring on the map' },
 ];
 

@@ -30,11 +30,8 @@ describe('contrast (step 119)', () => {
     expect(doc).toBe(report(loadResults(root)));
   });
 
-  it('no text pair fails beyond the ones waiting at C3', () => {
-    const fails = loadResults(root).filter((r) => !r.pass && r.pair.kind !== 'ui');
-    expect(fails.map((r) => `${r.theme} ${r.pair.fg} on ${r.pair.bg}`)).toEqual(
-      // Waiting for the owner (checkpoint C3, docs/prelaunch/contrast-c3.md); remove once decided.
-      ['light simulated-text on terminal-bg', 'light text-2 on terminal-bg'],
-    );
+  it('every pair passes in both themes (checkpoint C3 decided: docs/prelaunch/contrast-c3.md)', () => {
+    const fails = loadResults(root).filter((r) => !r.pass);
+    expect(fails.map((r) => `${r.theme} ${r.pair.fg} on ${r.pair.bg}: ${r.ratio.toFixed(2)}`)).toEqual([]);
   });
 });

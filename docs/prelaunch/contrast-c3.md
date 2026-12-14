@@ -1,7 +1,9 @@
 # Checkpoint C3: contrast (step 119)
 
 `npm run contrast` checks 120 text/background pairs in both themes (`docs/prelaunch/contrast-report.md`).
-**112 pass. 8 fail**, in three groups. No token has been changed; this is the proposal for the owner.
+**112 pass. 8 fail**, in three groups. No token was changed until the owner decided.
+
+**Decided (2026-12-14): all three recommendations applied.** `tokens.css`/`tokens.json` gained `--dq-border-input`, `--dq-terminal-header`, `--dq-terminal-badge`, `--dq-terminal-badge-text`; dark `--dq-fog-border` is `#756652`; components.md follows. The report now checks 124 pairs and all pass; `contrast.test.ts` requires that.
 
 Text, primary, status colours, SIMULATED on the page, every terminal line and every island pair pass.
 

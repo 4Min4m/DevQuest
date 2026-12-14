@@ -6,20 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**112 of 120 pairs pass.**
-
-## Failing pairs
-
-| Theme | Foreground | Background | Ratio | Needs | Use | Proposal |
-|---|---|---|---|---|---|---|
-| dark | `--dq-border-strong` #4a4030 | `--dq-bg` #16130e | 1.82 | 3 | text input and secondary button border | `--dq-border-strong: #6b6255` (3.09:1) |
-| dark | `--dq-border-strong` #4a4030 | `--dq-surface` #211c15 | 1.66 | 3 | text input border inside a card | `--dq-border-strong: #70685b` (3.08:1) |
-| dark | `--dq-fog-border` #6b5b45 | `--dq-bg` #16130e | 2.83 | 3 | locked waypoint (dashed) | `--dq-fog-border: #6f604b` (3.04:1) |
-| light | `--dq-simulated-text` #a8304f | `--dq-terminal-bg` #0f0d09 | 2.96 | 4.5 | SIMULATED badge on the terminal header | `--dq-simulated-text: #bb5e76` (4.60:1) |
-| light | `--dq-text-2` #4d4031 | `--dq-terminal-bg` #0f0d09 | 1.93 | 4.5 | terminal header row | `--dq-text-2: #82796f` (4.54:1) |
-| light | `--dq-border-strong` #b9a98a | `--dq-bg` #f3ead8 | 1.93 | 3 | text input and secondary button border | `--dq-border-strong: #92866d` (3.00:1) |
-| light | `--dq-border-strong` #b9a98a | `--dq-surface` #fbf6ea | 2.14 | 3 | text input border inside a card | `--dq-border-strong: #9a8c73` (3.06:1) |
-| light | `--dq-simulated` #a8304f | `--dq-terminal-bg` #0f0d09 | 2.96 | 3 | SIMULATED badge border on the terminal | `--dq-simulated: #a93251` (3.02:1) |
+**124 of 124 pairs pass.**
 
 ## Dark theme
 
@@ -49,8 +36,8 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `info` #67b7c9 | `surface` #211c15 | 7.40 | 4.5 | pass | info status text on surface |
 | `simulated-text` #f7a6b9 | `bg` #16130e | 9.80 | 4.5 | pass | SIMULATED badge text (11–12px 600) |
 | `simulated-text` #f7a6b9 | `surface` #211c15 | 8.95 | 4.5 | pass | SIMULATED badge on a panel |
-| `simulated-text` #f7a6b9 | `terminal-bg` #0f0d09 | 10.27 | 4.5 | pass | SIMULATED badge on the terminal header |
-| `text-2` #dcd0bb | `terminal-bg` #0f0d09 | 12.74 | 4.5 | pass | terminal header row |
+| `terminal-badge-text` #f7a6b9 | `terminal-bg` #0f0d09 | 10.27 | 4.5 | pass | SIMULATED badge on the terminal header |
+| `terminal-header` #b9ab92 | `terminal-bg` #0f0d09 | 8.60 | 4.5 | pass | terminal header row |
 | `terminal-text` #f3ead9 | `terminal-bg` #0f0d09 | 16.25 | 4.5 | pass | terminal line: text |
 | `terminal-prompt` #ff8a4c | `terminal-bg` #0f0d09 | 8.31 | 4.5 | pass | terminal line: prompt |
 | `terminal-ok` #9ccf74 | `terminal-bg` #0f0d09 | 10.71 | 4.5 | pass | terminal line: ok |
@@ -79,12 +66,14 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `on-primary` #16130e | `island-ml` #b59cf0 | 7.92 | 4.5 | pass | context button on the ml colour |
 | `focus` #67b7c9 | `bg` #16130e | 8.11 | 3 | pass | focus ring on the page |
 | `focus` #67b7c9 | `surface` #211c15 | 7.40 | 3 | pass | focus ring on a card |
-| `border-strong` #4a4030 | `bg` #16130e | 1.82 | 3 | **FAIL** | text input and secondary button border |
-| `border-strong` #4a4030 | `surface` #211c15 | 1.66 | 3 | **FAIL** | text input border inside a card |
+| `border-input` #756d61 | `bg` #16130e | 3.63 | 3 | pass | text input border |
+| `border-input` #756d61 | `surface` #211c15 | 3.32 | 3 | pass | text input border inside a card |
+| `border-input` #756d61 | `surface-2` #2a241b | 3.01 | 3 | pass | text input border on a raised panel |
 | `simulated` #f07f9a | `bg` #16130e | 7.24 | 3 | pass | SIMULATED badge border |
-| `simulated` #f07f9a | `terminal-bg` #0f0d09 | 7.59 | 3 | pass | SIMULATED badge border on the terminal |
+| `terminal-badge` #f07f9a | `terminal-bg` #0f0d09 | 7.59 | 3 | pass | SIMULATED badge border on the terminal |
 | `primary` #ff8a4c | `bg` #16130e | 7.93 | 3 | pass | primary button shape, in-progress waypoint |
-| `fog-border` #6b5b45 | `bg` #16130e | 2.83 | 3 | **FAIL** | locked waypoint (dashed) |
+| `fog-border` #756652 | `bg` #16130e | 3.33 | 3 | pass | locked waypoint (dashed) |
+| `fog-border` #756652 | `surface` #211c15 | 3.04 | 3 | pass | locked card (dashed) |
 | `text` #f3ead9 | `map-sea` #0f1a1b | 14.85 | 3 | pass | available waypoint ring on the map |
 
 ## Light theme
@@ -115,8 +104,8 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `info` #1d6577 | `surface` #fbf6ea | 6.12 | 4.5 | pass | info status text on surface |
 | `simulated-text` #a8304f | `bg` #f3ead8 | 5.49 | 4.5 | pass | SIMULATED badge text (11–12px 600) |
 | `simulated-text` #a8304f | `surface` #fbf6ea | 6.08 | 4.5 | pass | SIMULATED badge on a panel |
-| `simulated-text` #a8304f | `terminal-bg` #0f0d09 | 2.96 | 4.5 | **FAIL** | SIMULATED badge on the terminal header |
-| `text-2` #4d4031 | `terminal-bg` #0f0d09 | 1.93 | 4.5 | **FAIL** | terminal header row |
+| `terminal-badge-text` #f7a6b9 | `terminal-bg` #0f0d09 | 10.27 | 4.5 | pass | SIMULATED badge on the terminal header |
+| `terminal-header` #b9ab92 | `terminal-bg` #0f0d09 | 8.60 | 4.5 | pass | terminal header row |
 | `terminal-text` #f3ead9 | `terminal-bg` #0f0d09 | 16.25 | 4.5 | pass | terminal line: text |
 | `terminal-prompt` #ff8a4c | `terminal-bg` #0f0d09 | 8.31 | 4.5 | pass | terminal line: prompt |
 | `terminal-ok` #9ccf74 | `terminal-bg` #0f0d09 | 10.71 | 4.5 | pass | terminal line: ok |
@@ -143,10 +132,12 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `on-primary` #ffffff | `island-ml` #5b4bc4 | 6.46 | 4.5 | pass | context button on the ml colour |
 | `focus` #1d6577 | `bg` #f3ead8 | 5.53 | 3 | pass | focus ring on the page |
 | `focus` #1d6577 | `surface` #fbf6ea | 6.12 | 3 | pass | focus ring on a card |
-| `border-strong` #b9a98a | `bg` #f3ead8 | 1.93 | 3 | **FAIL** | text input and secondary button border |
-| `border-strong` #b9a98a | `surface` #fbf6ea | 2.14 | 3 | **FAIL** | text input border inside a card |
+| `border-input` #8e826a | `bg` #f3ead8 | 3.17 | 3 | pass | text input border |
+| `border-input` #8e826a | `surface` #fbf6ea | 3.51 | 3 | pass | text input border inside a card |
+| `border-input` #8e826a | `surface-2` #efe4cf | 3.00 | 3 | pass | text input border on a raised panel |
 | `simulated` #a8304f | `bg` #f3ead8 | 5.49 | 3 | pass | SIMULATED badge border |
-| `simulated` #a8304f | `terminal-bg` #0f0d09 | 2.96 | 3 | **FAIL** | SIMULATED badge border on the terminal |
+| `terminal-badge` #f07f9a | `terminal-bg` #0f0d09 | 7.59 | 3 | pass | SIMULATED badge border on the terminal |
 | `primary` #b4440f | `bg` #f3ead8 | 4.66 | 3 | pass | primary button shape, in-progress waypoint |
 | `fog-border` #8c7a5e | `bg` #f3ead8 | 3.47 | 3 | pass | locked waypoint (dashed) |
+| `fog-border` #8c7a5e | `surface` #fbf6ea | 3.85 | 3 | pass | locked card (dashed) |
 | `text` #2a2117 | `map-sea` #dce9ea | 12.71 | 3 | pass | available waypoint ring on the map |
