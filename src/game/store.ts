@@ -1,3 +1,4 @@
+import { STORAGE } from '../config/storage';
 import { createStore, StoreApi } from 'zustand/vanilla';
 import { createJSONStorage, persist, StateStorage } from 'zustand/middleware';
 import { BackupMeta, completedMissions, initialBackup, readBackup } from './backup';
@@ -13,7 +14,7 @@ import { exportSave, importSave, readSave, SAVE_VERSION, SaveState } from './sav
 import type { SessionStats } from './session';
 import type { LessonMeta, Mission } from './types';
 
-export const STORAGE_KEY = 'devops-quest-progress';
+export const STORAGE_KEY = STORAGE.progress;
 
 /** What a completion is worth, including extras the store adds on top of the mission score. */
 export interface Extras {

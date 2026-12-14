@@ -61,7 +61,7 @@ Each wheel also carries its licence files in its `.dist-info` folder, served unc
 
 ## 3. Used at runtime but not distributed
 
-- **GoatCounter count.js** (EUPL-1.2): Production only: `src/counter.ts` loads it from https://gc.zgo.at/count.js (GoatCounter's own host) when counting is allowed. It is not bundled or served by DevQuest.
+- **GoatCounter count.js** (ISC): Production only: `src/counter.ts` loads it from https://gc.zgo.at/count.js (GoatCounter's own host) when counting is allowed. It is not bundled or served by DevQuest.
 
 ## 4. Assets
 
@@ -96,7 +96,7 @@ Each wheel also carries its licence files in its `.dist-info` folder, served unc
 
 ## 7. Findings
 
-- **GoatCounter count.js:** Copyleft licence (EUPL-1.2). Loading it from GoatCounter's own host does not distribute it, so this creates no obligation today; bundling or self-hosting it would. *Proposal:* Decided (D5): replace the script with our own small sender to GoatCounter's documented /count endpoint in step 134. Until then: never self-host or bundle count.js.
+- **GoatCounter count.js:** Corrected in step 112: count.js itself says "This file is released under the ISC license" in its header (github.com/arp242/goatcounter, public/count.js), while the GoatCounter server is EUPL-1.2. Loading it from GoatCounter's own host does not distribute it either way. *Proposal:* Decided (D5): replace the script with our own small sender to GoatCounter's documented /count endpoint in step 134 (no third-party script in the browser).
 - **Bitnami nginx Helm chart metadata:** Text copied from a vendor's repository (Apache-2.0 allows it with attribution). *Proposal:* Keep, attributed here (Apache-2.0 §4). Alternative if you prefer no copied text: rewrite the description in our own words.
 
 ## 8. Licence texts

@@ -1,3 +1,4 @@
+import { STORAGE } from '../../config/storage';
 import { useEffect, useMemo, useState } from 'react';
 import { guideCatalog } from '../../content/guideCatalog';
 import { loadGuide } from '../../content/load';
@@ -7,7 +8,7 @@ import { Markdown } from '../Markdown';
 import { navigate } from '../router';
 import { useProgress, useRoadmap } from '../state';
 
-const PATH_KEY = 'devquest.guide.path';
+const PATH_KEY = STORAGE.guidePath;
 
 function rememberedPath(roadmap: string): string | null {
   try {

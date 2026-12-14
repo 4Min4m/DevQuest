@@ -181,13 +181,17 @@ What the simulated tools print, on a fresh workstation:
 | Tool | Command | Prints |
 |---|---|---|
 | Workstation (Ubuntu-like, own name) | `grep ^NAME /etc/os-release` | NAME="DevQuest Linux" |
-| kubectl / Kubernetes | `kubectl version` | Client Version: v1.31.2<br>Kustomize Version: v5.4.2<br>Server Version: v1.31.2 |
-| Bash | `bash --version` | GNU bash, version 5.2.21(1)-release (x86_64-pc-linux-gnu) |
-| AWS CLI | `aws --version` | aws-cli/2.22.2 Python/3.12.6 Linux/6.8.0-1015-aws exe/x86_64.ubuntu.24 |
-| jq | `jq --version` | jq-1.7.1 |
+| Kubernetes and kubectl | `kubectl version` | Client Version: v1.31.2 |
+| Kustomize | `kustomize version` | v5.4.2 |
 | Helm | `helm version --short` | v3.16.2+g13654a5 |
 | Docker Engine | `docker --version` | Docker version 27.3.1, build ce12230 |
 | Git | `git --version` | git version 2.43.0 |
+| Bash | `bash --version` | GNU bash, version 5.2.21(1)-release (x86_64-pc-linux-gnu) |
+| OpenSSL | `openssl version` | OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024) |
+| jq | `jq --version` | jq-1.7.1 |
+| Python | `python3 --version` | Python 3.12.7 |
+| Node.js / npm | `node --version; npm --version` | v20.18.0<br>10.8.2 |
+| AWS CLI | `aws --version` | aws-cli/2.22.2 Python/3.12.6 Linux/6.8.0-1015-aws exe/x86_64.ubuntu.24 |
 | Terraform | `terraform version` | Terraform v1.9.8 |
 | Packer | `packer version` | Packer v1.11.2 |
 | Ansible | `ansible --version` | ansible [core 2.17.5] |
@@ -196,20 +200,16 @@ What the simulated tools print, on a fresh workstation:
 | Istio (istioctl) | `istioctl version --remote=false` | 1.24.1 |
 | cert-manager (cmctl) | `cmctl version --client` | Client Version: util.Version{GitVersion:"v1.16.2", GitCommit:"", GitTreeState:"", GoVersion:"go1.23.2", Compiler:"gc", Platform:"linux/amd64"} |
 | Crossplane CLI | `crossplane --version` | Client Version: v1.18.0 |
-| Trivy | `trivy --version` | Version: 0.56.2 |
-| Syft | `syft version` | Version:       1.14.0 |
-| Gitleaks | `gitleaks version` | 8.21.2 |
-| GitHub CLI | `gh --version` | gh version 2.62.0 (2024-11-14) |
-| GitLab CLI | `glab --version` | glab 1.48.0 (2024-10-17) |
-| Node.js / npm | `node --version; npm --version` | v20.18.0<br>10.8.2 |
-| Kustomize | `kustomize version` | v5.4.2 |
-| OpenSSL | `openssl version` | OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024) |
-| Python | `python3 --version` | Python 3.12.7 |
 | Prometheus (promtool) | `promtool --version` | promtool, version 3.0.1 (branch: HEAD, revision: f2b2c5b0a4b6e7e2) |
 | Alertmanager (amtool) | `amtool --version` | amtool, version 0.27.0 (branch: HEAD, revision: 0aa3c2aad14cff039931923ab16b26b7481783b5) |
 | Loki (logcli) | `logcli --version` | logcli, version 3.3.0 (branch: HEAD, revision: e2ecb8f1) |
 | PostgreSQL (psql) | `psql --version` | psql (PostgreSQL) 16.4 (Ubuntu 16.4-0ubuntu0.24.04.1) |
 | Kafka | `kafka-topics.sh --version` | 3.6.2 (Commit:a7f8f8b6b3e8ad4b) |
+| Trivy | `trivy --version` | Version: 0.56.2 |
+| Syft | `syft version` | Version:       1.14.0 |
+| Gitleaks | `gitleaks version` | 8.21.2 |
+| GitHub CLI | `gh --version` | gh version 2.62.0 (2024-11-14) |
+| GitLab CLI | `glab --version` | glab 1.48.0 (2024-10-17) |
 | MLflow | `mlflow --version` | mlflow, version 2.17.2 |
 | DVC | `dvc --version` | 3.56.0 |
 
@@ -222,13 +222,13 @@ Versions no command prints there, read from the simulator code:
 | Falco | 0.39.2 | `src/sim/falco/defaults.ts` |
 | nginx (Ubuntu package) | 1.24.0 | `src/sim/web/nginx.ts` |
 | Ubuntu (servers reached by ssh) | 24.04.1 LTS | `src/sim/machines/ssh.ts` |
-| containerd (nodes) | 1.7.18 | `src/sim/kube/cluster.ts` |
-| etcd / etcdctl | 3.5.15 | `src/sim/kube/nodes/tools.ts` |
+| containerd (cluster nodes) | 1.7.18 | `src/sim/kube/cluster.ts` |
+| etcd | 3.5.15 | `src/sim/kube/nodes/tools.ts` |
 | ingress-nginx controller | v1.11.3 | `src/sim/kube/cluster.ts` |
-| Gateway API | v1.2.1 | `src/sim/gateway/kinds.ts` |
-| Envoy proxy (Envoy Gateway) | v1.32.1 | `src/sim/gateway/kinds.ts` |
+| Gateway API (Envoy Gateway) | v1.2.1 | `src/sim/gateway/kinds.ts` |
+| Envoy proxy | v1.32.1 | `src/sim/gateway/kinds.ts` |
 | Headlamp | 0.36.0 | `src/sim/headlamp/chart.ts` |
 | Chaos Mesh | v2.7.0 | `src/sim/kube/chaos.ts` |
 | cosign | v2.4.1 | `src/sim/security/cosign.ts` |
-| RDS PostgreSQL engine versions | 17.2, 16.6, 16.4, 16.3, 15.10 | `src/sim/aws/rds.ts` |
-| boto3 (Lambda runtime) | 1.34.145 | `src/sim/aws/lambdart.ts` |
+| Amazon RDS for PostgreSQL engines | 17.2, 16.6, 16.4, 16.3, 15.10 | `src/sim/aws/rds.ts` |
+| boto3 (in Lambda functions) | 1.34.145 | `src/sim/aws/lambdart.ts` |

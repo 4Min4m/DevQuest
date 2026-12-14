@@ -61,11 +61,11 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   logcli, kafka-topics.sh and `helm version --short` print what the real tools print; `umask` builtin (the mask
   reaches new files, directories, `cp` and `chmod +x`); `pkill` (-f, -x, -e, -u, -SIGNAL); `ansible-galaxy` says
   "not simulated"; the iostat and ansible-galaxy cheatsheet lines say they are not simulated.*
-- [ ] **112 · Legal pages** (M). About & disclaimers (the brief's base text + trademark list), Privacy (only what
+- [x] **112 · Legal pages** (M). *Done: `src/content/pages/` (about with the brief's text, trademark list and the author section; privacy; terms; sources with the generated versions table; license), route `#/<page>` (`#/author` → About), footer links, `src/ui/pages/` (placeholders filled from `config/site.ts`, `config/storage.ts`, `counter.ts` `EVENTS`), `third-party-notices.txt` shipped with the build, tests `src/ui/pages/pages.test.ts` + `e2e/pages.e2e.ts`. **Keep the pages true:** 113 updates `license.md` (FSL); 115 sets `HOSTING_PROVIDER`; 118 rewrites the Privacy page's "Fonts" paragraph (self-hosted fonts); 134 rewrites the counter section (own sender, no script from GoatCounter's host, the 17 events from `EVENTS`).* About & disclaimers (the brief's base text + trademark list), Privacy (only what
   is true: no accounts, local storage keys of discovery §4, GoatCounter per its own docs, the event list of
   step 134, self-hosted fonts, how to clear data, contact), Terms, Sources, License page. Markdown in
   `src/content/pages/`, linked from the footer; the current About/Author pages fold into them.
-- [ ] **113 · License switch** (S). `git tag last-mit-release` on the commit before the switch and push the tag;
+- [ ] **113 · License switch** (S). Also `src/content/pages/license.md`. `git tag last-mit-release` on the commit before the switch and push the tag;
   `LICENSE` = official FSL-1.1-MIT text (fetch it from the FSL project, do not retype), licensor Amin Amini, 2026;
   `LICENSE-CONTENT` (CC BY-NC-SA 4.0, folders: `src/content/`, `design/` artwork?, docs prose — confirm with owner);
   `package.json` `"license": "SEE LICENSE IN LICENSE"`; README + footer say "source-available"; README note
@@ -82,7 +82,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
 
 ## Phase 2 — Hosting, monitoring, continuity
 
-- [ ] **115 · Cloudflare Pages + Netlify mirror** (M). `public/_headers` (immutable `/assets/*`, `no-cache` HTML,
+- [ ] **115 · Cloudflare Pages + Netlify mirror** (M). Also `HOSTING_PROVIDER` in `src/config/site.ts` (Privacy page). `public/_headers` (immutable `/assets/*`, `no-cache` HTML,
   CSP allowing self + the GoatCounter endpoint only, `X-Content-Type-Options`, `Referrer-Policy`,
   `Permissions-Policy`), `public/_redirects` (SPA fallback once routing is path-based), same headers in
   `netlify.toml` + a commented-out 301 to `SITE_URL`. Check the Pyodide files against Cloudflare's per-file
@@ -97,7 +97,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
 
 ## Phase 3 — Design system foundations
 
-- [ ] **118 · Tokens, fonts, themes** (M). Import `design/handoff/tokens.css` as `src/ui/design/tokens.css`
+- [ ] **118 · Tokens, fonts, themes** (M). Also the Privacy page's "Fonts" paragraph. Import `design/handoff/tokens.css` as `src/ui/design/tokens.css`
   (verbatim, plus one line: `[data-theme="dark"]` must beat `prefers-color-scheme`); alias old variables
   (`--bg`, `--panel`, `--accent`…) to tokens so nothing breaks; self-host Archivo (variable wdth/wght) and Red
   Hat Mono (Latin subset, `font-display: swap`, preload 2 files) from their upstream releases with the OFL text
@@ -156,7 +156,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   title/description, OG + Twitter tags, canonical from `SITE_URL`; OG images 1200×630 rendered from
   `og-template.html` with Playwright at build (kicker, ≤ 2-line headline, island accent); `robots.txt`,
   `sitemap.xml`, `<noscript>`.
-- [ ] **134 · Analytics events** (S, D5). The brief's 17 events, no personal data or free text, campaign tagging
+- [ ] **134 · Analytics events** (S, D5). Also the Privacy page's counter section (events come from `EVENTS` in `counter.ts`). The brief's 17 events, no personal data or free text, campaign tagging
   on inbound links per GoatCounter's docs; `docs/ops/analytics.md`; Privacy page lists them.
 
 ## Phase 5 — Quality

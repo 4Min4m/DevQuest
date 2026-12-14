@@ -57,9 +57,12 @@ export const REPO_PUBLIC = false;
 /** Where "Report a problem" sends a pre-filled email (while the repository is private, and as the fallback). */
 export const REPORT_EMAIL = 'm.a.amini2011@gmail.com';
 
+/** Who serves the site's files, named on the Privacy page (change it when the host changes). */
+export const HOSTING_PROVIDER = 'Netlify';
+
 /**
- * The author, for the footer and the "About the author" page (text in `src/content/author.md`). The page and
- * its links stay hidden until `name` is filled in; an empty link is not shown.
+ * The author, for the footer and the "Who made it" section of the About page (text in
+ * `src/content/pages/author.md`). An empty link is not shown.
  */
 export const AUTHOR = {
   name: 'Amin Amini',
@@ -94,7 +97,7 @@ export const EXAM_DISCLAIMER =
 
 /**
  * The privacy-friendly visitor counter (GoatCounter: no personal data). An empty string switches it off. It only
- * runs in production builds and honours Do Not Track, Global Privacy Control and the opt-out on the About page
+ * runs in production builds and honours Do Not Track, Global Privacy Control and the opt-out on the Privacy page
  * (`src/counter.ts`).
  */
 export const COUNTER_URL = 'https://devquest.goatcounter.com/count';

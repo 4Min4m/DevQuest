@@ -2676,6 +2676,19 @@ body {
   text-decoration: underline;
 }
 
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+}
+.footer-links a {
+  color: inherit;
+}
+.footer-links a[aria-current='page'] {
+  font-weight: 600;
+  text-decoration: none;
+}
 .app-footer {
   display: flex;
   flex-wrap: wrap;

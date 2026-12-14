@@ -2,11 +2,12 @@
  * Anonymous usage counting with GoatCounter: page views (the hash route, so you can see which lessons
  * are opened) and two events — the first mission someone completes, and every completed mission. No
  * cookies, no personal data, nothing about what you typed. Off in development, when Do Not Track or
- * Global Privacy Control is on, and when the learner opts out (About page).
+ * Global Privacy Control is on, and when the learner opts out (Privacy page).
  */
 import { COUNTER_SCRIPT, COUNTER_URL } from './config/site';
+import { STORAGE } from './config/storage';
 
-export const OPT_OUT_KEY = 'devquest-no-count';
+export const OPT_OUT_KEY = STORAGE.counterOptOut;
 
 interface GoatCounter {
   count(vars: { path: string; title?: string; event?: boolean }): void;
@@ -49,6 +50,12 @@ export function setOptedOut(out: boolean): void {
   }
 }
 
+/** Every event the app counts: the Privacy page lists these. Names and titles only, never data about the learner. */
+export const EVENTS = {
+  firstMission: { name: 'first-mission', title: 'First mission completed' },
+  missionCompleted: { name: 'mission-completed', title: 'A mission was completed' },
+} as const;
+
 const queue: Parameters<GoatCounter['count']>[0][] = [];
 let enabled = false;
 
@@ -78,6 +85,6 @@ export function startCounter(): void {
 }
 
 /** Count an event (no-op when counting is off). */
-export function countEvent(name: string, title: string): void {
-  send({ path: name, title, event: true });
+export function countEvent(event: (typeof EVENTS)[keyof typeof EVENTS]): void {
+  send({ path: event.name, title: event.title, event: true });
 }

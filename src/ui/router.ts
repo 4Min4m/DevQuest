@@ -6,10 +6,8 @@ export type Route =
   /** The "Start here" guide of the active roadmap. */
   | { view: 'start' }
   | { view: 'profile' }
-  /** What the app is, disclaimers, privacy, license. */
-  | { view: 'about' }
-  /** About the author (shown once the author's details are filled in). */
-  | { view: 'author' }
+  /** A content page: About & disclaimers, Privacy, Terms, Sources, License (text in src/content/pages/). */
+  | { view: 'page'; page: PageId }
   /** The sandbox, optionally starting from a preset machine. */
   | { view: 'sandbox'; preset?: string }
   | { view: 'interview' }
@@ -22,12 +20,17 @@ export type Route =
   | { view: 'review'; missionId: string }
   | { view: 'lesson'; lessonId: string; mission: number };
 
+/** The content pages, linked from the footer. */
+export const PAGE_IDS = ['about', 'privacy', 'terms', 'sources', 'license'] as const;
+export type PageId = (typeof PAGE_IDS)[number];
+
 export function parseHash(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   if (parts[0] === 'start') return { view: 'start' };
   if (parts[0] === 'profile') return { view: 'profile' };
-  if (parts[0] === 'about') return { view: 'about' };
-  if (parts[0] === 'author') return { view: 'author' };
+  if ((PAGE_IDS as readonly string[]).includes(parts[0])) return { view: 'page', page: parts[0] as PageId };
+  // The author's page became the "Who made it" section of About.
+  if (parts[0] === 'author') return { view: 'page', page: 'about' };
   if (parts[0] === 'sandbox') return parts[1] ? { view: 'sandbox', preset: parts[1] } : { view: 'sandbox' };
   if (parts[0] === 'interview') return { view: 'interview' };
   if (parts[0] === 'projects') return parts[1] ? { view: 'projects', projectId: parts[1] } : { view: 'projects' };
@@ -44,8 +47,7 @@ export function parseHash(hash: string): Route {
 export function routeHash(r: Route): string {
   if (r.view === 'start') return '#/start';
   if (r.view === 'profile') return '#/profile';
-  if (r.view === 'about') return '#/about';
-  if (r.view === 'author') return '#/author';
+  if (r.view === 'page') return `#/${r.page}`;
   if (r.view === 'sandbox') return r.preset ? `#/sandbox/${encodeURIComponent(r.preset)}` : '#/sandbox';
   if (r.view === 'interview') return '#/interview';
   if (r.view === 'projects') return r.projectId ? `#/projects/${encodeURIComponent(r.projectId)}` : '#/projects';

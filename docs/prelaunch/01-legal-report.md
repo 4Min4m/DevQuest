@@ -185,6 +185,36 @@ exam title, on a badge that promises anything, on a changed notice, and on an ex
 
 **No owner decision needed.**
 
+## Step 112 · Legal pages
+
+Five pages, linked from the footer on every overview page: **About & disclaimers** (the brief's text with the
+name filled from config, how it works, practice exams, a trademark list covering every product a simulated
+console imitates, and the author's introduction as "Who made it"), **Privacy**, **Terms of use**, **Sources**
+(where the content comes from, the one copied text, the generated "Versions this content follows" table) and
+**License**. The licences of everything shipped now go out with the site as `third-party-notices.txt`.
+
+**Privacy says only what is true today**, and tests keep it so: the storage names come from
+`src/config/storage.ts` (a test fails if anything stores data under another name), the counted events from
+`EVENTS` in `src/counter.ts`, the counter hosts from config. What GoatCounter keeps is taken from its own
+documentation (privacy policy, sessions and GDPR pages in github.com/arp242/goatcounter, `tpl/help/`, dated
+8 June 2025): aggregate counts only, no IP addresses, no full User-Agent, no cookies or local storage, a random
+session ID kept in memory for up to 8 hours, nothing shared with third parties. What the browser sends is taken
+from `count.js` itself (path, title, referrer, screen width, bot flag, query string, a cache-busting number). It
+also names the host (Netlify) and says text uses system fonts. Steps 113, 115, 118 and 134 must update the pages
+(noted in the plan).
+
+**Correction to F107-1:** `count.js` declares itself ISC-licensed in its header; the GoatCounter server is
+EUPL-1.2. `scripts/third-party.json` and the notices are updated. D5 (own sender) is unchanged.
+
+**Things worth a look (no decision needed):**
+- The About text keeps the brief's sentence "all content was reviewed by the author". The previous About page
+  said the explanations were "not all reviewed yet". The brief's wording is used as instructed; make sure it is
+  true at launch.
+- The old About page claimed "about 1,700 tests"; that number was out of date and is gone (no invented numbers).
+- The author text said "nothing is sent anywhere"; it now says "nothing you type is sent anywhere", since the
+  visitor counter does send page visits.
+- The terms are a plain-language "as is, no warranty, educational use" page, not legal advice.
+
 ## C2 answers (2026-12-14)
 
 The owner accepted every recommendation: F107-2 keep the Bitnami chart text with attribution; F108-1…6 accept the

@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { lessonIndex } from './scripts/lesson-index';
@@ -10,6 +11,15 @@ export default defineConfig({
     lessonIndex(),
     // The page title and description come from src/config/site.ts (one place to rename the app).
     { name: 'brand', transformIndexHtml: (html: string) => html.replace(/%APP_NAME%/g, APP_NAME).replace(/%APP_TAGLINE%/g, APP_TAGLINE) },
+    // The licences of everything shipped go out with the build (`npm run licenses` writes them); the License and
+    // Sources pages link to it.
+    {
+      name: 'third-party-notices',
+      apply: 'build',
+      generateBundle() {
+        if (existsSync('THIRD_PARTY_NOTICES.md')) this.emitFile({ type: 'asset', fileName: 'third-party-notices.txt', source: readFileSync('THIRD_PARTY_NOTICES.md', 'utf8') });
+      },
+    },
   ],
   // Relative base so the build works at the site root (Netlify) and from any sub-path.
   base: './',

@@ -17,6 +17,7 @@ import '../src/sim/index';
 import { createShell } from '../src/sim/core';
 import { capstones, examSims, lessons } from '../src/content/index';
 import { cheatsheetEntries } from './lib/cheatsheet';
+import { FROM_CODE, versionRows, versionsPage, VERSIONS_PAGE } from './lib/versions';
 
 const ROOT = join(__dirname, '..');
 const OUT = join(ROOT, 'docs/prelaunch/accuracy-report.md');
@@ -96,73 +97,6 @@ function cheatsheets() {
   return { shell, snippets: snippetsCount, notSimulated, unknown };
 }
 
-// ---------- 3. Versions ----------
-
-const VERSION_COMMANDS: [tool: string, cmd: string][] = [
-  ['Workstation (Ubuntu-like, own name)', 'grep ^NAME /etc/os-release'],
-  ['kubectl / Kubernetes', 'kubectl version'],
-  ['Bash', 'bash --version'],
-  ['AWS CLI', 'aws --version'],
-  ['jq', 'jq --version'],
-  ['Helm', 'helm version --short'],
-  ['Docker Engine', 'docker --version'],
-  ['Git', 'git --version'],
-  ['Terraform', 'terraform version'],
-  ['Packer', 'packer version'],
-  ['Ansible', 'ansible --version'],
-  ['Argo CD CLI', 'argocd version --client'],
-  ['Vault', 'vault version'],
-  ['Istio (istioctl)', 'istioctl version --remote=false'],
-  ['cert-manager (cmctl)', 'cmctl version --client'],
-  ['Crossplane CLI', 'crossplane --version'],
-  ['Trivy', 'trivy --version'],
-  ['Syft', 'syft version'],
-  ['Gitleaks', 'gitleaks version'],
-  ['GitHub CLI', 'gh --version'],
-  ['GitLab CLI', 'glab --version'],
-  ['Node.js / npm', 'node --version; npm --version'],
-  ['Kustomize', 'kustomize version'],
-  ['OpenSSL', 'openssl version'],
-  ['Python', 'python3 --version'],
-  ['Prometheus (promtool)', 'promtool --version'],
-  ['Alertmanager (amtool)', 'amtool --version'],
-  ['Loki (logcli)', 'logcli --version'],
-  ['PostgreSQL (psql)', 'psql --version'],
-  ['Kafka', 'kafka-topics.sh --version'],
-  ['MLflow', 'mlflow --version'],
-  ['DVC', 'dvc --version'],
-];
-
-/** Versions that no command prints in a fresh workstation: read from the simulator's own constants. */
-const FROM_CODE: [tool: string, version: string, where: string][] = [
-  ['Terraform AWS provider', '5.72.1', 'src/sim/terraform/providers.ts'],
-  ['Grafana', '11.3.0', 'src/sim/grafana/types.ts'],
-  ['Falco', '0.39.2', 'src/sim/falco/defaults.ts'],
-  ['nginx (Ubuntu package)', '1.24.0', 'src/sim/web/nginx.ts'],
-  ['Ubuntu (servers reached by ssh)', '24.04.1 LTS', 'src/sim/machines/ssh.ts'],
-  ['containerd (nodes)', '1.7.18', 'src/sim/kube/cluster.ts'],
-  ['etcd / etcdctl', '3.5.15', 'src/sim/kube/nodes/tools.ts'],
-  ['ingress-nginx controller', 'v1.11.3', 'src/sim/kube/cluster.ts'],
-  ['Gateway API', 'v1.2.1', 'src/sim/gateway/kinds.ts'],
-  ['Envoy proxy (Envoy Gateway)', 'v1.32.1', 'src/sim/gateway/kinds.ts'],
-  ['Headlamp', '0.36.0', 'src/sim/headlamp/chart.ts'],
-  ['Chaos Mesh', 'v2.7.0', 'src/sim/kube/chaos.ts'],
-  ['cosign', 'v2.4.1', 'src/sim/security/cosign.ts'],
-  ['RDS PostgreSQL engine versions', '17.2, 16.6, 16.4, 16.3, 15.10', 'src/sim/aws/rds.ts'],
-  ['boto3 (Lambda runtime)', '1.34.145', 'src/sim/aws/lambdart.ts'],
-];
-
-function versions(): string[] {
-  const sh = createShell();
-  return VERSION_COMMANDS.map(([tool, cmd]) => {
-    const text = sh.run(cmd).output.map((o) => o.text).join('');
-    const lines = text.split('\n').filter((l) => l.trim());
-    const versioned = lines.filter((l) => /\d+\.\d+/.test(l));
-    const first = (versioned.length ? versioned : lines).slice(0, cmd.startsWith('kubectl') ? 3 : cmd.includes(';') ? 2 : 1);
-    return `| ${tool} | \`${cmd}\` | ${first.map((l) => l.trim().replace(/\|/g, '\\|')).join('<br>')} |`;
-  });
-}
-
 // ---------- report ----------
 
 const list = snippets();
@@ -224,14 +158,15 @@ md.push(
   '',
   '| Tool | Command | Prints |',
   '|---|---|---|',
-  ...versions(),
+  ...versionRows().map((r) => `| ${r.tool} | \`${r.command}\` | ${r.prints.map((l) => l.replace(/\|/g, '\\|')).join('<br>')} |`),
   '',
   'Versions no command prints there, read from the simulator code:',
   '',
   '| Tool | Version | Source |',
   '|---|---|---|',
-  ...FROM_CODE.map(([t, v, w]) => `| ${t} | ${v} | \`${w}\` |`),
+  ...FROM_CODE.map((r) => `| ${r.tool} | ${r.version} | \`${r.file}\` |`),
   '',
 );
 writeFileSync(OUT, md.join('\n'));
+writeFileSync(VERSIONS_PAGE, versionsPage());
 console.log(`accuracy: ${list.length} scripts, ${sc ? sc.length + ' ShellCheck findings' : 'ShellCheck skipped'}, ${cs.notSimulated.length} cheatsheet notes, ${cs.unknown.length} unknown cheatsheet words → ${OUT}`);

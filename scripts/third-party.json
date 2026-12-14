@@ -41,10 +41,10 @@
   "notDistributed": [
     {
       "name": "GoatCounter count.js",
-      "license": "EUPL-1.2",
+      "license": "ISC",
       "how": "Production only: `src/counter.ts` loads it from https://gc.zgo.at/count.js (GoatCounter's own host) when counting is allowed. It is not bundled or served by DevQuest.",
-      "flag": "Copyleft licence (EUPL-1.2). Loading it from GoatCounter's own host does not distribute it, so this creates no obligation today; bundling or self-hosting it would.",
-      "proposal": "Decided (D5): replace the script with our own small sender to GoatCounter's documented /count endpoint in step 134. Until then: never self-host or bundle count.js."
+      "flag": "Corrected in step 112: count.js itself says \"This file is released under the ISC license\" in its header (github.com/arp242/goatcounter, public/count.js), while the GoatCounter server is EUPL-1.2. Loading it from GoatCounter's own host does not distribute it either way.",
+      "proposal": "Decided (D5): replace the script with our own small sender to GoatCounter's documented /count endpoint in step 134 (no third-party script in the browser)."
     }
   ],
   "assets": [

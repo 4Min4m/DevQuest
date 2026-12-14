@@ -4,7 +4,6 @@ import { loadAllPacks } from '../game/packs';
 import { CapstoneList } from './capstone/CapstoneList';
 import { ExamList } from './exam/ExamList';
 import { BackupBanner } from './BackupBanner';
-import { AUTHOR } from '../config/site';
 import { Footer } from './Footer';
 import { Header } from './Header';
 import { Profile } from './profile/Profile';
@@ -22,8 +21,7 @@ const CapstoneView = lazy(() => import('./capstone/CapstoneView').then((m) => ({
 const ExamView = lazy(() => import('./exam/ExamView').then((m) => ({ default: m.ExamView })));
 const ExamSimView = lazy(() => import('./exam/ExamSimView').then((m) => ({ default: m.ExamSimView })));
 const StartHere = lazy(() => import('./guide/StartHere').then((m) => ({ default: m.StartHere })));
-const Author = lazy(() => import('./about/Author').then((m) => ({ default: m.Author })));
-const About = lazy(() => import('./about/About').then((m) => ({ default: m.About })));
+const ContentPage = lazy(() => import('./pages/ContentPage').then((m) => ({ default: m.ContentPage })));
 const InterviewView = lazy(() => import('./interview/InterviewView').then((m) => ({ default: m.InterviewView })));
 
 /** Views that use the whole window (terminal layouts): no footer. */
@@ -42,10 +40,8 @@ export function App() {
     body = <LessonView lessonId={route.lessonId} missionIndex={route.mission} />;
   } else if (route.view === 'start') {
     body = <StartHere />;
-  } else if (route.view === 'about') {
-    body = <About />;
-  } else if (route.view === 'author') {
-    body = AUTHOR.name ? <Author /> : <About />;
+  } else if (route.view === 'page') {
+    body = <ContentPage key={route.page} page={route.page} />;
   } else if (route.view === 'profile') {
     body = <Profile />;
   } else if (route.view === 'sandbox') {
@@ -67,7 +63,7 @@ export function App() {
     <div className="app">
       <Header route={route} />
       {route.view !== 'lesson' && route.view !== 'review' && <BackupBanner />}
-      <Suspense fallback={<div className="loading-screen">{route.view === 'start' ? 'Loading the guide…' : route.view === 'about' || route.view === 'author' ? 'Loading…' : 'Loading the terminal…'}</div>}>{body}</Suspense>
+      <Suspense fallback={<div className="loading-screen">{route.view === 'start' ? 'Loading the guide…' : route.view === 'page' ? 'Loading…' : 'Loading the terminal…'}</div>}>{body}</Suspense>
       {!FULL_SCREEN.has(route.view) && <Footer route={route} />}
     </div>
   );
