@@ -202,7 +202,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
 
 ## Phase 4 — Screens and launch features
 
-- [ ] **123 · Landing page** (L). Sections in the brief's order; live mini-sandbox on the real `core` engine in an
+- [x] **123 · Landing page** (L). Sections in the brief's order; live mini-sandbox on the real `core` engine in an
   isolated state (lazy, after first paint; never touches progress); numbers computed at build; footer links from
   config; honesty strip.
   *Split:* **123a** the page at `/` (every section but the live sandbox); **123b** the live mini-sandbox.
@@ -215,6 +215,15 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     output; the web-console card lists the consoles by their `config/consoles.ts` labels (no invented costs). The
     backup banner shows only its warnings there. Skill map, profile, project and exam lists are now lazy: first-load
     294 kB, and `/` loads no simulator code (`e2e/landing.e2e.ts`). Contrast pairs for the page added (163/163).
+  - [x] *123b:* `MiniSandbox.tsx` (a small chunk fetched with the page; a static frame until then) +
+    `miniEngine.ts`: the real core + kube pack on a state of its own (deployment `web`, 2 replicas), loaded on the first
+    sign of intent (pointer over it, focus, a tap): about 600 kB gzipped, the same chunks a Kubernetes lesson uses,
+    cached by the service worker. Real kubectl output; suggestion chips (get pods, scale to 4, delete the first
+    pod, help); `help` prints the demo's short tour (the simulator's own lists every command); `clear`; at most 8
+    replicas. While pods start or stop the page steps the simulated clock once every 600 ms so the console catches
+    up. The Cluster console panel (title from `config/consoles.ts`) shows the pods, `n/n ready` and the newest three
+    events that tell the story (scale, create, stop, warnings). It never reads or writes progress, storage or the
+    counter (`miniEngine.test.ts`, `e2e/landing.e2e.ts`). First-load 295 kB.
 - [ ] **124 · Archipelago map** (L, D2). Islands from roadmap data, colours from tokens; island list < 768; SVG
   archipelago ≥ 768 with keyboard waypoints, popover, side panel; locked/available/in-progress/done.
 - [ ] **125 · Mission screen** (L). Lesson / Terminal / Console; tabs < 1024, drawer 1024–1279, docked ≥ 1280;

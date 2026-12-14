@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useStore } from 'zustand';
 import { APP_NAME, AUTHOR, REPO_PUBLIC, REPO_URL } from '../../config/site';
 import { CONSOLES } from '../../config/consoles';
@@ -15,6 +15,14 @@ import './landing.css';
 
 /** The web consoles of the 🌐 Browser, named as they are labelled in the app (config/consoles.ts). */
 const WEB_CONSOLES = ['aws-console', 'grafana', 'prometheus', 'argocd', 'headlamp', 'vault', 'forge'] as const;
+
+// The sandbox's UI is a small chunk fetched right after the first paint; the simulator itself waits for the visitor's
+// first tap (MiniSandbox). Until then the frame shows its welcome lines.
+const MiniSandbox = lazy(() => import('./MiniSandbox').then((m) => ({ default: m.MiniSandbox })));
+const WELCOME: TerminalLine[] = [
+  { kind: 'system', text: 'Simulated cluster "practice-1": deployment web, 2 replicas.' },
+  { kind: 'system', text: 'Type a command or tap a suggestion. Mistakes are welcome.' },
+];
 
 const SAMPLE: TerminalLine[] = [
   { kind: 'command', text: './deploy.sh' },
@@ -77,17 +85,15 @@ export function Landing() {
               <p className="dq-landing__cap">Your progress is saved in this browser.</p>
             </div>
             <div className="dq-landing__sandbox">
-              <TerminalFrame title="Field terminal · practice-1">
-                <TerminalLog
-                  lines={[
-                    { kind: 'system', text: 'This is the simulated terminal every mission uses.' },
-                    { kind: 'system', text: 'Mistakes are welcome: nothing here is real.' },
-                  ]}
-                />
-              </TerminalFrame>
-              <Button variant="secondary" size="sm" href={routePath({ view: 'sandbox' })}>
-                Open the sandbox
-              </Button>
+              <Suspense
+                fallback={
+                  <TerminalFrame title="Field terminal · practice-1">
+                    <TerminalLog lines={WELCOME} />
+                  </TerminalFrame>
+                }
+              >
+                <MiniSandbox welcome={WELCOME} />
+              </Suspense>
             </div>
           </div>
         </section>

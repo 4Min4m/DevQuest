@@ -33,13 +33,39 @@ test('a first visit starts the first mission; a returning visitor is offered the
   await expect(page).toHaveURL(/\/map$/);
 });
 
-test('the landing page loads no simulator code', async ({ page }) => {
+test('the mini-sandbox loads the simulator only when asked, runs real commands and never touches progress @phone', async ({ page }) => {
   const scripts: string[] = [];
   page.on('request', (r) => r.resourceType() === 'script' && scripts.push(new URL(r.url()).pathname));
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const sandbox = page.locator('.dq-mini');
+  await expect(sandbox.getByRole('group', { name: 'Suggested commands' })).toBeVisible();
   await page.waitForLoadState('networkidle');
-  expect(scripts.filter((s) => /\/(kube|cloud|ops|docker|git|initialState|TerminalPane|core)-/.test(s))).toEqual([]);
+  const sim = (list: string[]) => list.filter((s) => /\/(miniEngine|kube|docker|git|initialState|controllers)-/.test(s));
+  expect(sim(scripts)).toEqual([]);
+  const progress = await page.evaluate(() => localStorage.getItem('devops-quest-progress'));
+
+  await sandbox.getByRole('button', { name: 'kubectl get pods' }).click();
+  const log = sandbox.getByRole('log');
+  await expect(log).toContainText(/web-\S+\s+1\/1\s+Running/, { timeout: 60_000 });
+  expect(sim(scripts).length).toBeGreaterThan(0);
+  const panel = page.getByRole('region', { name: 'Cluster Console (simulated Kubernetes)' });
+  await expect(panel.locator('.dq-chip')).toHaveText('2/2 ready');
+
+  await sandbox.getByRole('textbox', { name: 'Simulated terminal input' }).fill('kubectl scale deploy web --replicas=4');
+  await page.keyboard.press('Enter');
+  await expect(log).toContainText('deployment.apps/web scaled');
+  await expect(panel.locator('.dq-chip')).toHaveText('4/4 ready', { timeout: 15_000 });
+  await expect(panel.getByRole('listitem').filter({ hasText: /^web-/ })).toHaveCount(4);
+
+  const del = sandbox.getByRole('button', { name: /^kubectl delete pod web-/ });
+  const victim = (await del.textContent())!.split(' ').pop()!;
+  await del.click();
+  await expect(log).toContainText(`pod "${victim}" deleted`);
+  await expect(panel.locator('.dq-chip')).toHaveText('4/4 ready', { timeout: 15_000 });
+
+  await sandbox.getByRole('button', { name: 'help' }).click();
+  await expect(log).toContainText('Try these (all simulated):');
+  expect(await page.evaluate(() => localStorage.getItem('devops-quest-progress'))).toBe(progress);
 });
 
 test('on a phone: the menu opens, the theme switches, nothing scrolls sideways @phone', async ({ page }) => {
