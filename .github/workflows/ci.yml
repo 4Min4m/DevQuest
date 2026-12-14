@@ -55,6 +55,8 @@ jobs:
           REQUIRE_PYODIDE: '1'
       - run: npm run build
       - run: node scripts/check-bundle.mjs
+      # THIRD_PARTY_NOTICES.md is current, and nothing shipped has a licence outside the allowed list.
+      - run: node scripts/licenses.mjs --check
 
   # The web UIs in the 🌐 Browser, played in Chromium against the production build (e2e/).
   e2e:

@@ -34,7 +34,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   `import.meta.env.VITE_SITE_URL` with a default, author name/LinkedIn/website/GitHub, repo, report email,
   counter); `src/brand.ts` re-exports it. Nothing else hard-codes a URL. Test: a grep test that fails on
   `netlify.app`, `devquest.app` or `{SITE_HOST}` in `src/`.
-- [ ] **107 · Third-party inventory** (M). `THIRD_PARTY_NOTICES.md` from `npm ls --prod` + licence files (react,
+- [x] **107 · Third-party inventory** (M). *Done: `npm run licenses` (bundle via Vite's module graph, wheels via METADATA), `--check` in CI; upstream texts for Pyodide/CPython/Emscripten/OpenBLAS in `scripts/licenses/`; nothing copyleft shipped; 2 findings in the report (GoatCounter = D5; Bitnami chart text: keep with attribution?).* `THIRD_PARTY_NOTICES.md` from `npm ls --prod` + licence files (react,
   react-dom, scheduler, zustand, @xterm/*, marked, yaml, pyodide + the Pyodide packages in
   `scripts/pyodide-packages.json`), fonts (added in 118), emoji usage. Flag copyleft/unknown/vendor-derived;
   a script `scripts/licenses.mjs` so it can be re-run. Report → `docs/prelaunch/01-legal-report.md`.
