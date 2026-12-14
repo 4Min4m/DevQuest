@@ -2,7 +2,9 @@ import { APP_NAME } from '../config/site';
 import { activeStreak, levelInfo } from '../game/progress';
 import { navigate, Route } from './router';
 import { isRoadmapId, ROADMAPS } from '../game/roadmaps';
-import { actions, useProgress, useRoadmap } from './state';
+import { useStore } from 'zustand';
+import { actions, progressStore, useProgress, useRoadmap } from './state';
+import { nextTheme, THEME_LABEL } from './theme';
 
 export function Header({ route }: { route: Route }) {
   const xp = useProgress((p) => p.xp);
@@ -54,6 +56,7 @@ export function Header({ route }: { route: Route }) {
           Profile
         </button>
       </nav>
+      <ThemeToggle />
       <div className="player-stats">
         <span className="streak" title={streak ? `${streak}-day streak` : 'Complete a mission today to start a streak'}>
           🔥 {streak}
@@ -69,3 +72,20 @@ export function Header({ route }: { route: Route }) {
     </header>
   );
 }
+
+/** System → Dark → Light; the choice is stored and beats the device setting. */
+function ThemeToggle() {
+  const theme = useStore(progressStore, (s) => s.settings.theme);
+  const icon = theme === 'dark' ? '☾' : theme === 'light' ? '☀' : '◐';
+  return (
+    <button
+      className="theme-toggle"
+      aria-label={`Theme: ${THEME_LABEL[theme]}. Switch to ${THEME_LABEL[nextTheme(theme)]}`}
+      title={`Theme: ${THEME_LABEL[theme]}`}
+      onClick={() => actions().setSetting('theme', nextTheme(theme))}
+    >
+      <span aria-hidden="true">{icon}</span> {THEME_LABEL[theme]}
+    </button>
+  );
+}
+

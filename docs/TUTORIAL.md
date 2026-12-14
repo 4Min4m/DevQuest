@@ -167,6 +167,12 @@ that includes it. On **Profile**:
 
 Clearing site data for the page also erases progress, so export now and then.
 
+Settings stay in this browser too and are never part of an import: the **theme** button at the end of the
+header switches System → Dark → Light (System follows your device; your choice is remembered), and the
+visitor-counter switch is on the Privacy page. If saved progress ever cannot be read, the app starts fresh but
+keeps an untouched copy and offers it as a download; nothing is overwritten first. In a private window (or
+when the browser blocks storage) the app works in memory and warns you to export before you leave.
+
 ## 8. A suggested learning path
 
 The **Start here** tab has these paths step by step, with your progress and a button to the next step.

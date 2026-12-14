@@ -150,11 +150,24 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   Playwright; they are **committed**, not built, because host builds have no browser. `scripts/icons-hash.txt` +
   `icons.test.ts` catch stale PNGs. The build writes `favicon.svg` (mono mark, primary of each scheme) and
   `manifest.webmanifest` (name from the config, dark-token colours); both are in the service worker's shell.
-- [ ] **120 · Storage layer** (M, brief 4.1 "do this first" for Phase 4). `src/storage/`: one module for progress,
+- [x] **120 · Storage layer** (M, brief 4.1 "do this first" for Phase 4). `src/storage/`: one module for progress,
   settings (theme, display name, analytics opt-out, guide paths), notes, achievements; versioned schema (v5) with
   migrations from v1–v4 and **no data loss**; corrupt data kept under a backup key and reported (fixes the risk in
   discovery §4); memory fallback with a warning; an interface (`load/save/subscribe/export/import`) that a remote
   sync could implement later (not built). Unit tests for every migration. Stop and ask if any change could lose data.
+  Done: `src/storage/` (`backend.ts` localStorage or memory, `schema.ts` v5 document `{version: 5, state: {active,
+  shared, backup, settings, notes}}` in the same envelope and key as before, `migrate.ts` v1–v4 → v5, `index.ts`
+  `AppStorage` = `load/save/subscribe/export/import` + the local implementation). Achievements = the profile's
+  badges. The store (`src/game/store.ts`) no longer uses Zustand's persist: it loads through the layer, saves every
+  change (unchanged writes skipped) and takes in other tabs' saves. Settings: theme (header toggle, applied before
+  the first render), display name (stored, UI later), counter opt-out, "Start here" paths; the old keys
+  `devquest-no-count` and `devquest.guide.path.*` move into the document and are removed (the opt-out key is still
+  honoured if set before start). Unreadable or newer-version data is copied to `devops-quest-progress-unreadable-
+  <time>` **before** anything is written (if the copy fails, nothing is written) and a banner offers the copy as a
+  download. Export: still format 4 (+ `exportedAt`, `notes`) so older builds import it; import keeps this
+  browser's settings and adds notes. Tests: `src/storage/storage.test.ts` (every migration, corruption, memory,
+  notes, settings, export/import), `e2e/storage.e2e.ts`. The flaky offline e2e test now waits for the worker's
+  first-visit copy before going offline.
 - [ ] **121 · Path routing + deep links** (M, D4). `/`, `/map`, `/paths/<roadmap>`, `/lessons/<id>`,
   `/lessons/<id>/<n>`, `/bosses/<missionId>`, `/projects/<id>`, `/exams/<id>`, `/exam-sims/<id>`,
   `/achievements/<type>`, legal pages, `/sandbox/<preset>`; `#/…` redirects; 404 page. e2e helpers updated.

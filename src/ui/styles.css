@@ -467,6 +467,21 @@ samp {
   font-size: 14px;
 }
 
+.theme-toggle {
+  order: 1; /* after the stats, at the end of the header row */
+  background: none;
+  border: 1px solid var(--dq-border-input);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 4px 10px;
+  font-size: 14px;
+  min-height: 32px;
+}
+
+.theme-toggle:hover {
+  border-color: var(--dq-primary);
+}
+
 .level {
   display: flex;
   align-items: center;

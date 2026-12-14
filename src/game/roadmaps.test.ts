@@ -1,3 +1,4 @@
+import { STORE_VERSION } from '../storage';
 import { describe, expect, it } from 'vitest';
 import { lessons, lessonsOf, parseLesson } from '../content';
 import * as P from './progress';
@@ -74,7 +75,7 @@ describe('shared progress (save v4)', () => {
     a.getState().setRoadmap('ml-engineer');
     a.getState().completeMission(mlLesson.missions[0], stats, now);
     const saved = JSON.parse(storage.data.get(STORAGE_KEY) ?? '{}');
-    expect(saved.version).toBe(4);
+    expect(saved.version).toBe(STORE_VERSION);
     expect(saved.state.shared.xp).toBe(a.getState().progress.xp);
 
     const b = createProgressStore(storage, [...lessons, mlLesson]);
@@ -112,7 +113,7 @@ describe('save migration', () => {
     expect(store.getState().progress).toEqual(progress);
     store.getState().loseHeart(lessons[0].id);
     const saved = JSON.parse(storage.data.get(STORAGE_KEY) ?? '{}');
-    expect(saved.version).toBe(4);
+    expect(saved.version).toBe(STORE_VERSION);
     expect(saved.state.shared.xp).toBe(progress.xp);
   });
 

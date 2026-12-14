@@ -5,9 +5,6 @@
  * Global Privacy Control is on, and when the learner opts out (Privacy page).
  */
 import { COUNTER_SCRIPT, COUNTER_URL } from './config/site';
-import { STORAGE } from './config/storage';
-
-export const OPT_OUT_KEY = STORAGE.counterOptOut;
 
 interface GoatCounter {
   count(vars: { path: string; title?: string; event?: boolean }): void;
@@ -33,23 +30,6 @@ export function countingAllowed(env: { prod: boolean; url: string; optedOut: boo
   return env.prod && !!env.url && !env.optedOut && !env.dnt;
 }
 
-export function isOptedOut(): boolean {
-  try {
-    return localStorage.getItem(OPT_OUT_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function setOptedOut(out: boolean): void {
-  try {
-    if (out) localStorage.setItem(OPT_OUT_KEY, '1');
-    else localStorage.removeItem(OPT_OUT_KEY);
-  } catch {
-    /* storage blocked: nothing to remember */
-  }
-}
-
 /** Every event the app counts: the Privacy page lists these. Names and titles only, never data about the learner. */
 export const EVENTS = {
   firstMission: { name: 'first-mission', title: 'First mission completed' },
@@ -66,11 +46,11 @@ function send(vars: Parameters<GoatCounter['count']>[0]): void {
   else queue.push(vars);
 }
 
-/** Start counting (once, from main.tsx). Loads the counter script and counts page views. */
-export function startCounter(): void {
+/** Start counting (once, from main.tsx) unless the learner opted out (a setting of the storage layer). Loads the counter script and counts page views. */
+export function startCounter(optedOut: boolean): void {
   const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
   const dnt = nav.doNotTrack === '1' || nav.globalPrivacyControl === true;
-  if (!countingAllowed({ prod: import.meta.env.PROD, url: COUNTER_URL, optedOut: isOptedOut(), dnt })) return;
+  if (!countingAllowed({ prod: import.meta.env.PROD, url: COUNTER_URL, optedOut, dnt })) return;
   enabled = true;
   window.goatcounter = { no_onload: true };
   const s = document.createElement('script');

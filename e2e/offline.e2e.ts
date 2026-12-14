@@ -22,6 +22,18 @@ test('the app reloads offline, with a lesson and its terminal', async ({ page, c
   await page.goto('/#/lesson/linux-basics/1');
   await controlled(page);
   await page.locator('.xterm').first().waitFor();
+  // The worker copies what this first visit loaded in the background: wait until every asset is in its cache.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => new URL(u).pathname.startsWith('/assets/'));
+          const missing = await Promise.all(urls.map(async (u) => !(await caches.match(u, { ignoreVary: true }))));
+          return missing.filter(Boolean).length;
+        }),
+      { timeout: 30_000 },
+    )
+    .toBe(0);
   await context.setOffline(true);
   await page.reload();
   await page.locator('.xterm').first().waitFor({ timeout: 30_000 });
@@ -57,12 +69,13 @@ test('a new build shows "New version available", and Reload switches to it', asy
 test('/sw-off removes the worker and its caches, and keeps progress', async ({ page }) => {
   await page.goto('/');
   await controlled(page);
-  const progress = await page.evaluate(() => Object.keys(localStorage).length);
+  const progress = await page.evaluate(() => localStorage.getItem('devops-quest-progress'));
+  expect(progress).not.toBeNull();
   await page.goto('/sw-off');
   await expect(page.getByRole('heading', { name: 'Offline support turned off' })).toBeVisible();
   expect(await registrations(page)).toBe(0);
   expect(await cacheNames(page)).toEqual([]);
-  expect(await page.evaluate(() => Object.keys(localStorage).length)).toBe(progress);
+  expect(await page.evaluate(() => localStorage.getItem('devops-quest-progress'))).toBe(progress);
 });
 
 test('the kill switch page works without a worker too', async ({ page }) => {

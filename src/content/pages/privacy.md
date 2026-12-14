@@ -12,9 +12,8 @@ Only on your device, never sent anywhere:
 
 | Where | Name | What |
 |---|---|---|
-| Local storage | `{KEY_PROGRESS}` | your progress: XP, completed missions, streak, badges, exam scores, and when you last exported a backup |
-| Local storage | `{KEY_OPT_OUT}` | set to `1` only if you switch the visitor counter off |
-| Local storage | `{KEY_GUIDE}.<roadmap>` | the path you picked on a roadmap's "Start here" page |
+| Local storage | `{KEY_PROGRESS}` | your progress (XP, completed missions, streak, badges, exam scores), when you last exported a backup, your notes, and your settings: theme, display name if you set one, whether the visitor counter is off, the path you picked on each "Start here" page |
+| Local storage | `{KEY_UNREADABLE}<time>` | only if your saved progress could not be read: an untouched copy of it, kept so nothing is lost (the app offers it as a download) |
 | IndexedDB | `{IDB_NAME}` | saved capstone projects and exam-simulator sittings (the whole simulated machine, so you can resume) |
 | Cache storage | `{CACHE_PREFIX}…` | copies of the site's own files, kept by a service worker so the app opens offline; it holds nothing about you. Open `/sw-off` to remove them |
 

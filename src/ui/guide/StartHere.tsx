@@ -1,4 +1,3 @@
-import { STORAGE } from '../../config/storage';
 import { useEffect, useMemo, useState } from 'react';
 import { guideCatalog } from '../../content/guideCatalog';
 import { loadGuide } from '../../content/load';
@@ -6,24 +5,15 @@ import { Guide, GuidePath, pathView, StepView } from '../../game/guide';
 import { nextMissionIndex } from '../../game/progress';
 import { Markdown } from '../Markdown';
 import { navigate } from '../router';
-import { useProgress, useRoadmap } from '../state';
+import { actions, progressStore, useProgress, useRoadmap } from '../state';
 
-const PATH_KEY = STORAGE.guidePath;
-
+/** The path picked on each roadmap, kept in the settings of the storage layer. */
 function rememberedPath(roadmap: string): string | null {
-  try {
-    return localStorage.getItem(`${PATH_KEY}.${roadmap}`);
-  } catch {
-    return null;
-  }
+  return progressStore.getState().settings.guidePaths[roadmap] ?? null;
 }
 
 function rememberPath(roadmap: string, id: string): void {
-  try {
-    localStorage.setItem(`${PATH_KEY}.${roadmap}`, id);
-  } catch {
-    // Private windows may refuse storage; the choice is only a convenience.
-  }
+  actions().setSetting('guidePaths', { ...progressStore.getState().settings.guidePaths, [roadmap]: id });
 }
 
 const STATUS_ICON: Record<StepView['status'], string> = { done: '✓', 'in-progress': '▶', available: '○', locked: '🔒' };

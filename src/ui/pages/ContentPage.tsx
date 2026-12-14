@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { APP_NAME, APP_TAGLINE, REPO_PUBLIC, REPO_URL } from '../../config/site';
-import { isOptedOut, setOptedOut } from '../../counter';
+import { useStore } from 'zustand';
+import { actions, progressStore } from '../state';
 import { Markdown } from '../Markdown';
 import { ReportLink } from '../ReportLink';
 import type { PageId } from '../router';
@@ -42,15 +43,14 @@ export function ContentPage({ page }: { page: PageId }) {
 
 /** The visitor counter's switch (takes effect on the next page load). */
 function CounterOptOut() {
-  const [out, setOut] = useState(isOptedOut);
+  const out = useStore(progressStore, (s) => s.settings.analyticsOptOut);
   return (
     <label className="counter-opt-out">
       <input
         type="checkbox"
         checked={!out}
         onChange={(e) => {
-          setOptedOut(!e.target.checked);
-          setOut(!e.target.checked);
+          actions().setSetting('analyticsOptOut', !e.target.checked);
         }}
       />{' '}
       Count my visits anonymously (helps me see whether {APP_NAME} is used).{out ? ' Off in this browser.' : ''}
