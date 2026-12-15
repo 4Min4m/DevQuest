@@ -531,9 +531,17 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
 
 ## Phase 5 — Quality
 
-- [ ] **135 · Tests** (M). Unit: storage, migrations, export/import, transfer link. e2e: a new visitor finishes the
+- [x] **135 · Tests** (M). Unit: storage, migrations, export/import, transfer link. e2e: a new visitor finishes the
   first mission with no docs, export/import round trip, transfer link round trip, cards in all sizes, offline,
   theme toggle. CI on every push.
+  *Done.* Most of it existed (storage/migrations `storage.test.ts`, export/import/merge/move link
+  `backupFile.test.ts`, `backup.e2e.ts`, `offline.e2e.ts`, theme in `storage.e2e.ts`/`header.e2e.ts`, CI on every
+  push that changes code). Added: `src/storage/roundtrip.test.ts` (export → a fresh browser → restart, export →
+  import → export, merge twice, move link pack → hash → unpack → import, a learner with every mission done still
+  fits in a link, damaged file/link changes nothing) and `e2e/journeys.e2e.ts`: a new visitor from the landing page
+  finishes the first mission using only the prompt and the shell (desktop + phone); a backup file and a move link
+  made from progress played here arrive whole in **another browser** (its own storage, compared after a reload);
+  a card downloads in all three sizes with its exact pixels.
 - [ ] **136 · Design QA** (M). Screenshot tests at 320/375/768/1024/1280/1440 × dark/light (+ reduced-motion
   moments), compared with `design/screens/`; `docs/prelaunch/design-qa.md` lists every deviation and why.
 - [ ] **137 · Budgets + accessibility + robustness** (M). Lighthouse mobile on the landing (Perf ≥ 90, A11y ≥ 95,
