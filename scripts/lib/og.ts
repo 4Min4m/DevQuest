@@ -62,6 +62,20 @@ export function ogSpecs(): OgSpec[] {
   });
 }
 
+/**
+ * The repository's social preview (step 139, brief §Phase 6): GitHub's 1280×640, from the same template. Rendered by
+ * `npm run og` to `.github/social-preview.png`; the owner uploads it under Settings → Social preview.
+ */
+export const SOCIAL_SIZE = { width: 1280, height: 640 } as const;
+export const SOCIAL_FILE = '.github/social-preview.png';
+export const SOCIAL_SPEC: OgSpec = {
+  path: '/',
+  file: SOCIAL_FILE,
+  kicker: 'Free · no account',
+  headline: 'Learn DevOps by doing it.',
+  alt: `${APP_NAME}: learn DevOps by doing it, in a simulated terminal.`,
+};
+
 /** The dark theme's values the images use, from tokens.css (dark is the default theme). */
 export function ogTokens(root: string): Record<string, string> {
   const css = readFileSync(join(root, 'src/ui/design/tokens.css'), 'utf8');
@@ -79,7 +93,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
  * The page a browser screenshots for one image: the template's dark layout with its own values (`--mu`, the grain) and
  * the tokens; `headlineSize` is lowered by the renderer only when a headline would take a third line at 76 px.
  */
-export function ogPage(root: string, s: OgSpec, headlineSize = 76): string {
+export function ogPage(root: string, s: OgSpec, headlineSize = 76, size: { width: number; height: number } = OG_SIZE): string {
   const t = ogTokens(root);
   const accent = s.tone ? (t[`island-${s.tone}`] ?? t.primary) : t.primary;
   const font = (f: string) => `data:font/woff2;base64,${readFileSync(join(root, f)).toString('base64')}`;
@@ -88,7 +102,7 @@ export function ogPage(root: string, s: OgSpec, headlineSize = 76): string {
 @font-face{font-family:'Red Hat Mono';src:url(${font(FONTS.mono)}) format('woff2');font-weight:400 600}
 *{box-sizing:border-box}body{margin:0}
 .og{--bg:${t.bg};--tx:${t.text};--mu:#dcd0bb;--pr:${accent};--ok:${t.success};--flag:${t.text};--grain:#ffffff06;
-width:${OG_SIZE.width}px;height:${OG_SIZE.height}px;padding:72px;display:grid;grid-template-columns:1fr 360px;gap:48px;overflow:hidden;position:relative;
+width:${size.width}px;height:${size.height}px;padding:72px;display:grid;grid-template-columns:1fr 360px;gap:48px;overflow:hidden;position:relative;
 background-image:radial-gradient(var(--grain) 1px,transparent 1px);background-size:5px 5px;background-color:var(--bg);color:var(--tx);font-family:Archivo,sans-serif}
 .og-l{display:flex;flex-direction:column;gap:22px;min-width:0}
 .og-logo{display:flex;align-items:center;gap:14px;font-weight:800;font-stretch:125%;font-size:26px}
@@ -110,7 +124,7 @@ background-image:radial-gradient(var(--grain) 1px,transparent 1px);background-si
 /** Changes whenever what the images are drawn from changes: the specs, the layout, the tokens, the fonts, the host. */
 export function ogHash(root: string): string {
   const h = createHash('sha256');
-  h.update(JSON.stringify(ogSpecs()));
+  h.update(JSON.stringify([...ogSpecs(), SOCIAL_SPEC, SOCIAL_SIZE]));
   h.update(ogPage(root, ogSpecs()[0]).replace(/data:font\/woff2;base64,[^)]+/g, ''));
   for (const f of Object.values(FONTS)) h.update(readFileSync(join(root, f)));
   return h.digest('hex').slice(0, 16);

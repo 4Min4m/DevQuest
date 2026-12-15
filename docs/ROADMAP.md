@@ -2,7 +2,7 @@
 
 A one-page view to continue from, in a new chat or on your own. For the to-do list right after the
 merge see `docs/AFTER_MERGE.md`; for how the code is organised see `CLAUDE.md`; for the history of each
-step see `README.md`.
+step see `docs/HISTORY.md`.
 
 > **Update, step 105 (2026-12-14):** the next body of work is the **pre-launch program** (`docs/prelaunch/PLAN.md`,
 > steps 106–141: legal/content audit, Cloudflare Pages, the "Expedition" redesign, launch features, quality). Content

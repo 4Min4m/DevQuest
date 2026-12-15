@@ -11,7 +11,7 @@ and the next sessions**); `docs/prelaunch/00-discovery.md` (how the app maps ont
 found); `docs/prelaunch/PLAN.md` (steps 106–141, decisions D1–D10, risks R1–R9); `design/README.md`,
 `design/handoff/tokens.css` and `design/handoff/components.md` (the "Expedition" design; open the screens in
 `design/screens/` in Chromium when you build each one); then the top of `docs/CHECKPOINT.md` (Checkpoint 12).
-Skim `README.md` (history of steps 1–105), `docs/CATALOG.md` (what the app contains) and
+Skim `docs/HISTORY.md` (history of steps 1–105), `docs/CATALOG.md` (what the app contains) and
 `docs/CONTENT_ROADMAP.md` (content plans for **after** launch — no new lessons before launch).
 
 This is **DevQuest**, a free, browser-only, gamified DevOps learning platform with a simulated terminal and

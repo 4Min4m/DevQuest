@@ -113,6 +113,9 @@ whose IAM and VPC networking now decide like AWS.
       `src/config/site.ts` (reports and "Suggest a lesson" then open the issue forms in `.github/ISSUE_TEMPLATE/`)
       and create the labels the forms use: `content`, `bug`, `lesson-request` (*Issues → Labels → New label*;
       GitHub ignores a label that does not exist). The old `learner-report` label is no longer used.
+      Step 139: the whole launch-day list (visibility, `REPO_PUBLIC`, description, topics, social preview
+      `.github/social-preview.png`, labels, private vulnerability reporting, secret scanning, branch rule) is in
+      `docs/ops/repository-settings.md`.
 
 - [ ] **GoatCounter:** after the first deploy, open https://devquest.goatcounter.com — your own visit
       should appear within a minute (page `/tree` or `/start`). Finish a mission and look for the

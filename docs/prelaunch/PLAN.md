@@ -581,10 +581,24 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
 
 ## Phase 6 — Repository and launch readiness
 
-- [ ] **139 · README + repository files** (M). Pitch, hero GIF placeholder, "Try it" from config, features with
+- [x] **139 · README + repository files** (M). Pitch, hero GIF placeholder, "Try it" from config, features with
   computed counts, "How the simulator works" diagram (one world shared by terminal and consoles), honesty block,
   AI-assistance statement, licences ("source-available"), contributing; `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`,
   `SECURITY.md`, suggested topics, 1280×640 social preview from the OG template.
+  Done: the README is the public front page. Its "Try it" link, numbers, paths, consoles and honesty block (the
+  About page's first paragraph) are generated blocks (`npm run readme`, `scripts/lib/readme.ts`;
+  `readme.test.ts` fails when one is stale). The diagram is a Mermaid flowchart that GitHub draws. The hero GIF is a
+  comment with its spec, and the social preview stands in until it is recorded. The step-by-step history (old
+  "Status") and the old developer notes moved unchanged to `docs/HISTORY.md`. Repository files:
+  - `CONTRIBUTING.md`: contributions under the project licences, the checks, the honesty rules.
+  - `CODE_OF_CONDUCT.md`: Contributor Covenant 2.1, fetched, with the report address as the contact; listed in
+    the third-party notices.
+  - `SECURITY.md`: a static site, what is in scope, private reporting.
+  - `.github/social-preview.png`: 1280×640, made by `npm run og` from the share-image template.
+  - Topics and the other GitHub settings: `docs/ops/repository-settings.md`.
+
+  `REPO_PUBLIC` stays `false` until the repository is actually public, so the issue links never 404; the switch is
+  item 1 of that file.
 - [ ] **140 · `docs/LAUNCH-READINESS.md`** (S). The brief's checklist, each line linked to its evidence.
 - [ ] **141 · Checkpoint 13 + handover** (S).
 

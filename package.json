@@ -29,7 +29,8 @@
     "prerender": "vite-node --mode production scripts/prerender.tsx",
     "og": "vite-node scripts/og.ts",
     "design:qa": "vite-node scripts/design-qa.ts",
-    "lighthouse": "vite-node scripts/lighthouse.ts"
+    "lighthouse": "vite-node scripts/lighthouse.ts",
+    "readme": "vite-node scripts/readme.ts --"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",

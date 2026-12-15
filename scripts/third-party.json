@@ -116,6 +116,13 @@
       "detail": "26 real CVE ids with one-line titles and Debian package versions. Facts about public advisories, not copied documentation.",
       "flag": "",
       "proposal": "No action."
+    },
+    {
+      "name": "Contributor Covenant 2.1",
+      "where": "CODE_OF_CONDUCT.md (repository file, not shipped with the app)",
+      "license": "CC-BY-4.0",
+      "source": "https://github.com/EthicalSource/contributor_covenant/blob/release/content/version/2/1/code_of_conduct.md",
+      "detail": "The official text, unchanged except the contact line; its own attribution section stays at the end."
     }
   ]
 }
