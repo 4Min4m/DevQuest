@@ -30,9 +30,11 @@ value, `dark` included, already wins. `src/ui/design/design.test.ts` checks the 
 
 ## Not converted in this step (on purpose)
 
-- **Simulated consoles** keep their own palettes: Grafana `--g-*`, AWS `--a-*`, Argo CD `--ac-*`, Prometheus,
+- **Simulated consoles** keep their own palettes: Grafana `--g-*`, AWS `--a-*`, Argo CD `--ac-*`,
   Headlamp, Vault and Forge. Decision D10 gives consoles a light theme of their own, and the brief asks that
-  they not look like the real products. That restyle is step 127. They look the same in both app themes.
+  they not look like the real products. That restyle is step 127 (127b–127d). They look the same in both app
+  themes. *Done in 127a:* the views (Cluster, Containers, Cloud Network, Chart), the browser frame and the
+  Metrics page (simulated Prometheus), see below.
 - **Terminal ANSI colours:** xterm's 16-colour palette (the green prompt, the cyan titles) has no tokens. The
   tokens define `--dq-terminal-prompt/ok/err/sys` but not a mapping of the 16 ANSI colours. For now the
   terminal takes background, text, cursor and selection from the tokens (`src/ui/design/theme.ts`), and the
@@ -56,3 +58,13 @@ from the upstream repositories. They are subset to Latin plus punctuation, arrow
 terminal starts with the system monospace font and switches to Red Hat Mono once it has loaded, so xterm
 measures the right glyphs. Characters outside the subset fall back to the system font. Emoji are not in
 either font.
+
+## Simulated consoles (step 127)
+
+| Console | Value with no token | Used | Why |
+|---|---|---|---|
+| all | `--dq-c-console-bg` (`#1a1611` dark, `--dq-surface-2` light; from step 122) | console panels, web page heads | components.md §5 gives the literal |
+| all | 36 px control height from 1024 px (44 px below) | console tabs, browser bar, chart controls | consoles are dense; touch sizes kept on tablets and phones |
+| Chart | series = `island-cloud`, `island-devops`, `island-ml`, `island-sre`, then dashed | line chart, legend | no chart palette token; success/warning (= basecamp/platform) are status colours |
+| Cluster | box radius 12 px (`--dq-radius-md` value in an SVG `rx`) | topology boxes | SVG attributes can't read CSS variables |
+| Browser | `#fff` page behind simulator-written HTML | `.browser-html` iframe | the visitor's own page, shown as a browser shows it |

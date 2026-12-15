@@ -26,9 +26,7 @@ export default function Prometheus({ page: raw, url, navigate }: AppPageProps) {
   return (
     <div className="webapp prom">
       <header className="webapp-head">
-        <strong>
-          <span aria-hidden>📈</span> Prometheus
-        </strong>
+        <strong className="webapp-brand">Metrics</strong>
         <nav aria-label="Prometheus">
           {NAV.map(([path, label]) => (
             <button key={path} type="button" className={current === path ? 'active' : ''} aria-current={current === path ? 'page' : undefined} onClick={() => navigate(path)}>

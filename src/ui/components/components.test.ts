@@ -72,6 +72,12 @@ describe('Tabs (components.md §3)', () => {
     expect(nextTab('a', 0, 3)).toBeUndefined();
   });
 
+  it('with nothing selected (a closed panel) the first tab keeps the tab stop', () => {
+    const out = html(h(Tabs, { label: 'Views', value: '', onChange: () => {}, items: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] }));
+    expect(out.match(/tabindex="0"/g)).toHaveLength(1);
+    expect(out).toMatch(/tabindex="0"[^>]*>A</);
+  });
+
   it('a tablist with one tab in the tab order, the selected one, and an update dot elsewhere', () => {
     const out = html(
       h(Tabs, {

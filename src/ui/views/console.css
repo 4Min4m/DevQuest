@@ -1,0 +1,144 @@
+/*
+ * Simulated consoles (step 127a, components.md §5): the views (Cluster, Containers, Cloud Network, Chart) and the
+ * frame the 🌐 Browser sits in. Our own console-panel language, tokens only; they follow the app theme (D10).
+ */
+
+/* ---------- the views: console tabs and the panel ---------- */
+.views { flex: none; display: flex; flex-direction: column; gap: var(--dq-space-2); min-height: 0; margin-bottom: var(--dq-space-2); }
+.views.open { flex: 0 1 auto; max-height: 55%; }
+.views.open.browsing { max-height: 72%; }
+.views-bar { display: flex; align-items: center; gap: var(--dq-space-2); }
+.views-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.views-tabs .dq-tab { min-height: 36px; padding: 0 14px; }
+.views-close {
+  margin-left: auto;
+  min-width: 36px;
+  min-height: 36px;
+  border: var(--dq-border-width) solid var(--dq-border);
+  border-radius: var(--dq-radius-md);
+  background: var(--dq-surface);
+  color: var(--dq-text-2);
+  font: 600 14px/1 var(--dq-font-sans);
+  cursor: pointer;
+}
+.views-close:hover { border-color: var(--dq-border-strong); color: var(--dq-text); }
+@media (max-width: 1023px) {
+  .views-tabs .dq-tab, .views-close { min-height: var(--dq-touch-min); }
+  .views-close { min-width: var(--dq-touch-min); }
+}
+.views-body {
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--dq-border);
+  border-radius: var(--dq-radius-2xl);
+  background: var(--dq-c-console-bg);
+  color: var(--dq-text);
+}
+.views-body--browser { background: var(--dq-surface); }
+
+/* "<Name> Console (simulated <thing>)" + SIMULATED, the panel, and the not-affiliated footer. */
+.sim-console { display: flex; flex-direction: column; gap: var(--dq-space-3); padding: var(--dq-space-4); }
+.sim-console-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--dq-space-2);
+  font: 600 12px/1.3 var(--dq-font-mono);
+  color: var(--dq-text-muted);
+}
+.sim-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 2px solid var(--dq-simulated);
+  border-radius: var(--dq-radius-pill);
+  color: var(--dq-simulated-text);
+  font: 600 11px/1.4 var(--dq-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sim-console-footer { margin: 0; font-size: 12px; color: var(--dq-text-muted); }
+
+/* ---------- Cluster / Containers / Cloud Network: resource boxes in layers ---------- */
+.topology { display: grid; gap: var(--dq-space-4); }
+.topo-section { margin: 0; }
+.topo-section figcaption { margin-bottom: var(--dq-space-2); font-size: 17px; font-weight: 800; font-stretch: var(--dq-stretch-display); }
+.topo-scroll { overflow-x: auto; }
+.topo-col { fill: var(--dq-text-muted); font: 600 10px var(--dq-font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.topo-kind { fill: var(--dq-text-muted); font: 600 10px var(--dq-font-mono); }
+.topo-label { fill: var(--dq-text); font: 700 12px var(--dq-font-sans); }
+.topo-detail { fill: var(--dq-text-2); font: 10px var(--dq-font-mono); }
+/* Like a pod tile: healthy = success outline, starting = warning, failing = danger, stopped = dashed. */
+.topo-node rect { fill: var(--dq-surface); stroke: var(--dq-border-strong); stroke-width: 2; }
+.topo-node.ok rect { stroke: var(--dq-success); }
+.topo-node.warn rect { stroke: var(--dq-warning); }
+.topo-node.bad rect { stroke: var(--dq-danger); }
+.topo-node.off rect { stroke: var(--dq-text-muted); stroke-dasharray: 5 4; }
+.topo-node.off .topo-label { fill: var(--dq-text-muted); }
+.topo-edge { fill: none; stroke: var(--dq-text-muted); stroke-width: 1.5; }
+.topo-edge.dashed { stroke-dasharray: 4 4; }
+.topo-mark { font: 700 11px var(--dq-font-sans); }
+.topo-node.ok .topo-mark, .topo-key.ok span { fill: var(--dq-success); color: var(--dq-success); }
+.topo-node.warn .topo-mark, .topo-key.warn span { fill: var(--dq-warning); color: var(--dq-warning); }
+.topo-node.bad .topo-mark, .topo-key.bad span { fill: var(--dq-danger); color: var(--dq-danger); }
+.topo-node.off .topo-mark, .topo-key.off span { fill: var(--dq-text-muted); color: var(--dq-text-muted); }
+.topo-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; font: 12px/1.4 var(--dq-font-mono); color: var(--dq-text-muted); }
+
+/* ---------- Chart: a query, a range, lines in island colours ---------- */
+.chart-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dq-space-2); margin-bottom: var(--dq-space-3); }
+.chart-controls input,
+.dq-console-input {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 12px;
+  border: var(--dq-border-width) solid var(--dq-border-input);
+  border-radius: var(--dq-radius-md);
+  background: var(--dq-surface);
+  color: var(--dq-text);
+  font: 13px var(--dq-font-mono);
+}
+.chart-controls button,
+.dq-console-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border: var(--dq-border-width) solid var(--dq-border);
+  border-radius: var(--dq-radius-md);
+  background: var(--dq-surface);
+  color: var(--dq-text);
+  font: 600 13px/1 var(--dq-font-sans);
+  cursor: pointer;
+}
+.chart-controls button:hover, .dq-console-btn:hover { border-color: var(--dq-border-strong); }
+.chart-controls button.primary, .dq-console-btn.primary { background: var(--dq-info); border-color: var(--dq-info); color: var(--dq-on-primary); }
+.chart-controls button[aria-pressed='true'], .dq-console-btn[aria-pressed='true'], .dq-console-btn.active {
+  background: color-mix(in srgb, var(--dq-info) 18%, transparent);
+  border-color: var(--dq-info);
+  color: var(--dq-text);
+}
+.chart-ranges { display: inline-flex; gap: 4px; }
+@media (max-width: 1023px) {
+  .chart-controls input, .chart-controls button, .dq-console-input, .dq-console-btn { min-height: var(--dq-touch-min); }
+}
+.chart-plot { display: block; width: 100%; height: auto; max-height: 240px; touch-action: none; }
+.chart-tick { fill: var(--dq-text-muted); font: 10px var(--dq-font-mono); }
+.chart-grid { stroke: var(--dq-border); stroke-width: 1; }
+.chart-cross { stroke: var(--dq-text-muted); stroke-width: 1; }
+.chart-dot { stroke: var(--dq-c-console-bg); stroke-width: 2; }
+.chart-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 2px 16px;
+  margin: var(--dq-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font: 12px/1.5 var(--dq-font-mono);
+}
+.chart-legend li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.chart-legend .swatch { flex: none; width: 14px; height: 3px; border-radius: 2px; }
+.chart-legend .swatch.dashed { background: none !important; border-top: 3px dashed; height: 0; }
+.chart-legend .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dq-text); }
+.chart-legend .value { margin-left: auto; color: var(--dq-text); font-variant-numeric: tabular-nums; }
+.chart-note { margin: var(--dq-space-1) 0 0; font-size: 12px; color: var(--dq-text-muted); }
+.chart-table { width: 100%; border-collapse: collapse; font: 12px var(--dq-font-mono); }
+.chart-table th, .chart-table td { padding: 6px 8px; border-bottom: 1px solid var(--dq-border); text-align: left; font-variant-numeric: tabular-nums; }
+.chart-table th { color: var(--dq-text-muted); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; font-size: 11px; }

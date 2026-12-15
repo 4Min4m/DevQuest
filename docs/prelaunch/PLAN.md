@@ -312,6 +312,23 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   `components.md` §5 for Cluster/Metrics, then AWS-like, Grafana-like, Argo-like, Prometheus-like, Headlamp-like,
   Vault-like and Forge; nothing that looks like the vendor product; each recorded in `design-gaps.md`. e2e tests
   keep passing (they use roles and labels, not colours).
+  Split in four:
+  - [x] *127a:* the console frame, the views and the browser. The views bar is the console `Tabs` (sm, info when
+    selected), labelled with the console names from `config/consoles.ts` (Cluster, Containers, Cloud Network,
+    Chart, Browser) instead of the product names; tab panels; with nothing open the first tab keeps the tab stop.
+    Panel = `--dq-c-console-bg`, radius 2xl, title mono 600 12 px muted; styles moved out of `styles.css` into
+    `ui/views/console.css` (views, topology, chart) and `ui/browser/browser.css` (browser frame, shared web-page
+    head/tabs/cards/tables, Metrics). Topology boxes in the pod-tile language (healthy = success outline, starting
+    = warning, failing = danger, stopped = dashed; the marks stay, so status is never colour alone). Chart series
+    = the four island colours that are not status colours (cloud, devops, ml, sre), dashed from the fifth series.
+    Browser: our own frame (round address bar, bookmarks as chips, the page in a card); the Metrics page (simulated
+    Prometheus) gets a head of its own ("Metrics", section tabs in info) instead of the product's name and icon.
+    Everything follows the app theme (D10); a page written in the simulator stays a white page. 255/255 contrast.
+    Note for 127c/d: Vault and Headlamp switch to their narrow layout under a 700 px container (Forge 760 px); the
+    docked browser at 1440 px gives them about 706 px, so the browser frame keeps an 8 px padding.
+  - [ ] *127b:* Cloud (AWS-like) and Dashboards (Grafana-like).
+  - [ ] *127c:* GitOps (Argo-like) and Cluster Explorer (Headlamp-like).
+  - [ ] *127d:* Secrets (Vault-like) and Code Hosting (Forge).
 - [ ] **128 · Exam simulator + practice exams + projects + quizzes** (M). Notice, countdown, task list,
   flag-for-review, results; the undesigned screens restyled with tokens (design gaps).
 - [ ] **129 · Progress safety + feedback** (M, D1, D7). First-visit notice, export with schema version + date +

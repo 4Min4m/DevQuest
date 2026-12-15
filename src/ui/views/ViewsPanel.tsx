@@ -2,7 +2,10 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { bookmarks } from '../../sim/browser';
 import type { SimState } from '../../sim/state';
 import { viewsFor } from '../../sim/views';
+import { CONSOLES } from '../../config/consoles';
+import { Tabs } from '../components/Tabs';
 import { SimulatedConsole } from '../SimulatedLabel';
+import './console.css';
 import { Chart } from './Chart';
 import { Topology } from './Topology';
 
@@ -43,33 +46,32 @@ export function ViewsPanel({ state, tick, onChange, docked, onBrowsing }: Props)
   const browsing = web && open === 'browser';
   return (
     <div className={`views${view || browsing ? ' open' : ''}${browsing ? ' browsing' : ''}${docked ? ' docked' : ''}`}>
-      <div className="views-bar" role="toolbar" aria-label="Views">
-        <span className="muted">Views</span>
-        {views.map((v) => (
-          <button key={v.id} aria-pressed={open === v.id} className={open === v.id ? 'active' : ''} onClick={() => setOpen(open === v.id && !docked ? null : v.id)}>
-            <span aria-hidden>{v.icon}</span> {v.title}
-          </button>
-        ))}
-        {web && (
-          <button aria-pressed={browsing} className={browsing ? 'active' : ''} onClick={() => setOpen(browsing && !docked ? null : 'browser')}>
-            <span aria-hidden>🌐</span> Browser
-          </button>
-        )}
+      <div className="views-bar">
+        <Tabs
+          label="Views"
+          tone="console"
+          size="sm"
+          idPrefix="views"
+          className="views-tabs"
+          items={[...views.map((v) => ({ id: v.id, label: CONSOLES[v.id]?.name ?? v.title })), ...(web ? [{ id: 'browser', label: 'Browser' }] : [])]}
+          value={open ?? ''}
+          onChange={(id) => setOpen(open === id && !docked ? null : id)}
+        />
         {(view || browsing) && !docked && (
-          <button className="views-close" onClick={() => setOpen(null)} aria-label="Close the view">
+          <button type="button" className="views-close" onClick={() => setOpen(null)} aria-label="Close the view">
             ✕
           </button>
         )}
       </div>
       {browsing && (
-        <div className="views-body">
+        <div className="views-body views-body--browser" role="tabpanel" id="views-panel-browser" aria-labelledby="views-tab-browser">
           <Suspense fallback={<p className="muted">Loading the browser…</p>}>
             <Browser state={state} tick={tick} onChange={onChange} />
           </Suspense>
         </div>
       )}
       {view && (
-        <div className="views-body">
+        <div className="views-body" role="tabpanel" id={`views-panel-${view.id}`} aria-labelledby={`views-tab-${view.id}`}>
           <SimulatedConsole id={view.id}>
             {view.kind === 'chart' ? <Chart view={view} state={state} tick={tick} /> : <Topology key={tick} sections={view.build(state)} />}
           </SimulatedConsole>

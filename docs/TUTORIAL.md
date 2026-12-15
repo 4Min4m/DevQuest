@@ -327,10 +327,11 @@ command, so a reload continues it (until the time is up).
 
 ### Views above the terminal
 
-When there is something to look at, a **Views** bar appears above the terminal: 🐳 Docker, ☸ Kubernetes and
-☁ AWS draw what exists right now (boxes are marked ● healthy, ▲ starting, ✕ failing, ○ stopped; hover for
-details), and 📈 Chart plots a PromQL query in missions that have Prometheus. The views are read-only and
-refresh after each command.
+When there is something to look at, a row of **Views** tabs appears above the terminal (in a mission, in the
+Console pane): **Containers** (Docker), **Cluster** (Kubernetes) and **Cloud Network** (AWS) draw what exists
+right now (boxes are outlined and marked ● healthy, ▲ starting, ✕ failing, ○ stopped; hover for details), and
+**Chart** plots a PromQL query in missions that have Prometheus. Each is labelled as a simulated console. The
+views are read-only and refresh after each command.
 
 When a web app runs on the machine, a 🌐 **Browser** view appears too: an address bar, back/forward/reload and
 a bookmark for each running web app. Pages travel over the simulated network, so a stopped service shows

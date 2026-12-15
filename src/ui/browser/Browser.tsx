@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from
 import { apiCall, bookmarks, browse, normaliseUrl, type ApiResult, type BrowseResult, type WebPage } from '../../sim/browser';
 import type { SimState } from '../../sim/state';
 import { ConsoleFooter, ConsoleTitle } from '../SimulatedLabel';
+import '../views/console.css';
+import './browser.css';
 
 /** What an app's page renderer receives. */
 export interface AppPageProps {

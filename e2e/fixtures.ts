@@ -106,7 +106,7 @@ export async function sandbox(page: Page, preset: string): Promise<void> {
 
 /** Open the 🌐 Browser view (and, with `app`, that bookmark). */
 export async function browser(page: Page, app?: RegExp): Promise<Locator> {
-  const views = page.getByRole('button', { name: 'Browser', exact: true });
+  const views = page.getByRole('tab', { name: 'Browser', exact: true });
   // Missions keep the views in the Console pane: a tab under 1024 px, a drawer from 1024 to 1279 px.
   if (!(await views.isVisible())) {
     const pane = page.getByRole('tab', { name: 'Console', exact: true }).or(page.getByRole('button', { name: 'Console', exact: true })).first();

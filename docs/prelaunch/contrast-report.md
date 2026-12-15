@@ -6,7 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**237 of 237 pairs pass.**
+**255 of 255 pairs pass.**
 
 ## Dark theme
 
@@ -127,6 +127,19 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-sre` #f07f9a | `map-sea` #0f1a1b | 6.93 | 3 | pass | sre island outline and trail on the sea |
 | `island-platform` #e8c46a | `map-sea` #0f1a1b | 10.59 | 3 | pass | platform island outline and trail on the sea |
 | `island-ml` #b59cf0 | `map-sea` #0f1a1b | 7.58 | 3 | pass | ml island outline and trail on the sea |
+| `island-cloud` #67b7c9 | console panel (literal) #1a1611 | 7.88 | 3 | pass | chart series line (island-cloud) on the console panel |
+| `island-devops` #ff8a4c | console panel (literal) #1a1611 | 7.71 | 3 | pass | chart series line (island-devops) on the console panel |
+| `island-ml` #b59cf0 | console panel (literal) #1a1611 | 7.70 | 3 | pass | chart series line (island-ml) on the console panel |
+| `island-sre` #f07f9a | console panel (literal) #1a1611 | 7.03 | 3 | pass | chart series line (island-sre) on the console panel |
+| `text-2` #dcd0bb | `surface` #211c15 | 11.10 | 4.5 | pass | topology box detail line |
+| `text-muted` #b9ab92 | `surface` #211c15 | 7.49 | 4.5 | pass | topology box kind and column labels |
+| `success` #9ccf74 | console panel (literal) #1a1611 | 9.93 | 3 | pass | topology box outline (success) against the console panel |
+| `warning` #e8c46a | console panel (literal) #1a1611 | 10.74 | 3 | pass | topology box outline (warning) against the console panel |
+| `danger` #ff9a8a | console panel (literal) #1a1611 | 8.78 | 3 | pass | topology box outline (danger) against the console panel |
+| `text-muted` #b9ab92 | console panel (literal) #1a1611 | 7.97 | 3 | pass | topology box outline (text-muted) against the console panel |
+| `on-primary` #16130e | `info` #67b7c9 | 8.11 | 4.5 | pass | selected console tab, web page section tab, Go and Run buttons |
+| `text` #f3ead9 | `bg` #16130e | 15.51 | 4.5 | pass | browser address bar and simulated web page text |
+| `danger` #ff9a8a | `bg` #16130e | 9.03 | 4.5 | pass | web page error text (target errors, failed reloads) |
 | `on-primary` #16130e | `primary` #ff8a4c | 7.93 | 3 | pass | level-up medallion: "Level" and the number |
 | `primary` #ff8a4c | `surface-2` #2a241b | 6.58 | 3 | pass | level-up XP bar fill on its track |
 | `warning` #e8c46a | `surface` #211c15 | 10.10 | 3 | pass | streak moment day count |
@@ -248,6 +261,11 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-sre` #a8304f | `map-sea` #dce9ea | 5.28 | 3 | pass | sre island outline and trail on the sea |
 | `island-platform` #85600b | `map-sea` #dce9ea | 4.59 | 3 | pass | platform island outline and trail on the sea |
 | `island-ml` #5b4bc4 | `map-sea` #dce9ea | 5.20 | 3 | pass | ml island outline and trail on the sea |
+| `text-2` #4d4031 | `surface` #fbf6ea | 9.30 | 4.5 | pass | topology box detail line |
+| `text-muted` #6b5b45 | `surface` #fbf6ea | 6.07 | 4.5 | pass | topology box kind and column labels |
+| `on-primary` #ffffff | `info` #1d6577 | 6.60 | 4.5 | pass | selected console tab, web page section tab, Go and Run buttons |
+| `text` #2a2117 | `bg` #f3ead8 | 13.23 | 4.5 | pass | browser address bar and simulated web page text |
+| `danger` #a3321f | `bg` #f3ead8 | 5.79 | 4.5 | pass | web page error text (target errors, failed reloads) |
 | `on-primary` #ffffff | `primary` #b4440f | 5.56 | 3 | pass | level-up medallion: "Level" and the number |
 | `primary` #b4440f | `surface-2` #efe4cf | 4.42 | 3 | pass | level-up XP bar fill on its track |
 | `warning` #85600b | `surface` #fbf6ea | 5.30 | 3 | pass | streak moment day count |

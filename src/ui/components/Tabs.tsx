@@ -69,7 +69,8 @@ export function Tabs<T extends string>({ items, value, onChange, label, tone = '
             id={idPrefix ? `${idPrefix}-tab-${t.id}` : undefined}
             aria-controls={idPrefix ? `${idPrefix}-panel-${t.id}` : undefined}
             aria-selected={selected}
-            tabIndex={selected ? 0 : -1}
+            // With nothing selected (a closed panel), the first tab takes the focus stop.
+            tabIndex={selected || (i === 0 && !items.some((x) => x.id === value)) ? 0 : -1}
             className={cx('dq-tab', selected && 'is-selected')}
             onClick={() => onChange(t.id)}
             onKeyDown={(e) => onKeyDown(e, i)}
