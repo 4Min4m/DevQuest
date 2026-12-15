@@ -1,6 +1,6 @@
 import { renameSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, screen, sh, test } from './fixtures';
+import { allowConsoleErrors, expect, screen, sh, test } from './fixtures';
 
 /**
  * Step 116: the service worker (scripts/lib/sw.ts, src/sw.ts). These tests change `dist/sw.js` on disk, so they
@@ -34,6 +34,8 @@ test('the app reloads offline, with a lesson and its terminal', async ({ page, c
       { timeout: 30_000 },
     )
     .toBe(0);
+  // Offline on purpose: the browser's own update check of sw.js fails and says so in the console.
+  allowConsoleErrors(page, /ERR_INTERNET_DISCONNECTED/);
   await context.setOffline(true);
   await page.reload();
   await page.locator('.xterm').first().waitFor({ timeout: 30_000 });

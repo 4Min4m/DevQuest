@@ -107,3 +107,17 @@ container, and one more passed only on retry. All three were real problems that 
   worker keeps serving the page after it is unregistered and stores responses in the background, so `dq-assets` could
   reappear just after it was deleted. The page now clears the caches a second time, two seconds later
   (`removeOfflineSupport` in `src/sw.ts`). That file's tests passed 30 times in a row.
+
+### Second run on `main` (4Min4m/DevQuest#23)
+
+Two more tests failed on the CI runner, and both passed on the branch's own CI run with the same code:
+- `a11y.e2e.ts` (keyboard only): a level-up moment opened between two Tab presses and kept the focus inside it.
+- `lessons.e2e.ts` (Grafana boss, passed on retry): the boss is won as Grafana restarts, then six moments (a
+  level-up and five badges) opened one after another while the test was still logging in. One of them landed between
+  filling the password and clicking "Log in".
+
+Both were in the test fixture, not the app: it closed moments only just before Playwright's next action. It now
+closes each moment the instant it opens, through the dialog's own cancel event, as a player's Esc would. I also added
+`E2E_CPU_SLOWDOWN` to run the pages on a slower CPU. The whole suite passed at 4×, after one more fix: the offline
+test now declares the console error that its own offline switch causes. Run it before pushing a change that involves
+timers.
