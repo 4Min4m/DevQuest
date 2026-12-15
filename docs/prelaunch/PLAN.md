@@ -569,7 +569,14 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   `styles.css` for buttons, inputs, selects, tabs, summaries, list links; the simulated web apps keep their
   density). Robustness: the e2e fixture now fails on any `console.error`; tests that cause one on purpose (offline,
   a broken lesson) declare it with `allowConsoleErrors`.
-- [ ] **138 · Friend test script** (S). `docs/qa/FRIEND-TEST.md` per brief 5.6.
+- [x] **138 · Friend test script** (S). `docs/qa/FRIEND-TEST.md` per brief 5.6.
+  *Done.* `docs/qa/FRIEND-TEST.md`. **Setup:** consent, no names, a fresh browser. **Part 1:** a word-for-word
+  think-aloud brief and a timed first mission, with the moments to time. **Part 2:** the device and browser matrix
+  (iOS Safari, Android Chrome, Firefox, desktop Safari, and the LinkedIn, Reddit, X, Telegram and WhatsApp in-app
+  browsers, plus a reference row), with a short run for each. **Part 3:** the conditions (private mode, clearing data
+  mid-way with backup and restore, moving to another browser, slow network, offline, 320 px, tablet, keyboard
+  only), each with the result the app is built to give. **Part 4:** a 10-question anonymous feedback form. Also a
+  record sheet per tester and the launch blockers. Every label it names is the app's own.
 - **→ C4** when Phase 5 is green.
 
 ## Phase 6 — Repository and launch readiness
