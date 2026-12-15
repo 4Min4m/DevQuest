@@ -2,11 +2,14 @@ import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { loadPacks, packsInText } from '../../game/packs';
 import { allCommands, isPackLoaded } from '../../sim/registry';
 import type { Shell } from '../../sim/shell/shell';
 import type { EditRequest, RunResult } from '../../sim/shell/types';
-import { ViewsPanel } from '../views/ViewsPanel';
+import '../components/components.css';
+import { TerminalFrame } from '../components/Terminal';
+import { hasViews, ViewsPanel } from '../views/ViewsPanel';
 import { Editor } from './Editor';
 import { promptParts } from '../../sim/prompt';
 import { EXTRA_KEYS, withCtrl } from './extraKeys';
@@ -52,9 +55,28 @@ interface Props {
   onCommand?: (line: string, result: RunResult) => string | void;
   /** Called after the editor saved a file or a web page in the browser changed the machine. May return extra text to print. */
   onFileSaved?: () => string | void;
+  /** Draw the terminal in the Expedition frame with this header ("Terminal · host") and the SIMULATED badge. */
+  title?: string;
+  /** Where the views and the 🌐 Browser go (the mission screen's Console pane); above the terminal when not given. */
+  consoleTarget?: HTMLElement | null;
+  /** Told whether the machine has anything for the console, and whether the browser is open in it. */
+  onConsole?: (s: { available: boolean; browsing: boolean }) => void;
 }
 
-export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }: Props) {
+/** How many lines of the last command's output the screen-reader log keeps. */
+export const LOG_LINES = 20;
+// eslint-disable-next-line no-control-regex
+const ANSI = /\x1b\[[0-9;?]*[ -\/]*[@-~]/g;
+
+/** The plain text a screen reader gets for one command: the command, then its last LOG_LINES lines of output. */
+export function logText(line: string, output: string[]): string {
+  const lines = output.join('').replace(ANSI, '').split(/\r?\n/).filter((l) => l.trim());
+  return [`$ ${line}`, ...lines.slice(-LOG_LINES)].join('\n');
+}
+
+export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, title, consoleTarget, onConsole }: Props) {
+  /** The last command and its output, for the `role="log"` live region (xterm's canvas says nothing). */
+  const [said, setSaid] = useState('');
   const host = useRef<HTMLDivElement>(null);
   const callbacks = useRef({ execute, onCommand, onFileSaved });
   callbacks.current = { execute, onCommand, onFileSaved };
@@ -116,6 +138,7 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
       }
       const extra = callbacks.current.onCommand?.(line, result);
       if (extra) term.write(toTerminal(extra));
+      setSaid(logText(line, [...result.output.map((c) => c.text), extra ?? '']));
       if (result.edit) setEdit(result.edit);
       setTick((t) => t + 1);
       if (endsMidLine([...result.output.map((c) => c.text), extra ?? ''])) term.write('\r\n');
@@ -175,18 +198,34 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
     };
   }, [shell, banner]);
 
-  return (
+  const browsing = useRef(false);
+  const available = hasViews(shell.state);
+  const report = useRef(onConsole);
+  report.current = onConsole;
+  useEffect(() => report.current?.({ available, browsing: browsing.current }), [available, tick]);
+  const views = (
+    <ViewsPanel
+      state={shell.state}
+      tick={tick}
+      docked={!!consoleTarget}
+      onBrowsing={(b) => {
+        browsing.current = b;
+        report.current?.({ available: hasViews(shell.state) || b, browsing: b });
+      }}
+      onChange={() => {
+        const extra = callbacks.current.onFileSaved?.();
+        if (extra && live.current) live.current.term.write('\r\x1b[J' + toTerminal(extra) + live.current.editor.render(true));
+        setTick((t) => t + 1);
+      }}
+    />
+  );
+  const body = (
     <div className="terminal-wrap">
-      <ViewsPanel
-        state={shell.state}
-        tick={tick}
-        onChange={() => {
-          const extra = callbacks.current.onFileSaved?.();
-          if (extra && live.current) live.current.term.write('\r\x1b[J' + toTerminal(extra) + live.current.editor.render(true));
-          setTick((t) => t + 1);
-        }}
-      />
+      {consoleTarget ? createPortal(views, consoleTarget) : consoleTarget === undefined && views}
       <div ref={host} className="terminal-host" />
+      <div className="dq-visually-hidden" role="log" aria-live="polite" aria-label="Terminal output">
+        {said}
+      </div>
       {!edit && (
         <div className="extra-keys" role="toolbar" aria-label="Extra keys">
           {EXTRA_KEYS.map((k) => (
@@ -226,5 +265,12 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved }:
         />
       )}
     </div>
+  );
+  return title ? (
+    <TerminalFrame title={title} className="terminal-frame">
+      {body}
+    </TerminalFrame>
+  ) : (
+    body
   );
 }

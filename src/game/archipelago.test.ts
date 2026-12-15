@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lessons } from '../content/index';
-import { archipelago, baseCampIds, clearsFogOf, currentWaypoint, summitsInSight, trailWindow, Waypoint } from './archipelago';
+import { archipelago, baseCampIds, islandOf, clearsFogOf, currentWaypoint, summitsInSight, trailWindow, Waypoint } from './archipelago';
 import { lessonsOfRoadmap } from './library';
 import { initialProgress, ProgressState } from './progress';
 import { findRoadmap, ROADMAPS, RoadmapId } from './roadmaps';
@@ -74,5 +74,10 @@ describe('the archipelago (D2)', () => {
     const s = summitsInSight(map(p), lessons, p, 'devops');
     expect(s.length).toBeGreaterThan(0);
     for (const b of s) expect(lessons.flatMap((l) => l.missions).find((m) => m.id === b.missionId)!.type).toBe('boss');
+  });
+
+  it('names the island of a lesson for the active path', () => {
+    expect(islandOf('processes', 'sre', of)).toBe('basecamp');
+    expect(islandOf('sre-slos', 'sre', of)).toBe('sre');
   });
 });

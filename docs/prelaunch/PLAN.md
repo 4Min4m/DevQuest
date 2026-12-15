@@ -250,6 +250,19 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     ring in `text-muted`: the fog border is under 3:1 on the dark island fills (no token changed); 193/193 pairs.
 - [ ] **125 · Mission screen** (L). Lesson / Terminal / Console; tabs < 1024, drawer 1024–1279, docked ≥ 1280;
   objectives, hint/success/error/stuck states; mobile key bar; terminal `role="log"` live region.
+  Split in two:
+  - [x] *125a:* the layout (`src/ui/lesson/mission.css`, `MissionBar.tsx`): a mission bar (← Map, island · lesson,
+    mission i of n, XP); Lesson 340 | Terminal | Console 380 from 1280 px (while the 🌐 Browser is open the console
+    takes two thirds, so web UIs keep their desktop layout at 1400 px); 1024–1279 Lesson | Terminal with the console
+    as a drawer behind a 44 px tab; under 1024 Lesson / Terminal / Console tabs (`Tabs`; the terminal first, except
+    on a lesson's first mission, where the theory comes first; the Console tab appears once the machine has a view
+    or a web UI). The views and the browser moved out of the terminal into the Console pane (`TerminalPane`
+    `consoleTarget` portal, `ViewsPanel` `docked`: a view is always open); other screens keep them above the
+    terminal. The terminal sits in the Expedition frame ("Terminal · host", SIMULATED badge) with the key bar
+    restyled inside it (all eleven keys kept, Ctrl included); a visually hidden `role="log"` live region reads each
+    command and its last 20 output lines (`logText`, tested). The lesson list moved to "All lessons on this path"
+    at the foot of the lesson panel (the map replaces it).
+  - [ ] *125b:* objectives, the hint panel, success in place of the input row, error coach notes, the stuck panel.
 - [ ] **126 · Boss fight + moments** (M). Boss intro, HUD (hearts, objectives, optional timer, simulated metrics),
   win/lose; level-up, streak and badge moments with reduced-motion versions, no loops, no sound.
 - [ ] **127 · Simulated consoles restyle** (L, split per app). Original "console panel" language from

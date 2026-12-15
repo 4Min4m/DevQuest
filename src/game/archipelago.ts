@@ -185,3 +185,12 @@ export function summitsInSight(map: Archipelago, lessons: LessonMeta[], p: Progr
 }
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+const campCache = new WeakMap<object, Set<string>>();
+
+/** The island a lesson is on for a learner on path `active`: Base Camp when the paths share it, else that path's. */
+export function islandOf(lessonId: string, active: RoadmapId, catalogOf: (r: RoadmapId) => LessonMeta[]): IslandId {
+  let camp = campCache.get(catalogOf);
+  if (!camp) campCache.set(catalogOf, (camp = new Set(baseCampIds(catalogOf))));
+  return camp.has(lessonId) ? 'basecamp' : active;
+}

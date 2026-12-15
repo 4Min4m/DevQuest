@@ -17,7 +17,9 @@ import { actions, progressStore, useProgress, useRoadmap } from '../state';
 import { TerminalPane } from '../terminal/TerminalPane';
 import { LessonList } from './LessonList';
 import { MissionPane, RewardView } from './MissionPane';
-import { PaneTab, WorkspaceTabs } from './WorkspaceTabs';
+import { Tabs } from '../components/Tabs';
+import { MissionBar } from './MissionBar';
+import './mission.css';
 import { QuizRunner } from './QuizRunner';
 
 /** Strip markdown backticks for plain terminal output. */
@@ -121,6 +123,8 @@ function reviewRewardView(r: ReviewReward, xpBefore: number): RewardView {
   };
 }
 
+type MissionTab = 'lesson' | 'work' | 'console';
+
 function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; missionIndex: number; mode: 'lesson' | 'review' }) {
   const mission = lesson.missions[missionIndex];
   const review = mode === 'review';
@@ -134,11 +138,21 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
   const [feedback, setFeedback] = useState<CheckResult[] | null>(null);
   const [mistakes, setMistakes] = useState<string[]>([]);
   const [reward, setReward] = useState<RewardView | null>(null);
-  /** The pane a small screen shows; the reward appears in the task pane. */
-  const [tab, setTab] = useState<PaneTab>('task');
+  /**
+   * The pane a screen under 1024 px shows (design 03): the terminal, except on a lesson's first mission, where the
+   * theory comes first. The reward appears in the lesson pane.
+   */
+  const [tab, setTab] = useState<MissionTab>(missionIndex === 0 && !review ? 'lesson' : 'work');
   useEffect(() => {
-    if (reward) setTab('task');
+    if (reward) setTab('lesson');
   }, [reward]);
+  /** The Console pane (views, 🌐 Browser): whether the machine has anything for it, and the drawer at 1024–1279 px. */
+  const [consoleEl, setConsoleEl] = useState<HTMLElement | null>(null);
+  const [consoleState, setConsoleState] = useState({ available: false, browsing: false });
+  const [drawer, setDrawer] = useState(false);
+  const onConsole = useCallback((s: { available: boolean; browsing: boolean }) => {
+    setConsoleState((c) => (c.available === s.available && c.browsing === s.browsing ? c : s));
+  }, []);
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   const lastEvents = useRef<SessionEvent[]>([]);
 
@@ -271,14 +285,25 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
     );
   }
 
+  const workLabel = session instanceof QuizSession ? 'Questions' : session instanceof NotebookSession ? 'Notebook' : 'Terminal';
+  const hasConsole = consoleState.available && !(session instanceof QuizSession) && !(session instanceof NotebookSession);
+  const shown: MissionTab = tab === 'console' && !hasConsole ? 'work' : tab;
   return (
-    <div className="workspace" data-tab={tab}>
-      <WorkspaceTabs tab={tab} onChange={setTab} workLabel={session instanceof QuizSession ? 'Questions' : session instanceof NotebookSession ? 'Notebook' : 'Terminal'} />
-      <LessonList
-        lessons={roleLessons}
-        current={{ lessonId: review ? '' : lesson.id, mission: missionIndex }}
-        onSelect={(lessonId, m) => navigate({ view: 'lesson', lessonId, mission: m })}
+    <div className="mission-screen" data-tab={shown} data-console={hasConsole ? (drawer ? 'open' : 'closed') : 'none'} data-browsing={consoleState.browsing || undefined}>
+      <MissionBar lesson={lesson} missionIndex={missionIndex} review={review} />
+      <Tabs<MissionTab>
+        className="mission-screen__tabs"
+        label="Mission panes"
+        idPrefix="mission"
+        value={shown}
+        onChange={setTab}
+        items={[
+          { id: 'lesson', label: 'Lesson' },
+          { id: 'work', label: workLabel },
+          ...(hasConsole ? [{ id: 'console' as const, label: 'Console' }] : []),
+        ]}
       />
+      <div className="mission-screen__lesson" id="mission-panel-lesson">
       <MissionPane
         key={`${mission.id}-${attempt}`}
         lesson={lesson}
@@ -317,14 +342,23 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
           restart();
         }}
         onNext={next ? () => navigate({ view: 'lesson', ...next }) : () => navigate({ view: 'tree' })}
-        nextLabel={next ? 'Next mission →' : review ? "Back to today's plan" : 'Lesson complete — back to the skill tree'}
+        nextLabel={next ? 'Next mission →' : review ? "Back to today's plan" : 'Lesson complete — back to the map'}
       />
+      <details className="mission-screen__all">
+        <summary>All lessons on this path</summary>
+        <LessonList
+          lessons={roleLessons}
+          current={{ lessonId: review ? '' : lesson.id, mission: missionIndex }}
+          onSelect={(lessonId, m) => navigate({ view: 'lesson', lessonId, mission: m })}
+        />
+      </details>
+      </div>
       {session instanceof NotebookSession ? (
-        <main className="notebook-area">
+        <main className="mission-screen__work notebook-area" id="mission-panel-work">
           <NotebookPane key={`${mission.id}-${attempt}`} session={session} onEvents={handleEvents} />
         </main>
       ) : session instanceof QuizSession ? (
-        <main className="quiz-area">
+        <main className="mission-screen__work quiz-area" id="mission-panel-work">
           <QuizRunner
             key={`${mission.id}-${attempt}`}
             session={session}
@@ -339,11 +373,14 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
           />
         </main>
       ) : (
-        <main className="terminal-area">
+        <main className="mission-screen__work" id="mission-panel-work">
           <TerminalPane
             key={`${mission.id}-${attempt}`}
             shell={session.shell}
             banner={banner}
+            title={`Terminal · ${session.shell.state.hostname}`}
+            consoleTarget={consoleEl}
+            onConsole={onConsole}
             execute={execute}
             onCommand={onCommand}
             onFileSaved={() => {
@@ -353,6 +390,12 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
           />
         </main>
       )}
+      {hasConsole && (
+        <button type="button" className="mission-screen__drawer-tab" aria-expanded={drawer} aria-controls="mission-panel-console" onClick={() => setDrawer((d) => !d)}>
+          Console
+        </button>
+      )}
+      <aside className="mission-screen__console" id="mission-panel-console" aria-label="Console" ref={setConsoleEl} hidden={!hasConsole} />
     </div>
   );
 }

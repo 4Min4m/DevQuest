@@ -1,0 +1,143 @@
+/*
+ * The mission screen (step 125, design/screens/03-mission.html). Tokens only; breakpoints lg 1024 / xl 1280.
+ * < 1024: Lesson / Terminal / Console tabs. 1024–1279: Lesson | Terminal, the console a drawer on the right.
+ * ≥ 1280: Lesson 340 | Terminal | Console 380 (the console widens while the 🌐 Browser is open in it).
+ */
+.mission-screen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr) 380px;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'bar bar bar' 'lesson work console';
+  background: var(--dq-bg);
+  color: var(--dq-text);
+}
+.mission-screen[data-console='none'] { grid-template-columns: 340px minmax(0, 1fr); grid-template-areas: 'bar bar' 'lesson work'; }
+.mission-screen[data-browsing] { grid-template-columns: 320px minmax(300px, 1fr) minmax(0, 2.2fr); }
+.mission-screen[data-browsing] .mission-screen__console { padding: var(--dq-space-2); }
+
+/* Top bar */
+.mission-bar {
+  grid-area: bar;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dq-space-2) var(--dq-space-4);
+  padding: var(--dq-space-2) var(--dq-space-5);
+  border-bottom: var(--dq-border-width) solid var(--dq-border);
+  font-size: var(--dq-text-body-s);
+}
+.mission-bar__back { display: inline-flex; align-items: center; min-height: var(--dq-touch-min); color: var(--dq-text); font-weight: 700; text-decoration: none; }
+.mission-bar__back:hover { color: var(--dq-primary); }
+.mission-bar__where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dq-text-2); }
+.mission-bar__lesson { color: var(--dq-text); font-weight: 700; }
+.mission-bar__step,
+.mission-bar__xp { font: 600 var(--dq-text-caption) / 1.4 var(--dq-font-mono); color: var(--dq-text-2); }
+.mission-bar__xp { padding: 2px 10px; border-radius: var(--dq-radius-pill); background: var(--dq-surface); border: var(--dq-border-width) solid var(--dq-border); }
+.mission-screen :focus-visible { outline: 3px solid var(--dq-focus); outline-offset: 2px; }
+
+/* Panes */
+.mission-screen__tabs { display: none; }
+.mission-screen__lesson {
+  grid-area: lesson;
+  min-height: 0;
+  overflow-y: auto;
+  border-right: var(--dq-border-width) solid var(--dq-border);
+  background: var(--dq-surface);
+}
+.mission-screen__lesson .mission-pane { overflow: visible; border-right: 0; }
+.mission-screen__all { margin: 0 var(--dq-space-5) var(--dq-space-8); }
+.mission-screen__all > summary { padding: var(--dq-space-3) 0; cursor: pointer; font-weight: 600; color: var(--dq-text-2); }
+.mission-screen__all .lesson-list { border: 0; padding: 0; overflow: visible; }
+.mission-screen__work { grid-area: work; min-width: 0; min-height: 0; padding: var(--dq-space-3); display: flex; flex-direction: column; }
+.mission-screen__work > * { flex: 1; min-height: 0; }
+.mission-screen__console {
+  grid-area: console;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--dq-space-3);
+  border-left: var(--dq-border-width) solid var(--dq-border);
+  background: var(--dq-surface);
+}
+.mission-screen__console[hidden] { display: none; }
+.mission-screen__drawer-tab { display: none; }
+
+/* The terminal in its frame: xterm fills the body; the key bar sits under it, inside the frame. */
+.terminal-frame { flex: 1; min-height: 0; }
+.terminal-frame > .terminal-wrap { flex: 1; min-height: 0; padding: var(--dq-space-2) var(--dq-space-3) var(--dq-space-3); }
+.terminal-frame .terminal-host { border: 0; border-radius: 0; padding: 0; background: var(--dq-terminal-bg); }
+.terminal-frame .extra-keys { padding-top: var(--dq-space-2); gap: var(--dq-space-1); }
+.terminal-frame .extra-keys button {
+  min-height: var(--dq-touch-min);
+  border: 1px solid var(--dq-terminal-divider);
+  border-radius: var(--dq-radius-md);
+  background: transparent;
+  color: var(--dq-terminal-text);
+  font: 600 13px/1 var(--dq-font-mono);
+}
+@media (max-width: 420px) {
+  .terminal-frame .extra-keys { gap: 2px; }
+  .terminal-frame .extra-keys button { font-size: 11px; letter-spacing: -0.02em; }
+}
+.terminal-frame .extra-keys button.armed { border-color: var(--dq-terminal-prompt); color: var(--dq-terminal-prompt); }
+
+/* The views and the browser docked in the Console pane. */
+.views.docked { margin: 0; height: 100%; }
+.views.docked.open { max-height: none; }
+.views.docked .views-body { flex: 1; }
+
+/* 1024–1279: the console is a drawer over the terminal, opened from a 44 px tab on the right edge. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .mission-screen,
+  .mission-screen[data-browsing] { grid-template-columns: 340px minmax(0, 1fr); grid-template-areas: 'bar bar' 'lesson work'; }
+  .mission-screen:not([data-console='none']) .mission-screen__work { padding-right: calc(var(--dq-touch-min) + var(--dq-space-3)); }
+  /* The drawer and its tab share the terminal's grid cell, from the right edge, under the mission bar. */
+  .mission-screen { overflow: hidden; }
+  .mission-screen__console {
+    grid-area: work;
+    justify-self: end;
+    z-index: 5;
+    width: min(380px, 70%);
+    margin-right: var(--dq-touch-min);
+    box-shadow: var(--dq-shadow-dialog);
+    transform: translateX(calc(100% + var(--dq-touch-min)));
+    visibility: hidden;
+    transition: transform var(--dq-dur-base) var(--dq-ease-out), visibility 0s linear var(--dq-dur-base);
+  }
+  .mission-screen[data-browsing] .mission-screen__console { width: min(720px, 85%); }
+  .mission-screen[data-console='open'] .mission-screen__console { transform: none; visibility: visible; transition: transform var(--dq-dur-base) var(--dq-ease-out); }
+  .mission-screen__drawer-tab {
+    display: block;
+    grid-area: work;
+    justify-self: end;
+    z-index: 6;
+    width: var(--dq-touch-min);
+    border: 0;
+    border-left: var(--dq-border-width) solid var(--dq-border);
+    background: var(--dq-surface);
+    color: var(--dq-text);
+    font: 700 var(--dq-text-body-s) / 1 var(--dq-font-sans);
+    writing-mode: vertical-rl;
+    cursor: pointer;
+  }
+  .mission-screen__drawer-tab[aria-expanded='true'] { background: var(--dq-surface-2); }
+}
+
+/* < 1024: one pane at a time, chosen with the tabs (Terminal first, except on a lesson's first mission). */
+@media (max-width: 1023px) {
+  .mission-screen { display: flex; flex-direction: column; overflow: hidden; }
+  .mission-screen__tabs { display: grid; flex: none; margin: var(--dq-space-2) var(--dq-space-3) 0; }
+  .mission-bar { padding: var(--dq-space-1) var(--dq-space-3); }
+  .mission-bar__step { display: none; }
+  .mission-screen__lesson,
+  .mission-screen__work,
+  .mission-screen__console { display: none; flex: 1; min-height: 0; border: 0; }
+  .mission-screen[data-tab='lesson'] .mission-screen__lesson { display: block; }
+  .mission-screen[data-tab='work'] .mission-screen__work { display: flex; }
+  .mission-screen[data-tab='console'] .mission-screen__console:not([hidden]) { display: block; }
+  .mission-screen__work { padding: var(--dq-space-2); }
+  .terminal-frame > .terminal-wrap { padding: var(--dq-space-1) var(--dq-space-2) var(--dq-space-2); }
+}
