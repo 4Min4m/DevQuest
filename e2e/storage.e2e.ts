@@ -4,7 +4,7 @@ import { expect, test } from './fixtures';
 const KEY = 'devops-quest-progress';
 const bg = (page: import('@playwright/test').Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
-test('the theme toggle overrides the device setting and is remembered @phone', async ({ page }) => {
+test('the theme toggle overrides the device setting and is remembered', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/map');
   const toggle = page.locator('.theme-toggle');

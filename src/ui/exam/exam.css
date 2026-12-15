@@ -1,0 +1,74 @@
+/*
+ * Exams and projects (step 128b): the Exams and Projects lists, the practice exam sitting and report. Tokens only; the
+ * pieces shared with the exam simulator (eyebrow, display title, facts, timer, score, area bars, honest line) are the
+ * `xs-*` classes in examsim.css. These screens have no design of their own: they follow design 05.
+ */
+
+/* Lists: Exams, Projects */
+.ex-page {
+  width: 100%; max-width: 1040px; margin: 0 auto; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 14px; padding: var(--dq-space-8) var(--dq-space-5) var(--dq-space-10);
+  color: var(--dq-text);
+}
+.ex-lead { margin: 0; max-width: 68ch; font-size: var(--dq-text-body-m); line-height: var(--dq-lh-body-m); color: var(--dq-text-2); }
+.ex-disclaimer { margin: 0; max-width: 90ch; font-size: var(--dq-text-caption); line-height: var(--dq-lh-caption); color: var(--dq-text-muted); }
+.ex-section { display: flex; flex-direction: column; gap: 10px; margin-top: var(--dq-space-5); }
+.ex-section__title { margin: 0; font-size: var(--dq-text-title-m); line-height: var(--dq-lh-title-m); font-weight: 800; font-stretch: var(--dq-stretch-display); }
+.ex-section__lead { margin: 0; max-width: 68ch; color: var(--dq-text-2); line-height: 1.55; }
+.ex-empty {
+  margin: 0; padding: 14px 18px; border: var(--dq-border-width) dashed var(--dq-border-strong); border-radius: var(--dq-radius-lg);
+  color: var(--dq-text-muted);
+}
+.ex-cards { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.ex-cards--wide { grid-template-columns: minmax(0, 1fr); }
+.dq-card.ex-card { display: flex; flex-direction: column; gap: 8px; padding: var(--dq-space-5); }
+.dq-card.ex-card--sim { border-color: var(--dq-warning); }
+.ex-card__title { margin: 0; font-size: var(--dq-text-title-s); line-height: var(--dq-lh-title-s); }
+.ex-card__text { margin: 0; color: var(--dq-text-2); line-height: 1.55; }
+.ex-card__facts { margin: 0; font: 600 var(--dq-text-caption)/1.6 var(--dq-font-mono); color: var(--dq-text); }
+.ex-card__record { margin: 0; font: var(--dq-text-caption)/1.6 var(--dq-font-mono); color: var(--dq-text-muted); }
+.ex-card__go { margin-top: auto; align-self: flex-start; }
+
+/* The practice exam sitting: the task pane of the interview workspace. */
+.ex-sit__pane { display: flex; flex-direction: column; gap: 12px; color: var(--dq-text); }
+.ex-sit__top {
+  display: flex; flex-direction: column; gap: 6px; margin: -16px -20px 0; padding: 12px 20px;
+  border-bottom: 1px solid var(--dq-border); position: sticky; top: -16px; z-index: 2; background: var(--dq-bg);
+}
+.ex-sit__bar { display: flex; align-items: baseline; gap: 10px; }
+.ex-sit__finish { margin-left: auto; align-self: center; }
+.ex-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ex-chip {
+  min-width: 40px; min-height: 40px; padding: 0 10px; border: var(--dq-border-width) solid var(--dq-border-input);
+  border-radius: var(--dq-radius-sm); background: none; cursor: pointer;
+  font: 600 13px/1 var(--dq-font-mono); color: var(--dq-text-muted);
+}
+.ex-chip:hover { border-color: var(--dq-text-2); }
+.ex-chip.is-opened { color: var(--dq-text); background: var(--dq-surface); }
+.ex-chip.is-flagged { border-color: var(--dq-warning); }
+.ex-chip[aria-selected='true'] { color: var(--dq-text); border-color: var(--dq-warning); background: color-mix(in srgb, var(--dq-warning) 14%, var(--dq-bg)); }
+.ex-sit__nav { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 4px; }
+.ex-sit__nav .dq-btn { width: 100%; }
+
+/* The practice exam report */
+.ex-next { display: grid; gap: 8px; }
+.ex-next__title { margin: 0; font-size: var(--dq-text-body-m); }
+.ex-next__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.ex-next__list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.ex-tasks { display: grid; gap: 10px; margin-top: var(--dq-space-3); }
+.ex-tasks__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.ex-tasks__list li {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 14px;
+  border: var(--dq-border-width) solid var(--dq-border); border-radius: var(--dq-radius-md); background: var(--dq-surface);
+}
+.ex-tasks__name { font-weight: 600; }
+
+/* A record's trend line (Exams list, intros, reports). */
+.exam-history { display: flex; align-items: center; gap: 10px; margin: 2px 0; }
+.exam-history-line { fill: none; stroke: var(--dq-primary); stroke-width: 1.5; }
+.exam-history-pass { stroke: var(--dq-text-muted); stroke-dasharray: 3 3; stroke-width: 1; }
+.exam-history-dot { fill: var(--dq-surface); stroke: var(--dq-primary); }
+.exam-history-pass-dot { fill: var(--dq-success); stroke: var(--dq-success); }
+.exam-trend { font: var(--dq-text-caption)/1.5 var(--dq-font-mono); color: var(--dq-text-muted); }
+.exam-trend.up { color: var(--dq-success); }
+.exam-trend.down { color: var(--dq-danger); }

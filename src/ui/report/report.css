@@ -1,0 +1,16 @@
+/* "Report a mistake" (step 129b): the dialog that shows what a report holds. Tokens only. */
+.rp p { margin: 0 0 12px; line-height: 1.55; }
+.rp-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0 0 14px; }
+.rp-facts dt { color: var(--dq-text-muted); font-size: var(--dq-text-body-s); }
+.rp-facts dd { margin: 0; overflow-wrap: anywhere; }
+.rp-facts code, .rp-pre { font: var(--dq-text-caption) / 1.6 var(--dq-font-mono); color: var(--dq-text); }
+.rp-commands { display: grid; gap: 8px; margin: 0 0 12px; }
+.rp-check { display: flex; align-items: flex-start; gap: 10px; min-height: var(--dq-touch-min); cursor: pointer; }
+.rp-check input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--dq-primary); }
+.rp-pre {
+  margin: 0; padding: 10px 12px; max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  border: var(--dq-border-width) solid var(--dq-border); border-radius: var(--dq-radius-md); background: var(--dq-surface-2);
+}
+.rp-muted { color: var(--dq-text-muted); font-size: var(--dq-text-body-s); }
+@media (max-width: 479px) { .rp-facts { grid-template-columns: minmax(0, 1fr); gap: 2px; } .rp-facts dd { margin-bottom: 6px; } }
+.rp-facts .rp-error { font: 400 var(--dq-text-caption)/var(--dq-lh-caption) var(--dq-font-mono); }

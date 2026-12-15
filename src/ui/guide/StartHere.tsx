@@ -1,10 +1,15 @@
+import { PageLoading } from '../states/Loading';
 import { useEffect, useMemo, useState } from 'react';
 import { guideCatalog } from '../../content/guideCatalog';
-import { loadGuide } from '../../content/load';
+import { cachedGuide, loadGuide } from '../../content/load';
 import { Guide, GuidePath, pathView, StepView } from '../../game/guide';
+import { findRoadmap, Roadmap, RoadmapId } from '../../game/roadmaps';
 import { nextMissionIndex } from '../../game/progress';
 import { Markdown } from '../Markdown';
 import { navigate } from '../router';
+import { Button } from '../components/Button';
+import { Card } from '../components/Card';
+import './guide.css';
 import { actions, progressStore, useProgress, useRoadmap } from '../state';
 
 /** The path picked on each roadmap, kept in the settings of the storage layer. */
@@ -19,31 +24,36 @@ function rememberPath(roadmap: string, id: string): void {
 const STATUS_ICON: Record<StepView['status'], string> = { done: '✓', 'in-progress': '▶', available: '○', locked: '🔒' };
 const KIND_LABEL: Record<StepView['kind'], string> = { lesson: 'Lesson', capstone: 'Project', exam: 'Practice exam', examSim: 'Exam simulator' };
 
-/** The "Start here" page: how lessons work, learning paths per goal and what to read per track. */
-export function StartHere() {
-  const { roadmap } = useRoadmap();
-  const [guide, setGuide] = useState<Guide | null | undefined>(undefined);
+/**
+ * The "Start here" page: how lessons work, learning paths per goal and what to read per track. `roadmapId` = the
+ * path in the address (`/paths/<roadmap>`), else the active role. A guide loaded before (the first render of a
+ * prerendered page, step 133b) draws at once.
+ */
+export function StartHere({ roadmapId }: { roadmapId?: RoadmapId }) {
+  const active = useRoadmap().roadmap;
+  const roadmap = roadmapId ? findRoadmap(roadmapId) : active;
+  const [guide, setGuide] = useState<Guide | null | undefined>(() => cachedGuide(roadmap.id));
   useEffect(() => {
     let live = true;
-    setGuide(undefined);
-    loadGuide(roadmap.id).then((g) => live && setGuide(g));
+    const ready = cachedGuide(roadmap.id);
+    setGuide(ready);
+    if (ready === undefined) loadGuide(roadmap.id).then((g) => live && setGuide(g));
     return () => {
       live = false;
     };
   }, [roadmap.id]);
-  if (guide === undefined) return <div className="loading-screen">Loading the guide…</div>;
+  if (guide === undefined) return <PageLoading>Loading the guide…</PageLoading>;
   if (guide === null)
     return (
-      <div className="exam-list start-here">
-        <h1>🧭 Start here</h1>
-        <p className="roadmap-empty">The {roadmap.title} roadmap has no guide yet. Open the skill tree to see its curriculum.</p>
+      <div className="sh-page">
+        <h1 className="sh-title">Start here</h1>
+        <p className="sh-lead">The {roadmap.title} roadmap has no guide yet. Open the skill tree to see its curriculum.</p>
       </div>
     );
-  return <GuidePage guide={guide} />;
+  return <GuidePage guide={guide} roadmap={roadmap} />;
 }
 
-function GuidePage({ guide }: { guide: Guide }) {
-  const { roadmap } = useRoadmap();
+function GuidePage({ guide, roadmap }: { guide: Guide; roadmap: Roadmap }) {
   const [pathId, setPathId] = useState(() => {
     const saved = rememberedPath(roadmap.id);
     return guide.paths.some((p) => p.id === saved) ? saved! : guide.paths[0].id;
@@ -54,50 +64,65 @@ function GuidePage({ guide }: { guide: Guide }) {
     rememberPath(roadmap.id, id);
   };
   return (
-    <div className="exam-list start-here">
-      <h1>🧭 {guide.title}</h1>
-      <Markdown text={guide.intro} />
-      <details className="guide-how" open>
+    <div className="sh-page">
+      <p className="sh-eyebrow">
+        <span aria-hidden>{roadmap.icon}</span> {roadmap.title}
+      </p>
+      <h1 className="sh-title">{guide.title}</h1>
+      <Markdown className="sh-lead" text={guide.intro} />
+      <details className="sh-how" open>
         <summary>How a lesson works</summary>
         <Markdown text={guide.howItWorks} />
       </details>
 
-      <h2 className="section-title">Choose a learning path</h2>
-      <div className="path-picker" role="tablist" aria-label="Learning paths">
-        {guide.paths.map((p) => (
-          <button key={p.id} role="tab" aria-selected={p.id === path.id} className={p.id === path.id ? 'active' : ''} onClick={() => choose(p.id)}>
-            <span aria-hidden>{p.icon}</span> {p.title}
-          </button>
-        ))}
-      </div>
-      <PathPanel path={path} />
+      <section className="sh-section" aria-labelledby="sh-paths">
+        <h2 id="sh-paths" className="sh-section__title">
+          Choose a learning path
+        </h2>
+        <ul className="sh-paths" aria-label="Learning paths">
+          {guide.paths.map((p) => (
+            <li key={p.id}>
+              <Card className="sh-path" selected={p.id === path.id} onClick={() => choose(p.id)}>
+                <span className="sh-path__icon" aria-hidden>
+                  {p.icon}
+                </span>
+                <span className="sh-path__title">{p.title}</span>
+              </Card>
+            </li>
+          ))}
+        </ul>
+        <PathPanel path={path} roadmap={roadmap} />
+      </section>
 
-      <h2 className="section-title">Before each track</h2>
-      <p className="muted">The ideas to have in mind first, and free official documentation to read alongside. Links open in a new tab.</p>
-      <ul className="exam-cards reading-cards">
-        {guide.reading.map((r) => (
-          <li key={r.track} className="exam-card wide">
-            <h3>{roadmap.tracks.find((t) => t.id === r.track)?.title ?? r.track}</h3>
-            <Markdown text={r.before} />
-            <ul className="reading-links">
-              {r.links.map((l) => (
-                <li key={l.url}>
-                  <a href={l.url} target="_blank" rel="noopener noreferrer">
-                    {l.title} ↗
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
+      <section className="sh-section" aria-labelledby="sh-reading">
+        <h2 id="sh-reading" className="sh-section__title">
+          Before each track
+        </h2>
+        <p className="sh-section__lead">The ideas to have in mind first, and free official documentation to read alongside. Links open in a new tab.</p>
+        <ul className="sh-reading">
+          {guide.reading.map((r) => (
+            <li key={r.track} className="dq-card sh-reading__card">
+              <h3>{roadmap.tracks.find((t) => t.id === r.track)?.title ?? r.track}</h3>
+              <Markdown text={r.before} />
+              <ul className="sh-reading__links">
+                {r.links.map((l) => (
+                  <li key={l.url}>
+                    <a href={l.url} target="_blank" rel="noopener noreferrer">
+                      {l.title} ↗
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
 
-function PathPanel({ path }: { path: GuidePath }) {
+function PathPanel({ path, roadmap }: { path: GuidePath; roadmap: Roadmap }) {
   const progress = useProgress();
-  const { roadmap } = useRoadmap();
   const cat = useMemo(() => guideCatalog(roadmap.id), [roadmap.id]);
   const view = pathView(path, progress, cat);
   const open = (s: StepView) => {
@@ -111,39 +136,37 @@ function PathPanel({ path }: { path: GuidePath }) {
   const next = view.next >= 0 ? view.steps[view.next] : null;
   const pct = Math.round((view.done / view.steps.length) * 100);
   return (
-    <section className="path-panel" role="tabpanel" aria-label={path.title}>
-      <p>
-        <strong>{path.goal}</strong>
-      </p>
-      <Markdown text={path.summary} />
-      <div className="path-progress">
-        <span className="lesson-progress" aria-hidden>
+    <section className="dq-card sh-panel" aria-label={path.title}>
+      <h3 className="sh-panel__goal">{path.goal}</h3>
+      <Markdown className="sh-panel__summary" text={path.summary} />
+      <div className="sh-progress">
+        <span className="sh-progress__bar" role="progressbar" aria-label="Steps done" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
           <span style={{ width: `${pct}%` }} />
         </span>
-        <span className="muted">
+        <span className="sh-progress__text">
           {view.done}/{view.steps.length} steps done
         </span>
         {next ? (
-          <button className="primary" disabled={next.status === 'locked'} onClick={() => open(next)}>
+          <Button disabled={next.status === 'locked'} onClick={() => open(next)}>
             {view.done ? 'Continue' : 'Start'}: {next.title}
-          </button>
+          </Button>
         ) : (
-          <span className="today-done">✓ Path complete</span>
+          <span className="sh-progress__done">✓ Path complete</span>
         )}
       </div>
-      <ol className="path-steps">
+      <ol className="sh-steps">
         {view.steps.map((s, i) => (
-          <li key={`${s.kind}:${s.id}`} className={`path-step ${s.status}${i === view.next ? ' next' : ''}`}>
-            <button disabled={s.status === 'locked'} onClick={() => open(s)}>
-              <span className="path-step-icon" aria-hidden>
+          <li key={`${s.kind}:${s.id}`} className={`sh-step is-${s.status}${i === view.next ? ' is-next' : ''}`}>
+            <button disabled={s.status === 'locked'} aria-current={i === view.next ? 'step' : undefined} onClick={() => open(s)}>
+              <span className="sh-step__icon" aria-hidden>
                 {STATUS_ICON[s.status]}
               </span>
-              <span className="path-step-body">
-                <span className="path-step-title">{s.title}</span>
-                <span className="muted path-step-meta">
+              <span className="sh-step__body">
+                <span className="sh-step__title">{s.title}</span>
+                <span className="sh-step__meta">
                   {KIND_LABEL[s.kind]} · {s.status === 'locked' ? 'finish the steps above to unlock' : s.detail}
                 </span>
-                {s.note && <span className="path-step-note">{s.note}</span>}
+                {s.note && <span className="sh-step__note">{s.note}</span>}
               </span>
             </button>
           </li>

@@ -38,7 +38,7 @@ wheels bundle no GPL libraries (no libgfortran in the Pyodide build).
 
 | # | Item | Finding | Proposal |
 |---|---|---|---|
-| F107-1 | GoatCounter `count.js` | EUPL-1.2 (copyleft). Loaded from GoatCounter's host, never bundled, so no obligation today | **Already decided (D5):** replace it with our own small sender in step 134; until then never self-host it |
+| F107-1 | GoatCounter `count.js` | EUPL-1.2 (copyleft). Loaded from GoatCounter's host, never bundled, so no obligation today | **Already decided (D5):** replace it with our own small sender in step 134; until then never self-host it. **Done in step 134:** `src/counter.ts` sends to the documented `/count` endpoint; no GoatCounter code is loaded. |
 | F107-2 | Simulated Bitnami nginx chart (`src/sim/helm/repo.ts`) | The `Chart.yaml` the simulator shows for `helm show chart` reproduces the real chart's fields (description, maintainers, keywords, icon URL) | **Keep, attributed** (Apache-2.0 allows it; the notice and the licence text are in `THIRD_PARTY_NOTICES.md`). Alternative: rewrite the description in our own words |
 | F107-3 | Tool output, help screens, error texts | Reproduced on purpose (fidelity rule); short functional strings written by hand | No action; the similarity check (109) covers lesson prose |
 | F107-4 | Vendor look in the web UIs | Colour palettes and layouts that resemble AWS, Grafana, Argo CD and others are **trade dress**, not copied code: no CSS, icons or markup were taken from those products | Handled in step 108 (trademark and trade-dress scan) |

@@ -18,7 +18,7 @@ test('consoles are labelled as simulations @phone', async ({ page }) => {
   await expect(ui.getByText('Browser (simulated)')).toBeVisible();
 
   // The views above the terminal are consoles too.
-  await page.getByRole('button', { name: 'Chart', exact: true }).click();
+  await page.getByRole('tab', { name: 'Chart', exact: true }).click();
   await expect(page.getByText('Chart Console (simulated Prometheus queries)')).toBeVisible();
 });
 

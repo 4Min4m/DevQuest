@@ -142,6 +142,19 @@ test('a moment is an alertdialog that any key skips and that closes itself after
   await expect(page.getByText('Closed by: moment skipped or timed out')).toBeVisible();
 });
 
+test('Esc skips a moment shown over a dialog and leaves the dialog open', async ({ page }) => {
+  await page.getByRole('button', { name: 'Open dialog' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Reset this mission?' });
+  await dialog.getByRole('button', { name: 'Play a moment on top' }).click();
+  const moment = page.getByRole('alertdialog', { name: 'Level 4' });
+  await expect(moment).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(moment).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
 test('terminal: stays dark in the light theme, types the boot log in, runs input with a busy state @phone', async ({ page }) => {
   await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Light' }).click();
   const terms = page.locator('#terminal .dq-term');
@@ -263,6 +276,26 @@ test('share sheet: format, name, download, copy, plain links, close @phone', asy
   await expect(linkedin).toHaveAttribute('href', /^https:\/\/www\.linkedin\.com\/sharing\/share-offsite\/\?url=https%3A%2F%2Fexample\.org%2Fbosses%2Fpager$/);
   await expect(linkedin).toHaveAttribute('target', '_blank');
   await expect(sheet.getByRole('link', { name: 'X' })).toHaveAttribute('href', /^https:\/\/x\.com\/intent\/post\?text=/);
+  for (const [name, href] of [
+    ['Bluesky', /^https:\/\/bsky\.app\/intent\/compose\?text=/],
+    ['Reddit', /^https:\/\/www\.reddit\.com\/submit\?url=/],
+    ['Telegram', /^https:\/\/t\.me\/share\/url\?url=/],
+    ['WhatsApp', /^https:\/\/wa\.me\/\?text=/],
+  ] as const)
+    await expect(sheet.getByRole('link', { name })).toHaveAttribute('href', href);
+  // Mastodon asks for the visitor's server, then opens its share page there (answered here by an empty page: no network).
+  await context.route(/fosstodon\.org/, (r) => r.fulfill({ body: '' }));
+  await sheet.getByRole('button', { name: 'Mastodon…' }).click();
+  const server = sheet.getByRole('textbox', { name: 'Your Mastodon server' });
+  await server.fill('nope');
+  await sheet.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(sheet.getByRole('status')).toHaveText(/does not look like a server address/);
+  await server.fill('@me@fosstodon.org');
+  const [popup] = await Promise.all([page.waitForEvent('popup'), sheet.getByRole('button', { name: 'Open', exact: true }).click()]);
+  expect(popup.url()).toMatch(/^https:\/\/fosstodon\.org\/share\?text=/);
+  await popup.close();
+  await expect(sheet.getByRole('link', { name: 'Mastodon' })).toHaveAttribute('href', /^https:\/\/fosstodon\.org\/share\?text=/);
+  await expect(sheet.getByText('Mastodon opens on fosstodon.org.')).toBeVisible();
   await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByRole('button', { name: 'Share this win' })).toBeFocused();

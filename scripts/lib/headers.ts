@@ -1,4 +1,5 @@
-import { COUNTER_SCRIPT, COUNTER_URL } from '../../src/config/site';
+import { COUNTER_URL } from '../../src/config/site';
+import { staleScriptSource } from './prerender';
 
 /**
  * The HTTP headers every host serves (step 115). One source: the build writes them to `dist/_headers`, which
@@ -6,26 +7,22 @@ import { COUNTER_SCRIPT, COUNTER_URL } from '../../src/config/site';
  * runs under the production Content-Security-Policy.
  */
 
-/** Hosts other than our own that the page may reach: the visitor counter only (`src/counter.ts`). */
-export function counterOrigins(): { script: string[]; send: string[] } {
-  const origin = (u: string) => (u ? new URL(u).origin : '');
-  return {
-    script: [origin(COUNTER_SCRIPT)].filter(Boolean),
-    send: [origin(COUNTER_URL)].filter(Boolean),
-  };
+/** Hosts other than our own that the page may reach: the visitor counter's endpoint only (`src/counter.ts`). */
+export function counterOrigins(): { send: string[] } {
+  return { send: COUNTER_URL ? [new URL(COUNTER_URL).origin] : [] };
 }
 
 /**
  * The Content-Security-Policy. `wasm-unsafe-eval` lets the self-hosted Python runtime compile its WebAssembly;
- * `style-src 'unsafe-inline'` is needed by the terminal (xterm.js writes its own style element). Nothing else
- * inline, no other host.
+ * `style-src 'unsafe-inline'` is needed by the terminal (xterm.js writes its own style element). One inline script, by
+ * its hash: the prerendered pages' stale check (`prerender.ts`). Nothing else inline, no other host.
  */
 export function contentSecurityPolicy(): string {
-  const { script, send } = counterOrigins();
+  const { send } = counterOrigins();
   const list = (...xs: string[]) => xs.filter(Boolean).join(' ');
   return [
     `default-src 'self'`,
-    `script-src ${list(`'self'`, `'wasm-unsafe-eval'`, ...script)}`,
+    `script-src ${list(`'self'`, staleScriptSource(), `'wasm-unsafe-eval'`)}`,
     `style-src 'self' 'unsafe-inline'`,
     `img-src ${list(`'self'`, 'data:', 'blob:', ...send)}`,
     `font-src 'self' data:`,
@@ -69,6 +66,8 @@ export function headerRules(): { path: string; headers: Record<string, string> }
     { path: '/pyodide/*', headers: { 'Cache-Control': 'public, max-age=604800' } },
     // Icons keep their names when the logo changes: cache for a day.
     { path: '/icons/*', headers: { 'Cache-Control': 'public, max-age=86400' } },
+    // Share images keep their names when redrawn (step 133c): cache for a day.
+    { path: '/og/*', headers: { 'Cache-Control': 'public, max-age=86400' } },
     ...[...HTML_PATHS, ...WORKER_PATHS].map((path) => ({ path, headers: { 'Cache-Control': 'no-cache' } })),
   ];
 }

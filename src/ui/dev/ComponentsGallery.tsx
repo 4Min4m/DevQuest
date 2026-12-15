@@ -176,6 +176,7 @@ export function ComponentsGallery() {
   const [toastStore] = useState(() => createToastStore());
   const [modal, setModal] = useState<'none' | 'dialog' | 'moment'>('none');
   const [closedBy, setClosedBy] = useState('');
+  const [stacked, setStacked] = useState(false);
   const [fogged, setFogged] = useState(true);
   const [cardName, setCardName] = useState('Alex Rivera');
   const [share, setShare] = useState(false);
@@ -198,7 +199,7 @@ export function ComponentsGallery() {
   };
 
   return (
-    <main className="dq-gallery">
+    <div className="dq-gallery">
       <header className="dq-gallery__head">
         <div>
           <p className="dq-gallery__kicker">Development only · not in the production build</p>
@@ -394,12 +395,16 @@ export function ComponentsGallery() {
           }
         >
           <p>The machine goes back to how the mission started. Your XP and badges stay.</p>
+          <Button variant="ghost" onClick={() => setStacked(true)}>
+            Play a moment on top
+          </Button>
         </Modal>
         <Modal
           kind="moment"
-          open={modal === 'moment'}
+          open={modal === 'moment' || stacked}
           onClose={() => {
-            setModal('none');
+            if (stacked) setStacked(false);
+            else setModal('none');
             setClosedBy('moment skipped or timed out');
           }}
           title="Level 4"
@@ -541,6 +546,6 @@ export function ComponentsGallery() {
         </Button>
         <ShareSheet open={share} onClose={() => setShare(false)} card={CARDS[1]} name={cardName} onNameChange={setCardName} url="https://example.org/bosses/pager" />
       </Section>
-    </main>
+    </div>
   );
 }

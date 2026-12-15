@@ -4,6 +4,8 @@ import { findPreset, SANDBOX_PRESETS } from '../../game/sandboxPresets';
 import { createShell } from '../../sim/core';
 import { navigate } from '../router';
 import { TerminalPane } from '../terminal/TerminalPane';
+import { Button } from '../components/Button';
+import './sandbox.css';
 
 const banner = (title: string, tips: string[]) =>
   `\x1b[1;36mSandbox\x1b[0m — ${title}. Free practice: no missions, no hearts, nothing is saved.\n` +
@@ -19,8 +21,9 @@ export function Sandbox({ preset: presetId }: { preset?: string }) {
   return (
     <div className="sandbox">
       <div className="sandbox-bar">
+        <span className="sandbox-eyebrow">Sandbox</span>
         <label className="sandbox-preset">
-          <span className="muted">Start with</span>
+          <span>Start with</span>
           <select value={preset.id} onChange={(e) => navigate({ view: 'sandbox', preset: e.target.value === 'linux' ? undefined : e.target.value })}>
             {SANDBOX_PRESETS.map((p) => (
               <option key={p.id} value={p.id}>
@@ -29,12 +32,14 @@ export function Sandbox({ preset: presetId }: { preset?: string }) {
             ))}
           </select>
         </label>
-        <span className="muted sandbox-summary">{preset.summary}</span>
-        <button onClick={() => setGeneration((g) => g + 1)}>Reset machine</button>
+        <span className="sandbox-summary">{preset.summary}</span>
+        <Button variant="secondary" size="sm" onClick={() => setGeneration((g) => g + 1)}>
+          Reset machine
+        </Button>
       </div>
-      <main className="terminal-area">
+      <div className="terminal-area">
         <TerminalPane key={`${preset.id}:${generation}`} shell={shell} banner={banner(preset.title, preset.tips)} />
-      </main>
+      </div>
     </div>
   );
 }

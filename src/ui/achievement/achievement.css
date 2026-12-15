@@ -1,0 +1,36 @@
+/* Achievement pages (step 133a; design gap: no design of their own). Tokens only; the card echoes the share card. */
+.ac-page {
+  width: 100%; max-width: 760px; margin: 0 auto; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: var(--dq-space-6); padding: var(--dq-space-10) var(--dq-space-5);
+  color: var(--dq-text);
+}
+.ac-card {
+  display: flex; flex-direction: column; align-items: center; gap: var(--dq-space-3); text-align: center;
+  padding: var(--dq-space-10) var(--dq-space-6); border: var(--dq-border-width) solid var(--dq-border-strong);
+  border-radius: var(--dq-radius-2xl); background: var(--dq-surface);
+}
+.ac-icon {
+  display: grid; place-items: center; width: 112px; height: 112px; border-radius: 50%; font-size: 56px;
+  background: var(--dq-bg); box-shadow: 0 0 0 4px var(--dq-primary), 0 0 0 14px var(--dq-surface), 0 0 0 16px var(--dq-border-strong);
+  margin-bottom: var(--dq-space-4);
+}
+.ac-eyebrow {
+  margin: 0; font: 600 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-mono);
+  letter-spacing: var(--dq-tracking-label); text-transform: uppercase; color: var(--dq-primary);
+}
+.ac-title {
+  margin: 0; font-weight: 800; font-stretch: var(--dq-stretch-display); text-transform: uppercase;
+  letter-spacing: var(--dq-tracking-display); font-size: var(--dq-text-display-m); line-height: var(--dq-lh-display-m);
+}
+.ac-text { margin: 0; max-width: 52ch; font-size: var(--dq-text-body-m); line-height: var(--dq-lh-body-m); color: var(--dq-text-2); }
+.ac-honest { margin: 0; font: var(--dq-text-caption)/1.6 var(--dq-font-mono); color: var(--dq-text-muted); }
+.ac-earned { margin: var(--dq-space-2) 0 0; color: var(--dq-text); }
+.ac-earned a, .ac-invite a:not(.dq-btn) { color: var(--dq-primary); }
+.ac-invite { display: flex; flex-direction: column; gap: var(--dq-space-3); }
+.ac-invite p { margin: 0; color: var(--dq-text-2); line-height: 1.55; }
+.ac-invite__title { margin: 0; font-size: var(--dq-text-title-m); line-height: var(--dq-lh-title-m); font-weight: 800; font-stretch: var(--dq-stretch-display); }
+.ac-invite__actions { display: flex; flex-wrap: wrap; gap: var(--dq-space-3); }
+@media (max-width: 767.98px) {
+  .ac-page { padding: var(--dq-space-6) var(--dq-space-4); }
+  .ac-card { padding: var(--dq-space-8) var(--dq-space-4); }
+}

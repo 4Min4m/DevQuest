@@ -1,56 +1,44 @@
 # Prompt for the next session
 
-Copy everything below the line into a new chat with this repository attached (branch: the one the session gives
-you; the work so far is on `claude/clever-heisenberg-v8y8bo` until you merge it into `main`). Fill in the
-decisions at the end first.
+The pre-launch program (steps 106–141) is finished; the launch is the owner's list in `docs/LAUNCH-READINESS.md`.
+Use this prompt for the next working session: fixing what the friend test or the live checks found, or, after
+launch, the first item of `docs/CONTENT_ROADMAP.md`. Copy everything below the line into a new chat with this
+repository attached, and fill in the part at the end first. (The prompt that started the pre-launch program is in
+git history: this file at step 105.)
 
 ---
 
-Read, in this order and fully: `CLAUDE.md`; `docs/prelaunch/BRIEF.md` (my pre-launch brief — **the job for this
-and the next sessions**); `docs/prelaunch/00-discovery.md` (how the app maps onto the brief, with the risks already
-found); `docs/prelaunch/PLAN.md` (steps 106–141, decisions D1–D10, risks R1–R9); `design/README.md`,
-`design/handoff/tokens.css` and `design/handoff/components.md` (the "Expedition" design; open the screens in
-`design/screens/` in Chromium when you build each one); then the top of `docs/CHECKPOINT.md` (Checkpoint 12).
-Skim `README.md` (history of steps 1–105), `docs/CATALOG.md` (what the app contains) and
-`docs/CONTENT_ROADMAP.md` (content plans for **after** launch — no new lessons before launch).
+Read, in this order: `CLAUDE.md`; the top of `docs/CHECKPOINT.md` (Checkpoint 13); `docs/LAUNCH-READINESS.md`;
+`docs/prelaunch/05-quality-report.md`; `docs/qa/FRIEND-TEST.md` if I give you friend-test results. Skim
+`docs/prelaunch/PLAN.md` (how the pre-launch steps were done, with notes), `docs/prelaunch/design-gaps.md` and
+`docs/prelaunch/design-qa.md` before touching a screen, and `docs/CATALOG.md` (what the app contains).
 
-This is **DevQuest**, a free, browser-only, gamified DevOps learning platform with a simulated terminal and
-simulated web consoles (no backend, no runtime AI; the only runtime network call is the anonymous GoatCounter
-counter). Steps 1–105 are done. Now: get it ready for a public launch with the brief — legal and content audit,
-free resilient hosting (Cloudflare Pages primary, Netlify mirror), the Expedition redesign, launch features
-(landing page, archipelago map, mission/boss/exam screens, achievement cards and sharing, progress safety and the
-transfer link, states, SEO and prerendering, analytics events, feedback), quality (tests, design QA, Lighthouse,
-accessibility) and launch readiness.
+This is **DevQuest**, a free, browser-only, gamified learning platform for DevOps, SRE, platform, cloud and ML
+engineering, with a simulated terminal and simulated web consoles (no backend, no runtime AI; the only runtime
+network call is the anonymous GoatCounter counter).
 
-How to work (my rules; they override the brief where they differ):
+How to work (my rules):
 
-- Follow `docs/prelaunch/PLAN.md` step by step from **step 106**. One numbered step at a time: tests and typecheck
-  after each step, then commit and push to the session's branch; **no pull requests**; after each step summarize and
-  wait for "start step N" — unless I say "continue through step N", then go on without stopping until N or a
-  checkpoint. Split L-size steps when you start them and update PLAN.md.
-- **Brief checkpoints still apply:** C2 (Phase 1 items needing my decision), C3 (any token value change), C4 (Phase 5
-  green), and the "any time" stops (deleting or substantially rewriting lesson content, a progress-format change that
-  could lose data, a dependency over 50 kB gzipped, any third-party service). Reports go to `docs/prelaunch/`.
-  Summaries in English are fine; no Persian needed. C1 is done: this prompt is the "go".
-- **Fixed decisions (never revisit):** no accounts; **no monetization of any kind** (no donate/sponsor/Ko-fi, no
-  FUNDING.yml, no ads); code **FSL-1.1-MIT** (tag `last-mit-release` first), content **CC BY-NC-SA 4.0**, say
-  "source-available", never "open source"; everything simulated is labelled "Simulated"; **no vendor or
-  certification logos** and consoles that do not look like the real products; exams are "exam-style practice";
-  **no new tracking, cookies or third-party requests** beyond GoatCounter — fonts self-hosted; never invent numbers
-  (counts are computed from content at build time); name, tagline, URLs and author links in one config module,
-  `SITE_URL` from config/environment; `{SITE_HOST}` is a placeholder; we do not own `devquest.app`.
-- Keep CLAUDE.md's rules: fidelity of simulated tools, all content in YAML, the layer separation, verify every UI
-  change in a real browser (Playwright, `npx vite preview --port 4173`) at phone and desktop widths, the first-load
-  budget, the e2e fixture that fails on any other host. Keep `docs/prelaunch/PLAN.md` ticked and update
-  `docs/CHECKPOINT.md` at the end of the body of work.
-- Recommend one choice when you need a decision; don't give me a survey.
+- Plan first, then one numbered step at a time, continuing the numbering from **step 142**. After each step: typecheck,
+  the unit tests, `npm run build`, `node scripts/check-bundle.mjs`, `node scripts/licenses.mjs --check`,
+  `npm run contrast` and the e2e suite; commit and push to the session's branch; **no pull requests**; summarize and
+  wait for "start step N", unless I say "continue through step N".
+- Verify every UI change in a real browser (Playwright against `npx vite preview --port 4173`) at phone and desktop
+  widths, in both themes. Keep the first-load budget (300 kB; it is at 299 kB, so move something out before adding).
+- Stop and ask before: deleting or substantially rewriting lesson content, a progress-format change that could lose
+  data, a dependency over 50 kB gzipped, any third-party service, or changing a design token value.
+- **Fixed decisions (never revisit):** no accounts; no monetization of any kind; code FSL-1.1-MIT, content
+  CC BY-NC-SA 4.0, say "source-available", never "open source"; everything simulated is labelled "Simulated"; no
+  vendor or certification logos and no mascot-like emoji; exams are "exam-style practice"; an achievement card says
+  "Practice achievement on DevQuest. Not an official certification." and never uses LinkedIn's "Add
+  license/certification" flow; no new tracking, cookies or third-party requests beyond GoatCounter, fonts
+  self-hosted; never invent facts or numbers (counts come from the content); name, URLs and author links only from
+  `src/config/site.ts`.
+- Recommend one choice when you need a decision; don't give me a survey. Park improvement ideas unless I ask.
+- Update `docs/CHECKPOINT.md` at the end of the body of work.
 
-My decisions (edit before pasting; the recommendation is pre-filled):
+What I want this session (edit before pasting):
 
-- D1 repository public at launch: **yes, at launch** · D2 Base Camp = the lessons every roadmap borrows; islands =
-  the 5 roadmaps · D3 name/host: **undecided, keep it in config** · D4 path URLs instead of `#/`: **yes** ·
-  D5 GoatCounter: **own small sender, no third-party script** · D6 service worker: **yes, with kill switch** ·
-  D7 report includes last commands: **opt-in only** · D8 neutral exam titles: **yes** · D9 mirror: **Codeberg** ·
-  D10 light theme for consoles: **yes**
-
-Start with step 106.
+- [ ] Fix the friend test's blocking issues: *(paste the record sheets' "blocking" lines here)*
+- [ ] Fix what the live checks found: *(LinkedIn Post Inspector, Lighthouse on the live site, the monitor)*
+- [ ] Or, after launch: start `docs/CONTENT_ROADMAP.md` item *(name it)*.

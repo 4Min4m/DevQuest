@@ -58,11 +58,9 @@
   ],
   "notDistributed": [
     {
-      "name": "GoatCounter count.js",
-      "license": "ISC",
-      "how": "Production only: `src/counter.ts` loads it from https://gc.zgo.at/count.js (GoatCounter's own host) when counting is allowed. It is not bundled or served by DevQuest.",
-      "flag": "Corrected in step 112: count.js itself says \"This file is released under the ISC license\" in its header (github.com/arp242/goatcounter, public/count.js), while the GoatCounter server is EUPL-1.2. Loading it from GoatCounter's own host does not distribute it either way.",
-      "proposal": "Decided (D5): replace the script with our own small sender to GoatCounter's documented /count endpoint in step 134 (no third-party script in the browser)."
+      "name": "GoatCounter (visitor counter service)",
+      "license": "no code used",
+      "how": "Production only: `src/counter.ts` sends page views and events to GoatCounter's documented `/count` endpoint with the site's own code (step 134, decision D5). No GoatCounter code (count.js or other) is loaded, bundled or served."
     }
   ],
   "assets": [
@@ -118,6 +116,13 @@
       "detail": "26 real CVE ids with one-line titles and Debian package versions. Facts about public advisories, not copied documentation.",
       "flag": "",
       "proposal": "No action."
+    },
+    {
+      "name": "Contributor Covenant 2.1",
+      "where": "CODE_OF_CONDUCT.md (repository file, not shipped with the app)",
+      "license": "CC-BY-4.0",
+      "source": "https://github.com/EthicalSource/contributor_covenant/blob/release/content/version/2/1/code_of_conduct.md",
+      "detail": "The official text, unchanged except the contact line; its own attribution section stays at the end."
     }
   ]
 }

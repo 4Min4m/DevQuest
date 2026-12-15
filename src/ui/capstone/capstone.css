@@ -1,0 +1,25 @@
+/* Capstone projects (step 128b): the stage list, the project pane. Tokens only; follows design 05's quiet look. */
+.cp-stages { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--dq-text-body-s); color: var(--dq-text-2); }
+.cp-stages li { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.cp-stages__mark {
+  flex: none; width: 24px; height: 24px; display: grid; place-items: center; box-sizing: border-box;
+  border: var(--dq-border-width) solid var(--dq-border-strong); border-radius: var(--dq-radius-pill);
+  font: 600 12px/1 var(--dq-font-mono); color: var(--dq-text-muted);
+}
+.cp-stages li.is-done { color: var(--dq-text); }
+.cp-stages li.is-done .cp-stages__mark { border-color: var(--dq-success); background: var(--dq-success); color: var(--dq-on-primary); }
+.cp-stages li.is-current { color: var(--dq-text); font-weight: 700; }
+.cp-stages li.is-current .cp-stages__mark { border-color: var(--dq-warning); color: var(--dq-text); background: color-mix(in srgb, var(--dq-warning) 14%, var(--dq-bg)); }
+
+.cp-pane { display: flex; flex-direction: column; gap: 12px; color: var(--dq-text); }
+.cp-head { display: grid; gap: 4px; }
+.cp-head__title { margin: 0; font-size: var(--dq-text-title-m); line-height: var(--dq-lh-title-m); font-weight: 800; font-stretch: var(--dq-stretch-display); }
+.cp-intro { border: var(--dq-border-width) solid var(--dq-border); border-radius: var(--dq-radius-lg); background: var(--dq-surface); padding: 4px 14px; }
+.cp-intro summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.cp-intro :where(p, ul) { color: var(--dq-text-2); }
+.cp-stage__title { margin: 6px 0 0; font-size: var(--dq-text-title-s); line-height: var(--dq-lh-title-s); }
+.cp-stage__prompt { line-height: 1.55; }
+.cp-stage__prompt :where(p, ul, ol) { margin: 0 0 8px; }
+.cp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.cp-footer { margin-top: var(--dq-space-5); padding-top: var(--dq-space-3); border-top: 1px solid var(--dq-border); }
+.dq-btn.cp-restart { --dq-c-ink: var(--dq-danger); }

@@ -1,0 +1,140 @@
+/*
+ * The 🌐 Browser (step 127a): a plain browser frame of our own (address bar, bookmarks as chips, the page in a card)
+ * and the shared styles of simulated web pages (head with section tabs, cards, tables). Tokens only.
+ */
+.browser { display: flex; flex-direction: column; gap: var(--dq-space-2); padding: var(--dq-space-2); font-size: 14px; }
+.browser-bar { display: flex; align-items: center; gap: 6px; }
+.browser-bar button {
+  flex: none;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: var(--dq-border-width) solid var(--dq-border);
+  border-radius: var(--dq-radius-md);
+  background: var(--dq-surface);
+  color: var(--dq-text);
+  font: 600 14px/1 var(--dq-font-sans);
+  cursor: pointer;
+}
+.browser-bar button:hover:not(:disabled) { border-color: var(--dq-border-strong); }
+.browser-bar button:disabled { opacity: 0.4; cursor: default; }
+.browser-bar button.primary { background: var(--dq-info); border-color: var(--dq-info); color: var(--dq-on-primary); }
+.browser-bar input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 14px;
+  border: var(--dq-border-width) solid var(--dq-border-input);
+  border-radius: var(--dq-radius-pill);
+  background: var(--dq-bg);
+  color: var(--dq-text);
+  font: 13px var(--dq-font-mono);
+}
+.browser-marks { display: flex; flex-wrap: wrap; gap: 6px; }
+.browser-marks button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--dq-border);
+  border-radius: var(--dq-radius-pill);
+  background: var(--dq-surface-2);
+  color: var(--dq-text-2);
+  font: 600 12px/1 var(--dq-font-mono);
+  cursor: pointer;
+}
+.browser-marks button:hover { border-color: var(--dq-info); color: var(--dq-text); }
+@media (max-width: 1023px) {
+  .browser-bar button, .browser-bar input, .browser-marks button { min-height: var(--dq-touch-min); }
+  .browser-bar button { min-width: var(--dq-touch-min); }
+}
+.browser > .sim-console-title { margin-top: var(--dq-space-1); }
+.browser-page {
+  min-height: 180px;
+  overflow: auto;
+  border: 1px solid var(--dq-border);
+  border-radius: var(--dq-radius-lg);
+  background: var(--dq-bg);
+}
+.browser-error { padding: var(--dq-space-6); text-align: center; color: var(--dq-text-2); }
+.browser-error-icon { font-size: 32px; color: var(--dq-text-muted); }
+.browser-error h3 { margin: var(--dq-space-2) 0 var(--dq-space-1); color: var(--dq-text); }
+/* Pages written in the simulator are the visitor's own HTML: a white page, as a browser shows it. */
+.browser-html { width: 100%; height: 320px; border: 0; background: #fff; }
+.browser-text, .webapp-code {
+  margin: 0;
+  padding: var(--dq-space-3);
+  font: 12px/1.5 var(--dq-font-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ---------- simulated web pages: head + section tabs, cards, tables ---------- */
+.browser-page .webapp { min-width: 0; }
+.webapp-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--dq-space-3);
+  padding: var(--dq-space-2) var(--dq-space-3);
+  border-bottom: 1px solid var(--dq-border);
+  background: var(--dq-c-console-bg);
+}
+.webapp-brand { font-weight: 800; font-stretch: var(--dq-stretch-display); font-size: 15px; text-transform: uppercase; letter-spacing: 0.02em; }
+.webapp-head nav, .webapp-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.webapp-tabs { margin: var(--dq-space-2) 0; }
+.webapp-head nav button,
+.webapp-tabs button,
+.prom-query button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--dq-border);
+  border-radius: var(--dq-radius-sm);
+  background: var(--dq-surface);
+  color: var(--dq-text);
+  font: 600 13px/1 var(--dq-font-sans);
+  cursor: pointer;
+}
+.webapp-head nav button:hover, .webapp-tabs button:hover, .prom-query button:hover { border-color: var(--dq-border-strong); }
+.webapp-head nav button.active,
+.webapp-tabs button.active,
+.prom-query button.primary {
+  background: var(--dq-info);
+  border-color: var(--dq-info);
+  color: var(--dq-on-primary);
+}
+@media (max-width: 1023px) {
+  .webapp-head nav button, .webapp-tabs button, .prom-query button, .prom-query input { min-height: var(--dq-touch-min); }
+}
+.webapp-main { padding: var(--dq-space-3); }
+.webapp-card {
+  margin: 0 0 var(--dq-space-3);
+  padding: var(--dq-space-3);
+  border: 1px solid var(--dq-border);
+  border-radius: var(--dq-radius-lg);
+  background: var(--dq-surface);
+}
+.webapp-card h4 { margin: 0 0 var(--dq-space-2); }
+.webapp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.webapp-table th, .webapp-table td { padding: 6px 8px; border-bottom: 1px solid var(--dq-border); text-align: left; vertical-align: top; }
+.webapp-table th { color: var(--dq-text-muted); font: 600 11px/1.4 var(--dq-font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.webapp-table .mono, .webapp-code { font-family: var(--dq-font-mono); }
+.webapp-table td.mono { overflow-wrap: anywhere; }
+.webapp-table td.num { white-space: nowrap; overflow-wrap: normal; }
+.webapp-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.webapp-table .err, .webapp-code.err { color: var(--dq-danger); }
+.webapp-counts { margin: 0 0 var(--dq-space-2); }
+
+/* Metrics (simulated Prometheus): the expression bar and rule groups. */
+.prom-query { display: flex; gap: 6px; }
+.prom-query input {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border: var(--dq-border-width) solid var(--dq-border-input);
+  border-radius: var(--dq-radius-sm);
+  background: var(--dq-surface);
+  color: var(--dq-text);
+  font: 13px var(--dq-font-mono);
+}
+.prom-rule { margin: var(--dq-space-1) 0; }
+.prom-rule summary { padding: var(--dq-space-1) 0; cursor: pointer; }

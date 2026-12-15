@@ -1,4 +1,5 @@
-// Fails when the first-load JavaScript (the chunks index.html references) grows past the budget.
+// Fails when the first-load JavaScript (the chunks index.html references: the app shell, and since the prerender
+// (step 133b) the landing page's own chunks, which `/` fetches before its first render) grows past the budget.
 // Run after `npm run build`. The simulators and lesson texts are separate chunks loaded on demand.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 
@@ -12,7 +13,7 @@ if (!files.length) {
 const total = files.reduce((sum, f) => sum + statSync(`dist/${f}`).size, 0) / 1000;
 console.log(`first-load JavaScript: ${total.toFixed(0)} kB (budget ${BUDGET_KB} kB) — ${files.join(', ')}`);
 if (total > BUDGET_KB) {
-  console.error('check-bundle: the entry chunk is over budget. Did the app shell start importing the simulators or lesson content?');
+  console.error('check-bundle: the first load is over budget. Did the app shell or the landing page start importing the simulators, lesson content or exam definitions?');
   process.exit(1);
 }
 

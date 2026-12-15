@@ -14,8 +14,12 @@ export type Route =
   | { view: 'tree'; roadmap?: RoadmapId }
   /** The "Start here" guide of a roadmap (the active one when none is given). */
   | { view: 'start'; roadmap?: RoadmapId }
-  /** The profile; `badge` = an achievement to point at. */
+  /** The profile; `badge` = a badge to point at (`/profile/<badge>`). */
   | { view: 'profile'; badge?: string }
+  /** The public page of an achievement type (step 133a): what a shared link opens. */
+  | { view: 'achievement'; id: string }
+  /** Every lesson of every path, by path and stage (step 133a). */
+  | { view: 'lessons' }
   /** A content page: About & disclaimers, Privacy, Terms, Sources, License (text in src/content/pages/). */
   | { view: 'page'; page: PageId }
   /** The sandbox, optionally starting from a preset machine. */
@@ -71,11 +75,12 @@ export function parsePath(pathname: string): Route {
   if (a === 'projects') return one(b ? { view: 'projects', projectId: b } : { view: 'projects' });
   if (a === 'exams') return one(b ? { view: 'exams', examId: b } : { view: 'exams' });
   if (a === 'exam-sims' && b) return one({ view: 'exam-sim', id: b });
-  if (a === 'achievements') return one(b ? { view: 'profile', badge: b } : { view: 'profile' });
+  if (a === 'achievements') return one(b ? { view: 'achievement', id: b } : { view: 'profile' });
+  if (a === 'profile') return one(b ? { view: 'profile', badge: b } : { view: 'profile' });
   if (a === 'sandbox') return one(b ? { view: 'sandbox', preset: b } : { view: 'sandbox' });
   if (a === 'dev' && b === 'components') return one({ view: 'dev', page: 'components' });
   if (b !== undefined) return notFound;
-  if (a === 'profile') return { view: 'profile' };
+  if (a === 'lessons') return { view: 'lessons' };
   if (a === 'interview') return { view: 'interview' };
   if (isPage(a)) return { view: 'page', page: a };
   return notFound;
@@ -92,7 +97,11 @@ export function routePath(r: Route): string {
     case 'start':
       return r.roadmap ? `/paths/${r.roadmap}` : '/paths';
     case 'profile':
-      return r.badge ? `/achievements/${e(r.badge)}` : '/profile';
+      return r.badge ? `/profile/${e(r.badge)}` : '/profile';
+    case 'achievement':
+      return `/achievements/${e(r.id)}`;
+    case 'lessons':
+      return '/lessons';
     case 'page':
       return `/${r.page}`;
     case 'sandbox':

@@ -9,6 +9,7 @@ import { createLocalStorage, STORE_VERSION } from '.';
 import { Backend, memoryKeyValue } from './backend';
 import { freshState, migrate } from './migrate';
 import { readNotes, readSettings } from './schema';
+import { importJson } from './importFile';
 
 const stats: SessionStats = { commands: 1, par: 3, hintsUsed: 0, hintXpCost: 0, mistakes: 0, failedChecks: 0 };
 const now = new Date('2026-12-14T10:00:00Z');
@@ -93,13 +94,13 @@ describe('storage layer: migrations to schema v5 (no data loss)', () => {
       [`${LEGACY_STORAGE.guidePath}.sre`]: 'oncall',
     });
     const r = createLocalStorage(b, clock).load();
-    expect(r.state.settings).toEqual({ theme: 'system', displayName: '', analyticsOptOut: true, guidePaths: { devops: 'kubernetes', sre: 'oncall' } });
+    expect(r.state.settings).toEqual({ theme: 'system', displayName: '', analyticsOptOut: true, guidePaths: { devops: 'kubernetes', sre: 'oncall' }, mastodonServer: '' });
     expect([...kv.data.keys()]).toEqual([KEY]);
     expect(stored(kv).state.settings).toEqual(r.state.settings);
   });
 
   it('v5 is read as written; a stored guide path beats a leftover old key', () => {
-    const settings = { theme: 'light', displayName: 'Sam', analyticsOptOut: false, guidePaths: { devops: 'gitops' } };
+    const settings = { theme: 'light', displayName: 'Sam', analyticsOptOut: false, guidePaths: { devops: 'gitops' }, mastodonServer: 'fosstodon.org' };
     const notes = { 'linux-basics': { text: 'ls -la shows dotfiles', updatedAt: now.toISOString() } };
     const raw = JSON.stringify({ state: { active: 'cloud', shared: progress, backup, settings, notes }, version: 5 });
     const { kv, backend: b } = backend({ [KEY]: raw, [`${LEGACY_STORAGE.guidePath}.devops`]: 'old' });
@@ -205,7 +206,8 @@ describe('storage layer: memory fallback, saving, settings, notes, export/import
   });
 
   it('settings: invalid values fall back to defaults one by one; the display name is trimmed and capped', () => {
-    expect(readSettings({ theme: 'neon', displayName: 7, analyticsOptOut: 'yes', guidePaths: { devops: 3, sre: 'x' } })).toEqual({ theme: 'system', displayName: '', analyticsOptOut: false, guidePaths: { sre: 'x' } });
+    expect(readSettings({ theme: 'neon', displayName: 7, analyticsOptOut: 'yes', guidePaths: { devops: 3, sre: 'x' }, mastodonServer: 'not a host' })).toEqual({ theme: 'system', displayName: '', analyticsOptOut: false, guidePaths: { sre: 'x' }, mastodonServer: '' });
+    expect(readSettings({ mastodonServer: 'https://Mastodon.Social/' }).mastodonServer).toBe('mastodon.social');
     const store = createProgressStore(createLocalStorage(backend().backend, clock), lessons);
     store.getState().setSetting('displayName', `  ${'a'.repeat(60)}  `);
     expect(store.getState().settings.displayName).toBe('a'.repeat(40));
@@ -231,7 +233,7 @@ describe('storage layer: memory fallback, saving, settings, notes, export/import
     const b = createProgressStore(createLocalStorage(backend().backend, clock), lessons);
     b.getState().setSetting('theme', 'dark');
     b.getState().setNote('m2', 'from B', now);
-    b.getState().importJson(a.getState().exportJson());
+    importJson(b, a.getState().exportJson());
     expect(b.getState().progress).toEqual(a.getState().progress);
     expect(b.getState().settings.theme).toBe('dark');
     expect(Object.keys(b.getState().notes).sort()).toEqual(['m1', 'm2']);

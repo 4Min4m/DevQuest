@@ -1,4 +1,5 @@
 import { trend, type ExamRecord } from '../../game/exams';
+import './exam.css';
 
 /** A small line of the latest scores with the pass mark, and the change since the previous attempt. */
 export function ExamHistory({ record, passPercent }: { record: ExamRecord | undefined; passPercent: number }) {

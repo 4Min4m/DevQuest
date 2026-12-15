@@ -163,14 +163,29 @@ export function TerminalSuccess({ title = 'Mission complete', xp, children, acti
   );
 }
 
-/** The lab crashed (screen 10, "Error · lab crashed"): our fault, progress safe, restart or report. */
-export function TerminalCrashed({ reference, onRestart, report }: { reference?: string; onRestart: () => void; report?: ReactNode }) {
+/**
+ * The lab crashed (screen 10, "Error · lab crashed"): our fault, progress safe, restart or report. Without a way to
+ * restart (a project's machine, an exam sitting) the learner keeps going on the same machine: `restartLabel`.
+ */
+export function TerminalCrashed({
+  reference,
+  onRestart,
+  report,
+  restartLabel = 'Restart the lab',
+  text = "That's on us, not you. Your progress is safe. Restart the lab to get this mission's machine fresh.",
+}: {
+  reference?: string;
+  onRestart: () => void;
+  report?: ReactNode;
+  restartLabel?: string;
+  text?: string;
+}) {
   return (
     <div className="dq-term__crashed" role="alert">
       <h3>The simulation hit a snag</h3>
-      <p>That's on us, not you. Your progress is safe; this mission restarts from your last finished objective.</p>
+      <p>{text}</p>
       <div className="dq-term__crashed-actions">
-        <Button onClick={onRestart}>Restart the lab</Button>
+        <Button onClick={onRestart}>{restartLabel}</Button>
         {report}
       </div>
       {reference && <p className="dq-term__ref">ref: {reference}</p>}

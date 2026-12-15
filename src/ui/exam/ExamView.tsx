@@ -6,7 +6,6 @@ import { catalogOf } from '../../content/catalog';
 import { ExamResult, ExamTask, examsOf, findExam, pickExam, scoreExam } from '../../game/exams';
 import { findRoadmap } from '../../game/roadmaps';
 import { scoreTask } from '../../game/examScore';
-import { formatClock } from '../../game/interview';
 import { loadPacks, packsForMissions } from '../../game/packs';
 import { MissionSession } from '../../game/session';
 import type { Mission } from '../../game/types';
@@ -16,6 +15,14 @@ import { navigate } from '../router';
 import { actions, useProgress, useRoadmap } from '../state';
 import { TerminalPane } from '../terminal/TerminalPane';
 import { ExamReport } from './ExamReport';
+import { ExamHistory } from './ExamHistory';
+import { Button } from '../components/Button';
+import { EmptyState } from '../states/EmptyState';
+import { Modal } from '../components/Modal';
+import { clockText, durationFact, URGENT_MS } from './simParts';
+import './examsim.css';
+import './exam.css';
+import { countEvent } from '../../counter';
 
 type Phase =
   | { kind: 'intro' }
@@ -34,16 +41,14 @@ export function ExamView({ examId }: { examId: string }) {
 
   if (!def || !examsOf(roadmap.id).some((e) => e.id === def.id)) {
     return (
-      <div className="locked-screen">
-        <h2>Exam not found</h2>
-        <a href="/exams">All exams</a>
-      </div>
+      <EmptyState cap="off the map" title="Exam not found" action={<Button href="/exams">All exams</Button>} />
     );
   }
 
   // The clock starts once the tasks and the simulators they need are loaded.
   const start = () => {
     setPhase({ kind: 'loading' });
+    countEvent('exam-started', def.id);
     const tasks = pickExam(def, lessons, Date.now());
     void loadMissions(tasks.map((t) => t.missionId))
       .then((missions) => loadPacks(packsForMissions(missions)).then(() => missions))
@@ -51,30 +56,47 @@ export function ExamView({ examId }: { examId: string }) {
   };
 
   if (phase.kind === 'intro' || phase.kind === 'loading') {
+    const duration = durationFact(def.minutes);
     return (
-      <div className="interview-intro">
-        <h1>🎓 {def.title}</h1>
+      <div className="xs-intro">
+        <p className="xs-eyebrow">Practice exam</p>
+        <h1 className="xs-display xs-display--s">{def.title}</h1>
         <ExamNotice modelledOn={def.modelledOn} />
-        <p>{def.description}</p>
-        <ul>
+        <ul className="xs-facts" aria-label="This exam">
           <li>
-            <strong>{def.tasks} tasks</strong> in <strong>{def.minutes} minutes</strong>; you pass at <strong>{def.passPercent}%</strong>.
+            <b>{def.tasks}</b> tasks
           </li>
+          <li>
+            <b>{duration.value}</b> {duration.label}
+          </li>
+          <li>
+            <b>{def.passPercent}%</b> to pass
+          </li>
+          <li>
+            <b>0</b> hints
+          </li>
+        </ul>
+        <p className="xs-brief">{def.description}</p>
+        <ul className="xs-promises">
           <li>Each task starts on its own machine. Move between tasks freely; their machines keep your work.</li>
           <li>No hints and no feedback while the clock runs: check your own work, as in the certification exams.</li>
           <li>Partial credit: every requirement you meet counts. Destroying something a task says to keep halves that task.</li>
+          <li>The tasks are drawn from the lessons' missions, so a new sitting brings new tasks. Leaving the page ends the sitting.</li>
         </ul>
         {record && (
-          <p className="muted">
-            Your record: best {record.best}%, last {record.last}%, {record.passes}/{record.attempts} passed.
-          </p>
+          <div className="xs-record">
+            <p>
+              Your record: best {record.best}%, last {record.last}%, {record.passes}/{record.attempts} passed.
+            </p>
+            <ExamHistory record={record} passPercent={def.passPercent} />
+          </div>
         )}
-        <div className="actions">
-          <button className="primary" disabled={phase.kind === 'loading'} onClick={start}>
-            {phase.kind === 'loading' ? 'Preparing the tasks…' : 'Start the exam'}
-          </button>
-          <button onClick={() => navigate({ view: 'exams' })}>Back</button>
-        </div>
+        <Button size="lg" className="xs-start" disabled={phase.kind === 'loading'} loading={phase.kind === 'loading'} onClick={start}>
+          {phase.kind === 'loading' ? 'Preparing the tasks…' : 'Start the exam'}
+        </Button>
+        <Button variant="text" onClick={() => navigate({ view: 'exams' })}>
+          Back to all exams
+        </Button>
       </div>
     );
   }
@@ -85,6 +107,7 @@ export function ExamView({ examId }: { examId: string }) {
 
   return (
     <Sitting
+      title={def.title}
       minutes={def.minutes}
       tasks={phase.tasks}
       missions={phase.missions}
@@ -93,6 +116,7 @@ export function ExamView({ examId }: { examId: string }) {
         const scores = phase.tasks.map((t, i) => scoreTask(t, phase.missions[i], sessions[i] ?? null));
         const result = scoreExam(def, scores, Math.min(Date.now() - phase.startedAt, def.minutes * 60_000));
         const { xp, badges } = actions().recordExam(def, result);
+        countEvent('exam-finished', def.id);
         setPhase({ kind: 'done', result, xp, badges });
       }}
     />
@@ -100,6 +124,7 @@ export function ExamView({ examId }: { examId: string }) {
 }
 
 interface SittingProps {
+  title: string;
   minutes: number;
   tasks: ExamTask[];
   missions: Mission[];
@@ -108,7 +133,7 @@ interface SittingProps {
 }
 
 /** The exam itself: a clock, the task list and one machine per task. */
-function Sitting({ minutes, tasks, missions, startedAt, onFinish }: SittingProps) {
+function Sitting({ title, minutes, tasks, missions, startedAt, onFinish }: SittingProps) {
   const [index, setIndex] = useState(0);
   const [flagged, setFlagged] = useState<Set<number>>(new Set());
   const [now, setNow] = useState(Date.now());
@@ -118,6 +143,7 @@ function Sitting({ minutes, tasks, missions, startedAt, onFinish }: SittingProps
   const sessions = useRef<(MissionSession | undefined)[]>([]);
   const session = (sessions.current[index] ??= new MissionSession(missions[index]));
   const left = minutes * 60_000 - (now - startedAt);
+  const urgent = left <= URGENT_MS;
   const finish = useCallback(() => onFinish(sessions.current), [onFinish]);
 
   useEffect(() => {
@@ -129,84 +155,100 @@ function Sitting({ minutes, tasks, missions, startedAt, onFinish }: SittingProps
   }, [left, finish]);
 
   const mission = missions[index];
+  const flag = () => {
+    const next = new Set(flagged);
+    if (next.has(index)) next.delete(index);
+    else next.add(index);
+    setFlagged(next);
+  };
+  const unopened = tasks.length - sessions.current.filter(Boolean).length;
   return (
-    <div className="workspace interview" data-tab={tab}>
+    <div className="workspace interview ex-sit" data-tab={tab}>
       <WorkspaceTabs tab={tab} onChange={setTab} workLabel="Terminal" lessons={false} />
-      <div className="mission-pane">
-        <div className="interview-bar">
-          <span>
-            Task {index + 1}/{tasks.length}
+      <div className="mission-pane ex-sit__pane">
+        <header className="ex-sit__top">
+          <p className="xs-eyebrow">{title}</p>
+          <div className="ex-sit__bar">
+            <span className="xs-top__label">Time left</span>
+            <span className={`xs-timer${urgent ? ' is-urgent' : ''}`} aria-live="off">
+              {clockText(left)}
+            </span>
+            <Button variant="secondary" size="sm" className="ex-sit__finish" onClick={() => setConfirming(true)}>
+              Finish
+            </Button>
+          </div>
+          <span className="xs-sr" role="status">
+            {urgent ? '10 minutes left.' : ''}
           </span>
-          <span className={`clock${left < 120_000 ? ' urgent' : ''}`} aria-live="off">
-            ⏱ {formatClock(left)}
-          </span>
-        </div>
-        <div className="exam-tasks" role="tablist" aria-label="Tasks">
+        </header>
+        <div className="ex-chips" role="tablist" aria-label="Tasks">
           {tasks.map((t, i) => (
             <button
               key={t.missionId}
+              type="button"
               role="tab"
               aria-selected={i === index}
-              className={`${i === index ? 'active' : ''}${sessions.current[i] ? ' opened' : ''}`}
+              className={`ex-chip${sessions.current[i] ? ' is-opened' : ''}${flagged.has(i) ? ' is-flagged' : ''}`}
               title={`${t.title}${flagged.has(i) ? ' (flagged)' : ''}`}
               onClick={() => setIndex(i)}
             >
               {i + 1}
-              {flagged.has(i) && <span aria-label="flagged"> ⚑</span>}
+              {flagged.has(i) && (
+                <>
+                  <span className="xs-sr"> flagged</span>
+                  <span aria-hidden="true"> ⚑</span>
+                </>
+              )}
             </button>
           ))}
         </div>
-        <h2>{mission.title}</h2>
-        <Markdown text={mission.prompt} />
-        <div className="actions">
-          <button disabled={index === 0} onClick={() => setIndex(index - 1)}>
-            ← Previous
-          </button>
-          <button disabled={index === tasks.length - 1} onClick={() => setIndex(index + 1)}>
-            Next →
-          </button>
-          <button
-            aria-pressed={flagged.has(index)}
-            onClick={() => {
-              const next = new Set(flagged);
-              if (next.has(index)) next.delete(index);
-              else next.add(index);
-              setFlagged(next);
-            }}
-          >
-            {flagged.has(index) ? '⚑ Flagged' : '⚐ Flag for review'}
-          </button>
+        <p className="xs-task__meta">
+          Task {index + 1} of {tasks.length}
+        </p>
+        <h2 className="xs-task__title">{mission.title}</h2>
+        <div className="xs-task__prompt">
+          <Markdown text={mission.prompt} />
         </div>
-        {confirming ? (
-          <div className="notice">
-            <p>
-              Finish now? {tasks.length - sessions.current.filter(Boolean).length} task(s) were never opened and {flagged.size} are flagged. You
-              cannot come back.
-            </p>
-            <div className="actions">
-              <button className="primary" onClick={finish}>
-                Yes, finish and score
-              </button>
-              <button onClick={() => setConfirming(false)}>Keep working</button>
-            </div>
-          </div>
-        ) : (
-          <div className="actions">
-            <button className="primary" onClick={() => setConfirming(true)}>
-              Finish exam
-            </button>
-          </div>
-        )}
+        <div className="ex-sit__nav">
+          <Button variant="secondary" disabled={index === 0} onClick={() => setIndex(index - 1)}>
+            ← Prev
+          </Button>
+          <Button variant="secondary" className={`xs-flag${flagged.has(index) ? ' is-on' : ''}`} aria-pressed={flagged.has(index)} onClick={flag}>
+            {flagged.has(index) ? '⚑ Flagged' : '⚐ Flag'}
+          </Button>
+          <Button disabled={index === tasks.length - 1} onClick={() => setIndex(index + 1)}>
+            Next →
+          </Button>
+        </div>
       </div>
-      <main className="terminal-area">
+      <div className="terminal-area">
         <TerminalPane
           key={index}
           shell={session.shell}
-          banner={`\x1b[1;35m🎓 Exam\x1b[0m — task ${index + 1}/${tasks.length}: \x1b[1m${mission.title}\x1b[0m\nThis task has its own machine. Your work is kept when you switch tasks (the screen is not).\n\n`}
+          banner={`\x1b[1;33mExam\x1b[0m — task ${index + 1}/${tasks.length}: \x1b[1m${mission.title}\x1b[0m\nThis task has its own machine. Your work is kept when you switch tasks (the screen is not).\n\n`}
           execute={(line) => session.run(line).result}
           onFileSaved={() => void session.reevaluate()}
         />
-      </main>
+      </div>
+      <Modal
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        title="Finish and score?"
+        actions={
+          <>
+            <Button variant="ghost" onClick={() => setConfirming(false)}>
+              Keep working
+            </Button>
+            <Button onClick={finish}>Yes, finish and score</Button>
+          </>
+        }
+      >
+        <p>
+          {clockText(left)} left. {unopened === 0 ? 'You opened every task.' : `${unopened} ${unopened === 1 ? 'task was' : 'tasks were'} never opened.`}{' '}
+          {flagged.size === 0 ? 'No task is flagged.' : `${flagged.size} flagged ${flagged.size === 1 ? 'task' : 'tasks'}.`} You cannot come back to this
+          sitting.
+        </p>
+      </Modal>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { MissionSession } from './session';
 import type { SessionStats } from './session';
 import { createProgressStore, STORAGE_KEY } from './store';
 import type { Lesson, Mission } from './types';
+import { importJson } from '../storage/importFile';
 
 const mission = (id: string, xp = 20, par = 2): Mission => ({
   id,
@@ -226,9 +227,9 @@ describe('progress store', () => {
     store.getState().reset();
     expect(store.getState().progress).toEqual(P.initialProgress());
     const t = createProgressStore(memory());
-    t.getState().importJson(json);
+    importJson(t, json);
     expect(t.getState().progress.xp).toBe(28);
-    expect(() => t.getState().importJson('{}')).toThrow();
+    expect(() => importJson(t, '{}')).toThrow();
     expect(t.getState().progress.xp).toBe(28); // failed import leaves progress untouched
   });
 });

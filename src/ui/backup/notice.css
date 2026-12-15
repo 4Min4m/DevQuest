@@ -1,0 +1,27 @@
+/* The first-visit notice (step 129a, design 08): in the app shell. Tokens only. */
+
+/* The first-visit notice: bottom-left on desktop, a bottom sheet on phones. */
+.bk-notice {
+  position: fixed; left: var(--dq-space-5); bottom: var(--dq-space-5); z-index: var(--dq-z-toast);
+  display: flex; gap: 14px; width: min(420px, calc(100vw - 2 * var(--dq-space-5))); box-sizing: border-box;
+  padding: var(--dq-space-5); border: var(--dq-border-width) solid var(--dq-border-input); border-radius: var(--dq-radius-lg);
+  background: var(--dq-surface); color: var(--dq-text); box-shadow: var(--dq-shadow-popover);
+  animation: bk-rise var(--dq-dur-base) var(--dq-ease-out) both;
+}
+.bk-notice__tile {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--dq-radius-md);
+  background: var(--dq-success); color: var(--dq-on-success); font-weight: 800; font-size: 20px;
+}
+.bk-notice__body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.bk-notice h2 { margin: 0; font-size: var(--dq-text-title-s); line-height: var(--dq-lh-title-s); }
+.bk-notice p { margin: 0; color: var(--dq-text-2); font-size: var(--dq-text-body-s); line-height: var(--dq-lh-body-s); }
+.bk-notice__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+@keyframes bk-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes bk-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .bk-notice { animation-name: bk-fade; } }
+@media (max-width: 767px) {
+  .bk-notice {
+    left: 0; right: 0; bottom: 0; width: 100%; border-radius: var(--dq-radius-xl) var(--dq-radius-xl) 0 0;
+    border-width: var(--dq-border-width) 0 0; padding-bottom: calc(var(--dq-space-5) + env(safe-area-inset-bottom, 0px));
+  }
+}

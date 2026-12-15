@@ -2,6 +2,8 @@ import { useEffect, useMemo, useReducer, useState } from 'react';
 import { QuizSession, Response, shuffled } from '../../game/quiz';
 import type { Question } from '../../game/types';
 import { Markdown } from '../Markdown';
+import { Button } from '../components/Button';
+import './quiz.css';
 
 interface Props {
   session: QuizSession;
@@ -20,7 +22,8 @@ export function QuizRunner({ session, onAnswered, onPassed }: Props) {
   if (session.status === 'passed') {
     return (
       <div className="quiz-card">
-        <h2>✔ All {total} questions answered</h2>
+        <p className="quiz-eyebrow is-pass">Knowledge check</p>
+        <h2 className="quiz-end">All {total} questions answered</h2>
         <p className="muted">See the lesson panel for your reward and what's next.</p>
       </div>
     );
@@ -28,7 +31,8 @@ export function QuizRunner({ session, onAnswered, onPassed }: Props) {
   if (session.status === 'failed' && !session.answered) {
     return (
       <div className="quiz-card">
-        <h2>💔 Out of hearts</h2>
+        <p className="quiz-eyebrow is-fail">Knowledge check</p>
+        <h2 className="quiz-end">Out of hearts</h2>
         <p className="muted">Review the theory on the left, then retry the knowledge check.</p>
       </div>
     );
@@ -38,7 +42,8 @@ export function QuizRunner({ session, onAnswered, onPassed }: Props) {
   return (
     <div className="quiz-card">
       <div className="quiz-progress">
-        <span>
+        <span className="quiz-eyebrow">Knowledge check</span>
+        <span className="quiz-progress__count">
           {session.solved}/{total} correct
         </span>
         <span className="bar" aria-hidden>
@@ -141,6 +146,7 @@ function QuestionView({ question: q, seed, answered, onSubmit, onContinue }: Que
             return (
               <li key={index}>
                 <button
+                  type="button"
                   className={`quiz-option ${optionClass(index, chosen)}`}
                   disabled={!!answered}
                   aria-pressed={chosen}
@@ -181,6 +187,7 @@ function QuestionView({ question: q, seed, answered, onSubmit, onContinue }: Que
               {!answered && (
                 <>
                   <button
+                    type="button"
                     className="move"
                     aria-label="Move up"
                     disabled={pos === 0}
@@ -189,6 +196,7 @@ function QuestionView({ question: q, seed, answered, onSubmit, onContinue }: Que
                     ↑
                   </button>
                   <button
+                    type="button"
                     className="move"
                     aria-label="Move down"
                     disabled={pos === order.length - 1}
@@ -215,15 +223,15 @@ function QuestionView({ question: q, seed, answered, onSubmit, onContinue }: Que
         </div>
       )}
 
-      <div className="actions">
+      <div className="quiz-actions">
         {answered ? (
-          <button className="primary" onClick={onContinue} autoFocus>
+          <Button onClick={onContinue} autoFocus>
             Continue ↵
-          </button>
+          </Button>
         ) : (
-          <button className="primary" onClick={submit} disabled={!ready}>
+          <Button onClick={submit} disabled={!ready}>
             Check ↵
-          </button>
+          </Button>
         )}
       </div>
     </>

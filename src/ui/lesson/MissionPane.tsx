@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import type { WinShare } from '../share/celebrate';
+import { WinShareButtons } from '../share/WinShareButtons';
 import type { BadgeDef } from '../../game/badges';
 import type { QuizSession } from '../../game/quiz';
 import type { NotebookSession } from '../../game/notebook';
@@ -10,6 +12,7 @@ import { Markdown } from '../Markdown';
 import { FurtherReading } from './FurtherReading';
 import { LearnPanel } from './LearnPanel';
 import { Walkthrough } from './Walkthrough';
+import { HintPanel, Objectives } from './MissionStates';
 import { ReportLink } from '../ReportLink';
 import { branchTitle } from '../../game/library';
 
@@ -29,6 +32,8 @@ interface Props {
   onHint: () => void;
   /** Show the reference solution (stuck learners; no bonus XP). */
   onWalkthrough?: () => void;
+  /** "I'm stuck": opens the stuck panel under the terminal (terminal missions). */
+  onStuck?: () => void;
   onReset: () => void;
   /** Out of hearts: refill and start the mission again. */
   onRetry: () => void;
@@ -46,9 +51,12 @@ export interface RewardView {
   streak?: number;
   badges: BadgeDef[];
   note?: string;
+  /** Stages of the path this mission finished (tier 3): the win screen offers a card for each. */
+  shares?: WinShare[];
 }
 
-function RewardPanel({ reward }: { reward: RewardView }) {
+/** `withShares`: the panel is the win screen (knowledge checks, notebooks), so it carries the stage share buttons. */
+function RewardPanel({ reward, withShares }: { reward: RewardView; withShares: boolean }) {
   return (
     <div className="reward">
       <div className="reward-total">
@@ -81,12 +89,26 @@ function RewardPanel({ reward }: { reward: RewardView }) {
       )}
       {reward.note && <p className="stats">{reward.note}</p>}
       {!!reward.streak && <p className="stats">🔥 {reward.streak}-day streak</p>}
+      {!!reward.shares?.length && (
+        <div className="reward-stages">
+          {reward.shares.map((s) => (
+            <p key={s.label}>
+              <strong>Stage complete:</strong> {s.stage}, on the {s.path} path.
+            </p>
+          ))}
+          {withShares && (
+            <div className="reward-stages__actions">
+              <WinShareButtons shares={reward.shares} />
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
 export function MissionPane(props: Props) {
-  const { lesson, missionIndex, session, hearts, reward, feedback, mistakes, onCheck, onHint, onWalkthrough, onReset, onRetry, onNext, nextLabel, mode } = props;
+  const { lesson, missionIndex, session, hearts, reward, feedback, mistakes, onCheck, onHint, onWalkthrough, onStuck, onReset, onRetry, onNext, nextLabel, mode } = props;
   const mission = session.mission;
   const review = mode === 'review';
   const [theoryOpen, setTheoryOpen] = useState(missionIndex === 0 && !review);
@@ -95,6 +117,7 @@ export function MissionPane(props: Props) {
   const stats = session.stats;
   const hints = session.revealedHints;
   const walk = 'walkthroughShown' in session ? session : null;
+  const objectives = 'objectives' in session ? session.objectives : null;
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (passed || failed) endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -115,16 +138,9 @@ export function MissionPane(props: Props) {
       {lesson.reading?.length && !review ? <FurtherReading links={lesson.reading} /> : null}
 
       <section className="mission">
+        {/* Which mission and its XP are in the mission bar above. */}
         <div className="mission-meta">
-          {review ? (
-            <span className="badge review">🔄 Recall challenge</span>
-          ) : (
-            <span>
-              Mission {missionIndex + 1}/{lesson.missions.length}
-            </span>
-          )}
           <span className={`badge ${mission.type}`}>{TYPE_LABEL[mission.type]}</span>
-          <span className="badge xp">{mission.xp} XP</span>
           {mission.type === 'quiz' ? (
             <span className="badge" title="Answer every question right the first time for the bonus">
               {mission.questions?.length ?? 0} questions
@@ -140,14 +156,15 @@ export function MissionPane(props: Props) {
         {review && <p className="stats">You solved this before. No hints this time: can you still do it?</p>}
         <Markdown text={mission.prompt} />
 
+        {objectives && <Objectives objectives={objectives} />}
+
         {hints.length > 0 && (
-          <ol className="hints">
-            {hints.map((h, i) => (
-              <li key={i}>
-                <Markdown text={h.text} />
-              </li>
-            ))}
-          </ol>
+          <HintPanel
+            hints={hints}
+            total={mission.hints.length}
+            next={session.hasMoreHints && !review ? mission.hints[hints.length] : undefined}
+            onNext={onHint}
+          />
         )}
 
         {walk?.walkthroughShown && (
@@ -185,7 +202,8 @@ export function MissionPane(props: Props) {
           </div>
         )}
 
-        {failed && (
+        {/* A boss fight shows its own lose card under the terminal. */}
+        {failed && !(mission.type === 'boss' && objectives) && (
           <div className="notice error" role="alert" ref={endRef}>
             <h3>💔 Out of hearts</h3>
             <p>Wrong checks and destructive mistakes cost a heart. Take another look at the theory and try again — your hearts are refilled.</p>
@@ -200,7 +218,7 @@ export function MissionPane(props: Props) {
         {passed && (
           <div className="notice success" role="status" ref={endRef}>
             <h3>✔ Mission complete</h3>
-            {reward && <RewardPanel reward={reward} />}
+            {reward && <RewardPanel reward={reward} withShares={mission.type === 'quiz' || !!mission.notebook} />}
             <p className="stats">
               {mission.type === 'quiz'
                 ? `${stats.par} questions · ${stats.failedChecks} wrong answer${stats.failedChecks === 1 ? '' : 's'}`
@@ -234,7 +252,7 @@ export function MissionPane(props: Props) {
             <button className="primary" onClick={onCheck}>
               Check
             </button>
-            {session.hasMoreHints && !review && (
+            {session.hasMoreHints && !review && hints.length === 0 && (
               <button onClick={onHint}>
                 Hint ({hints.length + 1}/{mission.hints.length}, −{mission.hints[hints.length].cost} XP)
               </button>
@@ -245,17 +263,22 @@ export function MissionPane(props: Props) {
               </button>
             )}
             <button onClick={onReset} title="Restore the starting machine">
-              Reset
+              Reset lab
             </button>
+            {onStuck && (
+              <button className="link-button" onClick={onStuck}>
+                I'm stuck
+              </button>
+            )}
           </div>
         )}
       </section>
       <p className="report-row">
         <ReportLink
           context={() => ({
-            where: `lesson ${lesson.id}, mission ${missionIndex + 1}${review ? ' (recall challenge)' : ''}`,
+            where: `lesson "${lesson.title}"${review ? ', recall challenge' : ''}`,
             lessonId: lesson.id,
-            missionId: mission.id,
+            step: `mission ${missionIndex + 1} of ${lesson.missions.length} (${mission.id})`,
             commands: 'typedCommands' in session ? session.typedCommands() : undefined,
             failing: feedback?.filter((r) => !r.passed).map((r) => r.message),
           })}

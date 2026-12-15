@@ -1,5 +1,6 @@
 import type { LessonLearn } from '../../game/types';
 import { Markdown } from '../Markdown';
+import './learn.css';
 
 /**
  * A lesson's "Learn" section: the idea, a worked example with the simulator's real output, a

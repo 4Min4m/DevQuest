@@ -30,6 +30,7 @@ describe('the walkthrough rule', () => {
     expect(walkthroughOffered({ ...base, failedChecks: 2 })).toBe(true);
     expect(walkthroughOffered({ ...base, commands: 6, par: 3 })).toBe(true);
     expect(walkthroughOffered({ ...base, commands: 6 })).toBe(false);
+    expect(walkthroughOffered({ ...base, asked: true })).toBe(true);
   });
   it('never when finished, already shown or without a solution', () => {
     const stuck = { ...base, failedChecks: 3 };

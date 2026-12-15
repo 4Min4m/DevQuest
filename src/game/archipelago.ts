@@ -1,3 +1,4 @@
+import { bossName } from './boss';
 /**
  * The quest map (step 124, decision D2): Base Camp holds the lessons most career paths share, and each path (roadmap)
  * is an island with the rest of its lessons. Pure: built from the catalog, the roadmaps and the progress profile.
@@ -177,11 +178,18 @@ export function summitsInSight(map: Archipelago, lessons: LessonMeta[], p: Progr
       for (const m of byId.get(w.lessonId)?.missions ?? []) {
         if (m.type !== 'boss' || m.id in p.missions || seen.has(m.id)) continue;
         seen.add(m.id);
-        out.push({ missionId: m.id, title: capitalize(m.title.replace(/^Boss:\s*/, '')), island: isle.name });
+        out.push({ missionId: m.id, title: bossName(m.title), island: isle.name });
         if (out.length >= max) return out;
       }
     }
   return out;
 }
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const campCache = new WeakMap<object, Set<string>>();
+
+/** The island a lesson is on for a learner on path `active`: Base Camp when the paths share it, else that path's. */
+export function islandOf(lessonId: string, active: RoadmapId, catalogOf: (r: RoadmapId) => LessonMeta[]): IslandId {
+  let camp = campCache.get(catalogOf);
+  if (!camp) campCache.set(catalogOf, (camp = new Set(baseCampIds(catalogOf))));
+  return camp.has(lessonId) ? 'basecamp' : active;
+}

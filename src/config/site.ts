@@ -47,15 +47,23 @@ export function siteUrl(path = '/', base = SITE_URL): string {
   return `${base}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
-/** The repository: source and licence, and issues for "Report a mistake" once it is public. */
+/** The repository: source and licence, and issues ("Report a mistake", "Suggest a lesson") once it is public. */
 export const REPO_URL = 'https://github.com/4Min4m/DevQuest';
 /**
  * While the repository is private, the About page hides its source/licence links and reports go by email.
  * The owner's decision D1: it becomes public at launch.
  */
 export const REPO_PUBLIC = false;
-/** Where "Report a problem" sends a pre-filled email (while the repository is private, and as the fallback). */
+/** Where "Report a mistake" and "Suggest a lesson" send a pre-filled email (while the repository is private, and as the fallback). */
 export const REPORT_EMAIL = 'm.a.amini2011@gmail.com';
+
+/** `0.1.0+abc1234`: the package version and the first 7 characters of the commit (just the version without one). */
+export function appVersion(pkg: string, sha = ''): string {
+  const short = sha.trim().slice(0, 7);
+  return /^[0-9a-f]{7}$/i.test(short) ? `${pkg}+${short.toLowerCase()}` : pkg;
+}
+/** This build's version, named in reports. "dev" when the build did not set it. */
+export const APP_VERSION = env?.VITE_APP_VERSION?.trim() || 'dev';
 
 /** The primary host (owner's plan, step 115): Cloudflare Pages, with a mirror on Netlify. */
 export const PRIMARY_HOST = 'Cloudflare Pages';
@@ -117,18 +125,33 @@ export const EXAM_DISCLAIMER =
 export const ACHIEVEMENT_DISCLAIMER = `Practice achievement on ${APP_NAME}. Not an official certification.`;
 
 /**
- * Where the share sheet's text-only platform buttons open (components.md §10): the platforms' own share pages, opened
- * by the visitor's click in a new tab. The app itself never contacts them, and no logos are used.
+ * Where the share sheet's text-only platform buttons open (components.md §10, brief 4.9): the platforms' own share
+ * pages, opened by the visitor's click in a new tab. The app itself never contacts them, and no logos are used. Never
+ * LinkedIn's "Add license or certification" flow: a practice achievement is not a certification.
  */
+const q = encodeURIComponent;
+/** Text and link in one, for platforms that take a single text. */
+const both = (text: string, url: string) => q(`${text} ${url}`);
 export const SHARE_TARGETS = {
-  linkedin: (url: string) => `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`,
-  x: (text: string, url: string) => `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
+  linkedin: (url: string) => `https://www.linkedin.com/sharing/share-offsite/?url=${q(url)}`,
+  x: (text: string, url: string) => `https://x.com/intent/post?text=${q(text)}&url=${q(url)}`,
+  bluesky: (text: string, url: string) => `https://bsky.app/intent/compose?text=${both(text, url)}`,
+  reddit: (title: string, url: string) => `https://www.reddit.com/submit?url=${q(url)}&title=${q(title)}`,
+  /** Mastodon has no central site: the visitor's own server (asked once, kept in this browser). */
+  mastodon: (server: string, text: string, url: string) => `https://${server}/share?text=${both(text, url)}`,
+  telegram: (text: string, url: string) => `https://t.me/share/url?url=${q(url)}&text=${q(text)}`,
+  whatsapp: (text: string, url: string) => `https://wa.me/?text=${both(text, url)}`,
 };
 
+/** A Mastodon server as typed ("mastodon.social", "https://fosstodon.org/") → its host, or null when it is not one. */
+export function mastodonServer(raw: string): string | null {
+  const host = raw.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^@?[^@\s/]*@/, '').replace(/\/.*$/, '');
+  return /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host) ? host : null;
+}
+
 /**
- * The privacy-friendly visitor counter (GoatCounter: no personal data). An empty string switches it off. It only
- * runs in production builds and honours Do Not Track, Global Privacy Control and the opt-out on the Privacy page
- * (`src/counter.ts`).
+ * The privacy-friendly visitor counter (GoatCounter: no personal data): its `/count` endpoint, which our own sender
+ * calls (`src/counter.ts`, decision D5: no third-party script). An empty string switches it off. It only runs in
+ * production builds and honours Do Not Track, Global Privacy Control and the opt-out (Privacy page, Settings).
  */
 export const COUNTER_URL = 'https://devquest.goatcounter.com/count';
-export const COUNTER_SCRIPT = 'https://gc.zgo.at/count.js';

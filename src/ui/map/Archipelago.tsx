@@ -4,12 +4,13 @@ import { archipelago, clearsFogOf, currentWaypoint, IslandModel, summitsInSight,
 import { ROADMAPS } from '../../game/roadmaps';
 import { Button, Island } from '../components';
 import { routePath } from '../router';
-import { actions, useProgress, useRoadmap } from '../state';
+import { useProgress, useRoadmap } from '../state';
 import { TodayPanel } from '../tree/TodayPanel';
 import './map.css';
 import { lessonHref, plural, shortName, Trail } from './parts';
 import { SeaMap } from './SeaMap';
 import { useWide } from './useWide';
+import { pickRoadmap } from '../choices';
 
 function IslandEntry({ isle, expanded, here }: { isle: IslandModel; expanded: boolean; here?: Waypoint }) {
   return (
@@ -37,7 +38,7 @@ function IslandEntry({ isle, expanded, here }: { isle: IslandModel; expanded: bo
                   Mission {here.next + 1} of {here.missions}
                 </span>
                 <Button size="sm" href={lessonHref(here)}>
-                  Go
+                  Go<span className="dq-visually-hidden"> to {here.title}</span>
                 </Button>
               </div>
             )}
@@ -77,6 +78,8 @@ export function Archipelago() {
       </header>
       <div className="dq-archipelago__body">
         <div className="dq-archipelago__map">
+          {/* The islands' names are h3: this keeps the outline h1 → h2 → h3 (step 137). */}
+          <h2 className="dq-visually-hidden">Islands</h2>
           {wide ? (
             <SeaMap map={map} />
           ) : (
@@ -118,7 +121,7 @@ export function Archipelago() {
             <h2 id="dq-path-h">My path</h2>
             <div className="dq-path-chips" role="group" aria-label="Career path">
               {ROADMAPS.map((r) => (
-                <button key={r.id} type="button" className={`dq-path-chip dq-tone--${r.id === 'ml-engineer' ? 'ml' : r.id}`} aria-pressed={r.id === roadmap.id} onClick={() => actions().setRoadmap(r.id)}>
+                <button key={r.id} type="button" className={`dq-path-chip dq-tone--${r.id === 'ml-engineer' ? 'ml' : r.id}`} aria-pressed={r.id === roadmap.id} onClick={() => pickRoadmap(r.id)}>
                   {shortName(r.id)}
                 </button>
               ))}

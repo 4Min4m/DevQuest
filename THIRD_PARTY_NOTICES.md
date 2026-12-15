@@ -65,7 +65,7 @@ Each wheel also carries its licence files in its `.dist-info` folder, served unc
 
 ## 3. Used at runtime but not distributed
 
-- **GoatCounter count.js** (ISC): Production only: `src/counter.ts` loads it from https://gc.zgo.at/count.js (GoatCounter's own host) when counting is allowed. It is not bundled or served by DevQuest.
+- **GoatCounter (visitor counter service)** (no code used): Production only: `src/counter.ts` sends page views and events to GoatCounter's documented `/count` endpoint with the site's own code (step 134, decision D5). No GoatCounter code (count.js or other) is loaded, bundled or served.
 
 ## 4. Assets
 
@@ -84,6 +84,7 @@ Each wheel also carries its licence files in its `.dist-info` folder, served unc
 | Bitnami nginx Helm chart metadata | src/sim/helm/repo.ts (`helm show chart`, the chart's Chart.yaml in the simulated repository) | Apache-2.0 ([source](https://github.com/bitnami/charts/blob/main/bitnami/nginx/Chart.yaml)) ([licence](#text-bitnami-nginx-helm-chart-metadata)) | The simulated chart reproduces the real chart's Chart.yaml fields (description, home, icon URL, maintainers, keywords) so `helm show chart` looks real. The icon URL is text only; nothing is fetched. |
 | Tool output formats, help screens and error messages | src/sim/** (every simulated command) | - | The fidelity rule makes simulated tools print what the real ones print: short help screens, table headers, error messages and status lines of kubectl, docker, git, terraform, aws, vault, helm and others. These are short functional strings rewritten by hand, not copied source code. |
 | Vulnerability titles in the offline trivy database | src/sim/security/vulndb.ts | - | 26 real CVE ids with one-line titles and Debian package versions. Facts about public advisories, not copied documentation. |
+| Contributor Covenant 2.1 | CODE_OF_CONDUCT.md (repository file, not shipped with the app) | CC-BY-4.0 ([source](https://github.com/EthicalSource/contributor_covenant/blob/release/content/version/2/1/code_of_conduct.md)) | The official text, unchanged except the contact line; its own attribution section stays at the end. |
 
 ## 6. Build and test tools (not distributed)
 
@@ -100,7 +101,6 @@ Each wheel also carries its licence files in its `.dist-info` folder, served unc
 
 ## 7. Findings
 
-- **GoatCounter count.js:** Corrected in step 112: count.js itself says "This file is released under the ISC license" in its header (github.com/arp242/goatcounter, public/count.js), while the GoatCounter server is EUPL-1.2. Loading it from GoatCounter's own host does not distribute it either way. *Proposal:* Decided (D5): replace the script with our own small sender to GoatCounter's documented /count endpoint in step 134 (no third-party script in the browser).
 - **Bitnami nginx Helm chart metadata:** Text copied from a vendor's repository (Apache-2.0 allows it with attribution). *Proposal:* Keep, attributed here (Apache-2.0 §4). Alternative if you prefer no copied text: rewrite the description in our own words.
 
 ## 8. Licence texts

@@ -1,0 +1,360 @@
+/*
+ * The mission screen (step 125, design/screens/03-mission.html). Tokens only; breakpoints lg 1024 / xl 1280.
+ * < 1024: Lesson / Terminal / Console tabs. 1024–1279: Lesson | Terminal, the console a drawer on the right.
+ * ≥ 1280: Lesson 340 | Terminal | Console 380 (the console widens while the 🌐 Browser is open in it).
+ */
+.mission-screen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr) 380px;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'bar bar bar' 'lesson work console';
+  background: var(--dq-bg);
+  color: var(--dq-text);
+}
+.mission-screen[data-console='none'] { grid-template-columns: 340px minmax(0, 1fr); grid-template-areas: 'bar bar' 'lesson work'; }
+.mission-screen[data-browsing] { grid-template-columns: 320px minmax(300px, 1fr) minmax(0, 2.2fr); }
+.mission-screen[data-browsing] .mission-screen__console { padding: var(--dq-space-2); }
+
+/* Top bar */
+.mission-bar {
+  grid-area: bar;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dq-space-2) var(--dq-space-4);
+  padding: var(--dq-space-2) var(--dq-space-5);
+  border-bottom: var(--dq-border-width) solid var(--dq-border);
+  font-size: var(--dq-text-body-s);
+}
+.mission-bar__back { display: inline-flex; align-items: center; min-height: var(--dq-touch-min); color: var(--dq-text); font-weight: 700; text-decoration: none; }
+.mission-bar__back:hover { color: var(--dq-primary); }
+.mission-bar__where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dq-text-2); }
+.mission-bar__lesson { color: var(--dq-text); font-weight: 700; }
+.mission-bar__step,
+.mission-bar__xp { font: 600 var(--dq-text-caption) / 1.4 var(--dq-font-mono); color: var(--dq-text-2); }
+.mission-bar__xp { padding: 2px 10px; border-radius: var(--dq-radius-pill); background: var(--dq-surface); border: var(--dq-border-width) solid var(--dq-border); }
+.mission-screen :focus-visible { outline: 3px solid var(--dq-focus); outline-offset: 2px; }
+
+/* Panes */
+.mission-screen__tabs { display: none; }
+.mission-screen__lesson {
+  grid-area: lesson;
+  min-height: 0;
+  overflow-y: auto;
+  border-right: var(--dq-border-width) solid var(--dq-border);
+  background: var(--dq-surface);
+}
+.mission-screen__lesson .mission-pane { overflow: visible; border-right: 0; }
+.mission-screen__all { margin: 0 var(--dq-space-5) var(--dq-space-8); }
+.mission-screen__all > summary { padding: var(--dq-space-3) 0; cursor: pointer; font-weight: 600; color: var(--dq-text-2); }
+.mission-screen__all .lesson-list { border: 0; padding: 0; overflow: visible; }
+.mission-screen__work { grid-area: work; min-width: 0; min-height: 0; padding: var(--dq-space-3); display: flex; flex-direction: column; }
+.mission-screen__work > * { flex: 1; min-height: 0; }
+.mission-screen__console {
+  grid-area: console;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--dq-space-3);
+  border-left: var(--dq-border-width) solid var(--dq-border);
+  background: var(--dq-surface);
+}
+.mission-screen__console[hidden] { display: none; }
+.mission-screen__drawer-tab { display: none; }
+
+/* The terminal in its frame: xterm fills the body; the key bar sits under it, inside the frame. */
+.terminal-frame { flex: 1; min-height: 0; }
+.terminal-frame > .terminal-wrap { flex: 1; min-height: 0; padding: var(--dq-space-2) var(--dq-space-3) var(--dq-space-3); }
+.terminal-frame .terminal-host { border: 0; border-radius: 0; padding: 0; background: var(--dq-terminal-bg); }
+.terminal-frame .extra-keys { padding-top: var(--dq-space-2); gap: var(--dq-space-1); }
+.terminal-frame .extra-keys button {
+  min-height: var(--dq-touch-min);
+  border: 1px solid var(--dq-terminal-divider);
+  border-radius: var(--dq-radius-md);
+  background: transparent;
+  color: var(--dq-terminal-text);
+  font: 600 13px/1 var(--dq-font-mono);
+}
+@media (max-width: 420px) {
+  .terminal-frame .extra-keys { gap: 2px; }
+  .terminal-frame .extra-keys button { font-size: 11px; letter-spacing: -0.02em; }
+}
+.terminal-frame .extra-keys button.armed { border-color: var(--dq-terminal-prompt); color: var(--dq-terminal-prompt); }
+
+/* The views and the browser docked in the Console pane. */
+.views.docked { margin: 0; height: 100%; }
+.views.docked.open { max-height: none; }
+.views.docked .views-body { flex: 1; }
+
+/* 1024–1279: the console is a drawer over the terminal, opened from a 44 px tab on the right edge. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .mission-screen,
+  .mission-screen[data-browsing] { grid-template-columns: 340px minmax(0, 1fr); grid-template-areas: 'bar bar' 'lesson work'; }
+  .mission-screen:not([data-console='none']) .mission-screen__work { padding-right: calc(var(--dq-touch-min) + var(--dq-space-3)); }
+  /* The drawer and its tab share the terminal's grid cell, from the right edge, under the mission bar. */
+  .mission-screen { overflow: hidden; }
+  .mission-screen__console {
+    grid-area: work;
+    justify-self: end;
+    z-index: 5;
+    width: min(380px, 70%);
+    margin-right: var(--dq-touch-min);
+    box-shadow: var(--dq-shadow-dialog);
+    transform: translateX(calc(100% + var(--dq-touch-min)));
+    visibility: hidden;
+    transition: transform var(--dq-dur-base) var(--dq-ease-out), visibility 0s linear var(--dq-dur-base);
+  }
+  .mission-screen[data-browsing] .mission-screen__console { width: min(720px, 85%); }
+  .mission-screen[data-console='open'] .mission-screen__console { transform: none; visibility: visible; transition: transform var(--dq-dur-base) var(--dq-ease-out); }
+  .mission-screen__drawer-tab {
+    display: block;
+    grid-area: work;
+    justify-self: end;
+    z-index: 6;
+    width: var(--dq-touch-min);
+    border: 0;
+    border-left: var(--dq-border-width) solid var(--dq-border);
+    background: var(--dq-surface);
+    color: var(--dq-text);
+    font: 700 var(--dq-text-body-s) / 1 var(--dq-font-sans);
+    writing-mode: vertical-rl;
+    cursor: pointer;
+  }
+  .mission-screen__drawer-tab[aria-expanded='true'] { background: var(--dq-surface-2); }
+}
+
+/* < 1024: one pane at a time, chosen with the tabs (Terminal first, except on a lesson's first mission). */
+@media (max-width: 1023px) {
+  .mission-screen { display: flex; flex-direction: column; overflow: hidden; }
+  .mission-screen__tabs { display: grid; flex: none; margin: var(--dq-space-2) var(--dq-space-3) 0; }
+  .mission-bar { padding: var(--dq-space-1) var(--dq-space-3); }
+  .mission-bar__step { display: none; }
+  .mission-screen__lesson,
+  .mission-screen__work,
+  .mission-screen__console { display: none; flex: 1; min-height: 0; border: 0; }
+  .mission-screen[data-tab='lesson'] .mission-screen__lesson { display: block; }
+  .mission-screen[data-tab='work'] .mission-screen__work { display: flex; }
+  .mission-screen[data-tab='console'] .mission-screen__console:not([hidden]) { display: block; }
+  .mission-screen__work { padding: var(--dq-space-2); }
+  .terminal-frame > .terminal-wrap { padding: var(--dq-space-1) var(--dq-space-2) var(--dq-space-2); }
+}
+
+/* --- Step 125b: objectives, hint panel, coach notes, stuck panel, success (design 03) --- */
+.objectives { margin: var(--dq-space-4) 0; }
+.objectives__head {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  margin: 0 0 8px; font: 700 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-sans);
+  letter-spacing: var(--dq-tracking-label); text-transform: uppercase; color: var(--dq-text-2);
+}
+.objectives__count { font-family: var(--dq-font-mono); text-transform: none; letter-spacing: 0; color: var(--dq-text-muted); }
+.objectives__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.objectives__list li { overflow-wrap: anywhere; display: flex; gap: 10px; align-items: flex-start; color: var(--dq-text); }
+.objectives__list li .md p { margin: 0; }
+.objectives__list li.is-done { color: var(--dq-text-2); }
+.objectives__tick {
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px;
+  border: var(--dq-border-width) solid var(--dq-border-input); border-radius: 50%;
+  font: 800 13px/1 var(--dq-font-sans); color: var(--dq-on-success);
+}
+.objectives__list li.is-done .objectives__tick {
+  border-color: var(--dq-success); background: var(--dq-success);
+  animation: mission-tick var(--dq-dur-base) var(--dq-ease-spring, var(--dq-ease-out)) both;
+}
+@keyframes mission-tick { from { transform: scale(0.6); } to { transform: none; } }
+
+.hint-panel {
+  display: grid; gap: 8px; margin: var(--dq-space-4) 0; padding: 16px;
+  border-radius: var(--dq-radius-xl); background: var(--dq-surface-2); color: var(--dq-text);
+  animation: mission-slide var(--dq-dur-base) var(--dq-ease-out) both;
+}
+.hint-panel__head { display: flex; justify-content: space-between; gap: 8px; font-size: var(--dq-text-caption); color: var(--dq-text-2); }
+.hint-panel__head b { color: var(--dq-warning); text-transform: uppercase; letter-spacing: var(--dq-tracking-label); }
+.hint-panel .md p { margin: 0; }
+.hint-panel__pips { display: flex; gap: 6px; }
+.hint-panel__pips i { width: 20px; height: 4px; border-radius: 2px; background: var(--dq-border-strong); }
+.hint-panel__pips i.is-on { background: var(--dq-warning); }
+.hint-panel__earlier summary { cursor: pointer; color: var(--dq-text-2); font-size: var(--dq-text-caption); }
+.hint-panel__earlier ol { margin: 6px 0 0; padding-left: 20px; }
+@keyframes mission-slide { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+
+/* Under the terminal, inside its dark frame. */
+.mission-coach:empty { display: none; }
+.mission-coach { padding: 0 12px; }
+.mission-coach .dq-coach .md, .mission-coach .dq-coach .md p { display: inline; margin: 0; }
+.stuck-panel {
+  display: grid; gap: 10px; margin: 8px 12px; padding: 14px 16px;
+  border-radius: var(--dq-radius-xl); background: var(--dq-surface); color: var(--dq-text);
+  animation: mission-slide var(--dq-dur-base) var(--dq-ease-out) both;
+}
+.stuck-panel__lead { font-size: 16px; }
+.stuck-panel__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.stuck-panel__note { margin: 0; font-size: var(--dq-text-caption); color: var(--dq-text-2); }
+.mission-success__level { margin: 0; font-weight: 700; color: var(--dq-text); }
+.dq-term__success-body p { margin: 0; color: var(--dq-text-2); }
+/* Side by side from 1024 px the lesson panel is in view: no need for the button that opens it. */
+@media (min-width: 1024px) { .mission-success__details { display: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .objectives__list li.is-done .objectives__tick, .hint-panel, .stuck-panel { animation: none; }
+}
+
+/* --- Step 126a: boss fight (design 04): intro, HUD under the mission bar, win and lose in place of the key row --- */
+.mission-screen__top { grid-area: bar; min-width: 0; }
+.mission-screen__top .dq-hud { margin: var(--dq-space-2) var(--dq-space-3) 0; }
+
+.mission-screen--intro { display: flex; flex-direction: column; overflow: auto; }
+.mission-screen--intro > * { flex: none; }
+.boss-intro {
+  flex: 1; display: grid; gap: var(--dq-space-6); align-content: start;
+  width: 100%; max-width: 1040px; margin: 0 auto; padding: var(--dq-space-6) var(--dq-space-5);
+}
+@media (min-width: 768px) { .boss-intro { grid-template-columns: minmax(220px, 2fr) 3fr; align-items: center; } }
+.boss-art {
+  display: grid; place-items: center; min-height: 200px; aspect-ratio: 4 / 3;
+  border-radius: var(--dq-radius-3xl); background: var(--dq-c-island-fill);
+  border: var(--dq-border-width) solid var(--dq-c-island);
+  animation: dq-rise 400ms var(--dq-ease-out) both;
+}
+.boss-art__flag { width: 96px; height: auto; }
+@media (max-width: 767px) { .boss-art { aspect-ratio: auto; min-height: 0; height: 140px; } .boss-art__flag { width: 56px; } }
+.boss-art__flag .dq-flag__pole { fill: var(--dq-text); }
+.boss-art__flag .dq-flag__pennant { fill: var(--dq-c-island); }
+.boss-intro__text { display: grid; gap: var(--dq-space-3); }
+.boss-intro__kicker, .boss-win__kicker, .boss-lose__kicker {
+  margin: 0; font: 700 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-sans);
+  letter-spacing: var(--dq-tracking-label); text-transform: uppercase; color: var(--dq-text-2);
+}
+.boss-intro__title {
+  margin: 0; font-size: var(--dq-text-display-m); line-height: var(--dq-lh-display-m);
+  font-stretch: var(--dq-stretch-display); font-weight: 800; letter-spacing: var(--dq-tracking-display); text-transform: uppercase;
+  animation: boss-stamp 160ms var(--dq-ease-out) 300ms both;
+}
+@keyframes boss-stamp { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+.boss-intro__brief p { margin: 0; color: var(--dq-text-2); font-size: var(--dq-text-body-l); line-height: var(--dq-lh-body-l); }
+.boss-intro__facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.boss-intro__facts li {
+  padding: 4px 12px; border-radius: var(--dq-radius-pill); border: var(--dq-border-width) solid var(--dq-border);
+  font: 600 var(--dq-text-caption)/1.6 var(--dq-font-mono); color: var(--dq-text);
+}
+.boss-intro__hearts { color: var(--dq-danger); }
+.boss-intro__hearts .is-lost { opacity: 0.35; }
+.boss-intro__rule, .boss-intro__skip { margin: 0; font-size: var(--dq-text-caption); color: var(--dq-text-2); }
+.boss-intro__timer { display: flex; align-items: center; gap: 8px; min-height: var(--dq-touch-min); font-size: var(--dq-text-body-s); }
+.boss-intro__timer input { width: 20px; height: 20px; accent-color: var(--dq-primary); }
+.boss-intro__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.boss-intro__text > * { animation: dq-fade var(--dq-dur-base) var(--dq-ease-out) 200ms both; }
+.boss-intro.is-skipped *, .boss-intro.is-skipped { animation: none !important; }
+
+.boss-win, .boss-lose {
+  position: relative; display: grid; gap: 10px; margin: 12px; padding: 16px 18px;
+  border-radius: var(--dq-radius-xl); color: var(--dq-text);
+}
+.boss-win { background: var(--dq-c-island-fill); border: var(--dq-border-width) solid var(--dq-c-island); }
+.boss-win__flag { position: absolute; top: 14px; right: 18px; width: 30px; height: auto; animation: boss-flag 500ms var(--dq-ease-spring, var(--dq-ease-out)) both; }
+.boss-win__flag .dq-flag__pole { fill: var(--dq-text); }
+.boss-win__flag .dq-flag__pennant { fill: var(--dq-c-island); }
+@keyframes boss-flag { from { opacity: 0; transform: translateY(-40px); } to { opacity: 1; transform: none; } }
+.boss-win__title, .boss-lose__title { font-size: 20px; font-weight: 800; font-stretch: var(--dq-stretch-display); }
+.boss-win__stats { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; }
+.boss-win__stats div { display: grid; }
+.boss-win__stats dt { font-size: var(--dq-text-caption); color: var(--dq-text-2); }
+.boss-win__stats dd { margin: 0; font: 700 18px/1.3 var(--dq-font-mono); }
+.boss-win__actions, .boss-lose__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.boss-lose { background: var(--dq-surface); border: var(--dq-border-width) solid var(--dq-border-strong); }
+.boss-lose p { margin: 0; color: var(--dq-text-2); }
+.boss-lose__costs { padding: 10px 12px; border-radius: var(--dq-radius-lg); background: var(--dq-surface-2); }
+.boss-lose__costs-head { font: 700 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-sans) !important; letter-spacing: var(--dq-tracking-label); text-transform: uppercase; }
+.boss-lose__costs ul { margin: 6px 0 0; padding-left: 18px; }
+.boss-lose__costs .md p { margin: 0; color: var(--dq-text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .boss-art, .boss-intro__title, .boss-intro__text > *, .boss-win__flag { animation-name: dq-fade; }
+}
+/* Cards under the terminal scroll inside themselves on short screens; the terminal keeps a few lines. */
+.terminal-frame .terminal-host { min-height: 96px; }
+.boss-win, .boss-lose, .stuck-panel, .terminal-frame .dq-term__success { flex: 0 1 auto; min-height: 0; max-height: 65%; overflow-y: auto; }
+
+/* ---------- Moments (step 126b, design 07): level-up, streak milestone, badge ---------- */
+.dq-modal.dq-moment { width: 440px; max-width: calc(100vw - 32px); }
+.dq-moment .dq-modal__inner { display: flex; flex-direction: column; align-items: center; gap: var(--dq-space-3); padding: 28px 24px; }
+.dq-moment .dq-modal__head { justify-content: center; }
+.dq-moment .dq-modal__title { margin: 0; text-transform: uppercase; color: var(--dq-text); font-weight: 800; font-stretch: var(--dq-stretch-display); font-size: 28px; line-height: 0.95; }
+.dq-moment--level .dq-modal__title { font-size: 30px; }
+.dq-moment--streak .dq-modal__title { font-size: 26px; }
+.dq-moment .dq-modal__body { max-width: 340px; }
+.dq-moment .dq-modal__body p { margin: 0; }
+.dq-moment .dq-modal__actions { justify-content: center; margin-top: var(--dq-space-3); }
+.dq-moment .dq-modal__skip { margin-top: var(--dq-space-2); }
+.dq-moment .dq-modal__head, .dq-moment .dq-modal__body, .dq-moment .dq-modal__actions {
+  animation: dq-rise var(--dq-dur-base) var(--dq-ease-out) 800ms both;
+}
+.dq-moment__art { display: flex; flex-direction: column; align-items: center; gap: var(--dq-space-3); }
+
+/* Level: the XP bar fills, the medallion springs in, its contour rings open, the number slides up. */
+.dq-moment__bar { display: block; width: 160px; height: 6px; border-radius: var(--dq-radius-pill); background: var(--dq-surface-2); overflow: hidden; }
+.dq-moment__bar i { display: block; height: 100%; background: var(--dq-primary); animation: dq-moment-fill var(--dq-dur-base) var(--dq-ease-out-quart) both; }
+.dq-moment__medal {
+  display: grid; place-items: center; width: 140px; height: 140px; margin: 44px 0 40px;
+  border-radius: 50%; background: var(--dq-primary); color: var(--dq-on-primary); text-align: center;
+  box-shadow: 0 0 0 14px var(--dq-surface), 0 0 0 18px color-mix(in srgb, var(--dq-primary) 35%, transparent),
+    0 0 0 34px var(--dq-surface), 0 0 0 38px color-mix(in srgb, var(--dq-primary) 20%, transparent);
+  animation: dq-moment-medal 400ms var(--dq-ease-spring) 300ms both, dq-moment-rings var(--dq-dur-slow) var(--dq-ease-out) 500ms backwards;
+}
+.dq-moment__medal small { display: block; font: 600 12px/1.4 var(--dq-font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.dq-moment__medal b { display: block; font-weight: 800; font-stretch: var(--dq-stretch-display); font-size: 64px; line-height: 0.9; animation: dq-rise var(--dq-dur-quick) var(--dq-ease-out) 700ms both; }
+
+/* Streak: the days pop in one by one, today's turns ember with a halo, the number rises. */
+.dq-moment__suns { display: flex; gap: 6px; align-items: center; margin-top: var(--dq-space-3); }
+.dq-moment__suns i { width: 24px; height: 24px; border-radius: 50%; background: var(--dq-warning); animation: dq-moment-pop var(--dq-dur-base) var(--dq-ease-spring) both; }
+.dq-moment__suns i.is-today { width: 32px; height: 32px; background: var(--dq-primary); box-shadow: var(--dq-halo); }
+.dq-moment__days { font-weight: 800; font-stretch: var(--dq-stretch-display); font-size: 84px; line-height: 0.9; color: var(--dq-warning); animation: dq-moment-rise16 400ms var(--dq-ease-out) 500ms both; }
+
+/* Badge: the patch drops in and settles at −6°, its stitch line is drawn, the label and title fade up. */
+.dq-moment__patch {
+  display: grid; place-items: center; width: 140px; height: 140px; margin: 12px 0 6px;
+  border-radius: 34px; background: var(--dq-info); font-size: 56px; line-height: 1;
+  transform: rotate(-6deg);
+  box-shadow: 0 0 0 6px var(--dq-surface), 0 0 0 9px var(--dq-info);
+  outline: 2px dashed var(--dq-on-primary); outline-offset: -14px;
+  animation: dq-moment-drop 500ms var(--dq-ease-spring) both, dq-moment-stitch var(--dq-dur-base) linear 500ms both;
+}
+.dq-moment__label { font: 600 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dq-info); animation: dq-rise var(--dq-dur-base) var(--dq-ease-out) 600ms both; }
+.dq-moment--badge .dq-modal__head { animation-delay: 680ms; }
+
+@keyframes dq-moment-fill { from { width: 0; } to { width: 100%; } }
+@keyframes dq-moment-medal { 0% { transform: scale(0.6); opacity: 0; } 60% { transform: scale(1.04); opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes dq-moment-rings { from { box-shadow: 0 0 0 0 var(--dq-surface), 0 0 0 0 transparent, 0 0 0 0 var(--dq-surface), 0 0 0 0 transparent; } }
+@keyframes dq-moment-pop { 0% { transform: scale(0); } 70% { transform: scale(1.15); } 100% { transform: none; } }
+@keyframes dq-moment-rise16 { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes dq-moment-drop {
+  0% { transform: translateY(-40px) rotate(0); opacity: 0; }
+  70% { transform: translateY(4px) rotate(-6deg) scaleY(0.96); opacity: 1; }
+  100% { transform: rotate(-6deg); opacity: 1; }
+}
+@keyframes dq-moment-stitch { from { outline-color: transparent; } }
+
+/* A full-screen sheet on phones. */
+@media (max-width: 767px) {
+  .dq-modal.dq-moment { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .dq-moment .dq-modal__inner { min-height: 100%; box-sizing: border-box; justify-content: center; }
+  .dq-moment .dq-modal__actions { flex-direction: row; align-items: center; }
+}
+
+/* Reduced motion: the final frame, faded in once (no transforms, no fills). */
+@media (prefers-reduced-motion: reduce) {
+  .dq-moment .dq-modal__head, .dq-moment .dq-modal__body, .dq-moment .dq-modal__actions, .dq-moment__bar i, .dq-moment__medal,
+  .dq-moment__medal b, .dq-moment__suns i, .dq-moment__days, .dq-moment__patch, .dq-moment__label {
+    animation: dq-fade var(--dq-dur-quick) linear both !important;
+  }
+}
+
+/* Path complete (step 130b, tier 4): a step of the results, not a moment: no auto-dismiss, Share and "Not now" alike. */
+.dq-moment__counts { display: flex; gap: var(--dq-space-5); margin: var(--dq-space-2) 0 0; }
+.dq-moment__counts div { display: flex; flex-direction: column-reverse; align-items: center; }
+.dq-moment__counts dt { font: 600 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dq-text-2); }
+.dq-moment__counts dd { margin: 0; font-weight: 800; font-stretch: var(--dq-stretch-display); font-size: 44px; line-height: 1; color: var(--dq-warning); }
+.dq-moment--path .dq-modal__title { font-size: 26px; text-align: center; }
+.dq-moment--path .dq-modal__body { text-align: center; }

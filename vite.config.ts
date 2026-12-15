@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -7,10 +8,23 @@ import { APP_NAME, APP_TAGLINE } from './src/config/site';
 import { headersFile, securityHeaders } from './scripts/lib/headers';
 import { serviceWorkerSource, swOffFiles } from './scripts/lib/sw';
 import { darkTokens, faviconSvg, webManifest } from './scripts/lib/icons';
-import { OFFLINE_SUPPORT } from './src/config/site';
+import { appVersion, OFFLINE_SUPPORT } from './src/config/site';
 
 // Each host's build names itself on the Privacy page: Cloudflare Pages sets CF_PAGES, Netlify sets NETLIFY.
 process.env.VITE_HOSTING_PROVIDER ??= process.env.CF_PAGES ? 'Cloudflare Pages' : process.env.NETLIFY ? 'Netlify' : '';
+
+// The app version in reports ("Report a mistake"): package version + the commit the hosts built (their variables)
+// or the checkout's.
+function commit(): string {
+  const fromHost = process.env.CF_PAGES_COMMIT_SHA || process.env.COMMIT_REF || process.env.GITHUB_SHA;
+  if (fromHost) return fromHost;
+  try {
+    return execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  } catch {
+    return '';
+  }
+}
+process.env.VITE_APP_VERSION ??= appVersion((JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version, commit());
 
 export default defineConfig({
   plugins: [
@@ -69,7 +83,10 @@ export default defineConfig({
       generateBundle(_options, bundle) {
         const entry = Object.values(bundle).find((f) => f.type === 'chunk' && f.isEntry);
         const css = entry && 'viteMetadata' in entry ? [...(entry.viteMetadata?.importedCss ?? [])] : [];
-        const shell = entry && entry.type === 'chunk' ? ['./', entry.fileName, ...entry.imports, ...css, ...Object.keys(appIconFiles())] : ['./'];
+        // The landing page is its own chunk (src/ui/landing/load.ts) but part of starting the app at `/`, offline too.
+        const landing = Object.values(bundle).find((f) => f.type === 'chunk' && !!f.facadeModuleId?.endsWith('/src/ui/landing/Landing.tsx'));
+        const landingFiles = landing && landing.type === 'chunk' ? [landing.fileName, ...landing.imports, ...(landing.viteMetadata?.importedCss ?? [])] : [];
+        const shell = entry && entry.type === 'chunk' ? [...new Set(['./', entry.fileName, ...entry.imports, ...css, ...landingFiles, ...Object.keys(appIconFiles())])] : ['./'];
         const assets = Object.keys(bundle).filter((f) => f.startsWith('assets/')).sort();
         const pyodide = (JSON.parse(readFileSync('scripts/pyodide-packages.json', 'utf8')) as { version: string }).version;
         this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorkerSource({ shell, assets, pyodide }, OFFLINE_SUPPORT) });
@@ -84,6 +101,9 @@ export default defineConfig({
   // Relative base so the build works at the site root (Netlify) and from any sub-path.
   // Path URLs (step 121): every file is addressed from the site root, whatever page is open.
   base: '/',
+  // The build manifest (dist/.vite/manifest.json) tells the prerender which chunk and styles each page needs; the
+  // prerender reads it and removes it (scripts/prerender.tsx).
+  build: { manifest: true },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],

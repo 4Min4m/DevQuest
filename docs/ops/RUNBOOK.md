@@ -99,7 +99,14 @@ fails: make a new token and replace the secret.
 
 ## Change the site address
 
-See `BCP.md` scenario 4.
+See `BCP.md` scenario 4. Then put the address in `.env` and run `npm run og`: the share images show it (step 133c).
+
+## Analytics down or changed (GoatCounter)
+
+Nothing in the app waits for the counter: a failed hit is dropped silently. If GoatCounter is down, wait. If its
+`/count` parameters change (they are documented as stable; a change would come with a new endpoint), update
+`hitUrl` in `src/counter.ts` and `docs/ops/analytics.md`. To stop counting everywhere at once, set `COUNTER_URL` to
+`''` in `src/config/site.ts` and deploy: the Content-Security-Policy then allows no other host at all.
 
 ## Routine checks (monthly, 5 minutes)
 
@@ -108,3 +115,4 @@ See `BCP.md` scenario 4.
 - Codeberg: does it match GitHub (`main` and the latest tag)?
 - Uptime monitor: are both monitors green, and is the status page up?
 - The hosts' usage pages: is Netlify far from its credit limit?
+- GoatCounter: are page views and `mission-completed` events still arriving (`docs/ops/analytics.md`)?

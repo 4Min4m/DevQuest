@@ -248,58 +248,364 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     from 1280, two columns below the map from 768 to 1279. The waypoint window now centres on the lesson to play
     next (an open lesson can follow locked ones on a branching path). Locked waypoints on an island draw their dashed
     ring in `text-muted`: the fog border is under 3:1 on the dark island fills (no token changed); 193/193 pairs.
-- [ ] **125 · Mission screen** (L). Lesson / Terminal / Console; tabs < 1024, drawer 1024–1279, docked ≥ 1280;
+- [x] **125 · Mission screen** (L). Lesson / Terminal / Console; tabs < 1024, drawer 1024–1279, docked ≥ 1280;
   objectives, hint/success/error/stuck states; mobile key bar; terminal `role="log"` live region.
-- [ ] **126 · Boss fight + moments** (M). Boss intro, HUD (hearts, objectives, optional timer, simulated metrics),
+  Split in two:
+  - [x] *125a:* the layout (`src/ui/lesson/mission.css`, `MissionBar.tsx`): a mission bar (← Map, island · lesson,
+    mission i of n, XP); Lesson 340 | Terminal | Console 380 from 1280 px (while the 🌐 Browser is open the console
+    takes two thirds, so web UIs keep their desktop layout at 1400 px); 1024–1279 Lesson | Terminal with the console
+    as a drawer behind a 44 px tab; under 1024 Lesson / Terminal / Console tabs (`Tabs`; the terminal first, except
+    on a lesson's first mission, where the theory comes first; the Console tab appears once the machine has a view
+    or a web UI). The views and the browser moved out of the terminal into the Console pane (`TerminalPane`
+    `consoleTarget` portal, `ViewsPanel` `docked`: a view is always open); other screens keep them above the
+    terminal. The terminal sits in the Expedition frame ("Terminal · host", SIMULATED badge) with the key bar
+    restyled inside it (all eleven keys kept, Ctrl included); a visually hidden `role="log"` live region reads each
+    command and its last 20 output lines (`logText`, tested). The lesson list moved to "All lessons on this path"
+    at the foot of the lesson panel (the map replaces it).
+  - [x] *125b:* objectives, the hint panel, success in place of the input row, error coach notes, the stuck panel
+    (`src/ui/lesson/MissionStates.tsx`, rule `src/game/stuck.ts`). Objectives = the mission's own checks and their
+    messages, evaluated after every command at no cost (`MissionSession.objectives`, event `objective` → "✓ Objective
+    i of n complete" in the terminal); the tick scales 0.6 → 1 in 200 ms. The hint panel "Hint i of n" shows the
+    latest hint with its real XP cost (the design's "free" does not match the game: hints cost XP), pips, earlier
+    hints folded, "Next hint (−n XP)"; slides down 200 ms. Success replaces the key row (`TerminalPane` `finished`):
+    XP counts up over 600 ms, the next button has the focus (Enter = next), "Details" opens the lesson panel below
+    1024 px. Coach notes under the terminal (`notes`, polite live region) for a broken guard ("Careful.") and a
+    failed Check ("Not yet." + the first unmet objective); command errors keep the tool's text unchanged and cost
+    nothing, as before (no coach text is invented for them). The stuck panel opens on "I'm stuck", three failed
+    commands in a row or six idle minutes: Walk me through it (the walkthrough rule gains `asked`), Reset the lab,
+    Skip for now (to the map), Keep trying; recall challenges get no walkthrough. Hearts unchanged. The mission
+    meta lost "Mission i/n" and the XP badge (in the mission bar). Reduced motion: no tick scale, no slide, no
+    count-up. 199/199 contrast pairs.
+- [x] **126 · Boss fight + moments** (M). Boss intro, HUD (hearts, objectives, optional timer, simulated metrics),
   win/lose; level-up, streak and badge moments with reduced-motion versions, no loops, no sound.
-- [ ] **127 · Simulated consoles restyle** (L, split per app). Original "console panel" language from
+  Split in two (two design screens, 04 and 07):
+  - [x] *126a:* the boss fight (`src/ui/lesson/Boss.tsx`, `src/game/boss.ts`). Intro before the machine starts
+    (island colours and the expedition flag as the landmark: no invented art; kicker "<Island> · summit boss", the
+    boss name from the mission title, the prompt's first paragraph, hearts, objectives, XP; art rises 400 ms, the
+    title stamps 1.06 → 1; any key or tap finishes the animation, Esc skips, "Not now" goes to the map; recall
+    challenges and retries skip it). HUD under the mission bar (`Hud`: boss, hearts with the loss animation, an
+    Objectives bar instead of the design's sample metric (a generic mission has no such series), an optional
+    stopwatch: `elapsed`, it only counts, nothing runs out). Win replaces the key row: "Summit reached · <Island>",
+    the flag drops with one overshoot (500 ms), time/hearts/hints, XP counts up, Next, **Share this win** (the
+    step-122 share sheet, tier 3 card `bossCard`, name kept in settings, link `/bosses/<id>`). Lose: what was done,
+    "What cost a heart" (broken guards' messages, Checks with objectives open), Try again (hearts refilled), Read
+    the walkthrough (the new attempt opens with it), Back to the map; the lesson panel's out-of-hearts box is not
+    repeated. Design copy that does not match the game was left out ("Hearts drop only on harmful actions": a
+    failed Check costs one too; "you keep the XP from completed objectives": there is none). Cards under the
+    terminal scroll inside themselves on short screens. 225/225 contrast pairs.
+  - [x] *126b:* level-up, streak and badge moments (design 07). `src/game/moments.ts` decides which moments a
+    finished mission or recall earns, in order level → streak → badges: a streak moment only on the day it reaches
+    a milestone (`STREAK_MILESTONES` = 3, 7, 14, 30, 60, 100, 180, 365: my choice, the design names none) and it
+    replaces its own streak badge. `src/ui/lesson/Moments.tsx`: one `Modal kind="moment"` at a time from a queue
+    kept outside the mission screen (300 ms gap, so moments earned before "Next mission" still play there); any
+    key or tap skips, 4 s auto-dismiss, nothing loops, no sound; the Modal now lets a moment's own buttons work
+    (`skipsMoment`: Tab, modifiers, Enter/Space on a button are not skips) and takes `art`. Level: XP bar fill,
+    medallion spring 0.6 → 1.04 → 1, contour rings, number slides up, "Keep going". Streak: one dot per day (a
+    week at most) popping in 60 ms apart, today's in ember with the halo, the count rises 16 px, the design's
+    reassurance line, "Nice" / "Share" (tier 2 card). Badge: the badge's icon on a patch that drops in and settles
+    at −6°, the stitch line, "Badge unlocked", "See my badges" (`/achievements/<id>`, instead of the design's
+    "Add to my log": there is no log) / "Share" (tier 4 card). Full-screen under 768 px, a 440 px card from 768;
+    reduced motion = the final frame faded in over 200 ms. Invented design copy left out ("New this level: …",
+    "A week of practice."). Boss intros don't show moments (they play once the fight starts). The e2e fixture
+    skips moments before any action (`keepMoments` turns that off; `e2e/moments.e2e.ts`). 237/237 contrast pairs.
+- [x] **127 · Simulated consoles restyle** (L, split per app). Original "console panel" language from
   `components.md` §5 for Cluster/Metrics, then AWS-like, Grafana-like, Argo-like, Prometheus-like, Headlamp-like,
   Vault-like and Forge; nothing that looks like the vendor product; each recorded in `design-gaps.md`. e2e tests
   keep passing (they use roles and labels, not colours).
-- [ ] **128 · Exam simulator + practice exams + projects + quizzes** (M). Notice, countdown, task list,
-  flag-for-review, results; the undesigned screens restyled with tokens (design gaps).
-- [ ] **129 · Progress safety + feedback** (M, D1, D7). First-visit notice, export with schema version + date +
-  checksum, import with validation, summary, merge (keep higher) or replace (second confirm), reminder every 10
-  missions (exists), "Move my progress to a new address" (compressed progress in the URL **fragment**, size
-  fallback to file); "Report a mistake" → prefilled GitHub issue (id, step, app version) with mail fallback;
-  issue templates (Content mistake, Bug, Lesson request); "Suggest a lesson" in the footer.
-- [ ] **130 · Achievement cards + share sheet** (L). Tiers 1–4 per the brief's table; SVG → canvas → PNG at
+  Split in four:
+  - [x] *127a:* the console frame, the views and the browser. The views bar is the console `Tabs` (sm, info when
+    selected), labelled with the console names from `config/consoles.ts` (Cluster, Containers, Cloud Network,
+    Chart, Browser) instead of the product names; tab panels; with nothing open the first tab keeps the tab stop.
+    Panel = `--dq-c-console-bg`, radius 2xl, title mono 600 12 px muted; styles moved out of `styles.css` into
+    `ui/views/console.css` (views, topology, chart) and `ui/browser/browser.css` (browser frame, shared web-page
+    head/tabs/cards/tables, Metrics). Topology boxes in the pod-tile language (healthy = success outline, starting
+    = warning, failing = danger, stopped = dashed; the marks stay, so status is never colour alone). Chart series
+    = the four island colours that are not status colours (cloud, devops, ml, sre), dashed from the fifth series.
+    Browser: our own frame (round address bar, bookmarks as chips, the page in a card); the Metrics page (simulated
+    Prometheus) gets a head of its own ("Metrics", section tabs in info) instead of the product's name and icon.
+    Everything follows the app theme (D10); a page written in the simulator stays a white page. 255/255 contrast.
+    Note for 127c/d: Vault and Headlamp switch to their narrow layout under a 700 px container (Forge 760 px); the
+    docked browser at 1440 px gives them about 706 px, so the browser frame keeps an 8 px padding.
+  - [x] *127b:* Cloud (AWS-like) and Dashboards (Grafana-like). Their rules moved out of `styles.css` into
+    `apps/aws/aws.css` and `apps/grafana/grafana.css` (loaded with the lazy renderer, so off the first load);
+    each app's palette variables now point at tokens, the vendor fonts, orange/blue product colours, pill
+    buttons and the remaining literal colours are gone (tints by `color-mix`). Primary actions are ember in
+    both; links and the selected state are sea (`info`). Explore's log level colours come from tokens. The
+    brand marks in the page heads say "Console" / "Cloud Console" / "Dashboards" without emoji; the page text
+    keeps the real product's wording, under the SIMULATED label. 25 contrast pairs added (280/280).
+  - [x] *127c:* GitOps (Argo-like) and Cluster Explorer (Headlamp-like). The Argo CD rules moved out of
+    `styles.css` into `apps/argocd/argocd.css` (loaded with its renderer); `headlamp.css` already was. Both were
+    light-only UIs with a dark side menu: now they follow the theme, the side menu on `--dq-c-console-bg`, cards
+    on `surface` with a 1 px ring instead of drop shadows, primary actions ember, links and the selected state
+    sea, status tints by `color-mix`, log panes on the console background. Page heads say "GitOps" / "Cluster
+    Explorer" without emoji; the sign-in pages keep the product's wording under the SIMULATED label. Contrast
+    293/293. Seen on a phone: small white corners at the top of the docked browser frame while a web page is
+    scrolled; they were there before this step (Chromium paints the rounded scroller's corners), parked for 127d.
+    Fixed on the way: Esc on a moment shown over another dialog (a level-up over the boss win's share sheet) also
+    cancelled that dialog; the moment now spends the key (`preventDefault`), with a gallery check (`components.e2e.ts`)
+    and `skipMoments` in `e2e/fixtures.ts` so the boss test waits for the queue before sharing (it was flaky).
+  - [x] *127d:* Secrets (Vault-like) and Code Hosting (Forge). `vault.css` and `forge.css` were light-only
+    (`color-scheme: light`, a black top bar): now both follow the theme, top bar and side menu on
+    `--dq-c-console-bg`, cards on `surface`, primary actions ember (Forge's green merge button too), links and
+    the selected item sea, badges, banners, diff lines and log lines tinted from the status tokens, "Merged" in
+    `island-ml` (no purple token). Page heads say "Secrets" (no emoji) and "Forge". Contrast 305/305. The white
+    pixels at the docked browser's rounded corners (127c note): about a dozen anti-aliased pixels, only in a
+    Chromium screenshot of a scrolled pane, not from any console colour (`clip-path` on the pane changes nothing);
+    left as is.
+- [x] **128 · Exam simulator + practice exams + projects + quizzes** (M). Notice, countdown, task list,
+  flag-for-review, results; the undesigned screens restyled with tokens (design gaps). Split in two.
+  - [x] *128a:* the exam simulator, design 05. **A, before you start:** the exam-style notice (warning border and
+    tint, `role="note"` kept), facts (tasks, hours, pass mark, 0 hints), three promises, the exam's own intro, and
+    "I understand this is practice." gating *Start the timer*; a saved sitting offers *Resume (… left)* or *Start
+    over*. **B, the sitting:** a sticky top bar (name, "practice, not real exam questions", *Time left* hh:mm:ss in
+    sand, ember from 10 minutes with one polite announcement, *Pause*, *Finish* with a confirm dialog naming the
+    flagged tasks); task list as a 260 px sidebar from 1024 px, a *Tasks n/N* sheet below; Prev / Flag / Next in
+    a bottom bar on narrow screens. **C, results:** "Practice passed" / "Not passed yet", the score counting up
+    (600 ms, none with reduced motion), pass mark, time used, tasks correct, a bar per area (under the pass mark in
+    sand), "Practise next" = the weakest area under the pass mark, *Share result* (tier-4 card) when passed,
+    *Review all N tasks*, and "Practice result on {name}. Not an official certification."
+    **The clock can pause:** the design says the timer pauses when the tab closes, which the old wall-clock timer
+    did not do. `ExamSimSession` now counts only the time it ran (`pause`/`resume`, `usedMs` in the snapshot,
+    a light clock record saved every 5 s, on hide and on leaving; `savedUsedMs` takes the newer of the two). The
+    change is additive: older saves load and count the wall clock until their next save. Not built from the
+    design, for lack of data: the "✓ done" marks in the task list (correctness is not known during the sitting;
+    the list shows flags) and the "N boss fights on <island> cover it" line in the results. Notice title and the
+    Flagged button use `--dq-text` on the sand tint (sand text there is 4.0:1 in light). Contrast 323/323.
+  - [x] *128b:* practice exams, projects and knowledge checks, restyled with tokens after design 05 (they have no
+    design of their own). **Exams list:** eyebrow + display title, the disclaimer, "Exam simulators" and "Practice
+    exams" as `Card`s (sand edge for simulators) with a mono facts line, the record and its trend line.
+    **Practice exam:** the intro reuses the simulator's notice, facts and promises (no consent box: the simulator
+    is the exam-conditions sitting); the sitting has a sticky name + *Time left* bar (sand, ember from 10 minutes,
+    one announcement), task chips (current and flagged in sand; a flagged chip reads "1 flagged"), Prev / Flag /
+    Next, and *Finish* asks in a `Modal` with the tasks never opened and the flagged ones. **Report:** the
+    simulator's results look (count-up score, pass mark, time, tasks correct, area bars, honest line), *Practise
+    next* with a lesson per weak area, every task with its requirements. **Projects:** list cards with a shared
+    `StageList` (done ticked in green, current in sand, `aria-current="step"`), the project pane with eyebrow
+    "Project · stage n of N", the scenario, `Button`s, and *Restart the project* confirmed in a `Modal`. Fixed on
+    the way: a finished project said "The shop is built by a pipeline…" whatever the project was; it now names
+    the project. **Knowledge checks:** own `quiz.css`, "Knowledge check" eyebrow, options with
+    `border-input` edges (3:1), tinted states, `Button`s; the card no longer stretches to the pane's height.
+    Emoji left the headings (🎓 🧪 🚢 📋 💔 ✔). Contrast 345/345.
+- [x] **129 · Progress safety + feedback** (M, D1, D7), split in two:
+  - [x] **129a · Progress safety** (design 08). **First-visit notice** "Your progress is saved in this browser"
+    after the first command (not on arrival, as design 08 asks; the terminal fires `dq:command`; the notice is
+    in the app shell, not loaded on demand, so it works offline: `offline.e2e.ts` caught a lazy chunk), bottom-left on desktop, a bottom sheet on phones, rises 16 px over 200 ms (fade only
+    with reduced motion), *Got it* / *How backups work* (→ `/profile#backup`), remembered as `backup.noticeSeen`.
+    The arrival "import a backup?" banner is gone (it contradicted "after the first command"); the 10-mission
+    export reminder stays. **Export**: `devquest-progress-<date>.json` with `app`, `version` 4, `schema` 5,
+    `exportedAt` and a `checksum` (FNV-1a 32 over the file without it, last field; `src/game/backupFile.ts`).
+    **Import** (`src/storage/importFile.ts`, loaded by the import dialog only): validation as before + the
+    checksum (an edited file is refused; files without one still import), a **preview** (missions, badges, XP:
+    backup vs this browser) before anything changes, **Keep the higher of each** by default (`keepHigher` in
+    `src/game/keepHigher.ts`: idempotent, unlike `mergeProgress`, which adds two roadmaps' profiles up), **Replace
+    everything** after a second confirm. The store lost `importJson`/`previewImport` for `stored()` +
+    `applyImport()`; `importJson(store, json, mode)` lives in `importFile.ts` (kept the first-load budget: 299 kB).
+    **Move my progress to a new address** (`src/game/moveLink.ts`): shown when the host is not `SITE_HOST`; *Pack my
+    progress* → `${SITE_URL}/profile#move=1d.<deflate-raw, base64url>` (`1j.` without CompressionStream), over
+    32 000 characters → download the file instead; the receiver removes the fragment and opens the same preview.
+    Not written: design 08's "the old address stays readable for 6 months" (no such commitment exists).
+    Profile: *Backup & restore* (`src/ui/backup/`) replaces "Your data"; Reset keeps its confirm. e2e
+    `backup.e2e.ts` (notice, export/import/merge/replace, checksum, move link). Contrast 359/359.
+  - [x] **129b · Feedback.** **Report a mistake** (was "Report a problem", same places: under every mission, the
+    footers, the 404 page as "Report a broken link", content pages) opens a dialog first (`src/ui/report/`, loaded on
+    demand): where, lesson, step ("mission 2 of 6 (id)"), checks still failing, app version, and **Include my last
+    commands** (off, D7; shows them when ticked). Then **Write the email** while the repository is private (D1), or
+    **Open a GitHub issue** + *Email instead* once `REPO_PUBLIC`: the issue form `content-mistake.yml` (in a
+    lesson) or `bug.yml`, fields filled from the URL by id (`src/game/report.ts`; `report.test.ts` checks every
+    id against the forms). **App version** `0.1.0+<commit>` (`APP_VERSION`, set by `vite.config.ts` from the
+    host's commit variable or git). **Issue forms** `.github/ISSUE_TEMPLATE/`: Content mistake, Bug, Lesson
+    request (career path dropdown = the roadmaps, tested). **Suggest a lesson** in both footers (email with the
+    form's questions until public). Offline, before the dialog was ever loaded, the link opens a plain report
+    (where + version). The landing's "Export my progress" goes to `/profile#backup`. Labels to create at launch:
+    AFTER_MERGE.md. Contrast 365/365.
+- [x] **130 · Achievement cards + share sheet** (L). Tiers 1–4 per the brief's table; SVG → canvas → PNG at
   1200×627, 1080×1080, 1080×1920 after `document.fonts.ready`; fixed palette; the exact honesty line; share sheet
   (preview, name stored locally, format, Download PNG, Copy post text, Web Share with files, text links for
   LinkedIn share-offsite, X, Bluesky, Reddit, Mastodon (ask instance), Telegram, WhatsApp); never LinkedIn's
-  "Add license/certification".
-- [ ] **131 · States** (S). Empty, loading, offline, global error boundary with "Report this", 404.
-- [ ] **132 · Remaining screens** (M). Start here, Profile/settings (theme picker, display name, backups,
+  "Add license/certification". Split in two:
+  - [x] **130a · Share sheet.** Every platform of the brief: LinkedIn share-offsite (URL only), X, Bluesky,
+    Reddit, Mastodon, Telegram, WhatsApp, Copy link, and **More…** where the browser has Web Share (shares the
+    PNG file with the post text when `canShare({files})`, else text + link). **Mastodon** asks for the server
+    once ("mastodon.social", `@me@server` and `https://` forms accepted, `mastodonServer()` in `config/site.ts`),
+    keeps it in settings (`mastodonServer`, stored document v5, no migration: a missing value reads as empty;
+    Privacy page updated) with "Change server". **Post text** per kind, honest and with the disclaimer + host
+    (`postText` in `achievementCard.ts`): boss ("I beat “X”, a boss fight in a simulated terminal, in m:ss"),
+    exam simulator ("a timed exam-style practice in a simulated cluster, with N% in …"), streak, badge.
+    `ui/share/AchievementShare.tsx` wraps the sheet with the display name and server from settings (boss win,
+    moments, exam simulator report). **Tiers fixed to the brief:** badges are tier 2 (were 4); streak cards
+    only at 7, 30 and 100 days (other streak moments have no Share).
+  - [x] **130b · Triggers.** `game/achievements.ts` (pure) says what a finished mission earned, from the progress
+    before and after it: **tier 1** a lesson complete (toast "Lesson complete"); **tier 2** the 10th, 50th and 100th
+    *hands-on* mission (knowledge checks don't count; a toast with **Share** that stays until dismissed and never
+    opens the sheet by itself); **tier 3** a **stage of a path** = every lesson of one **track** of the active path
+    (our reading of the brief's "path stage", e.g. Linux on the DevOps island), offered as a secondary button
+    "Share the “Linux” stage" on the win screen (mission success card, boss win, or the reward panel for knowledge
+    checks and notebooks), and a **project** finished ("Share this project" on Project complete); **tier 4** a whole
+    path (every lesson of the active path; replaces the stage it finishes): the last step of the results, a dialog
+    with **Not now** and **Share** of equal weight (Not now focused), no auto-dismiss. Only the active path counts
+    (lessons are shared, so finishing a lesson may also finish a stage of another path: not celebrated there).
+    Cards and posts in `ui/share/achievementCards.ts` (counts from the catalog; tier 3 in the island's colours).
+    The toast region and a share host (`ui/share/Celebrations.tsx`, asked through `shareRequests.ts`) are a lazy
+    chunk mounted by the shell, so toasts work on any page and the first load stays at 299.5 kB of 300. Unit tests
+    + `e2e/achievements.e2e.ts` (each tier, desktop and phone).
+- [x] **131 · States** (S). Empty, loading, offline, global error boundary with "Report this", 404. Done
+  (`src/ui/states/`, `states.css`, in the shell): **error boundary** around every page and the landing (resets when
+  the route changes): "This page hit a snag", Reload / **Report this** (the report carries `ref: app-xxxxxx · the error`,
+  new `error` field in both issue forms and the email); a lazy part that cannot download says what it is instead
+  (offline: "This page isn't saved for offline use yet"; online: "DevQuest was updated", reload). A lesson that fails to
+  download is now an error, not "Lesson not found". **Lab crashed**: an exception from the simulator on a command is
+  caught by `TerminalPane` (red line in the terminal + `TerminalCrashed` in place of the key row; "Restart the lab" =
+  the mission's Reset in lessons, "Keep going" elsewhere; report with `ref: sim-xxxxxx`, the error and, if ticked, the
+  commands). Copy changed from the design's "restarts from your last finished objective", which is not what restart
+  does. **Offline banner** under the header (`navigator.onLine`; detail hidden below 768 px). **Loading**: nothing for
+  300 ms, then a terminal boot log with only true lines (terminal ready → loading the lesson → starting the
+  simulators; project, exam sitting) or one quiet line; the design's progress bar is left out (no real fraction).
+  **Empty**: a new Profile, "Nothing logged yet" → the first open mission (a guided mission of a few commands on every
+  path, checked). **404** restyled: dashed ring, "Back to Base Camp" (`/map`). Shell kept under budget by loading the
+  pack loader with the sandbox (−6 kB; with the states, 298 kB of 300). e2e `states.e2e.ts` (a broken lesson is served by rewriting its
+  chunk: a numeric `cwd` breaks the page, a numeric env value breaks `echo $FOO`).
+- [x] **132 · Remaining screens** (M). Start here, Profile/settings (theme picker, display name, backups,
   analytics opt-out), Sandbox, Interview, Learn sections, notebooks, mobile menu — tokens + design gaps.
-- [ ] **133 · SEO + prerendering** (L). Build-time prerender (Vite SSR build + `react-dom/server`, no new
+  Split: **132a** header + phone menu + Profile settings; **132b** Start here, Sandbox, Interview, Learn sections, notebooks.
+  - [x] **132a** done. Below 768 px the header is one row (logo, streak, level, XP, **Menu**); the menu is a `Modal`
+    bottom sheet with the seven places, the roadmap picker and a theme radio group (`ui/HeaderMenu.tsx`, its own chunk
+    fetched when the page is idle; offline before that, a plain row of places). From 768 px the header is unchanged
+    (places, roadmap, theme button). **Profile → Settings** (`ui/profile/Settings.tsx`): theme picker
+    (`ui/ThemePicker.tsx`), the name on share cards (the share sheet's `displayName`), the visitor counter
+    (`CounterOptOut`, shared with the Privacy page); Backup & restore follows. Shell 299 kB of 300. e2e `header.e2e.ts`.
+  - [x] **132b** done. Each screen's CSS moved out of `styles.css` into its own file on tokens: Start here
+    (`guide/guide.css`, `sh-*`: path picker as cards, a panel with progress and the next step as a `Button`, steps as
+    a trail, reading cards; it no longer borrows the practice-exam grid, which had broken its layout), Interview
+    (`interview/interview.css`: eyebrow, display title, facts, rules card, a note when fewer than three missions are
+    solved, the result as score figures, the sitting's clock as a `timer`), Sandbox (`sandbox/sandbox.css`), Learn
+    (`lesson/learn.css`: worked example on the terminal tokens) and notebooks (`notebook/notebook.css`: code cells
+    like the terminal, `Button`s, keyboard hint); Python's start-up uses the boot log, a failure the error card.
+    e2e `screens.e2e.ts`.
+- [x] **133 · SEO + prerendering** (L). Build-time prerender (Vite SSR build + `react-dom/server`, no new
   dependency) of landing, legal pages, path overviews, lesson index, one page per achievement type; unique
   title/description, OG + Twitter tags, canonical from `SITE_URL`; OG images 1200×630 rendered from
   `og-template.html` with Playwright at build (kicker, ≤ 2-line headline, island accent); `robots.txt`,
   `sitemap.xml`, `<noscript>`.
-- [ ] **134 · Analytics events** (S, D5). Also the Privacy page's counter section (events come from `EVENTS` in `counter.ts`). The brief's 17 events, no personal data or free text, campaign tagging
+  Split: **133a** the pages to prerender that did not exist (lesson index, achievement pages) + share links to them;
+  **133b** the prerender, per-route head tags, robots.txt, sitemap.xml, `<noscript>`; **133c** OG images.
+  - [x] **133a** done. `/lessons` (`ui/lessons/LessonIndex.tsx`): every lesson by path and stage, from the catalog,
+    linked from both footers. `/achievements/<id>` (`ui/achievement/AchievementView.tsx`, model
+    `game/achievementPages.ts`): one page per badge and per shared moment kind (missions, streak, boss, stage, path,
+    project, exam-sim), with the cards' honest line and an invitation; the earner sees the date and a link to
+    `/profile/<badge>` (the profile's badge highlight moved there). Every share link (`achievementUrl`) now opens
+    its type's page. The landing page became its own chunk (`ui/landing/load.ts`, fetched before the first render on
+    `/`, in the service worker's start-up set): shell 300 → 281 kB. e2e `achievement-pages.e2e.ts`.
+  - [x] **133b** done. `npm run build` = `vite build` + `npm run prerender` (`scripts/prerender.tsx`, vite-node, no new
+    dependency): 41 pages (landing, 5 content pages, `/lessons`, 5 path guides, 29 achievement pages; list in
+    `ui/prerenderRoutes.ts`) as `dist/<path>.html`, which vite preview, Cloudflare Pages and Netlify serve for `/<path>`.
+    Each has its own title, description, canonical URL, Open Graph and Twitter tags (`ui/meta.ts`; the app applies the
+    same head on every navigation). `robots.txt` + `sitemap.xml`; a `<noscript>` note. index.html is also the hosts'
+    answer for app paths (`/map`, a lesson): its head script (allowed by hash in the CSP) hides the landing copy there
+    until the app draws. A prerendered page's chunk (and guide) is fetched before the first render (`preloadRoute`),
+    so the copy is replaced by the same page with no loading line; each page's styles and chunks are linked from
+    its HTML (from the build manifest), so it reads right without JavaScript. Bundle: `check:bundle` now counts the
+    landing's chunks too (index.html preloads them; `/` waited for them since 133a, when the real first load was
+    already ~301 kB): 298 kB of 300 after taking the head texts (`ui/meta.ts`, loaded after the first render), the
+    exam records (`game/examRecord.ts`) and the exam count (`game/examCount.ts`, checked by `exams.test.ts`) out of
+    the first load. Little room is left for step 134. e2e `prerender.e2e.ts`. Not done: a stored theme that differs from the system's shows the system theme until the
+    script runs (the page used to be blank until then).
+  - [x] **133c** done. `npm run og` (`scripts/og.ts`, model `scripts/lib/og.ts`) renders one 1200×630 PNG per
+    prerendered page (41, `public/og/`, ~2.8 MB, committed: host builds have no browser) from the OG template's dark
+    layout with the tokens and the self-hosted fonts: logo, kicker (≤ 28), headline (≤ 2 lines: set below 76 px, to
+    52 px at least, when the words need it), "Free · Simulated · Unofficial" + the site host, the emblem in the
+    primary colour or, on path pages, the island colour. `scripts/og-hash.txt` + `og.test.ts` fail when a page title,
+    the tokens, the fonts or the address changed since (rerun `npm run og`). Every prerendered page has `og:image`
+    (+ size, alt) and `twitter:card` `summary_large_image`; other paths use the landing image. `/og/*` cached a day.
+- [x] **134 · Analytics events** (S, D5). Also the Privacy page's counter section (events come from `EVENTS` in `counter.ts`). The brief's 17 events, no personal data or free text, campaign tagging
   on inbound links per GoatCounter's docs; `docs/ops/analytics.md`; Privacy page lists them.
+  *Done.* `src/counter.ts` is our own sender to GoatCounter's documented `/count` endpoint (`sendBeacon`, `fetch`
+  fallback): no third-party script, the CSP's `script-src` lists no other host. Sent: the page (kind + lesson) and
+  title; on a visit's first page the referring site (origin only) and the campaign tags of the address (nothing else
+  from it); GoatCounter's bot flag; no screen size. The opt-out applies at once. 14 events with a `:id` part where
+  the brief has one (`src/counterEvents.ts`, fetched only when counting is on, so the first load stays 298.9 kB):
+  notice dismissed, path selected, first mission started, mission completed (first / milestone), boss won, exam
+  started/finished, card created (tier) / shared (target), progress exported/imported/transferred, mistake
+  reported, theme changed. The Privacy page lists them from the same table. `docs/ops/analytics.md` (parameters,
+  events, campaign tagging, adding an event); RUNBOOK "Analytics down". e2e `counter.e2e.ts` (hits answered by
+  Playwright).
 
 ## Phase 5 — Quality
 
-- [ ] **135 · Tests** (M). Unit: storage, migrations, export/import, transfer link. e2e: a new visitor finishes the
+- [x] **135 · Tests** (M). Unit: storage, migrations, export/import, transfer link. e2e: a new visitor finishes the
   first mission with no docs, export/import round trip, transfer link round trip, cards in all sizes, offline,
   theme toggle. CI on every push.
-- [ ] **136 · Design QA** (M). Screenshot tests at 320/375/768/1024/1280/1440 × dark/light (+ reduced-motion
+  *Done.* Most of it existed (storage/migrations `storage.test.ts`, export/import/merge/move link
+  `backupFile.test.ts`, `backup.e2e.ts`, `offline.e2e.ts`, theme in `storage.e2e.ts`/`header.e2e.ts`, CI on every
+  push that changes code). Added: `src/storage/roundtrip.test.ts` (export → a fresh browser → restart, export →
+  import → export, merge twice, move link pack → hash → unpack → import, a learner with every mission done still
+  fits in a link, damaged file/link changes nothing) and `e2e/journeys.e2e.ts`: a new visitor from the landing page
+  finishes the first mission using only the prompt and the shell (desktop + phone); a backup file and a move link
+  made from progress played here arrive whole in **another browser** (its own storage, compared after a reload);
+  a card downloads in all three sizes with its exact pixels.
+- [x] **136 · Design QA** (M). Screenshot tests at 320/375/768/1024/1280/1440 × dark/light (+ reduced-motion
   moments), compared with `design/screens/`; `docs/prelaunch/design-qa.md` lists every deviation and why.
-- [ ] **137 · Budgets + accessibility + robustness** (M). Lighthouse mobile on the landing (Perf ≥ 90, A11y ≥ 95,
+  *Done.* `npm run design:qa` screenshots the 8 designed screens next to their design frames at the 6 widths × 2
+  themes (`.cache/design-qa/index.html`, for a person); `e2e/design-qa.e2e.ts` checks those and 13 undesigned
+  screens fit every width in both themes (no sideways scroll, no text past the edge) and that a level-up moment
+  with reduced motion has no motion over 200 ms. `docs/prelaunch/design-qa.md`: method, 9 fixes (landing strip at
+  768, path cards and lesson index at 320, exam title at 320, locked/not-found screens as the empty state with
+  "Back to the map", uppercase boss title, the logo mark in the app header, the compact header up to 1279 px, the
+  footer's links in the Menu on phones) and every kept deviation with its reason.
+- [x] **137 · Budgets + accessibility + robustness** (M). Lighthouse mobile on the landing (Perf ≥ 90, A11y ≥ 95,
   SEO ≥ 95, BP ≥ 95; run with the pre-installed Chromium); bundle before/after; keyboard-only (terminal, map),
   focus, 44 px targets; zero console errors on the main flows (an e2e fixture that fails on `console.error`).
-- [ ] **138 · Friend test script** (S). `docs/qa/FRIEND-TEST.md` per brief 5.6.
-- **→ C4** when Phase 5 is green.
+  *Done.* `npm run lighthouse` (`scripts/lighthouse.ts`, Lighthouse 13 through npx with the pre-installed Chromium, not
+  a dependency; counter host blocked) audits the landing page (every category) and 10 main pages (accessibility,
+  best practices, SEO) and fails under budget: landing performance 93–98 across runs, accessibility, best practices
+  and SEO 100 on every page
+  (`lighthouse-report.md`). Fixes from it: one `<main>` landmark for every app page (inner panes and the simulated web
+  apps' own `main`s became plain containers), heading order (console title `h2`, a hidden "Islands" `h2` on the map),
+  "Go" links say where, the hearts are `role="img"`, link targets ≥ 24 px. Bundle before/after (`node
+  scripts/bundle-report.mjs`, `bundle-report.md`, measured on a worktree of a71da00): first load 281 → 299 kB raw
+  (85 → 94 kB gzip), within the 300 kB budget; the discovery note's chunk sizes were gzip, the first-load figure raw.
+  Accessibility: the terminal was a keyboard trap (Tab always completes): Escape, then Tab or Shift+Tab, now leaves
+  it, and its input's description says so (TUTORIAL §5). `e2e/a11y.e2e.ts` = the trap test, keyboard only from the
+  landing page through the first mission with visible focus at every Tab stop, and 44 px targets on a phone on 8 main pages (a phone rule in
+  `styles.css` for buttons, inputs, selects, tabs, summaries, list links; the simulated web apps keep their
+  density). Robustness: the e2e fixture now fails on any `console.error`; tests that cause one on purpose (offline,
+  a broken lesson) declare it with `allowConsoleErrors`.
+- [x] **138 · Friend test script** (S). `docs/qa/FRIEND-TEST.md` per brief 5.6.
+  *Done.* `docs/qa/FRIEND-TEST.md`. **Setup:** consent, no names, a fresh browser. **Part 1:** a word-for-word
+  think-aloud brief and a timed first mission, with the moments to time. **Part 2:** the device and browser matrix
+  (iOS Safari, Android Chrome, Firefox, desktop Safari, and the LinkedIn, Reddit, X, Telegram and WhatsApp in-app
+  browsers, plus a reference row), with a short run for each. **Part 3:** the conditions (private mode, clearing data
+  mid-way with backup and restore, moving to another browser, slow network, offline, 320 px, tablet, keyboard
+  only), each with the result the app is built to give. **Part 4:** a 10-question anonymous feedback form. Also a
+  record sheet per tester and the launch blockers. Every label it names is the app's own.
+- [x] **→ C4** when Phase 5 is green: report `docs/prelaunch/05-quality-report.md`, waiting for the owner.
 
 ## Phase 6 — Repository and launch readiness
 
-- [ ] **139 · README + repository files** (M). Pitch, hero GIF placeholder, "Try it" from config, features with
+- [x] **139 · README + repository files** (M). Pitch, hero GIF placeholder, "Try it" from config, features with
   computed counts, "How the simulator works" diagram (one world shared by terminal and consoles), honesty block,
   AI-assistance statement, licences ("source-available"), contributing; `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`,
   `SECURITY.md`, suggested topics, 1280×640 social preview from the OG template.
-- [ ] **140 · `docs/LAUNCH-READINESS.md`** (S). The brief's checklist, each line linked to its evidence.
-- [ ] **141 · Checkpoint 13 + handover** (S).
+  Done: the README is the public front page. Its "Try it" link, numbers, paths, consoles and honesty block (the
+  About page's first paragraph) are generated blocks (`npm run readme`, `scripts/lib/readme.ts`;
+  `readme.test.ts` fails when one is stale). The diagram is a Mermaid flowchart that GitHub draws. The hero GIF is a
+  comment with its spec, and the social preview stands in until it is recorded. The step-by-step history (old
+  "Status") and the old developer notes moved unchanged to `docs/HISTORY.md`. Repository files:
+  - `CONTRIBUTING.md`: contributions under the project licences, the checks, the honesty rules.
+  - `CODE_OF_CONDUCT.md`: Contributor Covenant 2.1, fetched, with the report address as the contact; listed in
+    the third-party notices.
+  - `SECURITY.md`: a static site, what is in scope, private reporting.
+  - `.github/social-preview.png`: 1280×640, made by `npm run og` from the share-image template.
+  - Topics and the other GitHub settings: `docs/ops/repository-settings.md`.
+
+  `REPO_PUBLIC` stays `false` until the repository is actually public, so the issue links never 404; the switch is
+  item 1 of that file.
+- [x] **140 · `docs/LAUNCH-READINESS.md`** (S). The brief's checklist, each line linked to its evidence.
+  Done: the 10 lines with a status (4 done, 3 done in the build with a live check left, 3 the owner's) and the
+  evidence, plus the launch-day order in 9 steps. It describes a deliberate monitoring failure that needs no code
+  change (`MIRROR_URL` pointed at an address that does not exist).
+- [x] **141 · Checkpoint 13 + handover** (S). Done: Checkpoint 13 at the top of `docs/CHECKPOINT.md` (Checkpoint 12
+  items marked done); `docs/AFTER_MERGE.md` for this branch; `docs/NEXT_SESSION_PROMPT.md` for a fix-up session after
+  the friend test; the stray `actionlint_py-*.tar.gz` (committed by mistake in step 117) removed.
 
 ## Dependencies (short)
 

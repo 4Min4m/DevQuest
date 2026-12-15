@@ -79,16 +79,6 @@
 .dq-landing__head { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--dq-space-3); min-height: 64px; }
 .dq-landing__logo { display: inline-flex; align-items: center; gap: 10px; min-height: var(--dq-touch-min); font-size: 18px; text-decoration: none; }
 .dq-landing__logo--small { font-size: 16px; }
-.dq-mark__sun { fill: var(--dq-primary); }
-/* The hill is the dark ink in both themes (design: dark bg in dark, text colour in light); the flag the paper. */
-.dq-mark__hill { fill: var(--dq-bg); }
-.dq-mark__flag { fill: var(--dq-text); }
-:root[data-theme='light'] .dq-mark__hill { fill: var(--dq-text); }
-:root[data-theme='light'] .dq-mark__flag { fill: var(--dq-bg); }
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme]) .dq-mark__hill { fill: var(--dq-text); }
-  :root:not([data-theme]) .dq-mark__flag { fill: var(--dq-bg); }
-}
 .dq-landing__nav { display: none; gap: var(--dq-space-7); font-weight: 500; color: var(--dq-text-2); }
 .dq-landing__nav a,
 .dq-landing__menu a { display: inline-flex; align-items: center; min-height: var(--dq-touch-min); text-decoration: none; }
@@ -222,11 +212,13 @@
   .dq-landing__nums { grid-template-columns: repeat(3, 1fr); }
   .dq-landing__how { grid-template-columns: repeat(3, 1fr); }
   .dq-landing__foot { grid-template-columns: 1fr 1fr; }
-  .dq-landing__strip { flex-direction: row; align-items: center; gap: var(--dq-space-6); }
   .dq-mini__log { height: 230px; }
-  .dq-landing__strip strong { white-space: nowrap; font-size: 17px; }
+  .dq-landing__strip strong { font-size: 17px; }
 }
 @media (min-width: 1024px) {
+  /* One line from 1024 px, not 768 as in the design: at 768 the heading leaves the text no room (design-qa.md). */
+  .dq-landing__strip { flex-direction: row; align-items: center; gap: var(--dq-space-6); }
+  .dq-landing__strip strong { white-space: nowrap; }
   .dq-landing__wrap { padding-left: var(--dq-space-12); padding-right: var(--dq-space-12); }
   .dq-landing__nav { display: flex; }
   .dq-landing__menu-btn,

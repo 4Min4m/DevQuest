@@ -6,7 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**193 of 193 pairs pass.**
+**365 of 365 pairs pass.**
 
 ## Dark theme
 
@@ -79,6 +79,19 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-sre` #f07f9a | `island-sre-fill` #3a1a24 | 6.07 | 3 | pass | sre island name / stat in stroke colour |
 | `island-platform` #e8c46a | `island-platform-fill` #2b2414 | 9.18 | 3 | pass | platform island name / stat in stroke colour |
 | `island-ml` #b59cf0 | `island-ml-fill` #241d36 | 6.89 | 3 | pass | ml island name / stat in stroke colour |
+| `text-2` #dcd0bb | `island-basecamp-fill` #22301a | 9.15 | 4.5 | pass | boss win card kicker and stat labels on the basecamp fill |
+| `text-2` #dcd0bb | `island-devops-fill` #3b2618 | 9.34 | 4.5 | pass | boss win card kicker and stat labels on the devops fill |
+| `text-2` #dcd0bb | `island-cloud-fill` #16303a | 9.08 | 4.5 | pass | boss win card kicker and stat labels on the cloud fill |
+| `text-2` #dcd0bb | `island-sre-fill` #3a1a24 | 10.19 | 4.5 | pass | boss win card kicker and stat labels on the sre fill |
+| `text-2` #dcd0bb | `island-platform-fill` #2b2414 | 10.10 | 4.5 | pass | boss win card kicker and stat labels on the platform fill |
+| `text-2` #dcd0bb | `island-ml-fill` #241d36 | 10.57 | 4.5 | pass | boss win card kicker and stat labels on the ml fill |
+| `island-basecamp` #9ccf74 | `island-basecamp-fill` #22301a | 7.70 | 3 | pass | boss intro art and win card border on the basecamp fill |
+| `island-devops` #ff8a4c | `island-devops-fill` #3b2618 | 6.09 | 3 | pass | boss intro art and win card border on the devops fill |
+| `island-cloud` #67b7c9 | `island-cloud-fill` #16303a | 6.06 | 3 | pass | boss intro art and win card border on the cloud fill |
+| `island-sre` #f07f9a | `island-sre-fill` #3a1a24 | 6.07 | 3 | pass | boss intro art and win card border on the sre fill |
+| `island-platform` #e8c46a | `island-platform-fill` #2b2414 | 9.18 | 3 | pass | boss intro art and win card border on the platform fill |
+| `island-ml` #b59cf0 | `island-ml-fill` #241d36 | 6.89 | 3 | pass | boss intro art and win card border on the ml fill |
+| `danger` #ff9a8a | `bg` #16130e | 9.03 | 3 | pass | hearts on the boss intro |
 | `on-primary` #16130e | `island-basecamp` #9ccf74 | 10.22 | 4.5 | pass | context button on the basecamp colour |
 | `on-primary` #16130e | `island-devops` #ff8a4c | 7.93 | 4.5 | pass | context button on the devops colour |
 | `on-primary` #16130e | `island-cloud` #67b7c9 | 8.11 | 4.5 | pass | context button on the cloud colour |
@@ -90,6 +103,9 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `border-input` #756d61 | `bg` #16130e | 3.63 | 3 | pass | text input border |
 | `border-input` #756d61 | `surface` #211c15 | 3.32 | 3 | pass | text input border inside a card |
 | `border-input` #756d61 | `surface-2` #2a241b | 3.01 | 3 | pass | text input border on a raised panel |
+| `border-input` #756d61 | `surface` #211c15 | 3.32 | 3 | pass | open objective ring in the lesson panel |
+| `success` #9ccf74 | `surface` #211c15 | 9.34 | 3 | pass | done objective tick in the lesson panel |
+| `warning` #e8c46a | `surface-2` #2a241b | 9.17 | 3 | pass | used-hint pips on the hint panel |
 | `simulated` #f07f9a | `bg` #16130e | 7.24 | 3 | pass | SIMULATED badge border |
 | `terminal-badge` #f07f9a | `terminal-bg` #0f0d09 | 7.59 | 3 | pass | SIMULATED badge border on the terminal |
 | `primary` #ff8a4c | `bg` #16130e | 7.93 | 3 | pass | primary button shape, in-progress waypoint |
@@ -111,6 +127,82 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-sre` #f07f9a | `map-sea` #0f1a1b | 6.93 | 3 | pass | sre island outline and trail on the sea |
 | `island-platform` #e8c46a | `map-sea` #0f1a1b | 10.59 | 3 | pass | platform island outline and trail on the sea |
 | `island-ml` #b59cf0 | `map-sea` #0f1a1b | 7.58 | 3 | pass | ml island outline and trail on the sea |
+| `island-cloud` #67b7c9 | console panel (literal) #1a1611 | 7.88 | 3 | pass | chart series line (island-cloud) on the console panel |
+| `island-devops` #ff8a4c | console panel (literal) #1a1611 | 7.71 | 3 | pass | chart series line (island-devops) on the console panel |
+| `island-ml` #b59cf0 | console panel (literal) #1a1611 | 7.70 | 3 | pass | chart series line (island-ml) on the console panel |
+| `island-sre` #f07f9a | console panel (literal) #1a1611 | 7.03 | 3 | pass | chart series line (island-sre) on the console panel |
+| `text-2` #dcd0bb | `surface` #211c15 | 11.10 | 4.5 | pass | topology box detail line |
+| `text-muted` #b9ab92 | `surface` #211c15 | 7.49 | 4.5 | pass | topology box kind and column labels |
+| `success` #9ccf74 | console panel (literal) #1a1611 | 9.93 | 3 | pass | topology box outline (success) against the console panel |
+| `warning` #e8c46a | console panel (literal) #1a1611 | 10.74 | 3 | pass | topology box outline (warning) against the console panel |
+| `danger` #ff9a8a | console panel (literal) #1a1611 | 8.78 | 3 | pass | topology box outline (danger) against the console panel |
+| `text-muted` #b9ab92 | console panel (literal) #1a1611 | 7.97 | 3 | pass | topology box outline (text-muted) against the console panel |
+| `on-primary` #16130e | `info` #67b7c9 | 8.11 | 4.5 | pass | selected console tab, web page section tab, Go and Run buttons |
+| `text` #f3ead9 | `bg` #16130e | 15.51 | 4.5 | pass | browser address bar and simulated web page text |
+| `danger` #ff9a8a | `bg` #16130e | 9.03 | 4.5 | pass | web page error text (target errors, failed reloads) |
+| `on-primary` #16130e | `danger` #ff9a8a | 9.03 | 4.5 | pass | danger button and error badge in the Cloud and Dashboards consoles |
+| `on-primary` #16130e | `primary` #ff8a4c | 7.93 | 4.5 | pass | primary button in the Cloud and Dashboards consoles |
+| `info` #67b7c9 | `surface` #211c15 | 7.40 | 4.5 | pass | links and link buttons on a console panel |
+| `info` #67b7c9 | `bg` #16130e | 8.11 | 4.5 | pass | links on a console page |
+| `text` #f3ead9 | console panel (literal) #1a1611 | 15.07 | 4.5 | pass | Cloud console top bar and code blocks |
+| `text-muted` #b9ab92 | `surface` #211c15 | 7.49 | 4.5 | pass | secondary text on a console panel |
+| `island-ml` #b59cf0 | `surface` #211c15 | 7.23 | 4.5 | pass | log level name (island-ml) in Explore's log details |
+| `danger` #ff9a8a | `surface` #211c15 | 8.25 | 4.5 | pass | log level name (danger) in Explore's log details |
+| `warning` #e8c46a | `surface` #211c15 | 10.10 | 4.5 | pass | log level name (warning) in Explore's log details |
+| `success` #9ccf74 | `surface` #211c15 | 9.34 | 4.5 | pass | log level name (success) in Explore's log details |
+| `info` #67b7c9 | `surface` #211c15 | 7.40 | 4.5 | pass | log level name (info) in Explore's log details |
+| `text-2` #dcd0bb | `surface` #211c15 | 11.10 | 4.5 | pass | log level name (text-2) in Explore's log details |
+| `text-muted` #b9ab92 | `surface` #211c15 | 7.49 | 4.5 | pass | log level name (text-muted) in Explore's log details |
+| `text` #f3ead9 | console panel (literal) #1a1611 | 15.07 | 4.5 | pass | GitOps and Cluster Explorer side menus, log panes |
+| `text-2` #dcd0bb | console panel (literal) #1a1611 | 11.81 | 4.5 | pass | side menu items (GitOps, Cluster Explorer) |
+| `text-muted` #b9ab92 | console panel (literal) #1a1611 | 7.97 | 4.5 | pass | side menu section labels and version |
+| `on-primary` #16130e | `text-muted` #b9ab92 | 8.21 | 4.5 | pass | GitOps resource tree node icon, unknown badge |
+| `on-primary` #16130e | `success` #9ccf74 | 10.22 | 4.5 | pass | success toast (GitOps, Cluster Explorer) |
+| `bg` #16130e | `text` #f3ead9 | 15.51 | 4.5 | pass | Cluster Explorer toast |
+| `success` #9ccf74 | `surface` #211c15 | 9.34 | 4.5 | pass | diff added line, Running status |
+| `warning` #e8c46a | `surface` #211c15 | 10.10 | 4.5 | pass | warning text and Pending status on a console card |
+| `on-primary` #16130e | `island-ml` #b59cf0 | 7.92 | 4.5 | pass | Code Hosting "Merged" pull request pill |
+| `island-ml` #b59cf0 | `bg` #16130e | 7.92 | 4.5 | pass | Code Hosting merged pull request icon |
+| `warning` #e8c46a | `bg` #16130e | 11.06 | 4.5 | pass | Code Hosting warning text and pending check |
+| `success` #9ccf74 | `bg` #16130e | 10.22 | 4.5 | pass | Code Hosting passing check and added line count |
+| `danger` #ff9a8a | `surface` #211c15 | 8.25 | 4.5 | pass | Secrets "bad" badge and failing step on a card |
+| `text-2` #dcd0bb | `surface-2` #2a241b | 10.09 | 4.5 | pass | Secrets neutral badge |
+| `text` #f3ead9 | console panel (literal) #2f2819 | 12.22 | 4.5 | pass | exam notice main line on its warning tint |
+| `text-2` #dcd0bb | console panel (literal) #2f2819 | 9.58 | 4.5 | pass | exam notice trademark line on its warning tint |
+| `text` #f3ead9 | console panel (literal) #332c1b | 11.59 | 4.5 | pass | exam simulator "Flagged" button and current task |
+| `warning` #e8c46a | `bg` #16130e | 11.06 | 3 | pass | exam simulator timer |
+| `primary` #ff8a4c | `bg` #16130e | 7.93 | 3 | pass | exam simulator timer, last 10 minutes |
+| `text-muted` #b9ab92 | `bg` #16130e | 8.21 | 4.5 | pass | exam simulator "Time left", notes and honest line |
+| `success` #9ccf74 | `surface-2` #2a241b | 8.48 | 3 | pass | results bar fill for an area at or over the pass mark |
+| `warning` #e8c46a | `surface-2` #2a241b | 9.17 | 3 | pass | results bar fill for an area under the pass mark |
+| `text-muted` #b9ab92 | `surface` #211c15 | 7.49 | 4.5 | pass | exam facts labels ("tasks", "hours") |
+| `success` #9ccf74 | console panel (literal) #2d2e1f | 7.61 | 4.5 | pass | knowledge check "Correct" on its feedback tint |
+| `text` #f3ead9 | console panel (literal) #2d2e1f | 11.55 | 4.5 | pass | knowledge check explanation after a right answer |
+| `text` #f3ead9 | console panel (literal) #33261e | 12.24 | 4.5 | pass | knowledge check "Not quite" and the correct answer |
+| `text` #f3ead9 | console panel (literal) #202724 | 12.77 | 4.5 | pass | knowledge check option, selected |
+| `text` #f3ead9 | console panel (literal) #262a1a | 12.31 | 4.5 | pass | knowledge check option, right answer |
+| `text` #f3ead9 | console panel (literal) #2d211a | 13.08 | 4.5 | pass | knowledge check option, wrong answer |
+| `text-2` #dcd0bb | console panel (literal) #202724 | 10.01 | 4.5 | pass | knowledge check option key number, selected |
+| `info` #67b7c9 | `bg` #16130e | 8.11 | 3 | pass | knowledge check option border, hover and selected |
+| `border-input` #756d61 | `bg` #16130e | 3.63 | 3 | pass | knowledge check option and move-button border |
+| `text-muted` #b9ab92 | `bg` #16130e | 8.21 | 4.5 | pass | practice exam task chip not opened yet |
+| `on-primary` #16130e | `success` #9ccf74 | 10.22 | 4.5 | pass | project stage done mark |
+| `text` #f3ead9 | console panel (literal) #262a1a | 12.31 | 4.5 | pass | Backup & restore message after an export or import |
+| `text` #f3ead9 | console panel (literal) #32231d | 12.61 | 4.5 | pass | Backup & restore error message |
+| `text` #f3ead9 | console panel (literal) #2f2819 | 12.22 | 4.5 | pass | move panel: progress too large for a link |
+| `text-2` #dcd0bb | console panel (literal) #37271b | 9.39 | 4.5 | pass | import drop zone text while a file is dragged over |
+| `on-success` #16130e | `success` #9ccf74 | 10.22 | 4.5 | pass | first-visit notice tile and a done move step |
+| `border-input` #756d61 | `surface` #211c15 | 3.32 | 3 | pass | first-visit notice outline, import drop zone dashed border, move step number ring |
+| `warning` #e8c46a | `surface` #211c15 | 10.10 | 3 | pass | move panel border |
+| `text-muted` #b9ab92 | `surface` #211c15 | 7.49 | 4.5 | pass | report dialog labels (Where, Lesson, Step, App version) and its privacy line |
+| `text` #f3ead9 | `surface-2` #2a241b | 12.87 | 4.5 | pass | report dialog: the commands that will be included |
+| `primary` #ff8a4c | `surface` #211c15 | 7.24 | 3 | pass | report dialog checkbox "Include my last commands" |
+| `on-primary` #16130e | `primary` #ff8a4c | 7.93 | 3 | pass | level-up medallion: "Level" and the number |
+| `primary` #ff8a4c | `surface-2` #2a241b | 6.58 | 3 | pass | level-up XP bar fill on its track |
+| `warning` #e8c46a | `surface` #211c15 | 10.10 | 3 | pass | streak moment day count |
+| `info` #67b7c9 | `surface` #211c15 | 7.40 | 4.5 | pass | badge moment label "Badge unlocked" |
+| `on-primary` #16130e | `info` #67b7c9 | 8.11 | 3 | pass | badge patch stitch line |
+| `info` #67b7c9 | `surface` #211c15 | 7.40 | 3 | pass | badge patch outline on the card |
 
 ## Light theme
 
@@ -178,6 +270,19 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-sre` #a8304f | `island-sre-fill` #f5d9e0 | 4.96 | 3 | pass | sre island name / stat in stroke colour |
 | `island-platform` #85600b | `island-platform-fill` #f3e6c2 | 4.60 | 3 | pass | platform island name / stat in stroke colour |
 | `island-ml` #5b4bc4 | `island-ml-fill` #e4def8 | 4.96 | 3 | pass | ml island name / stat in stroke colour |
+| `text-2` #4d4031 | `island-basecamp-fill` #dfe8cf | 7.92 | 4.5 | pass | boss win card kicker and stat labels on the basecamp fill |
+| `text-2` #4d4031 | `island-devops-fill` #f7dccb | 7.67 | 4.5 | pass | boss win card kicker and stat labels on the devops fill |
+| `text-2` #4d4031 | `island-cloud-fill` #d6e8ec | 7.94 | 4.5 | pass | boss win card kicker and stat labels on the cloud fill |
+| `text-2` #4d4031 | `island-sre-fill` #f5d9e0 | 7.59 | 4.5 | pass | boss win card kicker and stat labels on the sre fill |
+| `text-2` #4d4031 | `island-platform-fill` #f3e6c2 | 8.08 | 4.5 | pass | boss win card kicker and stat labels on the platform fill |
+| `text-2` #4d4031 | `island-ml-fill` #e4def8 | 7.69 | 4.5 | pass | boss win card kicker and stat labels on the ml fill |
+| `island-basecamp` #3f6b1f | `island-basecamp-fill` #dfe8cf | 4.97 | 3 | pass | boss intro art and win card border on the basecamp fill |
+| `island-devops` #b4440f | `island-devops-fill` #f7dccb | 4.25 | 3 | pass | boss intro art and win card border on the devops fill |
+| `island-cloud` #1d6577 | `island-cloud-fill` #d6e8ec | 5.22 | 3 | pass | boss intro art and win card border on the cloud fill |
+| `island-sre` #a8304f | `island-sre-fill` #f5d9e0 | 4.96 | 3 | pass | boss intro art and win card border on the sre fill |
+| `island-platform` #85600b | `island-platform-fill` #f3e6c2 | 4.60 | 3 | pass | boss intro art and win card border on the platform fill |
+| `island-ml` #5b4bc4 | `island-ml-fill` #e4def8 | 4.96 | 3 | pass | boss intro art and win card border on the ml fill |
+| `danger` #a3321f | `bg` #f3ead8 | 5.79 | 3 | pass | hearts on the boss intro |
 | `on-primary` #ffffff | `island-basecamp` #3f6b1f | 6.30 | 4.5 | pass | context button on the basecamp colour |
 | `on-primary` #ffffff | `island-devops` #b4440f | 5.56 | 4.5 | pass | context button on the devops colour |
 | `on-primary` #ffffff | `island-cloud` #1d6577 | 6.60 | 4.5 | pass | context button on the cloud colour |
@@ -189,6 +294,9 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `border-input` #8e826a | `bg` #f3ead8 | 3.17 | 3 | pass | text input border |
 | `border-input` #8e826a | `surface` #fbf6ea | 3.51 | 3 | pass | text input border inside a card |
 | `border-input` #8e826a | `surface-2` #efe4cf | 3.00 | 3 | pass | text input border on a raised panel |
+| `border-input` #8e826a | `surface` #fbf6ea | 3.51 | 3 | pass | open objective ring in the lesson panel |
+| `success` #3f6b1f | `surface` #fbf6ea | 5.84 | 3 | pass | done objective tick in the lesson panel |
+| `warning` #85600b | `surface-2` #efe4cf | 4.54 | 3 | pass | used-hint pips on the hint panel |
 | `simulated` #a8304f | `bg` #f3ead8 | 5.49 | 3 | pass | SIMULATED badge border |
 | `terminal-badge` #f07f9a | `terminal-bg` #0f0d09 | 7.59 | 3 | pass | SIMULATED badge border on the terminal |
 | `primary` #b4440f | `bg` #f3ead8 | 4.66 | 3 | pass | primary button shape, in-progress waypoint |
@@ -210,3 +318,67 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-sre` #a8304f | `map-sea` #dce9ea | 5.28 | 3 | pass | sre island outline and trail on the sea |
 | `island-platform` #85600b | `map-sea` #dce9ea | 4.59 | 3 | pass | platform island outline and trail on the sea |
 | `island-ml` #5b4bc4 | `map-sea` #dce9ea | 5.20 | 3 | pass | ml island outline and trail on the sea |
+| `text-2` #4d4031 | `surface` #fbf6ea | 9.30 | 4.5 | pass | topology box detail line |
+| `text-muted` #6b5b45 | `surface` #fbf6ea | 6.07 | 4.5 | pass | topology box kind and column labels |
+| `on-primary` #ffffff | `info` #1d6577 | 6.60 | 4.5 | pass | selected console tab, web page section tab, Go and Run buttons |
+| `text` #2a2117 | `bg` #f3ead8 | 13.23 | 4.5 | pass | browser address bar and simulated web page text |
+| `danger` #a3321f | `bg` #f3ead8 | 5.79 | 4.5 | pass | web page error text (target errors, failed reloads) |
+| `on-primary` #ffffff | `danger` #a3321f | 6.92 | 4.5 | pass | danger button and error badge in the Cloud and Dashboards consoles |
+| `on-primary` #ffffff | `primary` #b4440f | 5.56 | 4.5 | pass | primary button in the Cloud and Dashboards consoles |
+| `info` #1d6577 | `surface` #fbf6ea | 6.12 | 4.5 | pass | links and link buttons on a console panel |
+| `info` #1d6577 | `bg` #f3ead8 | 5.53 | 4.5 | pass | links on a console page |
+| `text-muted` #6b5b45 | `surface` #fbf6ea | 6.07 | 4.5 | pass | secondary text on a console panel |
+| `island-ml` #5b4bc4 | `surface` #fbf6ea | 5.99 | 4.5 | pass | log level name (island-ml) in Explore's log details |
+| `danger` #a3321f | `surface` #fbf6ea | 6.42 | 4.5 | pass | log level name (danger) in Explore's log details |
+| `warning` #85600b | `surface` #fbf6ea | 5.30 | 4.5 | pass | log level name (warning) in Explore's log details |
+| `success` #3f6b1f | `surface` #fbf6ea | 5.84 | 4.5 | pass | log level name (success) in Explore's log details |
+| `info` #1d6577 | `surface` #fbf6ea | 6.12 | 4.5 | pass | log level name (info) in Explore's log details |
+| `text-2` #4d4031 | `surface` #fbf6ea | 9.30 | 4.5 | pass | log level name (text-2) in Explore's log details |
+| `text-muted` #6b5b45 | `surface` #fbf6ea | 6.07 | 4.5 | pass | log level name (text-muted) in Explore's log details |
+| `on-primary` #ffffff | `text-muted` #6b5b45 | 6.55 | 4.5 | pass | GitOps resource tree node icon, unknown badge |
+| `on-primary` #ffffff | `success` #3f6b1f | 6.30 | 4.5 | pass | success toast (GitOps, Cluster Explorer) |
+| `bg` #f3ead8 | `text` #2a2117 | 13.23 | 4.5 | pass | Cluster Explorer toast |
+| `success` #3f6b1f | `surface` #fbf6ea | 5.84 | 4.5 | pass | diff added line, Running status |
+| `warning` #85600b | `surface` #fbf6ea | 5.30 | 4.5 | pass | warning text and Pending status on a console card |
+| `on-primary` #ffffff | `island-ml` #5b4bc4 | 6.46 | 4.5 | pass | Code Hosting "Merged" pull request pill |
+| `island-ml` #5b4bc4 | `bg` #f3ead8 | 5.41 | 4.5 | pass | Code Hosting merged pull request icon |
+| `warning` #85600b | `bg` #f3ead8 | 4.78 | 4.5 | pass | Code Hosting warning text and pending check |
+| `success` #3f6b1f | `bg` #f3ead8 | 5.27 | 4.5 | pass | Code Hosting passing check and added line count |
+| `danger` #a3321f | `surface` #fbf6ea | 6.42 | 4.5 | pass | Secrets "bad" badge and failing step on a card |
+| `text-2` #4d4031 | `surface-2` #efe4cf | 7.96 | 4.5 | pass | Secrets neutral badge |
+| `text` #2a2117 | console panel (literal) #e6d9bf | 11.32 | 4.5 | pass | exam notice main line on its warning tint |
+| `text-2` #4d4031 | console panel (literal) #e6d9bf | 7.19 | 4.5 | pass | exam notice trademark line on its warning tint |
+| `text` #2a2117 | console panel (literal) #e4d7bb | 11.09 | 4.5 | pass | exam simulator "Flagged" button and current task |
+| `warning` #85600b | `bg` #f3ead8 | 4.78 | 3 | pass | exam simulator timer |
+| `primary` #b4440f | `bg` #f3ead8 | 4.66 | 3 | pass | exam simulator timer, last 10 minutes |
+| `text-muted` #6b5b45 | `bg` #f3ead8 | 5.48 | 4.5 | pass | exam simulator "Time left", notes and honest line |
+| `success` #3f6b1f | `surface-2` #efe4cf | 5.00 | 3 | pass | results bar fill for an area at or over the pass mark |
+| `warning` #85600b | `surface-2` #efe4cf | 4.54 | 3 | pass | results bar fill for an area under the pass mark |
+| `text-muted` #6b5b45 | `surface` #fbf6ea | 6.07 | 4.5 | pass | exam facts labels ("tasks", "hours") |
+| `success` #3f6b1f | console panel (literal) #e8e8d6 | 5.08 | 4.5 | pass | knowledge check "Correct" on its feedback tint |
+| `text` #2a2117 | console panel (literal) #e8e8d6 | 12.76 | 4.5 | pass | knowledge check explanation after a right answer |
+| `text` #2a2117 | console panel (literal) #f4e6da | 12.93 | 4.5 | pass | knowledge check "Not quite" and the correct answer |
+| `text` #2a2117 | console panel (literal) #d9dacc | 11.18 | 4.5 | pass | knowledge check option, selected |
+| `text` #2a2117 | console panel (literal) #dddbc2 | 11.28 | 4.5 | pass | knowledge check option, right answer |
+| `text` #2a2117 | console panel (literal) #ebd8c6 | 11.42 | 4.5 | pass | knowledge check option, wrong answer |
+| `text-2` #4d4031 | console panel (literal) #d9dacc | 7.09 | 4.5 | pass | knowledge check option key number, selected |
+| `info` #1d6577 | `bg` #f3ead8 | 5.53 | 3 | pass | knowledge check option border, hover and selected |
+| `border-input` #8e826a | `bg` #f3ead8 | 3.17 | 3 | pass | knowledge check option and move-button border |
+| `text-muted` #6b5b45 | `bg` #f3ead8 | 5.48 | 4.5 | pass | practice exam task chip not opened yet |
+| `on-primary` #ffffff | `success` #3f6b1f | 6.30 | 4.5 | pass | project stage done mark |
+| `text` #2a2117 | console panel (literal) #dddbc2 | 11.28 | 4.5 | pass | Backup & restore message after an export or import |
+| `text` #2a2117 | console panel (literal) #e9d4c2 | 11.04 | 4.5 | pass | Backup & restore error message |
+| `text` #2a2117 | console panel (literal) #e6d9bf | 11.32 | 4.5 | pass | move panel: progress too large for a link |
+| `text-2` #4d4031 | console panel (literal) #f4e4d4 | 8.07 | 4.5 | pass | import drop zone text while a file is dragged over |
+| `on-success` #ffffff | `success` #3f6b1f | 6.30 | 4.5 | pass | first-visit notice tile and a done move step |
+| `border-input` #8e826a | `surface` #fbf6ea | 3.51 | 3 | pass | first-visit notice outline, import drop zone dashed border, move step number ring |
+| `warning` #85600b | `surface` #fbf6ea | 5.30 | 3 | pass | move panel border |
+| `text-muted` #6b5b45 | `surface` #fbf6ea | 6.07 | 4.5 | pass | report dialog labels (Where, Lesson, Step, App version) and its privacy line |
+| `text` #2a2117 | `surface-2` #efe4cf | 12.55 | 4.5 | pass | report dialog: the commands that will be included |
+| `primary` #b4440f | `surface` #fbf6ea | 5.16 | 3 | pass | report dialog checkbox "Include my last commands" |
+| `on-primary` #ffffff | `primary` #b4440f | 5.56 | 3 | pass | level-up medallion: "Level" and the number |
+| `primary` #b4440f | `surface-2` #efe4cf | 4.42 | 3 | pass | level-up XP bar fill on its track |
+| `warning` #85600b | `surface` #fbf6ea | 5.30 | 3 | pass | streak moment day count |
+| `info` #1d6577 | `surface` #fbf6ea | 6.12 | 4.5 | pass | badge moment label "Badge unlocked" |
+| `on-primary` #ffffff | `info` #1d6577 | 6.60 | 3 | pass | badge patch stitch line |
+| `info` #1d6577 | `surface` #fbf6ea | 6.12 | 3 | pass | badge patch outline on the card |

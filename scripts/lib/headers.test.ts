@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { COUNTER_SCRIPT, COUNTER_URL, hostingProvider, PRIMARY_HOST } from '../../src/config/site';
+import { COUNTER_URL, hostingProvider, PRIMARY_HOST } from '../../src/config/site';
 import { contentSecurityPolicy, headerRules, headersFile, HTML_PATHS } from './headers';
 
 const root = join(__dirname, '..', '..');
@@ -10,7 +10,9 @@ describe('hosting headers (step 115)', () => {
   it('the policy allows our own origin and the counter only', () => {
     const csp = contentSecurityPolicy();
     const hosts = [...csp.matchAll(/https?:\/\/[^\s;]+/g)].map((m) => m[0]);
-    const allowed = [COUNTER_SCRIPT, COUNTER_URL].filter(Boolean).map((u) => new URL(u).origin);
+    const allowed = [COUNTER_URL].filter(Boolean).map((u) => new URL(u).origin);
+    // No script from another host (step 134: our own sender, no count.js).
+    expect(csp.match(/script-src ([^;]*)/)![1]).not.toMatch(/https?:/);
     expect(hosts.length).toBeGreaterThan(0);
     for (const h of hosts) expect(allowed).toContain(h);
     expect(csp).toContain("default-src 'self'");

@@ -2,12 +2,85 @@
 
 The journey of building this app, one checkpoint per body of work: what exists, what is known to be
 missing, what must be done before going public, and where it is heading. Newest checkpoint first.
-Step-by-step history: `README.md` (Status). Current gaps: `docs/ROADMAP.md`. Owner's to-do after a
+Step-by-step history: `docs/HISTORY.md` (the README's "Status" until step 139). Current gaps: `docs/ROADMAP.md`. Owner's to-do after a
 merge: `docs/AFTER_MERGE.md`.
 
 **How to update:** when the owner says "update checkpoint" (or a body of work is merged), add a new
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
+
+## Checkpoint 13 — 2026-12-15, after step 141 (branch `claude/practical-ritchie-bom7vx`, the pre-launch program)
+
+Checkpoint 12 recommended the pre-launch program, steps 106–141 of `docs/prelaunch/PLAN.md`, built from the owner's
+brief and the "Expedition" design. **All 36 steps are done** (106–124 merged in 4Min4m/DevQuest#21, 125–141 on this
+branch). What is left needs the owner: the live site, GitHub settings, decisions and five real people, listed in
+`docs/LAUNCH-READINESS.md`. No lesson was added or rewritten, as the brief asked.
+
+### The journey so far
+
+| Phase | Steps | What it built |
+|---|---|---|
+| Foundations → pre-launch plan | 1–105 | See Checkpoints 1–12 |
+| Phase 0 · config | 106 | One config module (`src/config/site.ts`): name, tagline, `SITE_URL` from the environment, repository, report email, author, hosts, counter |
+| Phase 1 · legal and content audit | 107–113 | Third-party inventory and notices, trademark scan (console labels, no logos), similarity check against official docs (0 findings), exam content made "exam-style practice", accuracy report (ShellCheck, cheatsheets, versions), legal pages, the switch to FSL-1.1-MIT (code) + CC BY-NC-SA 4.0 (content). Report `01-legal-report.md` (C2) |
+| Phase 2 · hosting and operations | 114–117 | No monetization (a test), Cloudflare Pages primary + Netlify mirror with one headers file and a strict CSP, a hand-written service worker, monitoring, release backups, runbook and BCP |
+| Phase 3 · design system | 118–122 | Tokens, self-hosted fonts, dark/light themes, contrast report, motion, icons, the storage layer (schema v5, migrations, corrupt-data rescue), path routing, the component library |
+| Phase 4 · launch features | 123–134 | Landing page with a live mini-sandbox, the archipelago map, mission screen and states, boss fights, moments, every console restyled, exam simulator and practice exams, progress safety (backup file, import, move link), Report a mistake, achievement cards and the share sheet, error/offline/loading states, header menu and Settings, lesson index and public achievement pages, prerendering + sitemap + share images, analytics events from our own GoatCounter sender |
+| Phase 5 · quality | 135–138 | Journey tests, design QA at 320–1440 px in both themes, Lighthouse and accessibility (one `<main>`, 44 px targets, the terminal no longer traps the keyboard), bundle report, the friend test script. Report `05-quality-report.md` (C4) |
+| Phase 6 · repository and readiness | 139–141 | README as the public front page (generated numbers), CONTRIBUTING / CODE_OF_CONDUCT / SECURITY, social preview, launch-day GitHub settings, `docs/HISTORY.md`, `docs/LAUNCH-READINESS.md`, this checkpoint |
+
+### 1. What exists
+
+- **Content (unchanged since step 105):** five roadmaps on one library of **94 lessons**; 279 hands-on missions,
+  **74 boss fights**, **100 knowledge checks**, 5 capstones, 6 practice exams, 3 exam simulators, 237 simulated
+  commands, 7 web consoles in the Browser. Numbers in the README and on the landing page are computed from the content.
+- **The product:** the Expedition design throughout, in dark and light, from 320 px; a landing page, the map, 41
+  prerendered pages with their own share images, offline support, progress that can be backed up, imported and moved
+  to another device, shareable practice achievements that never call themselves certifications.
+- **Honesty and legal:** every console labelled "simulated", no vendor logos, About/Privacy/Terms/Sources/License
+  pages, source-available licences, third-party notices, the visit counter as the only outside request.
+- **Engineering:** 3037 unit tests (168 files), 198 Playwright tests (+3 skipped) on desktop, a Pixel 7 and the
+  component gallery, under the production CSP, failing on any `console.error` or request to another host. First load
+  299 of 300 kB (94 kB gzip). Lighthouse on the production build: Performance 93–98, the other three categories 100.
+  Contrast 365/365.
+- **Operations:** monitor workflow with outage issues, release zips as backups, runbook, BCP with a drill log,
+  hosting and repository setup guides in `docs/ops/`.
+
+### 2. Known gaps
+
+- **Not live yet.** The branch is not merged; Cloudflare Pages, the final address (D3), the uptime monitor, the
+  deliberate monitoring failure and the first drill, the LinkedIn preview check and Lighthouse on the live site all
+  need the owner (`docs/LAUNCH-READINESS.md` lines 2–5, 9).
+- **No real people or devices yet:** the friend test (5 people, iOS Safari, in-app browsers) has a script but has
+  not been run. Browser coverage so far is Chromium only.
+- **The repository is still private** and `REPO_PUBLIC = false`; the `last-mit-release` tag is created but not
+  pushed (the session's git proxy allows only the branch).
+- **First-load headroom is 1 kB.** The next feature on the first load has to move something else out.
+- **Waiting for the owner's review:** `design-qa.md` and `design-gaps.md` (two behaviour changes: the compact header up
+  to 1279 px, the phone footer in the Menu), the README and the repository files, the reply time promised in
+  `SECURITY.md`.
+- **The hero GIF** is a placeholder comment in the README (the social preview stands in).
+- Content gaps are unchanged (`docs/CONTENT_ROADMAP.md`: placeholder theory in lessons 50–53, ML hands-on depth,
+  tracing, SRE/Platform exams, authored interview scenarios).
+
+### 3. Must-haves before going public
+
+`docs/LAUNCH-READINESS.md`, in its launch-day order: merge; push the tag; final address in `.env` and
+`npm run og`; Cloudflare Pages and the Netlify mirror; monitoring with a deliberate failure and one drill; checks on
+the live site; the friend test and its blocking fixes; the repository public with its settings
+(`docs/ops/repository-settings.md`) and `REPO_PUBLIC = true`; tag `v1.0.0`.
+
+### 4. Direction
+
+1. **Next: launch**, the owner's list above. A new session only if the friend test or the live checks find
+   something to fix: start it with `docs/NEXT_SESSION_PROMPT.md` and the list of issues.
+2. **After launch:** watch the counter's events (`docs/ops/analytics.md`) and the reports for a few weeks before
+   adding anything; then `docs/CONTENT_ROADMAP.md`: an SRE/Platform practice exam and a Linux admin roadmap first,
+   then authored interview scenarios, a DevSecOps roadmap, tracing.
+3. Accounts, sync, monetization and sound stay out (fixed decisions); the storage layer keeps its sync-ready
+   interface.
+
+---
 
 ## Checkpoint 12 — 2026-12-14, after step 105 (branch `claude/clever-heisenberg-v8y8bo`, forge + alerting, pre-launch plan)
 
@@ -39,11 +112,11 @@ redesign** and turned them into a plan; nothing of the redesign is built yet.
 
 ### 2. Known gaps
 
-- **The pre-launch brief is not implemented yet** (all of `docs/prelaunch/PLAN.md`): config module and `SITE_URL`,
+- ✅ *Done in steps 106–141 (Checkpoint 13).* **The pre-launch brief is not implemented yet** (all of `docs/prelaunch/PLAN.md`): config module and `SITE_URL`,
   legal/content audit, similarity check, FSL licence switch, Cloudflare Pages, monitoring/backups/runbook, the whole
   redesign (tokens, fonts, themes, landing, map, mission, boss, exam, cards, moments, states), path routing and
   prerendering, analytics events, progress safety, design QA, Lighthouse.
-- **Found in discovery:** a save that can't be read is replaced by a fresh start and then overwritten (fix in the
+- ✅ *Done: storage layer (120), consoles restyled (127), "simulated" labels (108), badge renamed (110), opt-in commands (129b), service worker (116), theme setting (132a), first-visit notice (129a); `REPO_PUBLIC` waits for launch.* **Found in discovery:** a save that can't be read is replaced by a fresh start and then overwritten (fix in the
   storage layer, step 120); the AWS Console and Grafana renderers use their vendors' own colours and layouts;
   web-UI titles carry no "simulated" label; badge "Certified (sort of)"; "Report a problem" mails the last
   commands; no service worker, no theme setting, no first-visit notice; the repository is still private
@@ -61,7 +134,7 @@ test. Checkpoint 7 §3's owner to-dos (merge, CI, counter, `npm run check:links`
 
 ### 4. Direction
 
-1. **Recommended next body of work: the pre-launch program**, steps 106–141 in `docs/prelaunch/PLAN.md`, **in a new
+1. ✅ *Done (Checkpoint 13).* **Recommended next body of work: the pre-launch program**, steps 106–141 in `docs/prelaunch/PLAN.md`, **in a new
    chat** started with `docs/NEXT_SESSION_PROMPT.md`. Answer decisions D1–D10 first (most have a recommendation).
 2. **No new lessons until launch** (the brief). After launch, `docs/CONTENT_ROADMAP.md`: an SRE/Platform practice
    exam and a Linux admin roadmap first, then authored interview scenarios, a DevSecOps roadmap, tracing.

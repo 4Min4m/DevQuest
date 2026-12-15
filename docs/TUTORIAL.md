@@ -46,9 +46,10 @@ The header has its tabs and your level, XP bar and streak 🔥.
 |---|---|
 | **Start here** | How a lesson works, a **learning path** for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) with your progress on each step, and what to read before each track. |
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
-| **Interview** | A timed mock interview: 3 random missions you've already solved, 10 minutes, no hints. |
+| **Interview** | A timed mock interview: 3 random missions you've already solved, 10 minutes, no hints. It opens once you have solved three hands-on missions. |
 | **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki and a firing alert), an AWS account (CLI, Terraform and the AWS Console), or Kubernetes + Argo CD. The web UIs open in the 🌐 Browser view. |
-| **Profile** | Level, totals, badges, and your data (export / import / reset). |
+| **Profile** | Level, totals, badges, **Settings** (theme, the name on share cards, the visitor counter), Backup & restore (download / import / move to a new address) and reset. |
+| **Every lesson** (footer) | Every lesson of every path, by stage, with what each holds; a link opens it. |
 | **About** (footer) | What the app is, how it was made, disclaimers, privacy and license. |
 
 **Tracks and branches.** *Theory & interviews* (Foundations, Networking, Storage & Databases, System
@@ -67,19 +68,27 @@ with the real terminal output, a cheat-sheet and common mistakes.
 2. **Work in the terminal** exactly as you would on a real box. There is no "right command" to type —
    the mission checks the *result* (a file exists with the right content, a container runs with the
    right port, a pod is healthy, an alert stops firing, a bucket is public...).
-3. **The mission completes by itself** as soon as the goal is met — you'll see
-   *✓ Mission complete!* in the terminal and the reward panel on the left.
+3. **Objectives** under the task list what the mission checks. Each one ticks off as soon as it holds
+   (the terminal prints *✓ Objective 1 of 3 complete*); watching them costs nothing.
+   **The mission completes by itself** once all of them hold: *✓ Mission complete!* in the terminal, and
+   a success card with your XP takes the place of the extra keys (Enter goes to the next mission).
 4. **Check** asks "what's still missing?" and lists each unmet goal. A failed check costs a heart, so
    use it when you think you're done, not as a probe.
-5. **Hint** reveals the next hint (they get more concrete) and costs a little XP.
-6. **🧭 Stuck? Show walkthrough** appears when you have used every hint (guided missions), or after two
-   failed checks or twice the par in commands (free missions and bosses). It shows the reference
-   solution step by step and why it works. Type the steps yourself and read their output — the mission
+5. **Hint** opens the hint panel (*Hint 1 of 3*): each next hint is more concrete and costs a little XP.
+   A broken rule (deleting what you were told to keep) or a failed check also leaves a short coach note
+   under the terminal; the tool's own error text stays as it is.
+6. **I'm stuck** (or three failed commands in a row, or six minutes without a command) opens the stuck
+   panel under the terminal: **Walk me through it**, **Reset the lab**, or **Skip for now** (back to the
+   map, nothing lost). **🧭 Stuck? Show walkthrough** also appears by itself when you have used every hint (guided
+   missions), or after two failed checks or twice the par in commands (free missions and bosses). It
+   shows the reference solution step by step and why it works. Type the steps yourself and read their output — the mission
    still counts, but without the bonus XP, and it comes back as a recall challenge later.
-7. **Reset machine** restores the starting state (your mission progress — hints, hearts — stays).
+7. **Reset lab** restores the starting state (your mission progress — hints, hearts — stays).
 8. Under the theory, **📚 Further reading** links to free official documentation for the topic.
-9. **⚑ Report a problem** (under the mission) opens a pre-filled GitHub issue with the mission and your
-   last commands; edit it before sending. Use it when something that should work is rejected.
+9. **Report a mistake** (under the mission) shows what the report will hold (lesson, step, checks still failing,
+   app version), lets you tick **Include my last commands** (off by default), then opens a pre-filled email (a
+   GitHub issue form once the repository is public); edit it before sending. Use it when something that should
+   work is rejected. **Suggest a lesson** at the bottom of the page asks for a topic you'd like to practise.
 10. After success, the **explanation** tells you why it worked and what professionals do in practice.
    **Next mission** moves on; **Replay** starts it again.
 
@@ -91,6 +100,17 @@ with the real terminal output, a cheat-sheet and common mistakes.
 | Free | no (walkthrough when stuck) | Same kind of task, you're on your own. |
 | Boss fight | no (walkthrough when stuck) | A broken, realistic system ("payments is down", "the canary is burning the budget"). Diagnose first, then fix. |
 | Knowledge check | — | Multiple-choice questions; you can skip, but skipped counts as unsolved. |
+
+**Boss fights** open with an intro: the boss, its island, your hearts, how many objectives and the XP. Tick
+**Play with a timer** if you want a stopwatch (it only counts your time; nothing runs out). During the fight a bar
+under the mission bar shows the boss, your hearts, the objectives done and the stopwatch. Win, and a card with
+your time, hearts left, hints and XP replaces the extra keys; **Share this win** makes an image card (nothing is
+uploaded): download it as a PNG, copy the post text, or open LinkedIn, X, Bluesky, Reddit, Mastodon (asks for your
+server once and remembers it in this browser), Telegram or WhatsApp with the text filled in; **More…** uses your
+device's own share menu when it has one. Every card and post says it is a practice achievement, not a
+certification. The shared link opens a public page for that kind of achievement (`/achievements/boss`, a badge's own
+page...) that says how it is earned; it shows nothing about you. Run out of hearts, and the card lists what cost each one, with **Try again** (hearts refilled) and
+**Read the walkthrough**.
 
 **Guards.** Some missions also list things you must *not* break ("keep the receipts bucket", "don't
 lock yourself out of SSH"). Breaking a guard is a destructive mistake: it costs a heart and blocks
@@ -110,6 +130,14 @@ success until you reset.
 - **Interview Mode:** 3 random solved missions against a 10-minute clock.
 - **Badges:** first mission, Linux graduate, CrashLoop fixer, Infrastructure coder, Hardened, Pager hero,
   Boss slayer, Hint-free, streak badges and more — see Profile.
+- **Moments:** reaching a new level, a streak milestone (3, 7, 14, 30… days) or a new badge shows a short
+  card after the mission, one at a time. Press any key or tap to skip it; it also closes itself after a few
+  seconds. Streak cards (7, 30 and 100 days) and badge cards have **Share**. Missing a day just starts a new
+  streak: your XP and progress stay.
+- **Shareable milestones:** finishing a lesson shows a small note; your 10th, 50th and 100th hands-on mission show a
+  note with **Share** (it waits until you close it). Finishing every lesson of a stage of your path (a track, like
+  Linux) adds **Share the “Linux” stage** to the win screen; finishing a project adds **Share this project**; finishing
+  a whole path ends the results with a card you can share or skip (**Not now**). Nothing is ever posted for you.
 
 ## 5. Using the terminal
 
@@ -119,6 +147,7 @@ It's a bash-like shell with real-looking output and real exit codes.
 |---|---|
 | ↑ / ↓ | command history |
 | Tab | complete commands and paths |
+| Esc, then Tab (or Shift+Tab) | leave the terminal with the keyboard, to the rest of the page |
 | Ctrl+C | cancel the line · Ctrl+L clear screen · Ctrl+U / Ctrl+K cut to start / end · Ctrl+W delete word |
 | `nano FILE` | an editor in the browser (Ctrl+O save, Ctrl+X exit) |
 | `help` | list every simulated command; most commands accept `--help` |
@@ -158,20 +187,37 @@ Credentials and keys in missions are fake.
 
 Progress lives in your browser's localStorage — no account, no server. It is **one profile for every
 roadmap**: XP, level and streak are shared, and a lesson finished in one roadmap counts in every roadmap
-that includes it. On **Profile**:
+that includes it. After your first command a note says so, once. On **Profile → Backup & restore**:
 
-- **Export** downloads a JSON file (back it up, or move to another browser/device),
-- **Import** restores such a file (it replaces the progress in this browser; files from older versions,
-  with one profile per roadmap, are merged into one),
-- **Reset** starts over in every roadmap.
+- **Download backup** saves `devquest-progress-<date>.json`: your progress, notes, the format version, the date
+  and a checksum. It never leaves your device unless you move it.
+- **Import** (choose a file or drop it on the card) first shows what the file holds next to what this browser
+  holds. **Keep the higher of each** (the default) adds what the backup has and keeps whatever is better here;
+  importing the same file twice changes nothing. **Replace everything** asks a second time. A file edited or
+  damaged after it was made is refused by its checksum; files from older versions (no checksum, or one profile
+  per roadmap) still import.
+- **Move my progress to a new address** shows only when this copy runs somewhere other than the main address:
+  *Pack my progress* puts it into a link (compressed, after the `#`, so no server sees it) and *Open new
+  address* imports it there with the same preview. When the link would be too long, download the file instead.
+- **Reset** (below it) starts over in every roadmap.
 
-Clearing site data for the page also erases progress, so export now and then.
+Clearing site data for the page also erases progress, so download a backup now and then; a reminder comes every
+10 missions.
 
-Settings stay in this browser too and are never part of an import: the **theme** button at the end of the
-header switches System → Dark → Light (System follows your device; your choice is remembered), and the
-visitor-counter switch is on the Privacy page. If saved progress ever cannot be read, the app starts fresh but
+Settings stay in this browser too and are never part of an import. They are all under **Profile → Settings**: the
+**theme** (System follows your device; your choice is remembered), the name drawn on the achievement cards you share,
+and the visitor-counter switch (also on the Privacy page). On a wide screen the theme button at the end of the header
+switches System → Dark → Light; on a phone the header keeps your streak and level and a **Menu** button, which opens
+the places, the roadmap picker and the theme. If saved progress ever cannot be read, the app starts fresh but
 keeps an untouched copy and offers it as a download; nothing is overwritten first. In a private window (or
 when the browser blocks storage) the app works in memory and warns you to export before you leave.
+
+**Offline and when something breaks.** Every lab runs in your browser, so going offline changes little: a strip under
+the header says **Offline · all labs still work**; only sharing and links to outside pages wait. A page you never
+opened on this device isn't stored yet, and says so (reconnect once). If a page itself fails, it shows **This page hit
+a snag** with **Reload the page** and **Report this** (with a short reference such as `app-1a2b3c`); the rest of the
+app keeps working. If the simulator itself fails on a command (a bug in DevQuest, not in your command), the terminal
+says so and **Restart the lab** gives the mission a fresh machine; **Report a mistake** includes the reference.
 
 ## 8. A suggested learning path
 
@@ -203,8 +249,8 @@ Mode session once a week. Aim for "no hints, within par" on the second pass.
 - Investigate before fixing, as on call: `systemctl status`, `journalctl -u`, `docker logs`,
   `kubectl describe` / `logs`, `terraform plan`, `amtool alert`.
 - A command "isn't simulated"? The simulator says so explicitly — use the tool the lesson teaches.
-- Took a wrong turn? **Reset machine** and start clean.
-- Really stuck? Open the **walkthrough** (it appears after the last hint, or after two failed checks) —
+- Took a wrong turn? **Reset lab** and start clean.
+- Really stuck? Press **I'm stuck** for the **walkthrough** (it also appears after the last hint, or after two failed checks) —
   in terminal missions, notebook missions (the reference cells) and capstone stages alike.
   Don't just copy it: type each step, read its output, then **Replay** the mission later without it.
 
@@ -281,16 +327,18 @@ what you build in one stage is what the next stage uses. Finish a stage (it comp
 **Check** to see what is missing), read the short debrief, then go to the next stage. Hints are free. The
 machine is saved in this browser after every command, so you can close the tab and continue later;
 stuck on a stage after two failed checks (or every hint), **Show walkthrough** gives its steps for half the stage's XP;
-**Restart the project** deletes the saved machine. Saved machines are not part of "Export progress".
+**Restart the project** (it asks first) deletes the saved machine. Saved machines are not part of "Export progress".
 
 ### Practice exams
 
 **Exams** in the header lists timed exams modelled on LFCS, CKA, CKAD, CKS, Terraform Associate and AWS. Each
 sitting draws different tasks from that exam's domains. Every task has its own machine; switch between
 tasks with the numbered buttons (your work is kept, the terminal screen is not), flag the ones you want
-to revisit, and press **Finish exam** when done or let the clock run out. There are no hints and no
-"mission complete" messages. The report shows what each task and domain scored and links to the lessons
-worth repeating. Each exam card keeps your last 20 scores as a small trend line (the dashed line is the
+to revisit, and press **Finish** (it asks first and tells you how many tasks you never opened) when done or
+let the clock run out; the clock turns ember with 10 minutes left. Leaving the page ends the sitting. There
+are no hints and no "mission complete" messages. The report shows your score in each area against the pass
+mark, links to the lessons worth repeating under **Practise next**, and every task with the requirements it
+met. Each exam card keeps your last 20 scores as a small trend line (the dashed line is the
 pass mark) with the change since the previous attempt.
 
 ### Exam simulators
@@ -303,17 +351,22 @@ clusters `cks1` and `cks2`). Each is one two-hour sitting on a single workstatio
 use-context*), because work in the wrong cluster does not count. The clusters' nodes are machines you can
 `ssh` to (`ssh cluster1-node1`; `sudo` works there): the kubelet is a systemd service, the control plane runs
 as static pods from `/etc/kubernetes/manifests`, and the control-plane node has `etcdctl`, `crictl` and
-`kubeadm`. Write answers to `~/answers/` when a task asks for it. A **Notes** pad and flags help you plan.
+`kubeadm`. Write answers to `~/answers/` when a task asks for it. A **Notes** pad and **flags** help you plan: flagged tasks show ⚑ in the task list (a sidebar on wide screens,
+the *Tasks* button on narrow ones). The clock counts only while you work: **Pause** stops it, and so does closing
+the tab. It turns ember with 10 minutes left. Before the timer starts you confirm that this is practice, not the
+real exam.
 Requirements you meet earn their share of a task's weight; the report lists every task with what was
-asked, the **reference solution** and why it works. The sitting is saved in your browser after each
+asked, the **reference solution** and why it works. The results show your score in each area and which one to
+practise next; a passed sitting can be shared as a card that says it is practice, not a certification. The sitting is saved in your browser after each
 command, so a reload continues it (until the time is up).
 
 ### Views above the terminal
 
-When there is something to look at, a **Views** bar appears above the terminal: 🐳 Docker, ☸ Kubernetes and
-☁ AWS draw what exists right now (boxes are marked ● healthy, ▲ starting, ✕ failing, ○ stopped; hover for
-details), and 📈 Chart plots a PromQL query in missions that have Prometheus. The views are read-only and
-refresh after each command.
+When there is something to look at, a row of **Views** tabs appears above the terminal (in a mission, in the
+Console pane): **Containers** (Docker), **Cluster** (Kubernetes) and **Cloud Network** (AWS) draw what exists
+right now (boxes are outlined and marked ● healthy, ▲ starting, ✕ failing, ○ stopped; hover for details), and
+**Chart** plots a PromQL query in missions that have Prometheus. Each is labelled as a simulated console. The
+views are read-only and refresh after each command.
 
 When a web app runs on the machine, a 🌐 **Browser** view appears too: an address bar, back/forward/reload and
 a bookmark for each running web app. Pages travel over the simulated network, so a stopped service shows

@@ -8,6 +8,7 @@ import { completeReview, failReview, reviewsDue, totalReviews } from './review';
 import type { SessionStats } from './session';
 import { createProgressStore } from './store';
 import type { Lesson, Mission } from './types';
+import { importJson } from '../storage/importFile';
 
 const mission = (id: string, type: Mission['type'] = 'guided'): Mission => ({
   id,
@@ -225,7 +226,7 @@ describe('store integration', () => {
   it('opening the home screen grants badges already earned', () => {
     const storage = memory();
     const s = createProgressStore(storage, L);
-    s.getState().importJson(
+    importJson(s, 
       JSON.stringify({ app: 'devops-quest', version: 1, xp: 10, missions: { a: { bestXp: 10, completions: 1, firstCompletedAt: '2026-11-01T00:00:00.000Z' } }, hearts: {}, streak: { current: 0, best: 3, lastDay: null } }),
     );
     expect(s.getState().progress.badges).toEqual({});

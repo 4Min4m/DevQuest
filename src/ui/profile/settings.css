@@ -1,0 +1,15 @@
+/* The Profile's settings (step 132; design gap: no design for a settings page). Tokens only. */
+.dq-settings { margin-bottom: var(--dq-space-8); display: flex; flex-direction: column; gap: var(--dq-space-5); scroll-margin-top: var(--dq-space-8); }
+.dq-settings > .section-title, .dq-settings > .muted { margin: 0; }
+.dq-settings > .section-title + .muted { margin-top: calc(-1 * var(--dq-space-3)); }
+.dq-settings__field { display: grid; gap: var(--dq-space-2); max-width: 520px; }
+.dq-settings__label { font-family: var(--dq-font-mono); font-size: var(--dq-text-label); color: var(--dq-text-muted); }
+.dq-settings__field input:not([type]) {
+  min-height: 44px; padding: 0 var(--dq-space-3); font: inherit; font-size: 16px; color: var(--dq-text);
+  background: var(--dq-surface-2); border: var(--dq-border-width) solid var(--dq-border-input); border-radius: var(--dq-radius-md);
+}
+.dq-settings__field input:not([type]):focus-visible { outline: 3px solid var(--dq-focus); outline-offset: 2px; }
+.dq-settings__hint { margin: 0; font-size: var(--dq-text-body-s); line-height: var(--dq-lh-body-s); color: var(--dq-text-muted); }
+.dq-settings .counter-opt-out { margin: 0; }
+.dq-settings a { color: var(--dq-primary); }
+.dq-settings .counter-opt-out { font-size: var(--dq-text-body-m); color: var(--dq-text); }

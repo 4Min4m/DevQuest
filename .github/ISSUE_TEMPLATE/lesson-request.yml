@@ -1,0 +1,39 @@
+name: Lesson request
+description: Suggest a lesson, tool or topic you would like to practise.
+title: "Lesson request: "
+labels: [lesson-request]
+body:
+  - type: input
+    id: topic
+    attributes:
+      label: Topic
+      placeholder: e.g. "Debugging DNS inside Kubernetes", "Terraform modules"
+    validations:
+      required: true
+  - type: dropdown
+    id: path
+    attributes:
+      label: Career path
+      options:
+        - DevOps Engineer
+        - Site Reliability Engineer
+        - Platform Engineer
+        - Cloud Engineer
+        - ML Engineer
+        - Another role
+  - type: textarea
+    id: why
+    attributes:
+      label: What would you practise?
+      description: The task or problem you'd like a mission for, and what you'd want to be able to do afterwards.
+    validations:
+      required: true
+  - type: textarea
+    id: links
+    attributes:
+      label: Links (optional)
+      description: Documentation or articles the lesson could follow.
+  - type: input
+    id: version
+    attributes:
+      label: App version

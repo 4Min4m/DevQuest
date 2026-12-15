@@ -6,7 +6,7 @@ import { MAX_DISPLAY_NAME, MAX_NOTE } from '../storage/schema';
 import { BackupMeta, completedMissions } from './backup';
 import { awardBadges, BadgeDef } from './badges';
 import { claimDaily, ensureDaily } from './daily';
-import { recordExam, RecordableExam, RecordableResult } from './exams';
+import { recordExam, RecordableExam, RecordableResult } from './examRecord';
 import { InterviewResult, recordInterview } from './interview';
 import * as P from './progress';
 import * as R from './review';
@@ -53,8 +53,10 @@ export interface ProgressStore {
   loseHeart(lessonId: string): number;
   refillHearts(lessonId: string): void;
   exportJson(): string;
-  /** Load an exported file (any version; older per-roadmap profiles are merged). Replaces the current progress. Throws a readable error on invalid input. */
-  importJson(json: string): void;
+  /** What is stored now (the input of an import: `importInto` in storage/importFile.ts). */
+  stored(): StoredState;
+  /** Take the state an import produced; what was just imported counts as backed up. */
+  applyImport(next: StoredState): void;
   /** Start over: clears all progress (every role). */
   reset(): void;
   /** When progress was last exported, and the reminder's state. */
@@ -66,6 +68,8 @@ export interface ProgressStore {
   /** "Later": remind again after the next batch of missions. */
   snoozeBackup(): void;
   dismissImportHint(): void;
+  /** The first-visit notice ("Your progress is saved in this browser") was read. */
+  markNoticeSeen(): void;
   /** Theme, display name, counter opt-out, "Start here" paths: kept in this browser only. */
   settings: Settings;
   setSetting<K extends keyof Settings>(key: K, value: Settings[K]): void;
@@ -179,8 +183,8 @@ export function createProgressStore(storage: AppStorage | WebStorageLike = creat
         commit(P.refillHearts(get().progress, lessonId));
       },
       exportJson: () => store.export(toStored(get())),
-      importJson(json) {
-        const next = store.import(json, toStored(get()));
+      stored: () => toStored(get()),
+      applyImport(next) {
         set({ active: next.active, progress: next.shared, notes: next.notes });
         // What was just imported is backed up already (it came from a file).
         const n = completedMissions(get().progress);
@@ -208,6 +212,9 @@ export function createProgressStore(storage: AppStorage | WebStorageLike = creat
       },
       dismissImportHint() {
         set((s) => ({ backup: { ...s.backup, importHintDismissed: true } }));
+      },
+      markNoticeSeen() {
+        set((s) => ({ backup: { ...s.backup, noticeSeen: true } }));
       },
       settings: loaded.state.settings,
       setSetting(key, value) {

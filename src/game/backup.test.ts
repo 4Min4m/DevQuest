@@ -4,6 +4,7 @@ import * as P from './progress';
 import type { SessionStats } from './session';
 import { createProgressStore } from './store';
 import type { Mission } from './types';
+import { importJson } from '../storage/importFile';
 
 const mission = (id: string): Mission => ({ id, title: id, type: 'guided', prompt: 'p', hints: [], validator: { checks: [{ type: 'cwd', path: '/' }] }, xp: 20, par: 2, solution: ['cd /'] });
 const stats: SessionStats = { commands: 1, par: 2, hintsUsed: 0, hintXpCost: 0, failedChecks: 0, mistakes: 0 };
@@ -14,10 +15,9 @@ function memory() {
 }
 
 describe('backup reminder', () => {
-  it('offers an import on a fresh browser, then an export every 10 missions', () => {
+  it('offers nothing on a fresh browser (the first-visit notice does), then an export every 10 missions', () => {
     const m = initialBackup();
-    expect(backupPrompt(m, 0)).toEqual({ kind: 'import' });
-    expect(backupPrompt({ ...m, importHintDismissed: true }, 0)).toBeNull();
+    expect(backupPrompt(m, 0)).toBeNull();
     expect(backupPrompt(m, BACKUP_EVERY - 1)).toBeNull();
     expect(backupPrompt(m, BACKUP_EVERY)).toEqual({ kind: 'export', sinceExport: 10 });
     expect(backupPrompt({ ...m, remindedAt: 10 }, 19)).toBeNull();
@@ -30,6 +30,7 @@ describe('backup reminder', () => {
     expect(completedMissions(p)).toBe(2);
     expect(readBackup(undefined)).toEqual({ exportedAt: 0, remindedAt: 0 });
     expect(readBackup({ exportedAt: 'x', remindedAt: -1, lastExport: '2026-11-22T10:00:00.000Z', importHintDismissed: true })).toEqual({ exportedAt: 0, remindedAt: 0, lastExport: '2026-11-22T10:00:00.000Z', importHintDismissed: true });
+    expect(readBackup({ noticeSeen: true, extra: 1 })).toEqual({ exportedAt: 0, remindedAt: 0, noticeSeen: true });
   });
 
   it('the store remembers exports, "Later" and the dismissed hint across reloads', () => {
@@ -46,7 +47,7 @@ describe('backup reminder', () => {
     // An imported file counts as backed up.
     const json = store.getState().exportJson();
     const fresh = createProgressStore(memory());
-    fresh.getState().importJson(json);
+    importJson(fresh, json);
     expect(backupPrompt(fresh.getState().backup, completedMissions(fresh.getState().progress))).toBeNull();
   });
 });

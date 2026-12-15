@@ -3,7 +3,7 @@
  * Everything here is pure: functions take a ProgressState and return a new one,
  * so the logic is easy to test and the state is trivially serializable.
  */
-import type { ExamRecord } from './exams';
+import type { ExamRecord } from './examRecord';
 import type { SessionStats } from './session';
 import { branchLessons } from './library';
 import { findRoadmap, Roadmap } from './roadmaps';

@@ -32,7 +32,7 @@ test('Python runs in a notebook under the policy', async ({ page }) => {
   test.skip(!existsSync('dist/pyodide/pyodide.asm.wasm'), 'no self-hosted Python in dist/ (npm run fetch:python)');
   test.setTimeout(180_000);
   await page.goto('/lessons/ml-python-basics/1');
-  const run = page.locator('.nb-actions button.primary').first();
+  const run = page.getByRole('button', { name: '▶ Run' }).first();
   await run.click();
   await expect(page.locator('.nb-output').first()).not.toBeEmpty({ timeout: 150_000 });
   await expect(page.locator('.nb-error')).toHaveCount(0);

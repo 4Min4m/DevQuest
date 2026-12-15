@@ -1,0 +1,107 @@
+/*
+ * System states (step 131, design 10): empty, loading, offline, error, 404. Single column, from 320 px up.
+ * Loaded with the shell (the offline banner and the error state must work offline). Tokens only.
+ */
+.dq-state {
+  box-sizing: border-box;
+  width: min(560px, calc(100% - 32px));
+  margin: var(--dq-space-12) auto;
+  padding: var(--dq-space-7) var(--dq-space-6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--dq-space-3);
+  text-align: center;
+  border: var(--dq-border-width) solid var(--dq-border);
+  border-radius: var(--dq-radius-2xl);
+  background: var(--dq-surface);
+  color: var(--dq-text);
+}
+.dq-state__title { margin: 0; font-weight: 800; font-stretch: var(--dq-stretch-display); font-size: var(--dq-text-title-m); line-height: var(--dq-lh-title-m); }
+.dq-state__text { margin: 0; max-width: 440px; color: var(--dq-text-2); font-size: var(--dq-text-body-m); line-height: var(--dq-lh-body-m); }
+.dq-state__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--dq-space-3); margin-top: var(--dq-space-2); }
+.dq-state__ref { margin: 0; font: 400 var(--dq-text-caption)/var(--dq-lh-caption) var(--dq-font-mono); color: var(--dq-text-muted); }
+
+/* Empty: the island outline of a place not yet visited. */
+.dq-state--empty { margin: var(--dq-space-6) 0; width: auto; }
+.dq-state__island {
+  display: grid;
+  place-items: center;
+  width: min(260px, 100%);
+  height: 84px;
+  border: 3px dashed var(--dq-border-strong);
+  border-radius: 52% 48% 60% 40% / 45% 55% 45% 55%;
+  font: 600 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dq-text-muted);
+}
+
+/* Loading: nothing for 300 ms, then the boot log types in (the terminal stays dark in both themes). */
+.dq-loading { padding: var(--dq-space-12) var(--dq-space-4); text-align: center; color: var(--dq-text-muted); }
+.dq-loading .dq-loading__line { margin: 0; animation: dq-fade var(--dq-dur-quick) var(--dq-ease-out) 300ms both; }
+.dq-loading--terminal {
+  box-sizing: border-box;
+  width: min(520px, calc(100% - 32px));
+  margin: var(--dq-space-12) auto;
+  padding: var(--dq-space-5) var(--dq-space-6);
+  text-align: left;
+  border-radius: var(--dq-radius-xl);
+  background: var(--dq-terminal-bg);
+  color: var(--dq-terminal-text);
+  font: 400 var(--dq-text-terminal)/var(--dq-lh-terminal) var(--dq-font-mono);
+  animation: dq-fade 0ms linear 300ms both;
+}
+.dq-loading--terminal .dq-loading__cap { margin: 0 0 var(--dq-space-2); font: 600 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dq-terminal-header); }
+.dq-loading--terminal .dq-loading__line { color: var(--dq-terminal-text); animation-duration: 0ms; }
+.dq-loading--terminal .dq-loading__line.is-done { color: var(--dq-terminal-ok); }
+@media (prefers-reduced-motion: reduce) {
+  .dq-loading--terminal .dq-loading__line { animation-delay: 300ms !important; }
+}
+
+/* Offline: a strip under the header; it slides down (fades with reduced motion). */
+.dq-offline {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--dq-space-1) var(--dq-space-3);
+  padding: var(--dq-space-2) var(--dq-space-4);
+  border-bottom: var(--dq-border-width) solid var(--dq-border);
+  background: var(--dq-surface);
+  font-size: var(--dq-text-body-s);
+  line-height: var(--dq-lh-body-s);
+  animation: dq-offline-in var(--dq-dur-quick) var(--dq-ease-out) both;
+}
+.dq-offline__pill {
+  padding: 2px var(--dq-space-3);
+  border: var(--dq-border-width) solid var(--dq-info);
+  border-radius: var(--dq-radius-pill);
+  color: var(--dq-info);
+  font: 600 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-mono);
+  white-space: nowrap;
+}
+.dq-offline__text { color: var(--dq-text-2); }
+@media (max-width: 767px) { .dq-offline__text { display: none; } }
+@keyframes dq-offline-in { from { transform: translateY(-100%); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* 404: a full page on the sea, the 404 in a dashed ring. */
+.dq-notfound { flex: 1 0 auto; display: flex; align-items: flex-start; justify-content: center; padding: var(--dq-space-6) var(--dq-space-4);
+  background-color: var(--dq-map-sea); background-image: radial-gradient(var(--dq-map-sea-dot) 1.2px, transparent 1.2px); background-size: 14px 14px; }
+.dq-notfound .dq-state { margin: var(--dq-space-10) 0; width: min(560px, 100%); }
+.dq-notfound__ring {
+  display: grid;
+  place-items: center;
+  width: min(260px, 100%);
+  height: 110px;
+  border: 3px dashed var(--dq-info);
+  border-radius: var(--dq-radius-pill);
+  color: var(--dq-info);
+  font-weight: 800;
+  font-stretch: var(--dq-stretch-display);
+  font-size: 44px;
+  line-height: 1;
+}
+.dq-notfound h1 { font-size: 26px; line-height: 1.1; }
+.dq-notfound__path { margin: 0; font: 400 var(--dq-text-caption)/var(--dq-lh-caption) var(--dq-font-mono); color: var(--dq-text-muted); word-break: break-all; }

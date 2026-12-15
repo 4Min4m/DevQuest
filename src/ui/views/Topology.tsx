@@ -31,7 +31,7 @@ function Diagram({ section }: { section: TopoSection }) {
             return (
               <g key={n.id} transform={`translate(${p.x},${p.y})`} className={`topo-node ${n.status ?? 'plain'}`}>
                 <title>{[n.kind, n.label, n.detail, mark?.label].filter(Boolean).join(' · ')}</title>
-                <rect width={NODE_W} height={NODE_H} rx={6} />
+                <rect width={NODE_W} height={NODE_H} rx={12} />
                 <text x={10} y={13} className="topo-kind">
                   {n.kind}
                 </text>
@@ -40,7 +40,7 @@ function Diagram({ section }: { section: TopoSection }) {
                 </text>
                 {n.detail && (
                   <text x={10} y={40} className="topo-detail">
-                    {fit(n.detail, 28)}
+                    {fit(n.detail, 25)}
                   </text>
                 )}
                 {mark && (

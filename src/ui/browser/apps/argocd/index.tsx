@@ -4,6 +4,7 @@ import { AppDetail } from "./AppDetail";
 import { Apps } from "./Apps";
 import type { ArgoPage, Ctx } from "./common";
 import { Login, NotFound, Settings, UserInfo } from "./Pages";
+import "./argocd.css";
 
 const LIVE_LIMIT = 45; // polls (2 s of simulated time each) before live updates pause
 
@@ -60,9 +61,8 @@ export default function ArgoCd({
       <div className="ac-shell">
         <nav className={`ac-side${nav ? " open" : ""}`} aria-label="Argo CD">
           <div className="ac-logo">
-            <span aria-hidden>⛵</span>
             <div>
-              <strong>Argo</strong>
+              <strong>GitOps</strong>
               <small>{p.version.split("+")[0]}</small>
             </div>
             <button

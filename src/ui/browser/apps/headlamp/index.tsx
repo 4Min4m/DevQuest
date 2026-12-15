@@ -54,7 +54,7 @@ export default function Headlamp({ page: raw, url, navigate, api }: AppPageProps
           ☰
         </button>
         <button type="button" className="hl-brand" onClick={() => go('/c/main/')}>
-          <span aria-hidden>🔦</span> Headlamp
+          Cluster Explorer
         </button>
         <span className="hl-cluster">main</span>
         <NamespaceFilter ctx={ctx} />
@@ -73,7 +73,7 @@ export default function Headlamp({ page: raw, url, navigate, api }: AppPageProps
         </button>
       </header>
       <div className="hl-shell">
-        <nav className={`hl-side${menu ? ' open' : ''}`} aria-label="Headlamp">
+        <nav className={`hl-side${menu ? ' open' : ''}`} aria-label="Cluster Explorer">
           <button type="button" className={path === '/c/main' || path === '/c/main/' ? 'active' : ''} onClick={() => go('/c/main/')}>
             Cluster overview
           </button>
@@ -89,7 +89,7 @@ export default function Headlamp({ page: raw, url, navigate, api }: AppPageProps
           ))}
           <p className="hl-version">v{p.version}</p>
         </nav>
-        <main className="hl-main">
+        <div className="hl-main">
           {p.progressing && (
             <div className="hl-live" role="status">
               {paused ? (
@@ -124,7 +124,7 @@ export default function Headlamp({ page: raw, url, navigate, api }: AppPageProps
           {p.page === 'list' && <List ctx={ctx} />}
           {p.page === 'detail' && <Detail ctx={ctx} />}
           {p.page === 'not-found' && <NotFound ctx={ctx} />}
-        </main>
+        </div>
       </div>
       <div className="hl-toasts" aria-live="polite">
         {toasts.map((t) => (

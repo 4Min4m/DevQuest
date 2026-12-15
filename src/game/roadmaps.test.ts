@@ -7,6 +7,7 @@ import { exportSave, importSave, initialSave } from './saves';
 import type { SessionStats } from './session';
 import { createProgressStore, STORAGE_KEY } from './store';
 import type { Lesson, Mission } from './types';
+import { importJson } from '../storage/importFile';
 
 const stats: SessionStats = { commands: 1, par: 3, hintsUsed: 0, hintXpCost: 0, mistakes: 0, failedChecks: 0 };
 const now = new Date('2026-11-16T10:00:00');
@@ -151,11 +152,11 @@ describe('save migration', () => {
     const store = createProgressStore(memory(), [...lessons, mlLesson]);
     store.getState().setRoadmap('ml-engineer');
     store.getState().completeMission(mlLesson.missions[0], stats, now);
-    store.getState().importJson(P.exportProgress(progress));
+    importJson(store, P.exportProgress(progress));
     expect(store.getState().progress).toEqual(progress);
-    expect(() => store.getState().importJson('{"app":"other"}')).toThrow('This is not a DevQuest progress file.');
-    expect(() => store.getState().importJson('nope')).toThrow('This file is not valid JSON.');
-    expect(() => store.getState().importJson('{"app":"devops-quest","version":9,"roadmaps":{}}')).toThrow('Unsupported progress version: 9.');
-    expect(() => store.getState().importJson('{"app":"devops-quest","version":3,"shared":{}}')).toThrow('Unsupported progress version: 3.');
+    expect(() => importJson(store, '{"app":"other"}')).toThrow('This is not a DevQuest progress file.');
+    expect(() => importJson(store, 'nope')).toThrow('This file is not valid JSON.');
+    expect(() => importJson(store, '{"app":"devops-quest","version":9,"roadmaps":{}}')).toThrow('Unsupported progress version: 9.');
+    expect(() => importJson(store, '{"app":"devops-quest","version":3,"shared":{}}')).toThrow('Unsupported progress version: 3.');
   });
 });

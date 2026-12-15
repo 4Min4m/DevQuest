@@ -12,6 +12,7 @@
  * The envelope (`state` + `version`) is the one Zustand's persist used for v1–v4, so an older build still open in
  * another tab reads a v5 save as its own (it ignores `settings` and `notes`).
  */
+import { mastodonServer } from '../config/site';
 import { BackupMeta, initialBackup, readBackup } from '../game/backup';
 import type { ProgressState } from '../game/progress';
 import type { RoadmapId } from '../game/roadmaps';
@@ -30,6 +31,8 @@ export interface Settings {
   analyticsOptOut: boolean;
   /** The "Start here" path picked on each roadmap. */
   guidePaths: Record<string, string>;
+  /** The visitor's Mastodon server for the share sheet (a host, e.g. "mastodon.social"); empty = not asked yet. */
+  mastodonServer: string;
 }
 
 export interface Note {
@@ -50,7 +53,7 @@ export const MAX_DISPLAY_NAME = 40;
 export const MAX_NOTE = 20_000;
 
 export function defaultSettings(): Settings {
-  return { theme: 'system', displayName: '', analyticsOptOut: false, guidePaths: {} };
+  return { theme: 'system', displayName: '', analyticsOptOut: false, guidePaths: {}, mastodonServer: '' };
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -62,6 +65,7 @@ export function readSettings(raw: unknown): Settings {
   if (THEMES.includes(raw.theme as Theme)) s.theme = raw.theme as Theme;
   if (typeof raw.displayName === 'string') s.displayName = raw.displayName.trim().slice(0, MAX_DISPLAY_NAME);
   if (raw.analyticsOptOut === true) s.analyticsOptOut = true;
+  if (typeof raw.mastodonServer === 'string') s.mastodonServer = mastodonServer(raw.mastodonServer) ?? '';
   if (isObj(raw.guidePaths)) {
     for (const [k, v] of Object.entries(raw.guidePaths)) if (typeof v === 'string' && v) s.guidePaths[k] = v;
   }

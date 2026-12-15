@@ -1,0 +1,53 @@
+/* Interview Mode (step 132b; design gap: no design of its own). Tokens only; it follows design 05's exam pieces. */
+.iv-page {
+  flex: 1; overflow-y: auto; width: 100%; max-width: 760px; margin: 0 auto; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: var(--dq-space-4); padding: var(--dq-space-8) var(--dq-space-5) var(--dq-space-10);
+  color: var(--dq-text);
+}
+.iv-eyebrow {
+  margin: 0; font: 600 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-mono);
+  letter-spacing: var(--dq-tracking-label); text-transform: uppercase; color: var(--dq-info);
+}
+.iv-eyebrow.is-pass { color: var(--dq-success); }
+.iv-eyebrow.is-fail { color: var(--dq-text-2); }
+.iv-title {
+  margin: 0; font-weight: 800; font-stretch: var(--dq-stretch-display); text-transform: uppercase;
+  letter-spacing: var(--dq-tracking-display); font-size: var(--dq-text-display-m); line-height: var(--dq-lh-display-m);
+}
+.iv-facts { margin: 0; font: 600 var(--dq-text-caption)/1.6 var(--dq-font-mono); color: var(--dq-text); }
+.iv-lead { margin: 0; max-width: 68ch; font-size: var(--dq-text-body-m); line-height: var(--dq-lh-body-m); color: var(--dq-text-2); }
+.iv-lead strong { color: var(--dq-text); }
+.iv-rules {
+  margin: 0; padding: var(--dq-space-4) var(--dq-space-5) var(--dq-space-4) calc(var(--dq-space-5) + 1.2em);
+  border: var(--dq-border-width) solid var(--dq-border); border-radius: var(--dq-radius-lg); background: var(--dq-surface);
+  display: grid; gap: var(--dq-space-2); color: var(--dq-text-2); line-height: 1.55;
+}
+.iv-record { margin: 0; font: var(--dq-text-caption)/1.6 var(--dq-font-mono); color: var(--dq-text-muted); }
+.iv-note {
+  margin: 0; padding: var(--dq-space-3) var(--dq-space-4); border: var(--dq-border-width) dashed var(--dq-border-strong);
+  border-radius: var(--dq-radius-lg); color: var(--dq-text-2); line-height: 1.55;
+}
+.iv-actions { display: flex; flex-wrap: wrap; gap: var(--dq-space-3); margin-top: var(--dq-space-2); }
+.iv-score { margin: 0; display: flex; flex-wrap: wrap; gap: var(--dq-space-2) var(--dq-space-6); color: var(--dq-text-2); }
+.iv-score b { font: 700 var(--dq-text-title-l)/1 var(--dq-font-mono); color: var(--dq-text); margin-right: 4px; }
+.iv-badge { margin: 0; }
+
+/* The sitting: the task pane of the interview workspace. */
+.workspace.interview .mission-pane { display: flex; flex-direction: column; gap: var(--dq-space-3); color: var(--dq-text); }
+.iv-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--dq-space-3); }
+.iv-clock { font: 700 var(--dq-text-title-m)/1 var(--dq-font-mono); color: var(--dq-text); font-variant-numeric: tabular-nums; }
+.iv-clock.is-urgent { color: var(--dq-danger); }
+.iv-question { margin: 0; font-size: var(--dq-text-title-m); line-height: var(--dq-lh-title-m); font-weight: 800; font-stretch: var(--dq-stretch-display); }
+.iv-feedback {
+  margin: 0; padding: var(--dq-space-3) var(--dq-space-4); border-radius: var(--dq-radius-md);
+  border: var(--dq-border-width) solid var(--dq-danger); background: color-mix(in srgb, var(--dq-danger) 12%, var(--dq-bg));
+}
+.iv-solved {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--dq-space-3);
+  padding: var(--dq-space-4); border-radius: var(--dq-radius-lg);
+  border: var(--dq-border-width) solid var(--dq-success); background: color-mix(in srgb, var(--dq-success) 12%, var(--dq-bg));
+}
+.iv-solved__title { margin: 0; font-weight: 800; color: var(--dq-text); }
+@media (max-width: 767.98px) {
+  .iv-page { padding: var(--dq-space-6) var(--dq-space-4) var(--dq-space-8); }
+}

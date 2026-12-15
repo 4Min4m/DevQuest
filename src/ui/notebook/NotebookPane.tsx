@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { NotebookSession } from '../../game/notebook';
 import type { SessionEvent } from '../../game/session';
 import type { CellResult } from '../../py/runtime';
+import { Button } from '../components/Button';
+import './notebook.css';
 
 interface Cell {
   id: number;
@@ -114,20 +116,23 @@ export function NotebookPane({ session, onEvents }: Props) {
               }}
             />
             <div className="nb-actions">
-              <button className="primary" disabled={running !== null} onClick={() => run(c.id, false)} title="Run (Ctrl+Enter); Shift+Enter runs and moves on">
+              <Button size="sm" disabled={running !== null} onClick={() => run(c.id, false)} title="Run (Ctrl+Enter); Shift+Enter runs and moves on">
                 ▶ Run
-              </button>
+              </Button>
+              <span className="nb-keys">Ctrl+Enter runs · Shift+Enter runs and moves on</span>
               {cells.length > 1 && (
-                <button onClick={() => setCells((cs) => cs.filter((x) => x.id !== c.id))} aria-label="Delete this cell">
+                <Button size="sm" variant="ghost" onClick={() => setCells((cs) => cs.filter((x) => x.id !== c.id))} aria-label="Delete this cell">
                   ✕
-                </button>
+                </Button>
               )}
             </div>
             {c.result && <Output result={c.result} />}
           </div>
         </div>
       ))}
-      <button
+      <Button
+        size="sm"
+        variant="secondary"
         className="nb-add"
         onClick={() => {
           const fresh = { id: nextId.current++, code: '' };
@@ -136,7 +141,7 @@ export function NotebookPane({ session, onEvents }: Props) {
         }}
       >
         + Code cell
-      </button>
+      </Button>
     </div>
   );
 }

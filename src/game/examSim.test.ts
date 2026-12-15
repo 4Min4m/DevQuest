@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import '../sim';
-import { ExamSim, ExamSimSession } from './examSim';
+import { ExamSim, ExamSimSession, savedUsedMs, type ExamSimSnapshot } from './examSim';
 
 const exam: ExamSim = {
   id: 'mini',
@@ -56,6 +56,37 @@ describe('ExamSimSession', () => {
     const s = new ExamSimSession(exam, undefined, 1_000);
     expect(s.remaining(61_000)).toBe(540_000);
     expect(s.finish(10_000_000).elapsedMs).toBe(600_000);
+  });
+
+  it('the clock pauses, and a saved sitting keeps the time used, not the time since it started', () => {
+    const s = new ExamSimSession(exam, undefined, 0);
+    s.pause(60_000);
+    expect(s.paused).toBe(true);
+    expect(s.remaining(500_000)).toBe(540_000);
+    s.resume(500_000);
+    expect(s.remaining(530_000)).toBe(510_000);
+    expect(s.finish(530_000).elapsedMs).toBe(90_000);
+    // Saved at 530 s, reopened an hour later: the clock picks up where it stopped.
+    const snap = JSON.parse(JSON.stringify(s.snapshot(new Date(530_000)))) as ExamSimSnapshot;
+    expect(snap.usedMs).toBe(90_000);
+    const back = new ExamSimSession(exam, snap, 4_000_000);
+    expect(back.remaining(4_000_000)).toBe(510_000);
+  });
+
+  it('the clock record is newer than the last snapshot when the learner only read', () => {
+    const s = new ExamSimSession(exam, undefined, 0);
+    const snap = JSON.parse(JSON.stringify(s.snapshot(new Date(10_000)))) as ExamSimSnapshot;
+    const clock = s.clock(70_000);
+    expect(savedUsedMs(snap, clock, 9_000_000)).toBe(70_000);
+    expect(savedUsedMs(snap, { ...clock, startedAt: 1 }, 9_000_000)).toBe(10_000);
+    expect(new ExamSimSession(exam, snap, 9_000_000, clock).remaining(9_000_000)).toBe(530_000);
+  });
+
+  it('a save from before the pausable clock counts the wall clock, as it did', () => {
+    const s = new ExamSimSession(exam, undefined, 0);
+    const snap = JSON.parse(JSON.stringify(s.snapshot(new Date(10_000)))) as ExamSimSnapshot;
+    delete snap.usedMs;
+    expect(new ExamSimSession(exam, snap, 100_000).remaining(100_000)).toBe(500_000);
   });
 
   it('snapshots keep the machine, flags, notes and the baseline', () => {

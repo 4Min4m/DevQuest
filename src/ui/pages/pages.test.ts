@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { APP_NAME, AUTHOR } from '../../config/site';
 import { CONSOLES } from '../../config/consoles';
 import { STORAGE } from '../../config/storage';
-import { EVENTS } from '../../counter';
+import { EVENTS } from '../../counterEvents';
 import { PAGE_IDS } from '../router';
 import { authorMarkdown, OPT_OUT_MARK, pageMarkdown } from './pages';
 
@@ -46,7 +46,7 @@ describe('content pages', () => {
   it('Privacy lists every storage name and every counted event', () => {
     const md = pageMarkdown('privacy');
     for (const v of Object.values(STORAGE)) expect(md).toContain(`\`${v}`);
-    for (const e of Object.values(EVENTS)) expect(md).toContain(`\`${e.name}\``);
+    for (const name of Object.keys(EVENTS)) expect(md).toContain(`\`${name}\``);
   });
 
   it('nothing in the app stores data under a name the Privacy page does not list', () => {
