@@ -17,6 +17,7 @@ import { TerminalPane } from '../terminal/TerminalPane';
 import { ExamReport } from './ExamReport';
 import { ExamHistory } from './ExamHistory';
 import { Button } from '../components/Button';
+import { EmptyState } from '../states/EmptyState';
 import { Modal } from '../components/Modal';
 import { clockText, durationFact, URGENT_MS } from './simParts';
 import './examsim.css';
@@ -40,10 +41,7 @@ export function ExamView({ examId }: { examId: string }) {
 
   if (!def || !examsOf(roadmap.id).some((e) => e.id === def.id)) {
     return (
-      <div className="locked-screen">
-        <h2>Exam not found</h2>
-        <a href="/exams">All exams</a>
-      </div>
+      <EmptyState cap="off the map" title="Exam not found" action={<Button href="/exams">All exams</Button>} />
     );
   }
 

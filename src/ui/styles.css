@@ -430,17 +430,39 @@ samp {
   cursor: pointer;
 }
 
+/* The DevQuest mark (LogoMark.tsx), in the app header and on the landing page. */
+.dq-mark__sun { fill: var(--dq-primary); }
+/* The hill is the dark ink in both themes (design: dark bg in dark, text colour in light); the flag the paper. */
+.dq-mark__hill { fill: var(--dq-bg); }
+.dq-mark__flag { fill: var(--dq-text); }
+:root[data-theme='light'] .dq-mark__hill { fill: var(--dq-text); }
+:root[data-theme='light'] .dq-mark__flag { fill: var(--dq-bg); }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .dq-mark__hill { fill: var(--dq-text); }
+  :root:not([data-theme]) .dq-mark__flag { fill: var(--dq-bg); }
+}
 .app-header .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--dq-touch-min);
   background: none;
   border: 0;
   padding: 0;
   font-weight: 800;
   font-stretch: var(--dq-stretch-display);
-  color: var(--dq-primary);
+  letter-spacing: var(--dq-tracking-display);
+  text-transform: uppercase;
+  color: var(--dq-text);
   font-size: 16px;
 }
 
-/* Step 132: the phone header (design gap: the mobile menu had no design). Below 768 px the row keeps the logo, the
+/* Below 420 px the wordmark would push the stats onto two lines: the mark alone, the name kept for screen readers. */
+@media (max-width: 419.98px) {
+  .app-header .logo span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* Step 132: the phone header (design gap: the mobile menu had no design). Below 1280 px (step 136; 768 before) the row keeps the logo, the
    stats and a Menu button; the places, the roadmap and the theme move into the menu sheet. */
 .app-header__menu {
   display: none;
@@ -459,7 +481,9 @@ samp {
   border-color: var(--dq-primary);
 }
 
-@media (max-width: 767.98px) {
+/* Step 136: the full header (roadmap, places, XP bar, theme) needs about 1200 px on one row; below 1280 it wrapped
+   onto two or three rows, so the compact header runs up to 1279 px (the design shows no places row at 768/1024). */
+@media (max-width: 1279.98px) {
   .app-header {
     flex-wrap: nowrap;
     gap: var(--dq-space-3);
@@ -525,6 +549,17 @@ samp {
   border-color: var(--dq-primary);
   color: var(--dq-primary);
 }
+
+.dq-menu__site { margin-top: var(--dq-space-5); }
+.dq-menu__heading {
+  margin: 0 0 var(--dq-space-2);
+  font: 700 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-mono);
+  letter-spacing: var(--dq-tracking-label);
+  text-transform: uppercase;
+  color: var(--dq-text-2);
+}
+.dq-menu__site .footer-links { display: flex; flex-wrap: wrap; gap: 0 var(--dq-space-4); font-size: 15px; }
+.dq-menu__site .footer-links a { display: inline-flex; align-items: center; min-height: var(--dq-touch-min); }
 
 .dq-menu__field {
   display: grid;
@@ -761,24 +796,6 @@ samp {
 .actions button.danger {
   color: var(--err);
   border-color: color-mix(in srgb, var(--dq-danger) 40%, transparent);
-}
-
-.locked-screen {
-  margin: 60px auto;
-  text-align: center;
-  padding: 0 16px;
-}
-
-.locked-screen button,
-.locked-screen a {
-  font: inherit;
-  padding: 6px 14px;
-  border-radius: 6px;
-  border: 1px solid var(--dq-primary);
-  background: var(--dq-primary);
-  color: var(--dq-on-primary);
-  cursor: pointer;
-  text-decoration: none;
 }
 
 /* skill tree */
@@ -1474,6 +1491,11 @@ samp {
   padding: 6px 16px;
   border-top: 1px solid var(--border);
   font-size: 12px;
+}
+
+/* Below 768 px a pinned footer under every app page costs a phone ~100 px; its links are in the Menu (step 136). */
+@media (max-width: 767.98px) {
+  .app-footer--wide-only { display: none; }
 }
 
 .link-button {

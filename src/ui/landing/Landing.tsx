@@ -13,7 +13,7 @@ import { PAGE_IDS, routePath } from '../router';
 import { progressStore, useProgress } from '../state';
 import { nextTheme, THEME_LABEL } from '../theme';
 import { featuredBoss, firstSteps, landingNumbers } from './facts';
-import { LogoMark } from './LogoMark';
+import { LogoMark } from '../LogoMark';
 import './landing.css';
 import { pickTheme } from '../choices';
 

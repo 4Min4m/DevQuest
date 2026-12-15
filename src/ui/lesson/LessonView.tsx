@@ -5,6 +5,7 @@ import { loadPacks, packsForMissions } from '../../game/packs';
 import { isPackLoaded } from '../../sim/registry';
 import { TerminalLoading } from '../states/Loading';
 import { Button } from '../components/Button';
+import { EmptyState } from '../states/EmptyState';
 import { heartsLeft, isLessonComplete, isMissionDone, isMissionUnlocked, levelInfo, MAX_HEARTS } from '../../game/progress';
 import { QuizSession } from '../../game/quiz';
 import { NotebookSession } from '../../game/notebook';
@@ -15,7 +16,7 @@ import type { Lesson } from '../../game/types';
 import type { CheckResult } from '../../game/validators';
 import type { RunResult } from '../../sim/shell/types';
 import { countEvent } from '../../counter';
-import { navigate } from '../router';
+import { navigate, routePath } from '../router';
 import { actions, progressStore, useProgress, useRoadmap } from '../state';
 import { TerminalPane } from '../terminal/TerminalPane';
 import { LessonList } from './LessonList';
@@ -47,13 +48,9 @@ function nextTarget(lesson: Lesson, index: number): { lessonId: string; mission:
 
 function Locked({ text }: { text: string }) {
   return (
-    <div className="locked-screen">
-      <h2>🔒 Locked</h2>
-      <p>{text}</p>
-      <button className="primary" onClick={() => navigate({ view: 'tree' })}>
-        Back to the skill tree
-      </button>
-    </div>
+    <EmptyState cap="in the fog" title="Locked" action={<Button href={routePath({ view: 'tree' })}>Back to the map</Button>}>
+      {text}
+    </EmptyState>
   );
 }
 
@@ -99,10 +96,7 @@ export function LessonView({ lessonId, missionIndex }: { lessonId: string; missi
   const { lesson, phase } = useLesson(meta?.id);
   if (!meta || missionIndex >= meta.missions.length) {
     return (
-      <div className="locked-screen">
-        <h2>Lesson not found</h2>
-        <a href="/map">Back to the skill tree</a>
-      </div>
+      <EmptyState cap="off the map" title="Lesson not found" action={<Button href={routePath({ view: 'tree' })}>Back to the map</Button>} />
     );
   }
   if (!isMissionUnlocked(progress, meta, missionIndex, catalog)) return <Locked text="Finish the earlier missions and lessons first." />;

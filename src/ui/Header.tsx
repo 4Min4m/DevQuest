@@ -1,3 +1,4 @@
+import { LogoMark } from './LogoMark';
 import { lazy, ReactNode, Suspense, useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { APP_NAME } from '../config/site';
@@ -91,7 +92,8 @@ export function Header({ route }: { route: Route }) {
   return (
     <header className="app-header">
       <button className="logo" onClick={() => navigate({ view: 'tree' })}>
-        ⚙ {APP_NAME}
+        <LogoMark size={26} />
+        <span>{APP_NAME}</span>
       </button>
       <RoadmapSelect className="roadmap-select app-header__wide" />
       <nav className="main-nav app-header__wide" aria-label="Main">

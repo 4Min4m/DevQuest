@@ -2,9 +2,13 @@ import type { ReactNode } from 'react';
 import { Modal } from './components/Modal';
 import type { Item } from './Header';
 import type { Route } from './router';
+import { FooterLinks } from './Footer';
 import { ThemePicker } from './ThemePicker';
 
-/** The phone menu (step 132; design gap: no design): a bottom sheet with the places, the roadmap and the theme. */
+/**
+ * The phone menu (step 132; design gap: no design): a bottom sheet with the places, the roadmap, the theme and (step
+ * 136) the footer's links, since the footer is not shown under app pages on a phone.
+ */
 export default function HeaderMenu({
   open,
   route,
@@ -43,6 +47,10 @@ export default function HeaderMenu({
         {roadmapSelect}
       </label>
       <ThemePicker />
+      <section className="dq-menu__site">
+        <h3 className="dq-menu__heading">About this site</h3>
+        <FooterLinks route={route} onNavigate={onClose} />
+      </section>
     </Modal>
   );
 }

@@ -145,12 +145,14 @@ The mobile menu and the settings page have no design (brief: build simple versio
 
 | Value with no token | Used | Why |
 |---|---|---|
-| header breakpoint 768 px: below it, logo + streak/level/XP (mono 13 px, no XP bar) + Menu | header | the 768 px breakpoint the map and sheets use; seven places, the roadmap and the theme don't fit one phone row |
+| header breakpoint 768 px: below it, logo + streak/level/XP (mono 13 px, no XP bar) + Menu. **Step 136: 1280 px** (the full header wrapped onto 2–3 rows from 768 to 1279; `design-qa.md` #8) | header | seven places, the roadmap and the theme need about 1200 px on one row |
+| logo = mark + uppercase wordmark, the wordmark hidden (still read) below 420 px (step 136) | header | the design's header lockup; below 420 px the wordmark pushed the stats onto two lines |
 | XP number hidden below 380 px | header | logo, streak, level and Menu still fit a 360 px phone |
 | Menu = `Modal` (bottom sheet below 768 px), places in a 2-column grid of 48 px tiles, current place in `--dq-primary` | phone menu | components.md §8; 48 px touch targets |
 | theme picker: a segmented pill of three radios, the chosen one `--dq-primary` on `--dq-on-primary` | phone menu, Profile settings | the same shape as the Tabs' pill; a radio group so the choice is announced |
 | settings fields max 520 px, labels mono `--dq-text-label` | Profile settings | the form labels of the share sheet and report dialog |
 | places as a plain row under the header when the menu's chunk can't be fetched | phone menu offline | the menu chunk is fetched when the page is idle; this only shows offline before that |
+| "About this site" in the menu: the footer's links, mono label heading, links wrap with 44 px rows; the footer itself hidden below 768 px except on reading pages (step 136) | phone menu | a pinned footer cost a phone ~100 px under every app page (`design-qa.md` #9) |
 
 ## Start here, Interview, Sandbox, Learn, notebooks (step 132b)
 

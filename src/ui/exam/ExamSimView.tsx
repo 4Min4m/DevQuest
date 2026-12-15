@@ -6,6 +6,7 @@ import { browserStorage } from '../../game/capstoneStore';
 import { ExamSim, ExamSimClock, ExamSimResult, ExamSimSession, ExamSimSnapshot, packsForExamSim, savedUsedMs } from '../../game/examSim';
 import { loadPacks } from '../../game/packs';
 import { Button } from '../components/Button';
+import { EmptyState } from '../states/EmptyState';
 import { Modal } from '../components/Modal';
 import { Markdown } from '../Markdown';
 import { navigate } from '../router';
@@ -68,10 +69,7 @@ export function ExamSimView({ examId }: { examId: string }) {
   if (phase.kind === 'loading') return <TerminalLoading done={['terminal ready']} now="loading the exam and any saved sitting" />;
   if (phase.kind === 'error') {
     return (
-      <div className="locked-screen">
-        <h2>Exam not found</h2>
-        <a href="/exams">All exams</a>
-      </div>
+      <EmptyState cap="off the map" title="Exam not found" action={<Button href="/exams">All exams</Button>} />
     );
   }
   if (phase.kind === 'done') {

@@ -542,8 +542,15 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   finishes the first mission using only the prompt and the shell (desktop + phone); a backup file and a move link
   made from progress played here arrive whole in **another browser** (its own storage, compared after a reload);
   a card downloads in all three sizes with its exact pixels.
-- [ ] **136 · Design QA** (M). Screenshot tests at 320/375/768/1024/1280/1440 × dark/light (+ reduced-motion
+- [x] **136 · Design QA** (M). Screenshot tests at 320/375/768/1024/1280/1440 × dark/light (+ reduced-motion
   moments), compared with `design/screens/`; `docs/prelaunch/design-qa.md` lists every deviation and why.
+  *Done.* `npm run design:qa` screenshots the 8 designed screens next to their design frames at the 6 widths × 2
+  themes (`.cache/design-qa/index.html`, for a person); `e2e/design-qa.e2e.ts` checks those and 13 undesigned
+  screens fit every width in both themes (no sideways scroll, no text past the edge) and that a level-up moment
+  with reduced motion has no motion over 200 ms. `docs/prelaunch/design-qa.md`: method, 9 fixes (landing strip at
+  768, path cards and lesson index at 320, exam title at 320, locked/not-found screens as the empty state with
+  "Back to the map", uppercase boss title, the logo mark in the app header, the compact header up to 1279 px, the
+  footer's links in the Menu on phones) and every kept deviation with its reason.
 - [ ] **137 · Budgets + accessibility + robustness** (M). Lighthouse mobile on the landing (Perf ≥ 90, A11y ≥ 95,
   SEO ≥ 95, BP ≥ 95; run with the pre-installed Chromium); bundle before/after; keyboard-only (terminal, map),
   focus, 44 px targets; zero console errors on the main flows (an e2e fixture that fails on `console.error`).

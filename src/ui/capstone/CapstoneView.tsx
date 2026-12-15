@@ -17,6 +17,7 @@ import { TerminalPane } from '../terminal/TerminalPane';
 import { assistedStageXp } from '../../game/walkthrough';
 import { Walkthrough } from '../lesson/Walkthrough';
 import { Button } from '../components/Button';
+import { EmptyState } from '../states/EmptyState';
 import { Modal } from '../components/Modal';
 import { StageList } from './CapstoneList';
 import '../exam/examsim.css';
@@ -60,10 +61,7 @@ export function CapstoneView({ projectId }: { projectId: string }) {
   if (!loaded) return <TerminalLoading done={['terminal ready']} now="loading the project and your saved machine" />;
   if ('error' in loaded) {
     return (
-      <div className="locked-screen">
-        <h2>Project not found</h2>
-        <a href="/projects">All projects</a>
-      </div>
+      <EmptyState cap="off the map" title="Project not found" action={<Button href="/projects">All projects</Button>} />
     );
   }
   return (
