@@ -48,7 +48,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
 | **Interview** | A timed mock interview: 3 random missions you've already solved, 10 minutes, no hints. |
 | **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki and a firing alert), an AWS account (CLI, Terraform and the AWS Console), or Kubernetes + Argo CD. The web UIs open in the 🌐 Browser view. |
-| **Profile** | Level, totals, badges, Backup & restore (download / import / move to a new address) and reset. |
+| **Profile** | Level, totals, badges, **Settings** (theme, the name on share cards, the visitor counter), Backup & restore (download / import / move to a new address) and reset. |
 | **About** (footer) | What the app is, how it was made, disclaimers, privacy and license. |
 
 **Tracks and branches.** *Theory & interviews* (Foundations, Networking, Storage & Databases, System
@@ -201,9 +201,11 @@ that includes it. After your first command a note says so, once. On **Profile �
 Clearing site data for the page also erases progress, so download a backup now and then; a reminder comes every
 10 missions.
 
-Settings stay in this browser too and are never part of an import: the **theme** button at the end of the
-header switches System → Dark → Light (System follows your device; your choice is remembered), and the
-visitor-counter switch is on the Privacy page. If saved progress ever cannot be read, the app starts fresh but
+Settings stay in this browser too and are never part of an import. They are all under **Profile → Settings**: the
+**theme** (System follows your device; your choice is remembered), the name drawn on the achievement cards you share,
+and the visitor-counter switch (also on the Privacy page). On a wide screen the theme button at the end of the header
+switches System → Dark → Light; on a phone the header keeps your streak and level and a **Menu** button, which opens
+the places, the roadmap picker and the theme. If saved progress ever cannot be read, the app starts fresh but
 keeps an untouched copy and offers it as a download; nothing is overwritten first. In a private window (or
 when the browser blocks storage) the app works in memory and warns you to export before you leave.
 

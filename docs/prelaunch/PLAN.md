@@ -466,6 +466,13 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   chunk: a numeric `cwd` breaks the page, a numeric env value breaks `echo $FOO`).
 - [ ] **132 · Remaining screens** (M). Start here, Profile/settings (theme picker, display name, backups,
   analytics opt-out), Sandbox, Interview, Learn sections, notebooks, mobile menu — tokens + design gaps.
+  Split: **132a** header + phone menu + Profile settings; **132b** Start here, Sandbox, Interview, Learn sections, notebooks.
+  - [x] **132a** done. Below 768 px the header is one row (logo, streak, level, XP, **Menu**); the menu is a `Modal`
+    bottom sheet with the seven places, the roadmap picker and a theme radio group (`ui/HeaderMenu.tsx`, its own chunk
+    fetched when the page is idle; offline before that, a plain row of places). From 768 px the header is unchanged
+    (places, roadmap, theme button). **Profile → Settings** (`ui/profile/Settings.tsx`): theme picker
+    (`ui/ThemePicker.tsx`), the name on share cards (the share sheet's `displayName`), the visitor counter
+    (`CounterOptOut`, shared with the Privacy page); Backup & restore follows. Shell 299 kB of 300. e2e `header.e2e.ts`.
 - [ ] **133 · SEO + prerendering** (L). Build-time prerender (Vite SSR build + `react-dom/server`, no new
   dependency) of landing, legal pages, path overviews, lesson index, one page per achievement type; unique
   title/description, OG + Twitter tags, canonical from `SITE_URL`; OG images 1200×630 rendered from

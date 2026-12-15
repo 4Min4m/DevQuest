@@ -1,60 +1,104 @@
+import { lazy, ReactNode, Suspense, useEffect, useState } from 'react';
+import { useStore } from 'zustand';
 import { APP_NAME } from '../config/site';
 import { activeStreak, levelInfo } from '../game/progress';
+import { isRoadmapId, RoadmapId, ROADMAPS } from '../game/roadmaps';
 import { navigate, Route } from './router';
-import { isRoadmapId, ROADMAPS } from '../game/roadmaps';
-import { useStore } from 'zustand';
 import { actions, progressStore, useProgress, useRoadmap } from './state';
 import { nextTheme, THEME_LABEL } from './theme';
 
+export type Item = {
+  label: string;
+  go: () => void;
+  active: (r: Route) => boolean;
+};
+
+const loadMenu = () => import('./HeaderMenu');
+/** The phone menu is its own chunk (the shell is near its budget); fetched once the page is idle so it works offline. */
+const HeaderMenu = lazy(() =>
+  loadMenu().catch(() => ({
+    // Never fetched and now offline: the places as a plain list under the header, so the app can still be left.
+    default: ({ open, route, places }: { open: boolean; route: Route; places: Item[]; onClose: () => void; roadmapSelect: ReactNode }) =>
+      open && (
+        <nav className="main-nav dq-menu-fallback" aria-label="Main">
+          {places.map((p) => (
+            <button key={p.label} className={p.active(route) ? 'active' : ''} onClick={p.go}>
+              {p.label}
+            </button>
+          ))}
+        </nav>
+      ),
+  })),
+);
+
+/** The header's places, in order: one list for the desktop row and the phone menu. */
+function items(roadmap: RoadmapId): Item[] {
+  const to = (view: 'tree' | 'interview' | 'projects' | 'exams' | 'sandbox' | 'profile') => () => navigate({ view });
+  return [
+    {
+      label: 'Start here',
+      go: () => navigate({ view: 'start', roadmap }),
+      active: (r) => r.view === 'start',
+    },
+    { label: 'Map', go: to('tree'), active: (r) => r.view === 'tree' },
+    {
+      label: 'Interview',
+      go: to('interview'),
+      active: (r) => r.view === 'interview',
+    },
+    {
+      label: 'Projects',
+      go: to('projects'),
+      active: (r) => r.view === 'projects',
+    },
+    {
+      label: 'Exams',
+      go: to('exams'),
+      active: (r) => r.view === 'exams' || r.view === 'exam-sim',
+    },
+    {
+      label: 'Sandbox',
+      go: to('sandbox'),
+      active: (r) => r.view === 'sandbox',
+    },
+    {
+      label: 'Profile',
+      go: to('profile'),
+      active: (r) => r.view === 'profile',
+    },
+  ];
+}
+
+/**
+ * The app header. From 768 px: logo, roadmap, the places, theme, stats in one row. Below: logo, the stats and a
+ * Menu button; the menu (a bottom sheet) holds the places, the roadmap and the theme (design gap: no design).
+ */
 export function Header({ route }: { route: Route }) {
   const xp = useProgress((p) => p.xp);
   const streak = useProgress((p) => activeStreak(p.streak, new Date()));
   const { roadmap } = useRoadmap();
+  const [menu, setMenu] = useState(false);
+  // Mounted from the first open on, so closing returns focus to the Menu button (the dialog's own close does that).
+  const [menuUsed, setMenuUsed] = useState(false);
   const lvl = levelInfo(xp);
   const pct = Math.round((lvl.intoLevel / lvl.levelSize) * 100);
+  const places = items(roadmap.id);
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 2000));
+    idle(() => void loadMenu().catch(() => undefined));
+  }, []);
   return (
     <header className="app-header">
       <button className="logo" onClick={() => navigate({ view: 'tree' })}>
         ⚙ {APP_NAME}
       </button>
-      <select
-        className="roadmap-select"
-        aria-label="Roadmap"
-        value={roadmap.id}
-        onChange={(e) => {
-          if (!isRoadmapId(e.target.value)) return;
-          actions().setRoadmap(e.target.value);
-          navigate({ view: 'tree' });
-        }}
-      >
-        {ROADMAPS.map((r) => (
-          <option key={r.id} value={r.id}>
-            {r.icon} {r.title}
-          </option>
+      <RoadmapSelect className="roadmap-select app-header__wide" />
+      <nav className="main-nav app-header__wide" aria-label="Main">
+        {places.map((p) => (
+          <button key={p.label} className={p.active(route) ? 'active' : ''} aria-current={p.active(route) ? 'page' : undefined} onClick={p.go}>
+            {p.label}
+          </button>
         ))}
-      </select>
-      <nav className="main-nav">
-        <button className={route.view === 'start' ? 'active' : ''} onClick={() => navigate({ view: 'start', roadmap: roadmap.id })}>
-          Start here
-        </button>
-        <button className={route.view === 'tree' ? 'active' : ''} onClick={() => navigate({ view: 'tree' })}>
-          Map
-        </button>
-        <button className={route.view === 'interview' ? 'active' : ''} onClick={() => navigate({ view: 'interview' })}>
-          Interview
-        </button>
-        <button className={route.view === 'projects' ? 'active' : ''} onClick={() => navigate({ view: 'projects' })}>
-          Projects
-        </button>
-        <button className={route.view === 'exams' || route.view === 'exam-sim' ? 'active' : ''} onClick={() => navigate({ view: 'exams' })}>
-          Exams
-        </button>
-        <button className={route.view === 'sandbox' ? 'active' : ''} onClick={() => navigate({ view: 'sandbox' })}>
-          Sandbox
-        </button>
-        <button className={route.view === 'profile' ? 'active' : ''} onClick={() => navigate({ view: 'profile' })}>
-          Profile
-        </button>
       </nav>
       <ThemeToggle />
       <div className="player-stats">
@@ -69,7 +113,52 @@ export function Header({ route }: { route: Route }) {
           <span className="xp-num">{xp} XP</span>
         </span>
       </div>
+      <button
+        className="app-header__menu"
+        aria-haspopup="dialog"
+        aria-expanded={menu}
+        onClick={() => {
+          setMenuUsed(true);
+          setMenu(true);
+        }}
+      >
+        <span aria-hidden="true">☰</span> Menu
+      </button>
+      {menuUsed && (
+        <Suspense fallback={null}>
+          <HeaderMenu
+            open={menu}
+            route={route}
+            places={places}
+            onClose={() => setMenu(false)}
+            roadmapSelect={<RoadmapSelect className="roadmap-select" onPick={() => setMenu(false)} />}
+          />
+        </Suspense>
+      )}
     </header>
+  );
+}
+
+function RoadmapSelect({ className, onPick }: { className: string; onPick?: () => void }) {
+  const { roadmap } = useRoadmap();
+  return (
+    <select
+      className={className}
+      aria-label="Roadmap"
+      value={roadmap.id}
+      onChange={(e) => {
+        if (!isRoadmapId(e.target.value)) return;
+        actions().setRoadmap(e.target.value);
+        onPick?.();
+        navigate({ view: 'tree' });
+      }}
+    >
+      {ROADMAPS.map((r) => (
+        <option key={r.id} value={r.id}>
+          {r.icon} {r.title}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -79,7 +168,7 @@ function ThemeToggle() {
   const icon = theme === 'dark' ? '☾' : theme === 'light' ? '☀' : '◐';
   return (
     <button
-      className="theme-toggle"
+      className="theme-toggle app-header__wide"
       aria-label={`Theme: ${THEME_LABEL[theme]}. Switch to ${THEME_LABEL[nextTheme(theme)]}`}
       title={`Theme: ${THEME_LABEL[theme]}`}
       onClick={() => actions().setSetting('theme', nextTheme(theme))}
@@ -88,4 +177,3 @@ function ThemeToggle() {
     </button>
   );
 }
-

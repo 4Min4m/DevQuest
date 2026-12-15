@@ -48,6 +48,7 @@ samp {
   gap: 12px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--border);
+  position: relative;
 }
 
 .logo {
@@ -433,9 +434,170 @@ samp {
   background: none;
   border: 0;
   padding: 0;
-  font-weight: 700;
-  color: var(--accent);
+  font-weight: 800;
+  font-stretch: var(--dq-stretch-display);
+  color: var(--dq-primary);
   font-size: 16px;
+}
+
+/* Step 132: the phone header (design gap: the mobile menu had no design). Below 768 px the row keeps the logo, the
+   stats and a Menu button; the places, the roadmap and the theme move into the menu sheet. */
+.app-header__menu {
+  display: none;
+  align-items: center;
+  gap: var(--dq-space-2);
+  min-height: 44px;
+  padding: 0 var(--dq-space-4);
+  border: var(--dq-border-width) solid var(--dq-border-input);
+  border-radius: var(--dq-radius-pill);
+  background: none;
+  color: var(--dq-text);
+  font-weight: 700;
+}
+
+.app-header__menu:hover {
+  border-color: var(--dq-primary);
+}
+
+@media (max-width: 767.98px) {
+  .app-header {
+    flex-wrap: nowrap;
+    gap: var(--dq-space-3);
+    padding: var(--dq-space-2) var(--dq-space-4);
+  }
+
+  .app-header__wide {
+    display: none !important;
+  }
+
+  .app-header__menu {
+    display: inline-flex;
+    margin-left: auto;
+  }
+
+  .player-stats {
+    margin-left: auto;
+    gap: var(--dq-space-3);
+    font-size: 13px;
+    font-family: var(--dq-font-mono);
+  }
+
+  .player-stats + .app-header__menu {
+    margin-left: 0;
+  }
+
+  .player-stats .xp-bar {
+    display: none;
+  }
+}
+
+/* Below 380 px the XP number goes too: logo, streak, level and the Menu button still fit. */
+@media (max-width: 379.98px) {
+  .player-stats .xp-num {
+    display: none;
+  }
+}
+
+.dq-menu__places {
+  list-style: none;
+  margin: 0 0 var(--dq-space-5);
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--dq-space-2);
+}
+
+.dq-menu__places button {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--dq-space-4);
+  text-align: left;
+  font: inherit;
+  font-weight: 700;
+  color: var(--dq-text);
+  background: var(--dq-surface-2);
+  border: var(--dq-border-width) solid var(--dq-border);
+  border-radius: var(--dq-radius-md);
+  cursor: pointer;
+}
+
+.dq-menu__places button.active {
+  border-color: var(--dq-primary);
+  color: var(--dq-primary);
+}
+
+.dq-menu__field {
+  display: grid;
+  gap: var(--dq-space-2);
+  margin-bottom: var(--dq-space-5);
+  font-family: var(--dq-font-mono);
+  font-size: var(--dq-text-label);
+  color: var(--dq-text-muted);
+}
+
+.dq-menu__field select {
+  min-height: 44px;
+  font: inherit;
+  font-family: var(--dq-font-sans);
+  font-size: 16px;
+  color: var(--dq-text);
+  background: var(--dq-surface-2);
+  border: var(--dq-border-width) solid var(--dq-border-input);
+  border-radius: var(--dq-radius-md);
+  padding: 0 var(--dq-space-3);
+}
+
+.dq-theme-picker {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.dq-theme-picker legend {
+  padding: 0;
+  margin-bottom: var(--dq-space-2);
+  font-family: var(--dq-font-mono);
+  font-size: var(--dq-text-label);
+  color: var(--dq-text-muted);
+}
+
+.dq-theme-picker__options {
+  display: inline-flex;
+  border: var(--dq-border-width) solid var(--dq-border-input);
+  border-radius: var(--dq-radius-pill);
+  overflow: hidden;
+}
+
+.dq-theme-picker label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--dq-space-4);
+  cursor: pointer;
+  color: var(--dq-text-2);
+  font-weight: 700;
+}
+
+.dq-theme-picker label + label {
+  border-left: var(--dq-border-width) solid var(--dq-border-input);
+}
+
+.dq-theme-picker label.on {
+  background: var(--dq-primary);
+  color: var(--dq-on-primary);
+}
+
+.dq-theme-picker label:has(input:focus-visible) {
+  outline: 3px solid var(--dq-focus);
+  outline-offset: -3px;
+}
+
+.dq-theme-picker input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
 }
 
 .main-nav {
@@ -805,32 +967,6 @@ samp {
 
 .data-section h2 {
   font-size: 18px;
-}
-
-@media (max-width: 600px) {
-  .player-stats {
-    margin-left: 0;
-    width: 100%;
-  }
-
-  /* Six tabs don't fit a phone: the row scrolls sideways instead of widening the page. */
-  .main-nav {
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .main-nav button {
-    flex: none;
-  }
-
-  .xp-bar {
-    flex: 1;
-  }
-
-  .level {
-    flex: 1;
-  }
 }
 
 /* ---------- step 4: sandbox ---------- */
@@ -1902,3 +2038,16 @@ samp {
 }
 
 
+
+/* The phone menu when its chunk can't be fetched (offline before it was ever loaded): a plain row of places. */
+.dq-menu-fallback {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  flex-wrap: wrap;
+  padding: var(--dq-space-2) var(--dq-space-4);
+  background: var(--dq-bg);
+  border-bottom: 1px solid var(--dq-border);
+}

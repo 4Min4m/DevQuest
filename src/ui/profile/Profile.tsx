@@ -7,6 +7,7 @@ import { weakAreas } from '../../game/recommend';
 import { totalReviews } from '../../game/review';
 import { actions, useProgress, useRoadmap } from '../state';
 import { BackupPanel } from '../backup/BackupPanel';
+import { Settings } from './Settings';
 import { archipelago, currentWaypoint } from '../../game/archipelago';
 import { catalog, catalogOf } from '../../content/catalog';
 import { Button } from '../components/Button';
@@ -137,6 +138,7 @@ export function Profile({ badge }: { badge?: string } = {}) {
         <p className="muted">Clean recall challenges take a mission off this list. The skill tree's "Practise again" card links to the missions behind it.</p>
       </section>
 
+      <Settings />
       <BackupPanel />
       <section className="data-section">
         <h2>Start over</h2>

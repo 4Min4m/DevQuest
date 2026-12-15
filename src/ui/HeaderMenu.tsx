@@ -1,0 +1,48 @@
+import type { ReactNode } from 'react';
+import { Modal } from './components/Modal';
+import type { Item } from './Header';
+import type { Route } from './router';
+import { ThemePicker } from './ThemePicker';
+
+/** The phone menu (step 132; design gap: no design): a bottom sheet with the places, the roadmap and the theme. */
+export default function HeaderMenu({
+  open,
+  route,
+  places,
+  onClose,
+  roadmapSelect,
+}: {
+  open: boolean;
+  route: Route;
+  places: Item[];
+  onClose: () => void;
+  roadmapSelect: ReactNode;
+}) {
+  return (
+    <Modal open={open} onClose={onClose} title="Menu" closeButton className="dq-menu">
+      <nav aria-label="Main">
+        <ul className="dq-menu__places">
+          {places.map((p) => (
+            <li key={p.label}>
+              <button
+                className={p.active(route) ? 'active' : ''}
+                aria-current={p.active(route) ? 'page' : undefined}
+                onClick={() => {
+                  onClose();
+                  p.go();
+                }}
+              >
+                {p.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <label className="dq-menu__field">
+        <span>Roadmap</span>
+        {roadmapSelect}
+      </label>
+      <ThemePicker />
+    </Modal>
+  );
+}

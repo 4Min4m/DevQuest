@@ -138,3 +138,16 @@ No design of its own beyond design 10's "Report a mistake" ghost button; the dia
 | loading appears after 300 ms, one line per 80 ms | boot log | design 10's timing; no delay tokens |
 | boot log in-progress line `--dq-terminal-text` | loading | the design's `#e8c46a` is the dark warning; the light theme's warning is unreadable on the always-dark terminal |
 | offline strip: detail hidden below 768 px | offline banner | the pill alone fits a phone header |
+
+## Header, phone menu, settings (step 132a)
+
+The mobile menu and the settings page have no design (brief: build simple versions from tokens and components).
+
+| Value with no token | Used | Why |
+|---|---|---|
+| header breakpoint 768 px: below it, logo + streak/level/XP (mono 13 px, no XP bar) + Menu | header | the 768 px breakpoint the map and sheets use; seven places, the roadmap and the theme don't fit one phone row |
+| XP number hidden below 380 px | header | logo, streak, level and Menu still fit a 360 px phone |
+| Menu = `Modal` (bottom sheet below 768 px), places in a 2-column grid of 48 px tiles, current place in `--dq-primary` | phone menu | components.md §8; 48 px touch targets |
+| theme picker: a segmented pill of three radios, the chosen one `--dq-primary` on `--dq-on-primary` | phone menu, Profile settings | the same shape as the Tabs' pill; a radio group so the choice is announced |
+| settings fields max 520 px, labels mono `--dq-text-label` | Profile settings | the form labels of the share sheet and report dialog |
+| places as a plain row under the header when the menu's chunk can't be fetched | phone menu offline | the menu chunk is fetched when the page is idle; this only shows offline before that |
