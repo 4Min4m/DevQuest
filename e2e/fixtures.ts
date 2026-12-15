@@ -12,6 +12,10 @@ export const test = base.extend<{ localOnly: void }>({
   localOnly: [
     async ({ page }, use) => {
       await page.addInitScript(() => localStorage.setItem('devquest-no-count', '1'));
+      // E2E_CPU_SLOWDOWN=4 runs the page on a CPU four times slower, closer to a CI runner: races between timers and
+      // the test show up here first (2026-12-15).
+      const slowdown = Number(process.env.E2E_CPU_SLOWDOWN ?? 0);
+      if (slowdown > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: slowdown });
       const external: string[] = [];
       await page.route(
         (url) => url.hostname !== 'localhost' && url.protocol !== 'data:' && url.protocol !== 'blob:',
@@ -20,9 +24,18 @@ export const test = base.extend<{ localOnly: void }>({
           return route.abort();
         },
       );
-      // Level-up, streak and badge moments cover the screen for up to 4 s: skip them, as a player would, before any
-      // action. A test about moments calls keepMoments() first.
-      await page.addLocatorHandler(moments(page), () => page.keyboard.press('Escape'));
+      // Level-up, streak and badge moments cover the screen for up to 4 s: skip each one the moment it opens, as a
+      // player would (Esc). A locator handler is not enough: it runs only before Playwright's next action, so a moment
+      // could still open between two key presses or between filling a field and clicking (CI, 2026-12-15). The
+      // dialog's own cancel event closes it through the app, and the focus goes back where it was. A test about
+      // moments calls keepMoments() first.
+      await page.addInitScript(() => {
+        const skip = () => {
+          if ((window as { dqKeepMoments?: boolean }).dqKeepMoments) return;
+          for (const d of document.querySelectorAll('dialog.dq-moment[open]')) d.dispatchEvent(new Event('cancel', { cancelable: true }));
+        };
+        new MutationObserver(skip).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+      });
       // The first-visit notice ("Your progress is saved in this browser") follows the first command: dismiss it as a
       // player would. The backup tests call keepNotice() first.
       await page.addLocatorHandler(firstVisitNotice(page), () => firstVisitNotice(page).getByRole('button', { name: 'Got it' }).click());
@@ -86,7 +99,8 @@ export async function keepNotice(page: Page): Promise<void> {
 
 /** Let moments stay on screen (the fixture skips them otherwise). */
 export async function keepMoments(page: Page): Promise<void> {
-  await page.removeLocatorHandler(moments(page));
+  await page.addInitScript(() => ((window as { dqKeepMoments?: boolean }).dqKeepMoments = true));
+  await page.evaluate(() => ((window as { dqKeepMoments?: boolean }).dqKeepMoments = true));
 }
 
 const PROMPT = /\$\s*$/;
