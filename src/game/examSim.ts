@@ -105,6 +105,26 @@ export interface ExamSimSnapshot {
   baseline?: Record<string, number[]>;
   state: unknown;
   savedAt: string;
+  /** Time on the clock so far. Saves from before the clock could pause leave it out: their time ran on the wall clock. */
+  usedMs?: number;
+}
+
+/**
+ * A few bytes saved every few seconds next to the (large) sitting snapshot, so the time used is known to within
+ * seconds when the tab closes: the clock stops while the page is gone.
+ */
+export interface ExamSimClock {
+  examId: string;
+  startedAt: number;
+  usedMs: number;
+  at: number;
+}
+
+/** Time already used by a saved sitting: the newer of its snapshot and its clock record. */
+export function savedUsedMs(snapshot: ExamSimSnapshot, clock: ExamSimClock | null, now = Date.now()): number {
+  const fromSnapshot = snapshot.usedMs ?? now - snapshot.startedAt;
+  const fromClock = clock && clock.examId === snapshot.examId && clock.startedAt === snapshot.startedAt ? clock.usedMs : 0;
+  return Math.max(fromSnapshot, fromClock);
 }
 
 function collectPacks(check: Check, into: Set<PackId>): void {
@@ -132,6 +152,10 @@ export class ExamSimSession {
   flagged = new Set<string>();
   notes = '';
   private outputs: string[] = [];
+  /** Time on the clock before `runningSince`. */
+  private usedMs = 0;
+  /** When the clock last started; null while the sitting is paused. */
+  private runningSince: number | null;
   /**
    * Checks that already held when the sitting started (traffic that a policy must keep allowing, a
    * Deployment that must survive): they only count once the task's other requirements are met, so an
@@ -143,7 +167,9 @@ export class ExamSimSession {
     readonly exam: ExamSim,
     snapshot?: ExamSimSnapshot,
     now = Date.now(),
+    clock: ExamSimClock | null = null,
   ) {
+    this.runningSince = now;
     if (snapshot && snapshot.examId === exam.id && snapshot.v === 1) {
       this.shell = createShell(decodeSnapshot<SimState>(snapshot.state));
       this.startedAt = snapshot.startedAt;
@@ -151,6 +177,7 @@ export class ExamSimSession {
       this.notes = snapshot.notes;
       this.outputs = [...snapshot.outputs];
       this.baseline = snapshot.baseline ?? {};
+      this.usedMs = savedUsedMs(snapshot, clock, now);
     } else {
       this.shell = createShell(buildInitialState(exam.initialState));
       this.startedAt = now;
@@ -222,15 +249,51 @@ export class ExamSimSession {
       const w = ts.reduce((s, t) => s + t.weight, 0);
       return { domain, percent: w ? Math.round((ts.reduce((s, t) => s + t.weight * t.fraction, 0) / w) * 100) : 0 };
     });
-    return { examId: this.exam.id, percent, passed: percent >= this.exam.passPercent, elapsedMs: Math.min(now - this.startedAt, this.exam.minutes * 60_000), tasks, domains };
+    return { examId: this.exam.id, percent, passed: percent >= this.exam.passPercent, elapsedMs: Math.min(this.used(now), this.exam.minutes * 60_000), tasks, domains };
+  }
+
+  /** Milliseconds the clock has run (pauses and closed tabs excluded). */
+  used(now = Date.now()): number {
+    return this.usedMs + (this.runningSince === null ? 0 : Math.max(0, now - this.runningSince));
   }
 
   /** Milliseconds left on the clock (negative once time is up). */
   remaining(now = Date.now()): number {
-    return this.exam.minutes * 60_000 - (now - this.startedAt);
+    return this.exam.minutes * 60_000 - this.used(now);
+  }
+
+  get paused(): boolean {
+    return this.runningSince === null;
+  }
+
+  /** Stop the clock (the learner's Pause). */
+  pause(now = Date.now()): void {
+    if (this.runningSince === null) return;
+    this.usedMs = this.used(now);
+    this.runningSince = null;
+  }
+
+  resume(now = Date.now()): void {
+    if (this.runningSince === null) this.runningSince = now;
+  }
+
+  /** The small clock record saved every few seconds. */
+  clock(now = Date.now()): ExamSimClock {
+    return { examId: this.exam.id, startedAt: this.startedAt, usedMs: this.used(now), at: now };
   }
 
   snapshot(now = new Date()): ExamSimSnapshot {
-    return { v: 1, examId: this.exam.id, startedAt: this.startedAt, flagged: [...this.flagged], notes: this.notes, outputs: [...this.outputs], baseline: this.baseline, state: encodeSnapshot(this.shell.state), savedAt: now.toISOString() };
+    return {
+      v: 1,
+      examId: this.exam.id,
+      startedAt: this.startedAt,
+      flagged: [...this.flagged],
+      notes: this.notes,
+      outputs: [...this.outputs],
+      baseline: this.baseline,
+      state: encodeSnapshot(this.shell.state),
+      savedAt: now.toISOString(),
+      usedMs: this.used(now.getTime()),
+    };
   }
 }

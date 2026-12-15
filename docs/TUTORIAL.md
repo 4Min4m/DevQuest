@@ -320,9 +320,13 @@ clusters `cks1` and `cks2`). Each is one two-hour sitting on a single workstatio
 use-context*), because work in the wrong cluster does not count. The clusters' nodes are machines you can
 `ssh` to (`ssh cluster1-node1`; `sudo` works there): the kubelet is a systemd service, the control plane runs
 as static pods from `/etc/kubernetes/manifests`, and the control-plane node has `etcdctl`, `crictl` and
-`kubeadm`. Write answers to `~/answers/` when a task asks for it. A **Notes** pad and flags help you plan.
+`kubeadm`. Write answers to `~/answers/` when a task asks for it. A **Notes** pad and **flags** help you plan: flagged tasks show ⚑ in the task list (a sidebar on wide screens,
+the *Tasks* button on narrow ones). The clock counts only while you work: **Pause** stops it, and so does closing
+the tab. It turns ember with 10 minutes left. Before the timer starts you confirm that this is practice, not the
+real exam.
 Requirements you meet earn their share of a task's weight; the report lists every task with what was
-asked, the **reference solution** and why it works. The sitting is saved in your browser after each
+asked, the **reference solution** and why it works. The results show your score in each area and which one to
+practise next; a passed sitting can be shared as a card that says it is practice, not a certification. The sitting is saved in your browser after each
 command, so a reload continues it (until the time is up).
 
 ### Views above the terminal

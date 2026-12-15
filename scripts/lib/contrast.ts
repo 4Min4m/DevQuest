@@ -121,6 +121,16 @@ export const PAIRS: Pair[] = [
   { fg: 'success', bg: 'bg', kind: 'text', use: 'Code Hosting passing check and added line count' },
   { fg: 'danger', bg: 'surface', kind: 'text', use: 'Secrets "bad" badge and failing step on a card' },
   { fg: 'text-2', bg: 'surface-2', kind: 'text', use: 'Secrets neutral badge' },
+  // Exam simulator (step 128a, design 05). Tints = color-mix(warning 12 % / 14 %, bg).
+  { fg: 'text', bg: 'notice', kind: 'text', use: 'exam notice main line on its warning tint', literal: { dark: '#2f2819', light: '#e6d9bf' } },
+  { fg: 'text-2', bg: 'notice', kind: 'text', use: 'exam notice trademark line on its warning tint', literal: { dark: '#2f2819', light: '#e6d9bf' } },
+  { fg: 'text', bg: 'flag-on', kind: 'text', use: 'exam simulator "Flagged" button and current task', literal: { dark: '#332c1b', light: '#e4d7bb' } },
+  { fg: 'warning', bg: 'bg', kind: 'large', use: 'exam simulator timer' },
+  { fg: 'primary', bg: 'bg', kind: 'large', use: 'exam simulator timer, last 10 minutes' },
+  { fg: 'text-muted', bg: 'bg', kind: 'text', use: 'exam simulator "Time left", notes and honest line' },
+  { fg: 'success', bg: 'surface-2', kind: 'ui', use: 'results bar fill for an area at or over the pass mark' },
+  { fg: 'warning', bg: 'surface-2', kind: 'ui', use: 'results bar fill for an area under the pass mark' },
+  { fg: 'text-muted', bg: 'surface', kind: 'text', use: 'exam facts labels ("tasks", "hours")' },
   // Moments (step 126b, design 07).
   { fg: 'on-primary', bg: 'primary', kind: 'large', use: 'level-up medallion: "Level" and the number' },
   { fg: 'primary', bg: 'surface-2', kind: 'ui', use: 'level-up XP bar fill on its track' },

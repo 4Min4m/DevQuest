@@ -6,7 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**305 of 305 pairs pass.**
+**323 of 323 pairs pass.**
 
 ## Dark theme
 
@@ -167,6 +167,15 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `success` #9ccf74 | `bg` #16130e | 10.22 | 4.5 | pass | Code Hosting passing check and added line count |
 | `danger` #ff9a8a | `surface` #211c15 | 8.25 | 4.5 | pass | Secrets "bad" badge and failing step on a card |
 | `text-2` #dcd0bb | `surface-2` #2a241b | 10.09 | 4.5 | pass | Secrets neutral badge |
+| `text` #f3ead9 | console panel (literal) #2f2819 | 12.22 | 4.5 | pass | exam notice main line on its warning tint |
+| `text-2` #dcd0bb | console panel (literal) #2f2819 | 9.58 | 4.5 | pass | exam notice trademark line on its warning tint |
+| `text` #f3ead9 | console panel (literal) #332c1b | 11.59 | 4.5 | pass | exam simulator "Flagged" button and current task |
+| `warning` #e8c46a | `bg` #16130e | 11.06 | 3 | pass | exam simulator timer |
+| `primary` #ff8a4c | `bg` #16130e | 7.93 | 3 | pass | exam simulator timer, last 10 minutes |
+| `text-muted` #b9ab92 | `bg` #16130e | 8.21 | 4.5 | pass | exam simulator "Time left", notes and honest line |
+| `success` #9ccf74 | `surface-2` #2a241b | 8.48 | 3 | pass | results bar fill for an area at or over the pass mark |
+| `warning` #e8c46a | `surface-2` #2a241b | 9.17 | 3 | pass | results bar fill for an area under the pass mark |
+| `text-muted` #b9ab92 | `surface` #211c15 | 7.49 | 4.5 | pass | exam facts labels ("tasks", "hours") |
 | `on-primary` #16130e | `primary` #ff8a4c | 7.93 | 3 | pass | level-up medallion: "Level" and the number |
 | `primary` #ff8a4c | `surface-2` #2a241b | 6.58 | 3 | pass | level-up XP bar fill on its track |
 | `warning` #e8c46a | `surface` #211c15 | 10.10 | 3 | pass | streak moment day count |
@@ -316,6 +325,15 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `success` #3f6b1f | `bg` #f3ead8 | 5.27 | 4.5 | pass | Code Hosting passing check and added line count |
 | `danger` #a3321f | `surface` #fbf6ea | 6.42 | 4.5 | pass | Secrets "bad" badge and failing step on a card |
 | `text-2` #4d4031 | `surface-2` #efe4cf | 7.96 | 4.5 | pass | Secrets neutral badge |
+| `text` #2a2117 | console panel (literal) #e6d9bf | 11.32 | 4.5 | pass | exam notice main line on its warning tint |
+| `text-2` #4d4031 | console panel (literal) #e6d9bf | 7.19 | 4.5 | pass | exam notice trademark line on its warning tint |
+| `text` #2a2117 | console panel (literal) #e4d7bb | 11.09 | 4.5 | pass | exam simulator "Flagged" button and current task |
+| `warning` #85600b | `bg` #f3ead8 | 4.78 | 3 | pass | exam simulator timer |
+| `primary` #b4440f | `bg` #f3ead8 | 4.66 | 3 | pass | exam simulator timer, last 10 minutes |
+| `text-muted` #6b5b45 | `bg` #f3ead8 | 5.48 | 4.5 | pass | exam simulator "Time left", notes and honest line |
+| `success` #3f6b1f | `surface-2` #efe4cf | 5.00 | 3 | pass | results bar fill for an area at or over the pass mark |
+| `warning` #85600b | `surface-2` #efe4cf | 4.54 | 3 | pass | results bar fill for an area under the pass mark |
+| `text-muted` #6b5b45 | `surface` #fbf6ea | 6.07 | 4.5 | pass | exam facts labels ("tasks", "hours") |
 | `on-primary` #ffffff | `primary` #b4440f | 5.56 | 3 | pass | level-up medallion: "Level" and the number |
 | `primary` #b4440f | `surface-2` #efe4cf | 4.42 | 3 | pass | level-up XP bar fill on its track |
 | `warning` #85600b | `surface` #fbf6ea | 5.30 | 3 | pass | streak moment day count |

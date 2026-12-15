@@ -75,3 +75,13 @@ either font.
 | GitOps, Cluster Explorer | primary hover `color-mix(primary 85 %, text)` | primary buttons | no hover token for primary |
 | Code Hosting | "Merged" = `--dq-island-ml` | pull request pill and icon | no purple status token; the ML island's purple reads as a fourth state |
 | Code Hosting | avatar colour `hsl(<hash of the name> 45% 55%)` | user avatars | an identity colour per user, set inline; initials are decorative (`aria-hidden`) |
+
+## Exam simulator (step 128a)
+
+| Value with no token | Used | Why |
+|---|---|---|
+| tints `color-mix(warning 12 % / 14 %, bg)` | exam notice, Flagged button, current task | no tint tokens; text on them is `--dq-text` (sand text is 4.0:1 in light) |
+| timer 24 px (22 px below 640 px), weight 800, display width, tabular figures | *Time left* | design 05 sets 24 px Archivo; no token between title-m and title-l |
+| results score 72 px, 88 px from 768 px | the big percentage | design 05's results size; display-m is smaller |
+| task sidebar 260 px from 1024 px | task list | design 05 |
+| results area bar 10 px high | score by area | design 05 |

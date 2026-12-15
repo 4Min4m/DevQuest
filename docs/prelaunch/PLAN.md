@@ -353,7 +353,24 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     Chromium screenshot of a scrolled pane, not from any console colour (`clip-path` on the pane changes nothing);
     left as is.
 - [ ] **128 · Exam simulator + practice exams + projects + quizzes** (M). Notice, countdown, task list,
-  flag-for-review, results; the undesigned screens restyled with tokens (design gaps).
+  flag-for-review, results; the undesigned screens restyled with tokens (design gaps). Split in two.
+  - [x] *128a:* the exam simulator, design 05. **A, before you start:** the exam-style notice (warning border and
+    tint, `role="note"` kept), facts (tasks, hours, pass mark, 0 hints), three promises, the exam's own intro, and
+    "I understand this is practice." gating *Start the timer*; a saved sitting offers *Resume (… left)* or *Start
+    over*. **B, the sitting:** a sticky top bar (name, "practice, not real exam questions", *Time left* hh:mm:ss in
+    sand, ember from 10 minutes with one polite announcement, *Pause*, *Finish* with a confirm dialog naming the
+    flagged tasks); task list as a 260 px sidebar from 1024 px, a *Tasks n/N* sheet below; Prev / Flag / Next in
+    a bottom bar on narrow screens. **C, results:** "Practice passed" / "Not passed yet", the score counting up
+    (600 ms, none with reduced motion), pass mark, time used, tasks correct, a bar per area (under the pass mark in
+    sand), "Practise next" = the weakest area under the pass mark, *Share result* (tier-4 card) when passed,
+    *Review all N tasks*, and "Practice result on {name}. Not an official certification."
+    **The clock can pause:** the design says the timer pauses when the tab closes, which the old wall-clock timer
+    did not do. `ExamSimSession` now counts only the time it ran (`pause`/`resume`, `usedMs` in the snapshot,
+    a light clock record saved every 5 s, on hide and on leaving; `savedUsedMs` takes the newer of the two). The
+    change is additive: older saves load and count the wall clock until their next save. Not built from the
+    design, for lack of data: the "✓ done" marks in the task list (correctness is not known during the sitting;
+    the list shows flags) and the "N boss fights on <island> cover it" line in the results. Notice title and the
+    Flagged button use `--dq-text` on the sand tint (sand text there is 4.0:1 in light). Contrast 323/323.
 - [ ] **129 · Progress safety + feedback** (M, D1, D7). First-visit notice, export with schema version + date +
   checksum, import with validation, summary, merge (keep higher) or replace (second confirm), reminder every 10
   missions (exists), "Move my progress to a new address" (compressed progress in the URL **fragment**, size

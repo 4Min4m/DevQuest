@@ -1,0 +1,38 @@
+import { expect, test } from './fixtures';
+
+/** Step 128a: the exam simulator — the notice and consent, a sitting with flags and a pausable clock, the results. */
+
+test('an exam simulator sitting: consent, flag, pause, finish, results @phone', async ({ page }) => {
+  await page.goto('/exam-sims/cka-sim');
+  await expect(page.getByRole('heading', { name: 'Before you start' })).toBeVisible();
+  const start = page.getByRole('button', { name: 'Start the timer' });
+  await expect(start).toBeDisabled();
+  await page.getByLabel('I understand this is practice.').check();
+  await start.click();
+
+  await expect(page.locator('.xs-timer')).toHaveText(/^\d\d:\d\d:\d\d$/);
+  const flag = page.locator('.xs-flag:visible');
+  await expect(flag).toHaveAttribute('aria-pressed', 'false');
+  await flag.click();
+  await expect(flag).toHaveAttribute('aria-pressed', 'true');
+  await expect(flag).toContainText('⚑ Flagged');
+
+  await page.getByRole('button', { name: 'Pause' }).click();
+  const paused = page.getByRole('dialog', { name: 'Paused' });
+  await expect(paused).toBeVisible();
+  const frozen = await page.locator('.xs-timer').textContent();
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.xs-timer')).toHaveText(frozen ?? '');
+  await paused.getByRole('button', { name: 'Resume' }).click();
+  await expect(paused).toBeHidden();
+
+  await page.getByRole('button', { name: 'Finish' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Finish and score?' });
+  await expect(confirm).toContainText('1 flagged task.');
+  await confirm.getByRole('button', { name: 'Yes, finish and score' }).click();
+
+  await expect(page.getByText('Not passed yet')).toBeVisible();
+  await expect(page.getByText('Not an official certification.')).toBeVisible();
+  await page.getByRole('button', { name: /^Review all \d+ tasks$/ }).click();
+  await expect(page.getByRole('region', { name: 'Every task' })).toBeVisible();
+});

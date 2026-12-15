@@ -1879,100 +1879,6 @@ samp {
   border-color: var(--dq-island-ml);
 }
 
-.sim-task-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  margin: 4px 0 10px;
-}
-
-.sim-chip {
-  display: inline-block;
-  padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.sim-context code {
-  color: var(--accent);
-}
-
-.sim-notes {
-  margin: 12px 0;
-}
-
-.sim-notes summary {
-  cursor: pointer;
-  color: var(--muted);
-}
-
-.sim-notes textarea {
-  display: block;
-  width: 100%;
-  min-height: 90px;
-  margin-top: 6px;
-  padding: 8px;
-  box-sizing: border-box;
-  border: 1px solid var(--dq-border-input);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text);
-  font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
-  resize: vertical;
-}
-
-.sim-results {
-  padding-left: 22px;
-}
-
-.sim-results li {
-  margin: 6px 0;
-}
-
-.sim-results summary {
-  cursor: pointer;
-}
-
-.sim-mark {
-  display: inline-block;
-  width: 1.4em;
-}
-
-.sim-mark.ok {
-  color: var(--dq-success);
-}
-
-.sim-mark.part {
-  color: var(--dq-warning);
-}
-
-.sim-mark.none {
-  color: var(--dq-danger);
-}
-
-.sim-result-body {
-  border-left: 2px solid var(--border);
-  margin: 8px 0 12px 4px;
-  padding-left: 12px;
-}
-
-.sim-solution {
-  overflow-x: auto;
-  padding: 10px;
-  border-radius: 6px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  font-size: 12.5px;
-  line-height: 1.45;
-}
-
-.exam-sim-intro .notice {
-  margin-top: 12px;
-}
-
 /* ---------- step 34: Start here ---------- */
 
 .start-banner {
@@ -2310,10 +2216,14 @@ samp {
 }
 
 /* The practice-exam start notice (step 110). */
-.exam-notice { border: 1px solid var(--dq-warning, var(--dq-warning)); border-radius: 8px; padding: 10px 14px; margin: 12px 0; background: color-mix(in srgb, var(--dq-warning, var(--dq-warning)) 10%, transparent); }
+.exam-notice {
+  display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 16px 18px;
+  border: var(--dq-border-width) solid var(--dq-warning); border-radius: var(--dq-radius-xl);
+  background: color-mix(in srgb, var(--dq-warning) 12%, var(--dq-bg));
+}
 .exam-notice p { margin: 0; }
-.exam-notice-main { font-weight: 600; }
-.exam-notice-mark { margin-top: 4px !important; font-size: 0.85em; opacity: 0.8; }
+.exam-notice-main { font-weight: 700; color: var(--dq-text); line-height: 1.4; }
+.exam-notice-mark { font-size: var(--dq-text-body-s); color: var(--dq-text-2); }
 
 /* "New version available" (service worker, step 116): bottom-left on desktop, a bottom sheet on a phone. */
 .update-prompt {
