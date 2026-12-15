@@ -105,6 +105,15 @@ export const PAIRS: Pair[] = [
   { fg: 'text', bg: 'console', kind: 'text', use: 'Cloud console top bar and code blocks', literal: { dark: '#1a1611' } },
   { fg: 'text-muted', bg: 'surface', kind: 'text', use: 'secondary text on a console panel' },
   ...['island-ml', 'danger', 'warning', 'success', 'info', 'text-2', 'text-muted'].map((fg) => ({ fg, bg: 'surface', kind: 'text' as Kind, use: `log level name (${fg}) in Explore's log details` })),
+  // GitOps and Cluster Explorer consoles (step 127c).
+  { fg: 'text', bg: 'console', kind: 'text', use: 'GitOps and Cluster Explorer side menus, log panes', literal: { dark: '#1a1611' } },
+  { fg: 'text-2', bg: 'console', kind: 'text', use: 'side menu items (GitOps, Cluster Explorer)', literal: { dark: '#1a1611' } },
+  { fg: 'text-muted', bg: 'console', kind: 'text', use: 'side menu section labels and version', literal: { dark: '#1a1611' } },
+  { fg: 'on-primary', bg: 'text-muted', kind: 'text', use: 'GitOps resource tree node icon, unknown badge' },
+  { fg: 'on-primary', bg: 'success', kind: 'text', use: 'success toast (GitOps, Cluster Explorer)' },
+  { fg: 'bg', bg: 'text', kind: 'text', use: 'Cluster Explorer toast' },
+  { fg: 'success', bg: 'surface', kind: 'text', use: 'diff added line, Running status' },
+  { fg: 'warning', bg: 'surface', kind: 'text', use: 'warning text and Pending status on a console card' },
   // Moments (step 126b, design 07).
   { fg: 'on-primary', bg: 'primary', kind: 'large', use: 'level-up medallion: "Level" and the number' },
   { fg: 'primary', bg: 'surface-2', kind: 'ui', use: 'level-up XP bar fill on its track' },

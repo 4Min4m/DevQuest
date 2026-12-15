@@ -142,6 +142,19 @@ test('a moment is an alertdialog that any key skips and that closes itself after
   await expect(page.getByText('Closed by: moment skipped or timed out')).toBeVisible();
 });
 
+test('Esc skips a moment shown over a dialog and leaves the dialog open', async ({ page }) => {
+  await page.getByRole('button', { name: 'Open dialog' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Reset this mission?' });
+  await dialog.getByRole('button', { name: 'Play a moment on top' }).click();
+  const moment = page.getByRole('alertdialog', { name: 'Level 4' });
+  await expect(moment).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(moment).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
 test('terminal: stays dark in the light theme, types the boot log in, runs input with a busy state @phone', async ({ page }) => {
   await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Light' }).click();
   const terms = page.locator('#terminal .dq-term');

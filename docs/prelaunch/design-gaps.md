@@ -71,3 +71,5 @@ either font.
 | Cloud, Dashboards | tints `color-mix(<status token> 10–18 %, transparent)` | alerts, row hover and selection, label browser | no tint tokens; mixing keeps both themes right |
 | Cloud | modal scrim `rgba(15, 13, 9, 0.7)` | console dialogs | same value as the app's own scrim |
 | Dashboards | log levels: critical `island-ml`, trace `text-2`, unknown `text-muted` | Explore logs volume, row borders, log details | Loki's level palette has seven levels; status tokens cover four |
+| GitOps, Cluster Explorer | card ring `0 0 0 1px var(--dq-border)` in place of the products' drop shadows | tiles, cards, tables | flat cards read in both themes; no ring token |
+| GitOps, Cluster Explorer | primary hover `color-mix(primary 85 %, text)` | primary buttons | no hover token for primary |

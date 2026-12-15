@@ -6,7 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**280 of 280 pairs pass.**
+**293 of 293 pairs pass.**
 
 ## Dark theme
 
@@ -153,6 +153,14 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `info` #67b7c9 | `surface` #211c15 | 7.40 | 4.5 | pass | log level name (info) in Explore's log details |
 | `text-2` #dcd0bb | `surface` #211c15 | 11.10 | 4.5 | pass | log level name (text-2) in Explore's log details |
 | `text-muted` #b9ab92 | `surface` #211c15 | 7.49 | 4.5 | pass | log level name (text-muted) in Explore's log details |
+| `text` #f3ead9 | console panel (literal) #1a1611 | 15.07 | 4.5 | pass | GitOps and Cluster Explorer side menus, log panes |
+| `text-2` #dcd0bb | console panel (literal) #1a1611 | 11.81 | 4.5 | pass | side menu items (GitOps, Cluster Explorer) |
+| `text-muted` #b9ab92 | console panel (literal) #1a1611 | 7.97 | 4.5 | pass | side menu section labels and version |
+| `on-primary` #16130e | `text-muted` #b9ab92 | 8.21 | 4.5 | pass | GitOps resource tree node icon, unknown badge |
+| `on-primary` #16130e | `success` #9ccf74 | 10.22 | 4.5 | pass | success toast (GitOps, Cluster Explorer) |
+| `bg` #16130e | `text` #f3ead9 | 15.51 | 4.5 | pass | Cluster Explorer toast |
+| `success` #9ccf74 | `surface` #211c15 | 9.34 | 4.5 | pass | diff added line, Running status |
+| `warning` #e8c46a | `surface` #211c15 | 10.10 | 4.5 | pass | warning text and Pending status on a console card |
 | `on-primary` #16130e | `primary` #ff8a4c | 7.93 | 3 | pass | level-up medallion: "Level" and the number |
 | `primary` #ff8a4c | `surface-2` #2a241b | 6.58 | 3 | pass | level-up XP bar fill on its track |
 | `warning` #e8c46a | `surface` #211c15 | 10.10 | 3 | pass | streak moment day count |
@@ -291,6 +299,11 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `info` #1d6577 | `surface` #fbf6ea | 6.12 | 4.5 | pass | log level name (info) in Explore's log details |
 | `text-2` #4d4031 | `surface` #fbf6ea | 9.30 | 4.5 | pass | log level name (text-2) in Explore's log details |
 | `text-muted` #6b5b45 | `surface` #fbf6ea | 6.07 | 4.5 | pass | log level name (text-muted) in Explore's log details |
+| `on-primary` #ffffff | `text-muted` #6b5b45 | 6.55 | 4.5 | pass | GitOps resource tree node icon, unknown badge |
+| `on-primary` #ffffff | `success` #3f6b1f | 6.30 | 4.5 | pass | success toast (GitOps, Cluster Explorer) |
+| `bg` #f3ead8 | `text` #2a2117 | 13.23 | 4.5 | pass | Cluster Explorer toast |
+| `success` #3f6b1f | `surface` #fbf6ea | 5.84 | 4.5 | pass | diff added line, Running status |
+| `warning` #85600b | `surface` #fbf6ea | 5.30 | 4.5 | pass | warning text and Pending status on a console card |
 | `on-primary` #ffffff | `primary` #b4440f | 5.56 | 3 | pass | level-up medallion: "Level" and the number |
 | `primary` #b4440f | `surface-2` #efe4cf | 4.42 | 3 | pass | level-up XP bar fill on its track |
 | `warning` #85600b | `surface` #fbf6ea | 5.30 | 3 | pass | streak moment day count |

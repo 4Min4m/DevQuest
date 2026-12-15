@@ -91,7 +91,10 @@ export function Modal({ open, onClose, title, kind = 'dialog', actions, children
     const t = setTimeout(() => close.current(), MOMENT_MS);
     const skip = (e: globalThis.KeyboardEvent) => {
       const a = document.activeElement;
-      if (skipsMoment(e.key, !!a && !!ref.current?.contains(a) && a.matches(CONTROL))) close.current();
+      if (!skipsMoment(e.key, !!a && !!ref.current?.contains(a) && a.matches(CONTROL))) return;
+      // The key is spent on the moment: without this, Esc would also cancel the dialog under it (a share sheet).
+      e.preventDefault();
+      close.current();
     };
     window.addEventListener('keydown', skip);
     return () => {

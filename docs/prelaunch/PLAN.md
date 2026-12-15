@@ -333,7 +333,17 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     both; links and the selected state are sea (`info`). Explore's log level colours come from tokens. The
     brand marks in the page heads say "Console" / "Cloud Console" / "Dashboards" without emoji; the page text
     keeps the real product's wording, under the SIMULATED label. 25 contrast pairs added (280/280).
-  - [ ] *127c:* GitOps (Argo-like) and Cluster Explorer (Headlamp-like).
+  - [x] *127c:* GitOps (Argo-like) and Cluster Explorer (Headlamp-like). The Argo CD rules moved out of
+    `styles.css` into `apps/argocd/argocd.css` (loaded with its renderer); `headlamp.css` already was. Both were
+    light-only UIs with a dark side menu: now they follow the theme, the side menu on `--dq-c-console-bg`, cards
+    on `surface` with a 1 px ring instead of drop shadows, primary actions ember, links and the selected state
+    sea, status tints by `color-mix`, log panes on the console background. Page heads say "GitOps" / "Cluster
+    Explorer" without emoji; the sign-in pages keep the product's wording under the SIMULATED label. Contrast
+    293/293. Seen on a phone: small white corners at the top of the docked browser frame while a web page is
+    scrolled; they were there before this step (Chromium paints the rounded scroller's corners), parked for 127d.
+    Fixed on the way: Esc on a moment shown over another dialog (a level-up over the boss win's share sheet) also
+    cancelled that dialog; the moment now spends the key (`preventDefault`), with a gallery check (`components.e2e.ts`)
+    and `skipMoments` in `e2e/fixtures.ts` so the boss test waits for the queue before sharing (it was flaky).
   - [ ] *127d:* Secrets (Vault-like) and Code Hosting (Forge).
 - [ ] **128 · Exam simulator + practice exams + projects + quizzes** (M). Notice, countdown, task list,
   flag-for-review, results; the undesigned screens restyled with tokens (design gaps).

@@ -1,4 +1,4 @@
-import { expect, openMission, phoneTab, sh, test } from './fixtures';
+import { expect, openMission, phoneTab, sh, skipMoments, test } from './fixtures';
 
 test('a boss fight: intro, HUD with a stopwatch, losing with what cost a heart, then winning and sharing @phone', async ({ page }) => {
   await openMission(page, 'troubleshooting', 1, { intro: true });
@@ -34,6 +34,7 @@ test('a boss fight: intro, HUD with a stopwatch, losing with what cost a heart, 
   const win = page.locator('.boss-win');
   await expect(win).toContainText('Summit reached');
   await expect(win).toContainText('♥ 3 / 3');
+  await skipMoments(page); // the win queues level-up and badge moments
   await win.getByRole('button', { name: 'Share this win' }).click();
   const sheet = page.getByRole('dialog', { name: 'Share this win' });
   await expect(sheet).toBeVisible();

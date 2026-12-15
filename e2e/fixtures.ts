@@ -43,6 +43,23 @@ export function moments(page: Page): Locator {
   return page.locator('dialog.dq-moment[open]');
 }
 
+/**
+ * Skip every queued moment and wait until no next one follows (they come 300 ms apart), so a key pressed after this
+ * reaches the page, not a moment that appeared in between.
+ */
+export async function skipMoments(page: Page): Promise<void> {
+  await expect
+    .poll(async () => {
+      if (await moments(page).count()) {
+        await page.keyboard.press('Escape');
+        return false;
+      }
+      await page.waitForTimeout(600);
+      return (await moments(page).count()) === 0;
+    })
+    .toBe(true);
+}
+
 /** Let moments stay on screen (the fixture skips them otherwise). */
 export async function keepMoments(page: Page): Promise<void> {
   await page.removeLocatorHandler(moments(page));
