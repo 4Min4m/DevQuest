@@ -23,6 +23,9 @@ export const test = base.extend<{ localOnly: void }>({
       // Level-up, streak and badge moments cover the screen for up to 4 s: skip them, as a player would, before any
       // action. A test about moments calls keepMoments() first.
       await page.addLocatorHandler(moments(page), () => page.keyboard.press('Escape'));
+      // The first-visit notice ("Your progress is saved in this browser") follows the first command: dismiss it as a
+      // player would. The backup tests call keepNotice() first.
+      await page.addLocatorHandler(firstVisitNotice(page), () => firstVisitNotice(page).getByRole('button', { name: 'Got it' }).click());
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
       // The preview server sends the production Content-Security-Policy (scripts/lib/headers.ts): nothing may break it.
@@ -58,6 +61,16 @@ export async function skipMoments(page: Page): Promise<void> {
       return (await moments(page).count()) === 0;
     })
     .toBe(true);
+}
+
+/** The first-visit notice about where progress is saved. */
+export function firstVisitNotice(page: Page): Locator {
+  return page.getByRole('region', { name: 'Your progress is saved in this browser' });
+}
+
+/** Let the first-visit notice stay on screen (the fixture dismisses it otherwise). */
+export async function keepNotice(page: Page): Promise<void> {
+  await page.removeLocatorHandler(firstVisitNotice(page));
 }
 
 /** Let moments stay on screen (the fixture skips them otherwise). */

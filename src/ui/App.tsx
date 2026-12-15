@@ -5,6 +5,7 @@ import { BackupBanner } from './BackupBanner';
 import { Footer } from './Footer';
 import { Header } from './Header';
 import { UpdatePrompt } from './UpdatePrompt';
+import { FirstVisitGate } from './backup/notice';
 import { NotFound } from './NotFound';
 import { navigate, Route, useRoute } from './router';
 import { BADGES } from '../game/badges';
@@ -28,6 +29,21 @@ const ComponentsGallery = import.meta.env.DEV ? lazy(() => import('./dev/Compone
 // Lists and the profile are a click away from the map or the landing page: they load when opened.
 const Archipelago = lazy(() => import('./map/Archipelago').then((m) => ({ default: m.Archipelago })));
 const SkillTree = lazy(() => import('./tree/SkillTree').then((m) => ({ default: m.SkillTree })));
+// Only a `#move=` link loads the move receiver (the import preview and the unpacker).
+const MoveReceiver = lazy(() => import('./backup/MoveReceiver').then((m) => ({ default: m.MoveReceiver })));
+const hasMoveLink = () => /^#move=/.test(window.location.hash);
+function Safety() {
+  return (
+    <>
+      <FirstVisitGate />
+      {hasMoveLink() && (
+        <Suspense fallback={null}>
+          <MoveReceiver />
+        </Suspense>
+      )}
+    </>
+  );
+}
 const Profile = lazy(() => import('./profile/Profile').then((m) => ({ default: m.Profile })));
 const CapstoneList = lazy(() => import('./capstone/CapstoneList').then((m) => ({ default: m.CapstoneList })));
 const ExamList = lazy(() => import('./exam/ExamList').then((m) => ({ default: m.ExamList })));
@@ -105,6 +121,7 @@ export function App() {
         <BackupBanner alertsOnly />
         <Landing />
         <UpdatePrompt />
+        <Safety />
       </>
     );
   return (
@@ -114,6 +131,7 @@ export function App() {
       <Suspense fallback={<div className="loading-screen">{route.view === 'start' ? 'Loading the guide…' : FULL_SCREEN.has(route.view) ? 'Loading the terminal…' : 'Loading…'}</div>}>{body}</Suspense>
       {!FULL_SCREEN.has(route.view) && <Footer route={route} />}
       <UpdatePrompt />
+      <Safety />
     </div>
   );
 }

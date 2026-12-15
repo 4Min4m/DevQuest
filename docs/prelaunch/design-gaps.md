@@ -96,3 +96,14 @@ No design of their own; they follow design 05 (eyebrow, display title, facts, sa
 | task chips 40 px square | practice exam task list | design 05's list rows are 40 px; touch-min is kept by the Prev / Flag / Next bar |
 | stage marks 24 px circles | project stage lists | no size token for list markers |
 | option and chip borders `--dq-border-input` | knowledge check options, move buttons, task chips | `border-strong` is under 3:1 on `bg`; controls need 3:1 |
+
+## Progress safety (step 129a, design 08)
+
+| Value with no token | Used | Why |
+|---|---|---|
+| notice width 420 px, tile 40 px | first-visit notice | design 08's toast size; no size tokens for toasts |
+| rise 16 px | notice entrance | design 08; motion tokens give duration and easing only |
+| tints `color-mix(success / danger / warning 12 %, bg)`, `primary 10 %, surface` | backup messages, the too-large-link warning, drop zone while dragging | no tint tokens; text on them is `--dq-text` / `--dq-text-2` (checked) |
+| step numbers 28 px circles | move panel | no size token for list markers |
+| notice outline `--dq-border-input` | first-visit notice | `border-strong` is under 3:1 on `surface` |
+

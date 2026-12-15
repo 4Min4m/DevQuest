@@ -1,4 +1,4 @@
-import { dayKey } from '../../game/progress';
+import { backupFileName } from '../../game/backupFile';
 import { actions } from '../state';
 
 /** Download text as a file (made in the browser; nothing is sent anywhere). */
@@ -13,6 +13,6 @@ export function downloadText(name: string, text: string, type = 'application/jso
 
 /** Save every roadmap's progress as a JSON file and remember that it was backed up. */
 export function downloadProgress(): void {
-  downloadText(`devquest-progress-${dayKey(new Date())}.json`, actions().exportJson());
+  downloadText(backupFileName(), actions().exportJson());
   actions().markExported();
 }

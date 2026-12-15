@@ -9,10 +9,11 @@
  * - when the browser keeps nothing, the app runs in memory and says so (`persistent: false`).
  */
 import { STORAGE, LEGACY_STORAGE } from '../config/storage';
-import { exportSave, importSave } from '../game/saves';
+import { exportSave } from '../game/saves';
+import { seal } from '../game/backupFile';
 import { Backend, browserBackend, KeyValue } from './backend';
 import { LegacyKeys, migrate, Migrated, serialize } from './migrate';
-import { readNotes, readSettings, StoredState, STORE_VERSION } from './schema';
+import { StoredState, STORE_VERSION } from './schema';
 
 export type { StoredState, Settings, Theme, Note } from './schema';
 export { STORE_VERSION } from './schema';
@@ -39,8 +40,6 @@ export interface AppStorage {
   subscribe(listener: (state: StoredState) => void): () => void;
   /** The progress file a learner downloads. */
   export(state: StoredState, now?: Date): string;
-  /** Reads a progress file (any version); throws a readable error. Settings are kept from `current`. */
-  import(json: string, current: StoredState): StoredState;
   /** A raw stored value kept aside (a corrupt copy), to download. */
   raw(key: string): string | null;
 }
@@ -122,14 +121,7 @@ export function createLocalStorage(backend: Backend = browserBackend(), clock: (
     },
     export(state, now = clock()) {
       const file = JSON.parse(exportSave({ active: state.active, progress: state.shared })) as Record<string, unknown>;
-      return JSON.stringify({ ...file, exportedAt: now.toISOString(), notes: state.notes }, null, 2);
-    },
-    import(json, current) {
-      const save = importSave(json);
-      const data = JSON.parse(json) as Record<string, unknown>;
-      const notes = { ...current.notes, ...readNotes(data.notes) };
-      // Settings belong to this browser (theme, counter choice): a file never changes them.
-      return { ...current, active: save.active, shared: save.progress, notes, settings: readSettings(current.settings) };
+      return seal({ ...file, schema: STORE_VERSION, exportedAt: now.toISOString(), notes: state.notes });
     },
     raw: (k) => kv.getItem(k),
   };

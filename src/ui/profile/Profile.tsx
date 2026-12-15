@@ -1,13 +1,12 @@
 import { ROADMAPS } from '../../game/roadmaps';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BADGES } from '../../game/badges';
 import { formatClock } from '../../game/interview';
-import { useStore } from 'zustand';
 import { activeStreak, levelInfo } from '../../game/progress';
 import { weakAreas } from '../../game/recommend';
 import { totalReviews } from '../../game/review';
-import { actions, progressStore, useProgress, useRoadmap } from '../state';
-import { downloadProgress } from './download';
+import { actions, useProgress, useRoadmap } from '../state';
+import { BackupPanel } from '../backup/BackupPanel';
 
 /** The profile; `badge` (from `/achievements/<id>`) is scrolled into view and highlighted. */
 export function Profile({ badge }: { badge?: string } = {}) {
@@ -25,27 +24,11 @@ export function Profile({ badge }: { badge?: string } = {}) {
   // Borrowed lessons keep their home branch: fall back to the branch titles of every roadmap.
   const branchTitle = (id: string) => (roadmap.branches.find((b) => b.id === id) ?? ROADMAPS.flatMap((r) => r.branches).find((b) => b.id === id))?.title ?? id;
   const badges = BADGES.filter((b) => !b.roadmap || b.roadmap === roadmap.id);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [resetDone, setResetDone] = useState(false);
   const lvl = levelInfo(progress.xp);
   const allMissions = lessons.flatMap((l) => l.missions);
   const records = Object.values(progress.missions);
   const done = allMissions.filter((m) => m.id in progress.missions).length;
-
-  const lastExport = useStore(progressStore, (s) => s.backup.lastExport);
-  const download = () => {
-    downloadProgress();
-    setMessage({ kind: 'ok', text: 'Progress exported.' });
-  };
-
-  const upload = async (file: File) => {
-    try {
-      actions().importJson(await file.text());
-      setMessage({ kind: 'ok', text: 'Progress imported.' });
-    } catch (e) {
-      setMessage({ kind: 'error', text: (e as Error).message });
-    }
-  };
 
   return (
     <div className="profile">
@@ -148,45 +131,26 @@ export function Profile({ badge }: { badge?: string } = {}) {
         <p className="muted">Clean recall challenges take a mission off this list. The skill tree's "Practise again" card links to the missions behind it.</p>
       </section>
 
+      <BackupPanel />
       <section className="data-section">
-        <h2>Your data</h2>
-        <p className="muted">
-          Progress is saved in this browser only. Export it to back it up or move it to another device; importing a file replaces
-          the progress here, and resetting clears every roadmap.{' '}
-          {lastExport ? `Last exported ${new Date(lastExport).toLocaleDateString()}.` : 'Not exported yet.'}
-        </p>
+        <h2>Start over</h2>
+        <p className="muted">Resetting clears your progress in every roadmap. Download a backup first if you might want it back.</p>
         <div className="actions">
-          <button className="primary" onClick={download}>
-            Export progress
-          </button>
-          <button onClick={() => fileInput.current?.click()}>Import progress…</button>
           <button
             className="danger"
             onClick={() => {
               if (window.confirm('Reset all your progress, in every roadmap? This cannot be undone (export first if unsure).')) {
                 actions().reset();
-                setMessage({ kind: 'ok', text: 'Progress reset.' });
+                setResetDone(true);
               }
             }}
           >
             Reset progress
           </button>
         </div>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="application/json,.json"
-          hidden
-          aria-label="Progress file to import"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) void upload(f);
-            e.target.value = '';
-          }}
-        />
-        {message && (
-          <p className={`notice ${message.kind === 'ok' ? 'success' : 'error'}`} role="status">
-            {message.text}
+        {resetDone && (
+          <p className="notice success" role="status">
+            Progress reset.
           </p>
         )}
       </section>

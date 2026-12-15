@@ -1,0 +1,58 @@
+/*
+ * Progress safety (step 129a, design 08): Backup & restore on the Profile, the import preview
+ * and "Move my progress to a new address". Tokens only.
+ */
+
+/* Backup & restore (Profile) */
+.bk { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: var(--dq-space-8); color: var(--dq-text); }
+.bk-title { margin: 0; font-size: var(--dq-text-title-m); line-height: var(--dq-lh-title-m); font-weight: 800; font-stretch: var(--dq-stretch-display); }
+.bk-stats { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px 20px; color: var(--dq-text-2); }
+.bk-stats b { font: 700 var(--dq-text-title-s)/1 var(--dq-font-mono); color: var(--dq-text); margin-right: 4px; }
+.bk-cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.bk-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: var(--dq-space-5);
+  border: var(--dq-border-width) solid var(--dq-border); border-radius: var(--dq-radius-lg); background: var(--dq-surface);
+}
+.bk-card h3, .bk-move h3 { margin: 0; font-size: var(--dq-text-title-s); line-height: var(--dq-lh-title-s); }
+.bk-card p, .bk-move p { margin: 0; color: var(--dq-text-2); line-height: 1.55; }
+.bk-card .dq-btn, .bk-move .dq-btn { margin-top: auto; }
+.bk-drop { border-style: dashed; border-color: var(--dq-border-input); }
+.bk-drop.is-over { border-color: var(--dq-primary); background: color-mix(in srgb, var(--dq-primary) 10%, var(--dq-surface)); }
+.bk code { font: var(--dq-text-caption) var(--dq-font-mono); color: var(--dq-text); overflow-wrap: anywhere; }
+.bk-message {
+  margin: 0; padding: 10px 14px; border-radius: var(--dq-radius-md); border: var(--dq-border-width) solid;
+  color: var(--dq-text);
+}
+.bk-message.is-ok { border-color: var(--dq-success); background: color-mix(in srgb, var(--dq-success) 12%, var(--dq-bg)); }
+.bk-message.is-error { border-color: var(--dq-danger); background: color-mix(in srgb, var(--dq-danger) 12%, var(--dq-bg)); }
+.bk-muted { margin: 0; color: var(--dq-text-muted); font-size: var(--dq-text-body-s); line-height: var(--dq-lh-body-s); }
+.bk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Move my progress to a new address */
+.bk-move {
+  display: flex; flex-direction: column; gap: 12px; padding: var(--dq-space-5);
+  border: var(--dq-border-width) solid var(--dq-warning); border-radius: var(--dq-radius-lg); background: var(--dq-surface);
+}
+.bk-move .bk-muted { margin-top: 2px; }
+.bk-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
+.bk-steps > li { display: flex; gap: 12px; align-items: flex-start; }
+.bk-steps > li > div { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.bk-steps__num {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--dq-radius-pill);
+  border: var(--dq-border-width) solid var(--dq-border-input); font: 700 13px/1 var(--dq-font-mono); color: var(--dq-text);
+}
+.bk-steps > li.is-done .bk-steps__num { background: var(--dq-success); border-color: var(--dq-success); color: var(--dq-on-success); }
+.bk-warn {
+  margin: 0; padding: 10px 14px; border-radius: var(--dq-radius-md); border: var(--dq-border-width) solid var(--dq-warning);
+  background: color-mix(in srgb, var(--dq-warning) 12%, var(--dq-bg)); color: var(--dq-text);
+}
+.bk-move .bk-warn { color: var(--dq-text); }
+
+/* The import preview */
+.bk-import p { margin: 0 0 12px; line-height: 1.55; }
+.bk-compare { width: 100%; border-collapse: collapse; margin: 0 0 12px; font-variant-numeric: tabular-nums; }
+.bk-compare th, .bk-compare td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--dq-border); }
+.bk-compare th:first-child, .bk-compare td:first-child { text-align: left; }
+.bk-compare thead th { font-size: var(--dq-text-caption); color: var(--dq-text-muted); font-weight: 600; }
+.bk-compare td { font-family: var(--dq-font-mono); }
+.bk-compare tbody th { font-weight: 600; }

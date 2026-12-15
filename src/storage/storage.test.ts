@@ -9,6 +9,7 @@ import { createLocalStorage, STORE_VERSION } from '.';
 import { Backend, memoryKeyValue } from './backend';
 import { freshState, migrate } from './migrate';
 import { readNotes, readSettings } from './schema';
+import { importJson } from './importFile';
 
 const stats: SessionStats = { commands: 1, par: 3, hintsUsed: 0, hintXpCost: 0, mistakes: 0, failedChecks: 0 };
 const now = new Date('2026-12-14T10:00:00Z');
@@ -231,7 +232,7 @@ describe('storage layer: memory fallback, saving, settings, notes, export/import
     const b = createProgressStore(createLocalStorage(backend().backend, clock), lessons);
     b.getState().setSetting('theme', 'dark');
     b.getState().setNote('m2', 'from B', now);
-    b.getState().importJson(a.getState().exportJson());
+    importJson(b, a.getState().exportJson());
     expect(b.getState().progress).toEqual(a.getState().progress);
     expect(b.getState().settings.theme).toBe('dark');
     expect(Object.keys(b.getState().notes).sort()).toEqual(['m1', 'm2']);

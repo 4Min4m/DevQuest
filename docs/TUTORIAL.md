@@ -48,7 +48,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
 | **Interview** | A timed mock interview: 3 random missions you've already solved, 10 minutes, no hints. |
 | **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki and a firing alert), an AWS account (CLI, Terraform and the AWS Console), or Kubernetes + Argo CD. The web UIs open in the 🌐 Browser view. |
-| **Profile** | Level, totals, badges, and your data (export / import / reset). |
+| **Profile** | Level, totals, badges, Backup & restore (download / import / move to a new address) and reset. |
 | **About** (footer) | What the app is, how it was made, disclaimers, privacy and license. |
 
 **Tracks and branches.** *Theory & interviews* (Foundations, Networking, Storage & Databases, System
@@ -175,14 +175,22 @@ Credentials and keys in missions are fake.
 
 Progress lives in your browser's localStorage — no account, no server. It is **one profile for every
 roadmap**: XP, level and streak are shared, and a lesson finished in one roadmap counts in every roadmap
-that includes it. On **Profile**:
+that includes it. After your first command a note says so, once. On **Profile → Backup & restore**:
 
-- **Export** downloads a JSON file (back it up, or move to another browser/device),
-- **Import** restores such a file (it replaces the progress in this browser; files from older versions,
-  with one profile per roadmap, are merged into one),
-- **Reset** starts over in every roadmap.
+- **Download backup** saves `devquest-progress-<date>.json`: your progress, notes, the format version, the date
+  and a checksum. It never leaves your device unless you move it.
+- **Import** (choose a file or drop it on the card) first shows what the file holds next to what this browser
+  holds. **Keep the higher of each** (the default) adds what the backup has and keeps whatever is better here;
+  importing the same file twice changes nothing. **Replace everything** asks a second time. A file edited or
+  damaged after it was made is refused by its checksum; files from older versions (no checksum, or one profile
+  per roadmap) still import.
+- **Move my progress to a new address** shows only when this copy runs somewhere other than the main address:
+  *Pack my progress* puts it into a link (compressed, after the `#`, so no server sees it) and *Open new
+  address* imports it there with the same preview. When the link would be too long, download the file instead.
+- **Reset** (below it) starts over in every roadmap.
 
-Clearing site data for the page also erases progress, so export now and then.
+Clearing site data for the page also erases progress, so download a backup now and then; a reminder comes every
+10 missions.
 
 Settings stay in this browser too and are never part of an import: the **theme** button at the end of the
 header switches System → Dark → Light (System follows your device; your choice is remembered), and the

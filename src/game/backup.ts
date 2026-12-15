@@ -14,8 +14,10 @@ export interface BackupMeta {
   lastExport?: string;
   /** Missions completed when the user last said "Later" (or exported). */
   remindedAt: number;
-  /** The "import a progress file?" hint for a fresh browser was dismissed. */
+  /** The "import a progress file?" hint for a fresh browser was dismissed (before step 129a). */
   importHintDismissed?: boolean;
+  /** The first-visit notice ("Your progress is saved in this browser") was read (step 129a). */
+  noticeSeen?: boolean;
 }
 
 export const initialBackup = (): BackupMeta => ({ exportedAt: 0, remindedAt: 0 });
@@ -25,11 +27,14 @@ export function completedMissions(p: ProgressState): number {
   return Object.keys(p.missions).length;
 }
 
-export type BackupPrompt = { kind: 'export'; sinceExport: number } | { kind: 'import' } | null;
+export type BackupPrompt = { kind: 'export'; sinceExport: number } | null;
 
-/** What the banner should offer right now. */
+/**
+ * What the banner should offer right now: an export every BACKUP_EVERY missions. A fresh browser is no longer
+ * offered an import on arrival (step 129a): the first-visit notice, after the first command, points to backups.
+ */
 export function backupPrompt(meta: BackupMeta, completed: number): BackupPrompt {
-  if (completed === 0) return meta.importHintDismissed ? null : { kind: 'import' };
+  if (completed === 0) return null;
   if (completed - Math.max(meta.exportedAt, meta.remindedAt) >= BACKUP_EVERY) return { kind: 'export', sinceExport: completed - meta.exportedAt };
   return null;
 }
@@ -43,5 +48,6 @@ export function readBackup(data: unknown): BackupMeta {
     remindedAt: num(o.remindedAt),
     ...(typeof o.lastExport === 'string' ? { lastExport: o.lastExport } : {}),
     ...(o.importHintDismissed === true ? { importHintDismissed: true } : {}),
+    ...(o.noticeSeen === true ? { noticeSeen: true } : {}),
   };
 }

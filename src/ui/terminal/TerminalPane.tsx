@@ -1,3 +1,4 @@
+import { announceCommand } from '../backup/notice';
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
@@ -135,6 +136,7 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, t
     const execute = (line: string) => {
       const run = callbacks.current.execute ?? ((l: string) => shell.run(l));
       const result = run(line);
+      announceCommand();
       if (result.clear) term.clear();
       for (const chunk of result.output) {
         const text = toTerminal(chunk.text);

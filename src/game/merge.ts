@@ -7,14 +7,14 @@
 import type { ExamRecord } from './exams';
 import type { CapstoneRecord, MissionRecord, ProgressState, StreakState, Struggle } from './progress';
 
-function union<T>(a: Record<string, T>, b: Record<string, T>, both: (x: T, y: T) => T): Record<string, T> {
+export function union<T>(a: Record<string, T>, b: Record<string, T>, both: (x: T, y: T) => T): Record<string, T> {
   const out: Record<string, T> = { ...a };
   for (const [k, v] of Object.entries(b)) out[k] = k in out ? both(out[k], v) : v;
   return out;
 }
 
-const earlier = (x: string, y: string) => (x <= y ? x : y);
-const later = (x: string, y: string) => (x >= y ? x : y);
+export const earlier = (x: string, y: string) => (x <= y ? x : y);
+export const later = (x: string, y: string) => (x >= y ? x : y);
 
 function mergeMission(x: MissionRecord, y: MissionRecord): MissionRecord {
   const assisted = !!x.assisted && !!y.assisted;
@@ -28,7 +28,7 @@ function mergeMission(x: MissionRecord, y: MissionRecord): MissionRecord {
   };
 }
 
-function mergeStreak(x: StreakState, y: StreakState): StreakState {
+export function mergeStreak(x: StreakState, y: StreakState): StreakState {
   const best = Math.max(x.best, y.best);
   if (x.lastDay === y.lastDay) return { current: Math.max(x.current, y.current), best, lastDay: x.lastDay };
   const newer = (x.lastDay ?? '') > (y.lastDay ?? '') ? x : y;
@@ -47,7 +47,7 @@ function mergeStruggle(x: Struggle, y: Struggle): Struggle {
   return out;
 }
 
-const mergeCapstone = (x: CapstoneRecord, y: CapstoneRecord): CapstoneRecord => (y.stagesDone > x.stagesDone ? y : x);
+export const mergeCapstone = (x: CapstoneRecord, y: CapstoneRecord): CapstoneRecord => (y.stagesDone > x.stagesDone ? y : x);
 
 /** One profile holding everything both profiles earned. */
 export function mergeProgress(a: ProgressState, b: ProgressState): ProgressState {

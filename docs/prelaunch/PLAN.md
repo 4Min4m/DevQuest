@@ -386,11 +386,28 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     the project. **Knowledge checks:** own `quiz.css`, "Knowledge check" eyebrow, options with
     `border-input` edges (3:1), tinted states, `Button`s; the card no longer stretches to the pane's height.
     Emoji left the headings (🎓 🧪 🚢 📋 💔 ✔). Contrast 345/345.
-- [ ] **129 · Progress safety + feedback** (M, D1, D7). First-visit notice, export with schema version + date +
-  checksum, import with validation, summary, merge (keep higher) or replace (second confirm), reminder every 10
-  missions (exists), "Move my progress to a new address" (compressed progress in the URL **fragment**, size
-  fallback to file); "Report a mistake" → prefilled GitHub issue (id, step, app version) with mail fallback;
-  issue templates (Content mistake, Bug, Lesson request); "Suggest a lesson" in the footer.
+- **129 · Progress safety + feedback** (M, D1, D7), split in two:
+  - [x] **129a · Progress safety** (design 08). **First-visit notice** "Your progress is saved in this browser"
+    after the first command (not on arrival, as design 08 asks; the terminal fires `dq:command`; the notice is
+    in the app shell, not loaded on demand, so it works offline: `offline.e2e.ts` caught a lazy chunk), bottom-left on desktop, a bottom sheet on phones, rises 16 px over 200 ms (fade only
+    with reduced motion), *Got it* / *How backups work* (→ `/profile#backup`), remembered as `backup.noticeSeen`.
+    The arrival "import a backup?" banner is gone (it contradicted "after the first command"); the 10-mission
+    export reminder stays. **Export**: `devquest-progress-<date>.json` with `app`, `version` 4, `schema` 5,
+    `exportedAt` and a `checksum` (FNV-1a 32 over the file without it, last field; `src/game/backupFile.ts`).
+    **Import** (`src/storage/importFile.ts`, loaded by the import dialog only): validation as before + the
+    checksum (an edited file is refused; files without one still import), a **preview** (missions, badges, XP:
+    backup vs this browser) before anything changes, **Keep the higher of each** by default (`keepHigher` in
+    `src/game/keepHigher.ts`: idempotent, unlike `mergeProgress`, which adds two roadmaps' profiles up), **Replace
+    everything** after a second confirm. The store lost `importJson`/`previewImport` for `stored()` +
+    `applyImport()`; `importJson(store, json, mode)` lives in `importFile.ts` (kept the first-load budget: 299 kB).
+    **Move my progress to a new address** (`src/game/moveLink.ts`): shown when the host is not `SITE_HOST`; *Pack my
+    progress* → `${SITE_URL}/profile#move=1d.<deflate-raw, base64url>` (`1j.` without CompressionStream), over
+    32 000 characters → download the file instead; the receiver removes the fragment and opens the same preview.
+    Not written: design 08's "the old address stays readable for 6 months" (no such commitment exists).
+    Profile: *Backup & restore* (`src/ui/backup/`) replaces "Your data"; Reset keeps its confirm. e2e
+    `backup.e2e.ts` (notice, export/import/merge/replace, checksum, move link). Contrast 359/359.
+  - [ ] **129b · Feedback.** "Report a mistake" → prefilled GitHub issue (id, step, app version) with mail
+    fallback; issue templates (Content mistake, Bug, Lesson request); "Suggest a lesson" in the footer.
 - [ ] **130 · Achievement cards + share sheet** (L). Tiers 1–4 per the brief's table; SVG → canvas → PNG at
   1200×627, 1080×1080, 1080×1920 after `document.fonts.ready`; fixed palette; the exact honesty line; share sheet
   (preview, name stored locally, format, Download PNG, Copy post text, Web Share with files, text links for

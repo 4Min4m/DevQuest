@@ -6,7 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**345 of 345 pairs pass.**
+**359 of 359 pairs pass.**
 
 ## Dark theme
 
@@ -187,6 +187,13 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `border-input` #756d61 | `bg` #16130e | 3.63 | 3 | pass | knowledge check option and move-button border |
 | `text-muted` #b9ab92 | `bg` #16130e | 8.21 | 4.5 | pass | practice exam task chip not opened yet |
 | `on-primary` #16130e | `success` #9ccf74 | 10.22 | 4.5 | pass | project stage done mark |
+| `text` #f3ead9 | console panel (literal) #262a1a | 12.31 | 4.5 | pass | Backup & restore message after an export or import |
+| `text` #f3ead9 | console panel (literal) #32231d | 12.61 | 4.5 | pass | Backup & restore error message |
+| `text` #f3ead9 | console panel (literal) #2f2819 | 12.22 | 4.5 | pass | move panel: progress too large for a link |
+| `text-2` #dcd0bb | console panel (literal) #37271b | 9.39 | 4.5 | pass | import drop zone text while a file is dragged over |
+| `on-success` #16130e | `success` #9ccf74 | 10.22 | 4.5 | pass | first-visit notice tile and a done move step |
+| `border-input` #756d61 | `surface` #211c15 | 3.32 | 3 | pass | first-visit notice outline, import drop zone dashed border, move step number ring |
+| `warning` #e8c46a | `surface` #211c15 | 10.10 | 3 | pass | move panel border |
 | `on-primary` #16130e | `primary` #ff8a4c | 7.93 | 3 | pass | level-up medallion: "Level" and the number |
 | `primary` #ff8a4c | `surface-2` #2a241b | 6.58 | 3 | pass | level-up XP bar fill on its track |
 | `warning` #e8c46a | `surface` #211c15 | 10.10 | 3 | pass | streak moment day count |
@@ -356,6 +363,13 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `border-input` #8e826a | `bg` #f3ead8 | 3.17 | 3 | pass | knowledge check option and move-button border |
 | `text-muted` #6b5b45 | `bg` #f3ead8 | 5.48 | 4.5 | pass | practice exam task chip not opened yet |
 | `on-primary` #ffffff | `success` #3f6b1f | 6.30 | 4.5 | pass | project stage done mark |
+| `text` #2a2117 | console panel (literal) #dddbc2 | 11.28 | 4.5 | pass | Backup & restore message after an export or import |
+| `text` #2a2117 | console panel (literal) #e9d4c2 | 11.04 | 4.5 | pass | Backup & restore error message |
+| `text` #2a2117 | console panel (literal) #e6d9bf | 11.32 | 4.5 | pass | move panel: progress too large for a link |
+| `text-2` #4d4031 | console panel (literal) #f4e4d4 | 8.07 | 4.5 | pass | import drop zone text while a file is dragged over |
+| `on-success` #ffffff | `success` #3f6b1f | 6.30 | 4.5 | pass | first-visit notice tile and a done move step |
+| `border-input` #8e826a | `surface` #fbf6ea | 3.51 | 3 | pass | first-visit notice outline, import drop zone dashed border, move step number ring |
+| `warning` #85600b | `surface` #fbf6ea | 5.30 | 3 | pass | move panel border |
 | `on-primary` #ffffff | `primary` #b4440f | 5.56 | 3 | pass | level-up medallion: "Level" and the number |
 | `primary` #b4440f | `surface-2` #efe4cf | 4.42 | 3 | pass | level-up XP bar fill on its track |
 | `warning` #85600b | `surface` #fbf6ea | 5.30 | 3 | pass | streak moment day count |

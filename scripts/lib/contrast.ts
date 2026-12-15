@@ -143,6 +143,14 @@ export const PAIRS: Pair[] = [
   { fg: 'border-input', bg: 'bg', kind: 'ui', use: 'knowledge check option and move-button border' },
   { fg: 'text-muted', bg: 'bg', kind: 'text', use: 'practice exam task chip not opened yet' },
   { fg: 'on-primary', bg: 'success', kind: 'text', use: 'project stage done mark' },
+  // Progress safety (step 129a, design 08). Tints = color-mix(<status> 10–12 %, bg or surface).
+  { fg: 'text', bg: 'backup-ok', kind: 'text', use: 'Backup & restore message after an export or import', literal: { dark: '#262a1a', light: '#dddbc2' } },
+  { fg: 'text', bg: 'backup-error', kind: 'text', use: 'Backup & restore error message', literal: { dark: '#32231d', light: '#e9d4c2' } },
+  { fg: 'text', bg: 'backup-warn', kind: 'text', use: 'move panel: progress too large for a link', literal: { dark: '#2f2819', light: '#e6d9bf' } },
+  { fg: 'text-2', bg: 'backup-drop', kind: 'text', use: 'import drop zone text while a file is dragged over', literal: { dark: '#37271b', light: '#f4e4d4' } },
+  { fg: 'on-success', bg: 'success', kind: 'text', use: 'first-visit notice tile and a done move step' },
+  { fg: 'border-input', bg: 'surface', kind: 'ui', use: 'first-visit notice outline, import drop zone dashed border, move step number ring' },
+  { fg: 'warning', bg: 'surface', kind: 'ui', use: 'move panel border' },
   // Moments (step 126b, design 07).
   { fg: 'on-primary', bg: 'primary', kind: 'large', use: 'level-up medallion: "Level" and the number' },
   { fg: 'primary', bg: 'surface-2', kind: 'ui', use: 'level-up XP bar fill on its track' },
