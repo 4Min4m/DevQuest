@@ -637,6 +637,9 @@ samp {
 }
 
 .dq-theme-picker label {
+  /* Anchors the hidden radio: without it the input is placed against the page, outside the pane that scrolls, and
+     stretches the document with empty space (the Profile's settings, CI 2026-12-15). */
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-height: 40px;
@@ -662,6 +665,8 @@ samp {
 
 .dq-theme-picker input {
   position: absolute;
+  inset: 0;
+  margin: 0;
   opacity: 0;
   width: 1px;
   height: 1px;

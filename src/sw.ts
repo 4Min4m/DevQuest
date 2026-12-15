@@ -24,10 +24,23 @@ function announce(apply: (() => void) | null): void {
   listeners.forEach((l) => l(apply));
 }
 
-/** Removes every service worker and `dq-` cache of this origin (progress in localStorage is kept). */
-export async function removeOfflineSupport(): Promise<void> {
-  for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+async function deleteCaches(): Promise<void> {
   if ('caches' in window) for (const k of await caches.keys()) if (k.startsWith(STORAGE.cachePrefix)) await caches.delete(k);
+}
+
+/** How long the old worker may still be storing responses it fetched before it was unregistered. */
+const LATE_CACHE_MS = 2000;
+
+/**
+ * Removes every service worker and `dq-` cache of this origin (progress in localStorage is kept). An unregistered
+ * worker keeps serving this page until it is closed and stores what it fetched in the background, so a cache can come
+ * back just after it was deleted: the caches are cleared again once those requests have settled.
+ */
+export async function removeOfflineSupport(lateMs = LATE_CACHE_MS): Promise<void> {
+  for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+  await deleteCaches();
+  await new Promise((r) => setTimeout(r, lateMs));
+  await deleteCaches();
 }
 
 /** Whether `sw.js` answered as it should; false when it is gone or redirected, null when the network failed. */

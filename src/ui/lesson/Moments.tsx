@@ -233,9 +233,30 @@ export function MomentHost() {
   return <MomentQueue moments={moments} onShift={shiftMoment} />;
 }
 
+/** Whether a dialog is open (a share sheet, the report dialog, the menu...). No moment is open when this is asked. */
+function anotherDialogOpen(): boolean {
+  return typeof document !== 'undefined' && document.querySelector('dialog[open]') !== null;
+}
+
+/**
+ * Calls `show` after `gap` ms, or, while `busy()` says another dialog is open, once it has been closed for a gap: a
+ * moment never covers a sheet the player opened (on a slow machine the share sheet used to open first and a level-up
+ * then landed on top of it). Returns the cancel function.
+ */
+export function whenNoDialog(show: () => void, busy: () => boolean = anotherDialogOpen, gap = MOMENT_GAP_MS): () => void {
+  let timer: ReturnType<typeof setTimeout>;
+  const tick = () => {
+    if (busy()) timer = setTimeout(tick, gap);
+    else show();
+  };
+  timer = setTimeout(tick, gap);
+  return () => clearTimeout(timer);
+}
+
 /**
  * Plays queued moments one at a time with a short gap (they never stack). `moments` is the queue; `onShift` drops
- * its first entry once that moment is over. Sharing a moment ends it and opens the share sheet; the queue waits.
+ * its first entry once that moment is over. Sharing a moment ends it and opens the share sheet; the queue waits, and
+ * it also waits while any other dialog is open.
  */
 export function MomentQueue({ moments, onShift }: { moments: Moment[]; onShift: () => void }) {
   const [showing, setShowing] = useState(false);
@@ -244,8 +265,7 @@ export function MomentQueue({ moments, onShift }: { moments: Moment[]; onShift: 
 
   useEffect(() => {
     if (!pending) return;
-    const t = setTimeout(() => setShowing(true), MOMENT_GAP_MS);
-    return () => clearTimeout(t);
+    return whenNoDialog(() => setShowing(true));
   }, [pending, moments]);
 
   const current = moments[0];
