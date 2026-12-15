@@ -82,3 +82,28 @@ Brief §Phase 5, steps 135–138. Phase 5 is green. The brief stops here (C4) be
 3. **Run the friend test** with 5 people (`docs/qa/FRIEND-TEST.md`), and tell me the blocking issues. This is a box on
    the brief's launch-readiness checklist.
 4. **Go for Phase 6** (steps 139–141: README and repository files, launch readiness, Checkpoint 13 and handover).
+
+## Owner's answers (2026-12-15)
+
+- Decision 1: **both design changes accepted** (the compact header up to 1279 px, the phone footer's links in the
+  Menu). The reply time in `SECURITY.md` ("aims to reply within 7 days") is accepted too.
+- Decision 4: Phase 6 done (steps 139–141).
+- Decisions 2–3 stand as recommended: the budget stays 300 kB; the friend test is the owner's next task.
+
+## After the merge: CI on `main` (2026-12-15)
+
+The first CI run on `main` after merging steps 125–141 (4Min4m/DevQuest#22) failed two tests that passed in this
+container, and one more passed only on retry. All three were real problems that a slower machine uncovered:
+
+- **A moment could cover the share sheet** (`achievements.e2e.ts`). Moments (level-up, streak, badge) open after a
+  short timer; on a slow machine the player could open a share sheet first, and the level-up then landed on top of
+  it. The queue now waits while any other dialog is open (`whenNoDialog` in `ui/lesson/Moments.tsx`, unit-tested).
+  Reproduced here with a 6× CPU slowdown: the old code fails, the new code passes.
+- **The theme picker's hidden radios sat against the page** (`header.e2e.ts`). They were positioned outside the
+  Profile pane that scrolls, so they could end up out of reach, and they stretched the document with a blank scroll area
+  below the page. Each one is now anchored to its label; the test checks that the Profile page no longer scrolls
+  as a whole.
+- **A cache could come back after offline support removed itself** (`offline.e2e.ts`, passed on retry). The old
+  worker keeps serving the page after it is unregistered and stores responses in the background, so `dq-assets` could
+  reappear just after it was deleted. The page now clears the caches a second time, two seconds later
+  (`removeOfflineSupport` in `src/sw.ts`). That file's tests passed 30 times in a row.

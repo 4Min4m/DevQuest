@@ -1,8 +1,8 @@
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { skipsMoment } from '../components/Modal';
-import { MomentDialog, momentCard, momentPost, momentShareable, streakDots } from './Moments';
+import { MomentDialog, momentCard, momentPost, momentShareable, streakDots, whenNoDialog } from './Moments';
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
 const noop = () => {};
@@ -73,5 +73,27 @@ describe('moments (design 07)', () => {
     expect(skipsMoment(' ', true)).toBe(false);
     expect(skipsMoment('Tab', false)).toBe(false);
     expect(skipsMoment('Shift', false)).toBe(false);
+  });
+
+  it('waits while another dialog is open, so a moment never covers a share sheet the player opened', () => {
+    vi.useFakeTimers();
+    try {
+      let busy = true;
+      const show = vi.fn();
+      whenNoDialog(show, () => busy, 300);
+      vi.advanceTimersByTime(3000);
+      expect(show).not.toHaveBeenCalled();
+      busy = false;
+      vi.advanceTimersByTime(300);
+      expect(show).toHaveBeenCalledTimes(1);
+
+      const later = vi.fn();
+      const cancel = whenNoDialog(later, () => false, 300);
+      cancel();
+      vi.advanceTimersByTime(1000);
+      expect(later).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

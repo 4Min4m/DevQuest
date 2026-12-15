@@ -43,6 +43,10 @@ test('on a phone the header is one row and the menu holds the places, the roadma
 test('the Profile settings: theme, the name on share cards and the visitor counter @phone', async ({ page }) => {
   await page.goto('/profile');
   const settings = page.getByRole('region', { name: 'Settings' });
+  await expect(settings).toBeVisible();
+  // The Profile scrolls inside its pane; the theme's hidden radios once sat against the page instead, out of reach of
+  // that pane and stretching the document with blank space (CI, 2026-12-15).
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBe(0);
   await settings.getByRole('radio', { name: 'Dark' }).check();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
