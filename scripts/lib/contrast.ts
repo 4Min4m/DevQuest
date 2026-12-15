@@ -89,6 +89,13 @@ export const PAIRS: Pair[] = [
   ...ISLANDS.map((i) => ({ fg: 'text-muted', bg: `island-${i}-fill`, kind: 'ui' as Kind, use: `locked waypoint (dashed) on the ${i} island` })),
   { fg: 'text-muted', bg: 'fog', kind: 'ui', use: 'locked waypoint (dashed) on a fogged island' },
   ...ISLANDS.map((i) => ({ fg: `island-${i}`, bg: 'map-sea', kind: 'ui' as Kind, use: `${i} island outline and trail on the sea` })),
+  // Moments (step 126b, design 07).
+  { fg: 'on-primary', bg: 'primary', kind: 'large', use: 'level-up medallion: "Level" and the number' },
+  { fg: 'primary', bg: 'surface-2', kind: 'ui', use: 'level-up XP bar fill on its track' },
+  { fg: 'warning', bg: 'surface', kind: 'large', use: 'streak moment day count' },
+  { fg: 'info', bg: 'surface', kind: 'text', use: 'badge moment label "Badge unlocked"' },
+  { fg: 'on-primary', bg: 'info', kind: 'ui', use: 'badge patch stitch line' },
+  { fg: 'info', bg: 'surface', kind: 'ui', use: 'badge patch outline on the card' },
 ];
 
 /** Token name → value for each theme, from tokens.css (dark = :root, light = :root[data-theme="light"]). */

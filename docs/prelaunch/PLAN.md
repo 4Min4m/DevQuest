@@ -276,7 +276,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     Skip for now (to the map), Keep trying; recall challenges get no walkthrough. Hearts unchanged. The mission
     meta lost "Mission i/n" and the XP badge (in the mission bar). Reduced motion: no tick scale, no slide, no
     count-up. 199/199 contrast pairs.
-- [ ] **126 · Boss fight + moments** (M). Boss intro, HUD (hearts, objectives, optional timer, simulated metrics),
+- [x] **126 · Boss fight + moments** (M). Boss intro, HUD (hearts, objectives, optional timer, simulated metrics),
   win/lose; level-up, streak and badge moments with reduced-motion versions, no loops, no sound.
   Split in two (two design screens, 04 and 07):
   - [x] *126a:* the boss fight (`src/ui/lesson/Boss.tsx`, `src/game/boss.ts`). Intro before the machine starts
@@ -293,7 +293,21 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     repeated. Design copy that does not match the game was left out ("Hearts drop only on harmful actions": a
     failed Check costs one too; "you keep the XP from completed objectives": there is none). Cards under the
     terminal scroll inside themselves on short screens. 225/225 contrast pairs.
-  - [ ] *126b:* level-up, streak and badge moments (design 07).
+  - [x] *126b:* level-up, streak and badge moments (design 07). `src/game/moments.ts` decides which moments a
+    finished mission or recall earns, in order level → streak → badges: a streak moment only on the day it reaches
+    a milestone (`STREAK_MILESTONES` = 3, 7, 14, 30, 60, 100, 180, 365: my choice, the design names none) and it
+    replaces its own streak badge. `src/ui/lesson/Moments.tsx`: one `Modal kind="moment"` at a time from a queue
+    kept outside the mission screen (300 ms gap, so moments earned before "Next mission" still play there); any
+    key or tap skips, 4 s auto-dismiss, nothing loops, no sound; the Modal now lets a moment's own buttons work
+    (`skipsMoment`: Tab, modifiers, Enter/Space on a button are not skips) and takes `art`. Level: XP bar fill,
+    medallion spring 0.6 → 1.04 → 1, contour rings, number slides up, "Keep going". Streak: one dot per day (a
+    week at most) popping in 60 ms apart, today's in ember with the halo, the count rises 16 px, the design's
+    reassurance line, "Nice" / "Share" (tier 2 card). Badge: the badge's icon on a patch that drops in and settles
+    at −6°, the stitch line, "Badge unlocked", "See my badges" (`/achievements/<id>`, instead of the design's
+    "Add to my log": there is no log) / "Share" (tier 4 card). Full-screen under 768 px, a 440 px card from 768;
+    reduced motion = the final frame faded in over 200 ms. Invented design copy left out ("New this level: …",
+    "A week of practice."). Boss intros don't show moments (they play once the fight starts). The e2e fixture
+    skips moments before any action (`keepMoments` turns that off; `e2e/moments.e2e.ts`). 237/237 contrast pairs.
 - [ ] **127 · Simulated consoles restyle** (L, split per app). Original "console panel" language from
   `components.md` §5 for Cluster/Metrics, then AWS-like, Grafana-like, Argo-like, Prometheus-like, Headlamp-like,
   Vault-like and Forge; nothing that looks like the vendor product; each recorded in `design-gaps.md`. e2e tests

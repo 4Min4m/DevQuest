@@ -123,6 +123,10 @@ success until you reset.
 - **Interview Mode:** 3 random solved missions against a 10-minute clock.
 - **Badges:** first mission, Linux graduate, CrashLoop fixer, Infrastructure coder, Hardened, Pager hero,
   Boss slayer, Hint-free, streak badges and more — see Profile.
+- **Moments:** reaching a new level, a streak milestone (3, 7, 14, 30… days) or a new badge shows a short
+  card after the mission, one at a time. Press any key or tap to skip it; it also closes itself after a few
+  seconds. Streak and badge cards have **Share**. Missing a day just starts a new streak: your XP and progress
+  stay.
 
 ## 5. Using the terminal
 

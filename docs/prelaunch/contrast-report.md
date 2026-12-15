@@ -6,7 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**225 of 225 pairs pass.**
+**237 of 237 pairs pass.**
 
 ## Dark theme
 
@@ -127,6 +127,12 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-sre` #f07f9a | `map-sea` #0f1a1b | 6.93 | 3 | pass | sre island outline and trail on the sea |
 | `island-platform` #e8c46a | `map-sea` #0f1a1b | 10.59 | 3 | pass | platform island outline and trail on the sea |
 | `island-ml` #b59cf0 | `map-sea` #0f1a1b | 7.58 | 3 | pass | ml island outline and trail on the sea |
+| `on-primary` #16130e | `primary` #ff8a4c | 7.93 | 3 | pass | level-up medallion: "Level" and the number |
+| `primary` #ff8a4c | `surface-2` #2a241b | 6.58 | 3 | pass | level-up XP bar fill on its track |
+| `warning` #e8c46a | `surface` #211c15 | 10.10 | 3 | pass | streak moment day count |
+| `info` #67b7c9 | `surface` #211c15 | 7.40 | 4.5 | pass | badge moment label "Badge unlocked" |
+| `on-primary` #16130e | `info` #67b7c9 | 8.11 | 3 | pass | badge patch stitch line |
+| `info` #67b7c9 | `surface` #211c15 | 7.40 | 3 | pass | badge patch outline on the card |
 
 ## Light theme
 
@@ -242,3 +248,9 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-sre` #a8304f | `map-sea` #dce9ea | 5.28 | 3 | pass | sre island outline and trail on the sea |
 | `island-platform` #85600b | `map-sea` #dce9ea | 4.59 | 3 | pass | platform island outline and trail on the sea |
 | `island-ml` #5b4bc4 | `map-sea` #dce9ea | 5.20 | 3 | pass | ml island outline and trail on the sea |
+| `on-primary` #ffffff | `primary` #b4440f | 5.56 | 3 | pass | level-up medallion: "Level" and the number |
+| `primary` #b4440f | `surface-2` #efe4cf | 4.42 | 3 | pass | level-up XP bar fill on its track |
+| `warning` #85600b | `surface` #fbf6ea | 5.30 | 3 | pass | streak moment day count |
+| `info` #1d6577 | `surface` #fbf6ea | 6.12 | 4.5 | pass | badge moment label "Badge unlocked" |
+| `on-primary` #ffffff | `info` #1d6577 | 6.60 | 3 | pass | badge patch stitch line |
+| `info` #1d6577 | `surface` #fbf6ea | 6.12 | 3 | pass | badge patch outline on the card |

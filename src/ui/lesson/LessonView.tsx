@@ -28,6 +28,8 @@ import { bossName } from '../../game/boss';
 import { ISLAND_NAMES, ISLAND_TONES, islandOf } from '../../game/archipelago';
 import { catalogOf } from '../../content/catalog';
 import { Hud } from '../components/Hud';
+import { momentsFor } from '../../game/moments';
+import { MomentHost, queueMoments } from './Moments';
 
 /** Strip markdown backticks for plain terminal output. */
 const plain = (s: string) => s.replace(/`/g, '');
@@ -240,11 +242,13 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
 
   const onPassed = useCallback(() => {
     const xpBefore = progressStore.getState().progress.xp;
+    const streakBefore = progressStore.getState().progress.streak;
+    let view: RewardView;
     // Finishing the lesson refills its hearts: keep what was left for the boss's win card.
     setWinHearts(review ? reviewHeartsRef.current : heartsLeft(progressStore.getState().progress, lesson.id));
     setSeconds(Math.floor((performance.now() - startedAt.current) / 1000));
     if (review) {
-      setReward(reviewRewardView(actions().completeReview(session.mission, session.stats), xpBefore));
+      view = reviewRewardView(actions().completeReview(session.mission, session.stats), xpBefore);
     } else {
       const firstEver = Object.keys(progressStore.getState().progress.missions).length === 0;
       const r = actions().completeMission(session.mission, session.stats);
@@ -253,8 +257,11 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
       countEvent(EVENTS.missionCompleted);
       // Finishing a lesson refills its hearts (and may earn "Flawless").
       const lessonBadges = isLessonComplete(progressStore.getState().progress, lesson) ? actions().finishLesson(lesson) : [];
-      setReward(missionRewardView({ ...r, badges: [...r.badges, ...lessonBadges] }, xpBefore));
+      view = missionRewardView({ ...r, badges: [...r.badges, ...lessonBadges] }, xpBefore);
     }
+    setReward(view);
+    // Level-up, streak milestone and badge moments (design 07), one after another.
+    queueMoments(momentsFor({ levelUp: view.levelUp, streakBefore, streakAfter: progressStore.getState().progress.streak, badges: view.badges }));
     setFeedback(null);
   }, [lesson, session, review]);
 
@@ -567,6 +574,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
         </button>
       )}
       <aside className="mission-screen__console" id="mission-panel-console" aria-label="Console" ref={setConsoleEl} hidden={!hasConsole} />
+      <MomentHost />
     </div>
   );
 }

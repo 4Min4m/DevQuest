@@ -20,6 +20,9 @@ export const test = base.extend<{ localOnly: void }>({
           return route.abort();
         },
       );
+      // Level-up, streak and badge moments cover the screen for up to 4 s: skip them, as a player would, before any
+      // action. A test about moments calls keepMoments() first.
+      await page.addLocatorHandler(moments(page), () => page.keyboard.press('Escape'));
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
       // The preview server sends the production Content-Security-Policy (scripts/lib/headers.ts): nothing may break it.
@@ -34,6 +37,16 @@ export const test = base.extend<{ localOnly: void }>({
   ],
 });
 export { expect };
+
+/** An open moment dialog (level-up, streak, badge). */
+export function moments(page: Page): Locator {
+  return page.locator('dialog.dq-moment[open]');
+}
+
+/** Let moments stay on screen (the fixture skips them otherwise). */
+export async function keepMoments(page: Page): Promise<void> {
+  await page.removeLocatorHandler(moments(page));
+}
 
 const PROMPT = /\$\s*$/;
 
@@ -156,4 +169,4 @@ export async function openMission(page: Page, lesson: string, n: number, { intro
   await expect.poll(async () => PROMPT.test((await screen(page)).split('\n').filter((l) => l.trim()).pop() ?? ''), { timeout: 60_000 }).toBe(true);
 }
 
-const STORAGE_KEY = 'devops-quest-progress';
+export const STORAGE_KEY = 'devops-quest-progress';
