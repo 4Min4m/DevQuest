@@ -30,6 +30,9 @@ import { catalogOf } from '../../content/catalog';
 import { Hud } from '../components/Hud';
 import { momentsFor } from '../../game/moments';
 import { MomentHost, queueMoments } from './Moments';
+import { achievementsAfter } from '../../game/achievements';
+import { celebrate } from '../share/celebrate';
+import { WinShareButtons } from '../share/WinShareButtons';
 
 /** Strip markdown backticks for plain terminal output. */
 const plain = (s: string) => s.replace(/`/g, '');
@@ -242,8 +245,10 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
 
   const onPassed = useCallback(() => {
     const xpBefore = progressStore.getState().progress.xp;
-    const streakBefore = progressStore.getState().progress.streak;
+    const before = progressStore.getState().progress;
+    const streakBefore = before.streak;
     let view: RewardView;
+    let path: ReturnType<typeof celebrate>['path'];
     // Finishing the lesson refills its hearts: keep what was left for the boss's win card.
     setWinHearts(review ? reviewHeartsRef.current : heartsLeft(progressStore.getState().progress, lesson.id));
     setSeconds(Math.floor((performance.now() - startedAt.current) / 1000));
@@ -258,12 +263,18 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
       // Finishing a lesson refills its hearts (and may earn "Flawless").
       const lessonBadges = isLessonComplete(progressStore.getState().progress, lesson) ? actions().finishLesson(lesson) : [];
       view = missionRewardView({ ...r, badges: [...r.badges, ...lessonBadges] }, xpBefore);
+      // Shareable achievements (step 130b): a lesson, a mission milestone, a stage of the path, the whole path.
+      const after = progressStore.getState().progress;
+      const earned = achievementsAfter({ before, after, lesson, roadmap, roadmapLessons: roleLessons, library: catalog });
+      const c = celebrate(earned, { level: levelInfo(after.xp).level, streak: after.streak.current, best: after.streak.best });
+      view.shares = c.shares;
+      path = c.path;
     }
     setReward(view);
     // Level-up, streak milestone and badge moments (design 07), one after another.
-    queueMoments(momentsFor({ levelUp: view.levelUp, streakBefore, streakAfter: progressStore.getState().progress.streak, badges: view.badges }));
+    queueMoments(momentsFor({ levelUp: view.levelUp, streakBefore, streakAfter: progressStore.getState().progress.streak, badges: view.badges, path }));
     setFeedback(null);
-  }, [lesson, session, review]);
+  }, [lesson, session, review, roadmap, roleLessons]);
 
   const handleEvents = useCallback(
     (events: SessionEvent[]) => {
@@ -554,9 +565,10 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
                   onNext={onNext}
                   nextLabel={nextLabel}
                   onDetails={() => setTab('lesson')}
+                  extra={<WinShareButtons shares={reward.shares} />}
                 />
               ) : session.status === 'passed' && reward ? (
-                <MissionSuccess xp={reward.total} summary={missionSummary(session.stats)} levelUp={reward.levelUp} onNext={onNext} nextLabel={nextLabel} onDetails={() => setTab('lesson')} />
+                <MissionSuccess xp={reward.total} summary={missionSummary(session.stats)} levelUp={reward.levelUp} onNext={onNext} nextLabel={nextLabel} onDetails={() => setTab('lesson')} extra={<WinShareButtons shares={reward.shares} />} />
               ) : undefined
             }
             execute={execute}

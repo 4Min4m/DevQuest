@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { SessionStats } from '../../game/session';
 import type { Hint } from '../../game/types';
 import type { CheckResult } from '../../game/validators';
@@ -120,7 +120,8 @@ export function useCountUp(target: number): number {
 }
 
 /** Replaces the terminal's key row once the mission is done. Enter (the focused button) goes on. */
-export function MissionSuccess(props: { xp: number; summary: string; levelUp?: number; onNext?: () => void; nextLabel: string; onDetails: () => void }) {
+/** `extra`: more actions after Next (a stage of the path to share, step 130b). */
+export function MissionSuccess(props: { xp: number; summary: string; levelUp?: number; onNext?: () => void; nextLabel: string; onDetails: () => void; extra?: ReactNode }) {
   const xp = useCountUp(props.xp);
   return (
     <TerminalSuccess
@@ -132,6 +133,7 @@ export function MissionSuccess(props: { xp: number; summary: string; levelUp?: n
               {props.nextLabel}
             </Button>
           )}
+          {props.extra}
           <Button variant="ghost" className="mission-success__details" onClick={props.onDetails}>
             Details
           </Button>

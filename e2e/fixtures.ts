@@ -149,14 +149,33 @@ export async function browser(page: Page, app?: RegExp): Promise<Locator> {
   return pane;
 }
 
-/** Every lesson's id, prerequisites and mission ids, read from the content files. */
-function lessonIndex(): Map<string, { prerequisites: string[]; missions: string[] }> {
-  const out = new Map<string, { prerequisites: string[]; missions: string[] }>();
+export interface IndexedLesson {
+  id: string;
+  /** Its folder under src/content/. */
+  roadmap: string;
+  branch: string;
+  prerequisites: string[];
+  missions: string[];
+  /** Mission type by id. */
+  types: Record<string, string>;
+}
+
+/** Every lesson's id, folder, branch, prerequisites and missions, read from the content files. */
+export function lessonIndex(): Map<string, IndexedLesson> {
+  const out = new Map<string, IndexedLesson>();
   const root = join(process.cwd(), 'src', 'content');
   for (const dir of readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory())) {
     for (const f of readdirSync(join(root, dir.name)).filter((x) => x.endsWith('.yaml'))) {
-      const l = parse(readFileSync(join(root, dir.name, f), 'utf8')) as { id?: string; prerequisites?: string[]; missions?: { id: string }[] };
-      if (l?.id && l.missions) out.set(l.id, { prerequisites: l.prerequisites ?? [], missions: l.missions.map((m) => m.id) });
+      const l = parse(readFileSync(join(root, dir.name, f), 'utf8')) as { id?: string; branch?: string; prerequisites?: string[]; missions?: { id: string; type: string }[] };
+      if (l?.id && l.missions)
+        out.set(l.id, {
+          id: l.id,
+          roadmap: dir.name,
+          branch: l.branch ?? '',
+          prerequisites: l.prerequisites ?? [],
+          missions: l.missions.map((m) => m.id),
+          types: Object.fromEntries(l.missions.map((m) => [m.id, m.type])),
+        });
     }
   }
   return out;
@@ -166,8 +185,11 @@ function lessonIndex(): Map<string, { prerequisites: string[]; missions: string[
  * Open mission `n` (1-based) of a lesson as a learner who finished everything before it: every
  * mission of its prerequisite chain and its earlier missions are marked done in the saved profile.
  */
-/** Opens a mission; a boss fight's intro is passed with "Face the boss" unless `intro` keeps it on screen. */
-export async function openMission(page: Page, lesson: string, n: number, { intro = false } = {}): Promise<void> {
+/**
+ * Opens a mission; a boss fight's intro is passed with "Face the boss" unless `intro` keeps it on screen. `done` marks
+ * more missions done; `active` switches the path being played.
+ */
+export async function openMission(page: Page, lesson: string, n: number, { intro = false, done: more = [] as string[], active = '' } = {}): Promise<void> {
   const index = lessonIndex();
   const done = new Set<string>();
   const walk = (id: string) => {
@@ -178,14 +200,16 @@ export async function openMission(page: Page, lesson: string, n: number, { intro
   };
   walk(lesson);
   index.get(lesson)!.missions.slice(0, n - 1).forEach((m) => done.add(m));
+  more.forEach((m) => done.add(m));
   await page.goto('/');
   await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY)).not.toBeNull();
-  await page.evaluate(([k, ids]) => {
+  await page.evaluate(([k, ids, role]) => {
     const saved = JSON.parse(localStorage.getItem(k as string)!);
+    if (role) saved.state.active = role;
     const shared = saved.state.shared ?? saved.state.progress;
     for (const id of ids as string[]) shared.missions[id] = { bestXp: 0, completions: 1, firstCompletedAt: new Date().toISOString(), noHints: true, onPar: true };
     localStorage.setItem(k as string, JSON.stringify(saved));
-  }, [STORAGE_KEY, [...done]] as const);
+  }, [STORAGE_KEY, [...done], active] as const);
   // Reload before navigating: opening another roadmap's lesson saves the store, which would write the old profile back.
   await page.reload();
   await page.goto(`/lessons/${lesson}/${n}`);

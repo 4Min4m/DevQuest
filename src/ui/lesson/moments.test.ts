@@ -30,6 +30,17 @@ describe('moments (design 07)', () => {
     expect([streakDots(3), streakDots(7), streakDots(30), streakDots(0)]).toEqual([3, 7, 7, 1]);
   });
 
+  it('a finished path is a plain dialog (no auto-dismiss) with Share and Not now of equal weight (design 06, tier 4)', () => {
+    const path = { kind: 'path' as const, roadmap: 'devops' as const, roadmapTitle: 'DevOps Engineer', counts: { lessons: 70, missions: 400, bosses: 60 } };
+    const out = html(h(MomentDialog, { moment: { kind: 'path', path }, open: false, onClose: noop, onShare: noop }));
+    expect(out).not.toContain('alertdialog');
+    expect(out).toContain('>DevOps Engineer: path complete</h2>');
+    expect(out).toContain('<dt>lessons</dt><dd>70</dd>');
+    const buttons = [...out.matchAll(/<button[^>]*class="([^"]*)"[^>]*><span class="dq-btn__label">(Share|Not now)<\/span>/g)];
+    expect(buttons.map((b) => b[2])).toEqual(['Not now', 'Share']);
+    expect(buttons[0][1]).toBe(buttons[1][1]);
+  });
+
   it('a badge links to the achievements page', () => {
     const out = html(h(MomentDialog, { moment: { kind: 'badge', badge }, open: false, onClose: noop, onShare: noop }));
     expect(out).toContain('>Badge unlocked</span>');

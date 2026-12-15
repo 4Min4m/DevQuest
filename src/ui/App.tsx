@@ -31,6 +31,14 @@ const Archipelago = lazy(() => import('./map/Archipelago').then((m) => ({ defaul
 const SkillTree = lazy(() => import('./tree/SkillTree').then((m) => ({ default: m.SkillTree })));
 // Only a `#move=` link loads the move receiver (the import preview and the unpacker).
 const MoveReceiver = lazy(() => import('./backup/MoveReceiver').then((m) => ({ default: m.MoveReceiver })));
+// Toasts and the share sheet: a lazy chunk; offline before it was ever loaded, the app simply goes without them.
+const Nothing = (): JSX.Element | null => null;
+const Celebrations = lazy(() =>
+  import('./share/Celebrations').then(
+    (m) => ({ default: m.Celebrations as typeof Nothing }),
+    () => ({ default: Nothing }),
+  ),
+);
 const hasMoveLink = () => /^#move=/.test(window.location.hash);
 function Safety() {
   return (
@@ -132,6 +140,9 @@ export function App() {
       {!FULL_SCREEN.has(route.view) && <Footer route={route} />}
       <UpdatePrompt />
       <Safety />
+      <Suspense fallback={null}>
+        <Celebrations />
+      </Suspense>
     </div>
   );
 }

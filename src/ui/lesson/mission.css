@@ -350,3 +350,11 @@
     animation: dq-fade var(--dq-dur-quick) linear both !important;
   }
 }
+
+/* Path complete (step 130b, tier 4): a step of the results, not a moment: no auto-dismiss, Share and "Not now" alike. */
+.dq-moment__counts { display: flex; gap: var(--dq-space-5); margin: var(--dq-space-2) 0 0; }
+.dq-moment__counts div { display: flex; flex-direction: column-reverse; align-items: center; }
+.dq-moment__counts dt { font: 600 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dq-text-2); }
+.dq-moment__counts dd { margin: 0; font-weight: 800; font-stretch: var(--dq-stretch-display); font-size: 44px; line-height: 1; color: var(--dq-warning); }
+.dq-moment--path .dq-modal__title { font-size: 26px; text-align: center; }
+.dq-moment--path .dq-modal__body { text-align: center; }

@@ -130,8 +130,12 @@ success until you reset.
   Boss slayer, Hint-free, streak badges and more — see Profile.
 - **Moments:** reaching a new level, a streak milestone (3, 7, 14, 30… days) or a new badge shows a short
   card after the mission, one at a time. Press any key or tap to skip it; it also closes itself after a few
-  seconds. Streak and badge cards have **Share**. Missing a day just starts a new streak: your XP and progress
-  stay.
+  seconds. Streak cards (7, 30 and 100 days) and badge cards have **Share**. Missing a day just starts a new
+  streak: your XP and progress stay.
+- **Shareable milestones:** finishing a lesson shows a small note; your 10th, 50th and 100th hands-on mission show a
+  note with **Share** (it waits until you close it). Finishing every lesson of a stage of your path (a track, like
+  Linux) adds **Share the “Linux” stage** to the win screen; finishing a project adds **Share this project**; finishing
+  a whole path ends the results with a card you can share or skip (**Not now**). Nothing is ever posted for you.
 
 ## 5. Using the terminal
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { APP_NAME, SITE_URL } from '../../config/site';
 import { bossBrief } from '../../game/boss';
 import { Button } from '../components/Button';
@@ -125,7 +125,7 @@ export function bossPost(boss: BossInfo, r: BossResult): string {
 }
 
 /** Replaces the key row when the boss falls: the flag drops, the stats count up, share or go on. */
-export function BossWin(props: { boss: BossInfo; result: BossResult; onNext?: () => void; nextLabel: string; onDetails: () => void }) {
+export function BossWin(props: { boss: BossInfo; result: BossResult; onNext?: () => void; nextLabel: string; onDetails: () => void; extra?: ReactNode }) {
   const { boss, result } = props;
   const xp = useCountUp(result.xp);
   const [share, setShare] = useState(false);
@@ -165,6 +165,7 @@ export function BossWin(props: { boss: BossInfo; result: BossResult; onNext?: ()
         <Button variant="context" tone={boss.tone} onClick={() => setShare(true)}>
           Share this win
         </Button>
+        {props.extra}
         <Button variant="ghost" className="mission-success__details" onClick={props.onDetails}>
           Details
         </Button>

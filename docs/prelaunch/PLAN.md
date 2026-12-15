@@ -418,7 +418,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     form's questions until public). Offline, before the dialog was ever loaded, the link opens a plain report
     (where + version). The landing's "Export my progress" goes to `/profile#backup`. Labels to create at launch:
     AFTER_MERGE.md. Contrast 365/365.
-- [ ] **130 · Achievement cards + share sheet** (L). Tiers 1–4 per the brief's table; SVG → canvas → PNG at
+- [x] **130 · Achievement cards + share sheet** (L). Tiers 1–4 per the brief's table; SVG → canvas → PNG at
   1200×627, 1080×1080, 1080×1920 after `document.fonts.ready`; fixed palette; the exact honesty line; share sheet
   (preview, name stored locally, format, Download PNG, Copy post text, Web Share with files, text links for
   LinkedIn share-offsite, X, Bluesky, Reddit, Mastodon (ask instance), Telegram, WhatsApp); never LinkedIn's
@@ -434,10 +434,20 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     `ui/share/AchievementShare.tsx` wraps the sheet with the display name and server from settings (boss win,
     moments, exam simulator report). **Tiers fixed to the brief:** badges are tier 2 (were 4); streak cards
     only at 7, 30 and 100 days (other streak moments have no Share).
-  - [ ] **130b · Triggers.** Tier 1 lesson-complete toast; tier 2 mission milestones (10/50/100) as a
-    dismissible toast that never opens the sheet by itself; tier 3 a track of a path complete (read as the
-    brief's "path stage") and a project complete, a secondary button on the win screen; tier 4 a whole career
-    path complete, a results step with "Not now" of equal weight.
+  - [x] **130b · Triggers.** `game/achievements.ts` (pure) says what a finished mission earned, from the progress
+    before and after it: **tier 1** a lesson complete (toast "Lesson complete"); **tier 2** the 10th, 50th and 100th
+    *hands-on* mission (knowledge checks don't count; a toast with **Share** that stays until dismissed and never
+    opens the sheet by itself); **tier 3** a **stage of a path** = every lesson of one **track** of the active path
+    (our reading of the brief's "path stage", e.g. Linux on the DevOps island), offered as a secondary button
+    "Share the “Linux” stage" on the win screen (mission success card, boss win, or the reward panel for knowledge
+    checks and notebooks), and a **project** finished ("Share this project" on Project complete); **tier 4** a whole
+    path (every lesson of the active path; replaces the stage it finishes): the last step of the results, a dialog
+    with **Not now** and **Share** of equal weight (Not now focused), no auto-dismiss. Only the active path counts
+    (lessons are shared, so finishing a lesson may also finish a stage of another path: not celebrated there).
+    Cards and posts in `ui/share/achievementCards.ts` (counts from the catalog; tier 3 in the island's colours).
+    The toast region and a share host (`ui/share/Celebrations.tsx`, asked through `shareRequests.ts`) are a lazy
+    chunk mounted by the shell, so toasts work on any page and the first load stays at 299.5 kB of 300. Unit tests
+    + `e2e/achievements.e2e.ts` (each tier, desktop and phone).
 - [ ] **131 · States** (S). Empty, loading, offline, global error boundary with "Report this", 404.
 - [ ] **132 · Remaining screens** (M). Start here, Profile/settings (theme picker, display name, backups,
   analytics opt-out), Sandbox, Interview, Learn sections, notebooks, mobile menu — tokens + design gaps.

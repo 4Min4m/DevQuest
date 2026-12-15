@@ -8,7 +8,10 @@ import type { CheckResult } from '../../game/validators';
 import { PaneTab, WorkspaceTabs } from '../lesson/WorkspaceTabs';
 import { Markdown } from '../Markdown';
 import { navigate } from '../router';
-import { actions } from '../state';
+import { actions, progressStore } from '../state';
+import { levelInfo } from '../../game/progress';
+import { projectShare } from '../share/achievementCards';
+import { shareRequests } from '../share/shareRequests';
 import { TerminalPane } from '../terminal/TerminalPane';
 import { assistedStageXp } from '../../game/walkthrough';
 import { Walkthrough } from '../lesson/Walkthrough';
@@ -257,6 +260,16 @@ function Project({ capstone, session, resumed, onRestart }: ProjectProps) {
             <p>Every stage of “{capstone.title}” is done. The machine is still yours: keep exploring it in the terminal, or start over.</p>
             <div className="cp-actions">
               <Button onClick={() => navigate({ view: 'projects' })}>All projects</Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  const p = progressStore.getState().progress;
+                  const info = { id: capstone.id, title: capstone.title, stages: total, roadmap: capstone.roadmap ?? progressStore.getState().active };
+                  shareRequests.open(projectShare(info, { level: levelInfo(p.xp).level, streak: p.streak.current, best: p.streak.best }));
+                }}
+              >
+                Share this project
+              </Button>
             </div>
           </div>
         )}

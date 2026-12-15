@@ -566,6 +566,17 @@ samp {
   justify-content: space-between;
 }
 
+/* A stage of the path finished (step 130b, tier 3). */
+.reward-stages p {
+  margin: var(--dq-space-2) 0 0;
+}
+.reward-stages__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dq-space-2);
+  margin-top: var(--dq-space-2);
+}
+
 .reward-lines li.muted,
 .muted {
   color: var(--muted);

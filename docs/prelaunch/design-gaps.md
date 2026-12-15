@@ -121,3 +121,10 @@ No design of its own beyond design 10's "Report a mistake" ghost button; the dia
 | Value with no token | Used | Why |
 |---|---|---|
 | target grid `minmax(124px, 1fr)` | platform buttons | nine targets: three columns on desktop, two on a phone |
+
+## Share triggers (step 130b)
+
+| Value with no token | Used | Why |
+|---|---|---|
+| counts 44 px, `--dq-warning` | path complete step | the moments' display numbers, smaller (three side by side) |
+| toasts as a bottom sheet on phones | lesson / milestone toasts over the win card | components.md §7; the lesson toast leaves after 6 s, a milestone toast has ×  |

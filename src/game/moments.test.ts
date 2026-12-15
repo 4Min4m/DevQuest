@@ -33,3 +33,11 @@ describe('momentsFor', () => {
     expect(m).toHaveLength(1);
   });
 });
+
+describe('a finished path', () => {
+  it('comes last, after the badges', () => {
+    const path = { kind: 'path' as const, roadmap: 'sre' as const, roadmapTitle: 'Site Reliability Engineer', counts: { lessons: 2, missions: 5, bosses: 1 } };
+    const m = momentsFor({ levelUp: 3, streakBefore: s(1, '2026-12-15'), streakAfter: s(1, '2026-12-15'), badges: [badge('flawless')], path });
+    expect(m.map((x) => x.kind)).toEqual(['level', 'badge', 'path']);
+  });
+});

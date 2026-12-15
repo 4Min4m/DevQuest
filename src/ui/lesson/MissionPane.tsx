@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import type { WinShare } from '../share/celebrate';
+import { WinShareButtons } from '../share/WinShareButtons';
 import type { BadgeDef } from '../../game/badges';
 import type { QuizSession } from '../../game/quiz';
 import type { NotebookSession } from '../../game/notebook';
@@ -49,9 +51,12 @@ export interface RewardView {
   streak?: number;
   badges: BadgeDef[];
   note?: string;
+  /** Stages of the path this mission finished (tier 3): the win screen offers a card for each. */
+  shares?: WinShare[];
 }
 
-function RewardPanel({ reward }: { reward: RewardView }) {
+/** `withShares`: the panel is the win screen (knowledge checks, notebooks), so it carries the stage share buttons. */
+function RewardPanel({ reward, withShares }: { reward: RewardView; withShares: boolean }) {
   return (
     <div className="reward">
       <div className="reward-total">
@@ -84,6 +89,20 @@ function RewardPanel({ reward }: { reward: RewardView }) {
       )}
       {reward.note && <p className="stats">{reward.note}</p>}
       {!!reward.streak && <p className="stats">🔥 {reward.streak}-day streak</p>}
+      {!!reward.shares?.length && (
+        <div className="reward-stages">
+          {reward.shares.map((s) => (
+            <p key={s.label}>
+              <strong>Stage complete:</strong> {s.stage}, on the {s.path} path.
+            </p>
+          ))}
+          {withShares && (
+            <div className="reward-stages__actions">
+              <WinShareButtons shares={reward.shares} />
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -199,7 +218,7 @@ export function MissionPane(props: Props) {
         {passed && (
           <div className="notice success" role="status" ref={endRef}>
             <h3>✔ Mission complete</h3>
-            {reward && <RewardPanel reward={reward} />}
+            {reward && <RewardPanel reward={reward} withShares={mission.type === 'quiz' || !!mission.notebook} />}
             <p className="stats">
               {mission.type === 'quiz'
                 ? `${stats.par} questions · ${stats.failedChecks} wrong answer${stats.failedChecks === 1 ? '' : 's'}`
