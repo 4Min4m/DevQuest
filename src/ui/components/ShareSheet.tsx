@@ -41,9 +41,11 @@ export interface ShareSheetProps {
   /** The visitor's Mastodon server (a host); the caller keeps it, in the browser only. */
   mastodon?: string;
   onMastodonChange?: (server: string) => void;
+  /** Told where the card went: a platform (`linkedin`, `x`…), `download`, `copy-text`, `copy-link` or `device` (step 134). */
+  onShared?: (where: string) => void;
 }
 
-export function ShareSheet({ open, onClose, card, name, onNameChange, url, postText, title = 'Share this win', mastodon = '', onMastodonChange }: ShareSheetProps) {
+export function ShareSheet({ open, onClose, card, name, onNameChange, url, postText, title = 'Share this win', mastodon = '', onMastodonChange, onShared }: ShareSheetProps) {
   const [format, setFormat] = useState<CardFormat>('landscape');
   const [status, setStatus] = useState('');
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -82,6 +84,7 @@ export function ShareSheet({ open, onClose, card, name, onNameChange, url, postT
     paintCard(canvas.current, data, format);
     downloadBlob(cardFileName(data, format), await cardPng(canvas.current));
     setStatus('Image saved to your downloads.');
+    onShared?.('download');
   };
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
   /** The device's share menu: with the card image where files can be shared, else the text and link. */
@@ -94,10 +97,12 @@ export function ShareSheet({ open, onClose, card, name, onNameChange, url, postT
         const file = new File([await cardPng(canvas.current)], cardFileName(data, format), { type: 'image/png' });
         if (navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], title: card.title, text: withLink });
+          onShared?.('device');
           return;
         }
       }
       await navigator.share({ title: card.title, text, url });
+      onShared?.('device');
     } catch {
       // Cancelled, or the device refused: nothing to do.
     }
@@ -112,6 +117,7 @@ export function ShareSheet({ open, onClose, card, name, onNameChange, url, postT
     setAskServer(false);
     setStatus('');
     onMastodonChange?.(host);
+    onShared?.('mastodon');
     window.open(SHARE_TARGETS.mastodon(host, text, url), '_blank', 'noopener,noreferrer');
   };
   const ext = { target: '_blank', rel: 'noopener noreferrer' } as const;
@@ -159,7 +165,7 @@ export function ShareSheet({ open, onClose, card, name, onNameChange, url, postT
               {text}
             </p>
             <div>
-              <Button variant="ghost" size="sm" onClick={() => copy(text, 'Post text copied.')}>
+              <Button variant="ghost" size="sm" onClick={() => copy(text, 'Post text copied.').then(() => onShared?.('copy-text'))}>
                 Copy text
               </Button>
             </div>
@@ -167,20 +173,20 @@ export function ShareSheet({ open, onClose, card, name, onNameChange, url, postT
           <div className="dq-field">
             <span className="dq-field__label">Open in</span>
             <div className="dq-share__targets">
-              <Button variant="secondary" size="sm" href={SHARE_TARGETS.linkedin(url)} {...ext}>
+              <Button variant="secondary" size="sm" href={SHARE_TARGETS.linkedin(url)} {...ext} onClick={() => onShared?.('linkedin')}>
                 LinkedIn
               </Button>
-              <Button variant="secondary" size="sm" href={SHARE_TARGETS.x(text, url)} {...ext}>
+              <Button variant="secondary" size="sm" href={SHARE_TARGETS.x(text, url)} {...ext} onClick={() => onShared?.('x')}>
                 X
               </Button>
-              <Button variant="secondary" size="sm" href={SHARE_TARGETS.bluesky(text, url)} {...ext}>
+              <Button variant="secondary" size="sm" href={SHARE_TARGETS.bluesky(text, url)} {...ext} onClick={() => onShared?.('bluesky')}>
                 Bluesky
               </Button>
-              <Button variant="secondary" size="sm" href={SHARE_TARGETS.reddit(text, url)} {...ext}>
+              <Button variant="secondary" size="sm" href={SHARE_TARGETS.reddit(text, url)} {...ext} onClick={() => onShared?.('reddit')}>
                 Reddit
               </Button>
               {server ? (
-                <Button variant="secondary" size="sm" href={SHARE_TARGETS.mastodon(server, text, url)} {...ext}>
+                <Button variant="secondary" size="sm" href={SHARE_TARGETS.mastodon(server, text, url)} {...ext} onClick={() => onShared?.('mastodon')}>
                   Mastodon
                 </Button>
               ) : (
@@ -188,13 +194,13 @@ export function ShareSheet({ open, onClose, card, name, onNameChange, url, postT
                   Mastodon…
                 </Button>
               )}
-              <Button variant="secondary" size="sm" href={SHARE_TARGETS.telegram(text, url)} {...ext}>
+              <Button variant="secondary" size="sm" href={SHARE_TARGETS.telegram(text, url)} {...ext} onClick={() => onShared?.('telegram')}>
                 Telegram
               </Button>
-              <Button variant="secondary" size="sm" href={SHARE_TARGETS.whatsapp(text, url)} {...ext}>
+              <Button variant="secondary" size="sm" href={SHARE_TARGETS.whatsapp(text, url)} {...ext} onClick={() => onShared?.('whatsapp')}>
                 WhatsApp
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => copy(url, 'Link copied.')}>
+              <Button variant="secondary" size="sm" onClick={() => copy(url, 'Link copied.').then(() => onShared?.('copy-link'))}>
                 Copy link
               </Button>
               {canShare && (

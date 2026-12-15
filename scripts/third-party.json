@@ -58,11 +58,9 @@
   ],
   "notDistributed": [
     {
-      "name": "GoatCounter count.js",
-      "license": "ISC",
-      "how": "Production only: `src/counter.ts` loads it from https://gc.zgo.at/count.js (GoatCounter's own host) when counting is allowed. It is not bundled or served by DevQuest.",
-      "flag": "Corrected in step 112: count.js itself says \"This file is released under the ISC license\" in its header (github.com/arp242/goatcounter, public/count.js), while the GoatCounter server is EUPL-1.2. Loading it from GoatCounter's own host does not distribute it either way.",
-      "proposal": "Decided (D5): replace the script with our own small sender to GoatCounter's documented /count endpoint in step 134 (no third-party script in the browser)."
+      "name": "GoatCounter (visitor counter service)",
+      "license": "no code used",
+      "how": "Production only: `src/counter.ts` sends page views and events to GoatCounter's documented `/count` endpoint with the site's own code (step 134, decision D5). No GoatCounter code (count.js or other) is loaded, bundled or served."
     }
   ],
   "assets": [

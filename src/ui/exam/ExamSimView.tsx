@@ -16,6 +16,7 @@ import { ExamNotice } from './ExamNotice';
 import { ExamSimReport } from './ExamSimReport';
 import { clockText, durationFact, URGENT_MS } from './simParts';
 import './examsim.css';
+import { countEvent } from '../../counter';
 
 const storage = browserStorage<ExamSimSnapshot>('exam-sims', (s) => s.examId);
 /** The small clock record lives next to the sitting, under its own key. */
@@ -59,6 +60,7 @@ export function ExamSimView({ examId }: { examId: string }) {
   const finish = useCallback((exam: ExamSim, session: ExamSimSession) => {
     const result = session.finish();
     const { xp, badges } = actions().recordExam(exam, result);
+    countEvent('exam-finished', exam.id);
     void clearSaved(exam.id);
     setPhase({ kind: 'done', exam, result, xp, badges });
   }, []);
@@ -92,7 +94,10 @@ export function ExamSimView({ examId }: { examId: string }) {
         saved = null;
       }
       if (saved && session.remaining() <= 0) return finish(exam, session);
-      if (!saved) void storage.save(session.snapshot());
+      if (!saved) {
+        void storage.save(session.snapshot());
+        countEvent('exam-started', exam.id);
+      }
       setPhase({ kind: 'running', exam, session, resumed: !!saved });
     });
   };

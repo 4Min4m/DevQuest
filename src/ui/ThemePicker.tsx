@@ -1,7 +1,8 @@
 import { useStore } from 'zustand';
 import { THEMES } from '../storage/schema';
-import { actions, progressStore } from './state';
+import { progressStore } from './state';
 import { THEME_LABEL } from './theme';
+import { pickTheme } from './choices';
 
 /** The three themes as radio buttons (the phone menu and the Profile's settings). */
 export function ThemePicker() {
@@ -12,7 +13,7 @@ export function ThemePicker() {
       <div className="dq-theme-picker__options">
         {THEMES.map((t) => (
           <label key={t} className={t === theme ? 'on' : ''}>
-            <input type="radio" name="dq-theme" value={t} checked={t === theme} onChange={() => actions().setSetting('theme', t)} />
+            <input type="radio" name="dq-theme" value={t} checked={t === theme} onChange={() => pickTheme(t)} />
             {THEME_LABEL[t]}
           </label>
         ))}

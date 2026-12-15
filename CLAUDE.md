@@ -4,7 +4,7 @@ A free, fully client-side, gamified web app for learning DevOps and platform eng
 Duolingo-style progression + KodeKloud-style labs, in a **simulated** browser terminal. Linux, Docker,
 Git, Kubernetes, CI/CD, GitOps, AWS, Terraform, Ansible, observability, security and incident
 response, all simulated in TypeScript. No backend, no runtime network calls (one exception: the anonymous GoatCounter visitor counter,
-`src/counter.ts`: production only, honours Do Not Track and an opt-out), no AI calls at runtime, no recurring cost. The owner's goal: *a local and free place to practise and learn DevOps/Platform
+`src/counter.ts`: our own sender to GoatCounter's `/count` endpoint, no third-party script; production only, honours Do Not Track and an opt-out; events in `src/counterEvents.ts`, documented in `docs/ops/analytics.md`), no AI calls at runtime, no recurring cost. The owner's goal: *a local and free place to practise and learn DevOps/Platform
 work* (and, next, other roles such as ML Engineer).
 
 **Current body of work (from step 106): the pre-launch program** — brief `docs/prelaunch/BRIEF.md`, discovery

@@ -32,11 +32,16 @@ To see whether anyone uses {APP_NAME} and which lessons are opened, the site cou
 
 - **When it runs:** only on the published site, and **not** when your browser sends *Do Not Track* or *Global
   Privacy Control*, or when you switch it off below.
-- **What your browser sends** to `{COUNTER_HOST}`: the page (reduced to its kind and lesson, e.g.
-  `/lessons/linux-basics`), the page title, the referring page, your screen width, a bot check and a random
-  number that stops caching. The script is loaded from `{SCRIPT_HOST}`, GoatCounter's server.
-- **Events it counts:** {EVENTS}. An event carries only its name and a fixed title, never which mission or
-  anything you typed.
+- **What your browser sends** to `{COUNTER_HOST}`, by the site's own code (no script from GoatCounter is
+  loaded): the page (reduced to its kind and lesson, e.g. `/lessons/linux-basics`) and its title; on the first
+  page of a visit, the site you came from (its address without the page) and the campaign tags of the link
+  (`utm_campaign`, `utm_source`, `ref`… and nothing else from the address); a bot check and a random number that
+  stops caching.
+- **Events it counts,** each with a fixed title:
+{EVENTS}
+
+  An event never carries anything you typed, your progress or who you are; where a name has a `:` part, it is
+  one of the site's own names (an exam, a path, a card tier, a share target).
 - **What GoatCounter keeps,** according to [its privacy policy](https://www.goatcounter.com/help/privacy):
   counts per page and day or hour, and separate counts of browser name and version, operating system, country
   (worked out from the IP address), language and screen width that cannot be linked to each other. It does

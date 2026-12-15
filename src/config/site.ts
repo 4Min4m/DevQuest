@@ -150,9 +150,8 @@ export function mastodonServer(raw: string): string | null {
 }
 
 /**
- * The privacy-friendly visitor counter (GoatCounter: no personal data). An empty string switches it off. It only
- * runs in production builds and honours Do Not Track, Global Privacy Control and the opt-out on the Privacy page
- * (`src/counter.ts`).
+ * The privacy-friendly visitor counter (GoatCounter: no personal data): its `/count` endpoint, which our own sender
+ * calls (`src/counter.ts`, decision D5: no third-party script). An empty string switches it off. It only runs in
+ * production builds and honours Do Not Track, Global Privacy Control and the opt-out (Privacy page, Settings).
  */
 export const COUNTER_URL = 'https://devquest.goatcounter.com/count';
-export const COUNTER_SCRIPT = 'https://gc.zgo.at/count.js';

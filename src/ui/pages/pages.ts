@@ -10,9 +10,9 @@ import privacy from '../../content/pages/privacy.md?raw';
 import sources from '../../content/pages/sources.md?raw';
 import terms from '../../content/pages/terms.md?raw';
 import versions from '../../content/pages/versions.md?raw';
-import { APP_NAME, AUTHOR, COUNTER_SCRIPT, COUNTER_URL, HOSTING_PROVIDER, REPORT_EMAIL } from '../../config/site';
+import { APP_NAME, AUTHOR, COUNTER_URL, HOSTING_PROVIDER, REPORT_EMAIL } from '../../config/site';
 import { STORAGE } from '../../config/storage';
-import { EVENTS } from '../../counter';
+import { EVENTS } from '../../counterEvents';
 import type { PageId } from '../router';
 
 export { PAGE_TITLES } from './titles';
@@ -44,10 +44,9 @@ export function pageValues(): Record<string, string> {
     IDB_NAME: STORAGE.indexedDb,
     CACHE_PREFIX: STORAGE.cachePrefix,
     COUNTER_HOST: host(COUNTER_URL),
-    SCRIPT_HOST: host(COUNTER_SCRIPT),
-    EVENTS: Object.values(EVENTS)
-      .map((e) => `\`${e.name}\` ("${e.title}")`)
-      .join(' and '),
+    EVENTS: Object.entries(EVENTS)
+      .map(([name, e]) => `  - \`${name}\`${'param' in e ? ` (followed by \`:\` and ${e.param})` : ''}: ${e.title.charAt(0).toLowerCase()}${e.title.slice(1)}.`)
+      .join('\n'),
     HOSTING_PROVIDER,
     VERSIONS: versions.replace(/<!--[\s\S]*?-->\s*/g, '').trim(),
   };

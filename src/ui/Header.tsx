@@ -4,8 +4,9 @@ import { APP_NAME } from '../config/site';
 import { activeStreak, levelInfo } from '../game/progress';
 import { isRoadmapId, RoadmapId, ROADMAPS } from '../game/roadmaps';
 import { navigate, Route } from './router';
-import { actions, progressStore, useProgress, useRoadmap } from './state';
+import { progressStore, useProgress, useRoadmap } from './state';
 import { nextTheme, THEME_LABEL } from './theme';
+import { pickRoadmap, pickTheme } from './choices';
 
 export type Item = {
   label: string;
@@ -148,7 +149,7 @@ function RoadmapSelect({ className, onPick }: { className: string; onPick?: () =
       value={roadmap.id}
       onChange={(e) => {
         if (!isRoadmapId(e.target.value)) return;
-        actions().setRoadmap(e.target.value);
+        pickRoadmap(e.target.value);
         onPick?.();
         navigate({ view: 'tree' });
       }}
@@ -171,7 +172,7 @@ function ThemeToggle() {
       className="theme-toggle app-header__wide"
       aria-label={`Theme: ${THEME_LABEL[theme]}. Switch to ${THEME_LABEL[nextTheme(theme)]}`}
       title={`Theme: ${THEME_LABEL[theme]}`}
-      onClick={() => actions().setSetting('theme', nextTheme(theme))}
+      onClick={() => pickTheme(nextTheme(theme))}
     >
       <span aria-hidden="true">{icon}</span> {THEME_LABEL[theme]}
     </button>

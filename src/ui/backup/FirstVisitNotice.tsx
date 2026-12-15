@@ -1,11 +1,15 @@
 import { Button } from '../components/Button';
 import { navigate } from '../router';
+import { countEvent } from '../../counter';
 import { actions } from '../state';
 import './notice.css';
 
 /** "Your progress is saved in this browser": once, after the first command. Bottom-left on desktop, a bottom sheet on phones. */
 export function FirstVisitNotice() {
-  const done = () => actions().markNoticeSeen();
+  const done = () => {
+    actions().markNoticeSeen();
+    countEvent('first-visit-notice-dismissed');
+  };
   return (
     <aside className="bk-notice" role="region" aria-labelledby="bk-notice-title">
       <span className="bk-notice__tile" aria-hidden="true">

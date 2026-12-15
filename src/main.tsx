@@ -31,5 +31,5 @@ void preloadRoute(parsePath(window.location.pathname)).then(() =>
   ),
 );
 
-startCounter(progressStore.getState().settings.analyticsOptOut);
+startCounter(() => progressStore.getState().settings.analyticsOptOut);
 startServiceWorker();

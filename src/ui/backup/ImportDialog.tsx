@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ImportMode, importJson, ImportPreview, previewImport } from '../../storage/importFile';
+import { countEvent } from '../../counter';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { progressStore } from '../state';
@@ -11,6 +12,8 @@ interface Props {
   json: string | null;
   /** Where it came from, for the title ("a backup file", "the link"). */
   source: string;
+  /** What a finished import is counted as (step 134): a file, or a move link. */
+  event?: 'progress-imported' | 'progress-transferred';
   onClose: () => void;
   /** Called after an import, with a line to show. */
   onDone: (message: string) => void;
@@ -20,7 +23,7 @@ interface Props {
  * Design 08's import rule: show what is inside before anything changes. Keep the higher of each is the default;
  * replacing everything asks a second time.
  */
-export function ImportDialog({ json, source, onClose, onDone }: Props) {
+export function ImportDialog({ json, source, event = 'progress-imported', onClose, onDone }: Props) {
   const [confirmReplace, setConfirmReplace] = useState(false);
   let preview: ImportPreview | null = null;
   let error: string | null = null;
@@ -39,6 +42,7 @@ export function ImportDialog({ json, source, onClose, onDone }: Props) {
     if (json === null) return;
     try {
       importJson(progressStore, json, mode);
+      countEvent(event);
       setConfirmReplace(false);
       onDone(mode === 'merge' ? 'Imported: you kept the higher of each.' : 'Imported: the progress here was replaced.');
     } catch (e) {

@@ -22,6 +22,7 @@ export function MoveReceiver() {
       <ImportDialog
         json={json}
         source="the link from your other address"
+        event="progress-transferred"
         onClose={() => setJson(null)}
         onDone={(text) => {
           setJson(null);

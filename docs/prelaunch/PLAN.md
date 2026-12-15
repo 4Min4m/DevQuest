@@ -516,8 +516,18 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     primary colour or, on path pages, the island colour. `scripts/og-hash.txt` + `og.test.ts` fail when a page title,
     the tokens, the fonts or the address changed since (rerun `npm run og`). Every prerendered page has `og:image`
     (+ size, alt) and `twitter:card` `summary_large_image`; other paths use the landing image. `/og/*` cached a day.
-- [ ] **134 · Analytics events** (S, D5). Also the Privacy page's counter section (events come from `EVENTS` in `counter.ts`). The brief's 17 events, no personal data or free text, campaign tagging
+- [x] **134 · Analytics events** (S, D5). Also the Privacy page's counter section (events come from `EVENTS` in `counter.ts`). The brief's 17 events, no personal data or free text, campaign tagging
   on inbound links per GoatCounter's docs; `docs/ops/analytics.md`; Privacy page lists them.
+  *Done.* `src/counter.ts` is our own sender to GoatCounter's documented `/count` endpoint (`sendBeacon`, `fetch`
+  fallback): no third-party script, the CSP's `script-src` lists no other host. Sent: the page (kind + lesson) and
+  title; on a visit's first page the referring site (origin only) and the campaign tags of the address (nothing else
+  from it); GoatCounter's bot flag; no screen size. The opt-out applies at once. 14 events with a `:id` part where
+  the brief has one (`src/counterEvents.ts`, fetched only when counting is on, so the first load stays 298.9 kB):
+  notice dismissed, path selected, first mission started, mission completed (first / milestone), boss won, exam
+  started/finished, card created (tier) / shared (target), progress exported/imported/transferred, mistake
+  reported, theme changed. The Privacy page lists them from the same table. `docs/ops/analytics.md` (parameters,
+  events, campaign tagging, adding an event); RUNBOOK "Analytics down". e2e `counter.e2e.ts` (hits answered by
+  Playwright).
 
 ## Phase 5 — Quality
 

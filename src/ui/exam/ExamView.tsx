@@ -21,6 +21,7 @@ import { Modal } from '../components/Modal';
 import { clockText, durationFact, URGENT_MS } from './simParts';
 import './examsim.css';
 import './exam.css';
+import { countEvent } from '../../counter';
 
 type Phase =
   | { kind: 'intro' }
@@ -49,6 +50,7 @@ export function ExamView({ examId }: { examId: string }) {
   // The clock starts once the tasks and the simulators they need are loaded.
   const start = () => {
     setPhase({ kind: 'loading' });
+    countEvent('exam-started', def.id);
     const tasks = pickExam(def, lessons, Date.now());
     void loadMissions(tasks.map((t) => t.missionId))
       .then((missions) => loadPacks(packsForMissions(missions)).then(() => missions))
@@ -116,6 +118,7 @@ export function ExamView({ examId }: { examId: string }) {
         const scores = phase.tasks.map((t, i) => scoreTask(t, phase.missions[i], sessions[i] ?? null));
         const result = scoreExam(def, scores, Math.min(Date.now() - phase.startedAt, def.minutes * 60_000));
         const { xp, badges } = actions().recordExam(def, result);
+        countEvent('exam-finished', def.id);
         setPhase({ kind: 'done', result, xp, badges });
       }}
     />

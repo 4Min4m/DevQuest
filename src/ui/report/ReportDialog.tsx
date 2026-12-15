@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { APP_VERSION } from '../../config/site';
 import { includedCommands, reportHref, reportMailto, ReportContext, REPORTS_ON_GITHUB } from '../../game/report';
+import { countEvent } from '../../counter';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import './report.css';
@@ -15,6 +16,11 @@ export function ReportDialog({ context, onClose }: { context: ReportContext; onC
   const typed = includedCommands(context, { includeCommands: true });
   const failing = context.failing?.length ?? 0;
   const tab = REPORTS_ON_GITHUB ? { target: '_blank', rel: 'noopener noreferrer' } : {};
+  // Counted when a report is opened in the mail app or on GitHub (step 134): only that it happened.
+  const sent = () => {
+    countEvent('mistake-reported');
+    onClose();
+  };
   return (
     <Modal
       open
@@ -25,11 +31,11 @@ export function ReportDialog({ context, onClose }: { context: ReportContext; onC
       actions={
         <>
           {REPORTS_ON_GITHUB && (
-            <Button variant="ghost" href={reportMailto(context, opts)} onClick={onClose}>
+            <Button variant="ghost" href={reportMailto(context, opts)} onClick={sent}>
               Email instead
             </Button>
           )}
-          <Button href={reportHref(context, opts)} {...tab} onClick={onClose}>
+          <Button href={reportHref(context, opts)} {...tab} onClick={sent}>
             {REPORTS_ON_GITHUB ? 'Open a GitHub issue ↗' : 'Write the email'}
           </Button>
         </>

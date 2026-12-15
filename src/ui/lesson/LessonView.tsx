@@ -14,7 +14,7 @@ import type { MissionReward, ReviewReward } from '../../game/store';
 import type { Lesson } from '../../game/types';
 import type { CheckResult } from '../../game/validators';
 import type { RunResult } from '../../sim/shell/types';
-import { countEvent, EVENTS } from '../../counter';
+import { countEvent } from '../../counter';
 import { navigate } from '../router';
 import { actions, progressStore, useProgress, useRoadmap } from '../state';
 import { TerminalPane } from '../terminal/TerminalPane';
@@ -89,6 +89,9 @@ function useLesson(id: string | undefined): { lesson?: Lesson; phase: 'lesson' |
 function Loading({ phase = 'lesson' }: { phase?: 'lesson' | 'simulators' }) {
   return phase === 'lesson' ? <TerminalLoading done={['terminal ready']} now="loading the lesson" /> : <TerminalLoading done={['terminal ready', 'lesson loaded']} now="starting the simulators" />;
 }
+
+/** The first-mission start is counted once per visit. */
+let firstStartCounted = false;
 
 export function LessonView({ lessonId, missionIndex }: { lessonId: string; missionIndex: number }) {
   const progress = useProgress();
@@ -203,6 +206,13 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
     return s;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mission, lesson.id, attempt, review, isQuiz, isNotebook]);
+  // Someone starting their first mission ever (counted once per visit, step 134).
+  useEffect(() => {
+    if (!review && !isQuiz && !firstStartCounted && Object.keys(progressStore.getState().progress.missions).length === 0) {
+      firstStartCounted = true;
+      countEvent('mission-started', 'first');
+    }
+  }, [mission.id, review, isQuiz]);
   // Notebook missions start Python first (downloaded once, then cached by the browser).
   const [notebook, setNotebook] = useState<{ attempt: number; session: NotebookSession } | null>(null);
   const [pyStatus, setPyStatus] = useState<string>('Starting Python…');
@@ -269,9 +279,6 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
     } else {
       const firstEver = Object.keys(progressStore.getState().progress.missions).length === 0;
       const r = actions().completeMission(session.mission, session.stats);
-      // Anonymous usage counting (no ids, no personal data; off when opted out).
-      if (firstEver) countEvent(EVENTS.firstMission);
-      countEvent(EVENTS.missionCompleted);
       // Finishing a lesson refills its hearts (and may earn "Flawless").
       const lessonBadges = isLessonComplete(progressStore.getState().progress, lesson) ? actions().finishLesson(lesson) : [];
       view = missionRewardView({ ...r, badges: [...r.badges, ...lessonBadges] }, xpBefore);
@@ -281,12 +288,16 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
       const c = celebrate(earned, { level: levelInfo(after.xp).level, streak: after.streak.current, best: after.streak.best });
       view.shares = c.shares;
       path = c.path;
+      // Anonymous usage counting (step 134: no personal data; off when opted out).
+      const milestone = earned.find((a) => a.kind === 'missions');
+      countEvent('mission-completed', firstEver ? 'first' : milestone?.kind === 'missions' ? `milestone-${milestone.count}` : undefined);
+      if (mission.type === 'boss') countEvent('boss-won');
     }
     setReward(view);
     // Level-up, streak milestone and badge moments (design 07), one after another.
     queueMoments(momentsFor({ levelUp: view.levelUp, streakBefore, streakAfter: progressStore.getState().progress.streak, badges: view.badges, path }));
     setFeedback(null);
-  }, [lesson, session, review, roadmap, roleLessons]);
+  }, [lesson, session, review, roadmap, roleLessons, mission.type]);
 
   const handleEvents = useCallback(
     (events: SessionEvent[]) => {

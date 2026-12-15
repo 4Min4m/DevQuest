@@ -10,11 +10,12 @@ import { TerminalFrame, TerminalLine, TerminalLog } from '../components/Terminal
 import { PAGE_TITLES } from '../pages/titles';
 import { ReportLink, SuggestLessonLink } from '../ReportLink';
 import { PAGE_IDS, routePath } from '../router';
-import { actions, progressStore, useProgress } from '../state';
+import { progressStore, useProgress } from '../state';
 import { nextTheme, THEME_LABEL } from '../theme';
 import { featuredBoss, firstSteps, landingNumbers } from './facts';
 import { LogoMark } from './LogoMark';
 import './landing.css';
+import { pickTheme } from '../choices';
 
 /** The web consoles of the 🌐 Browser, named as they are labelled in the app (config/consoles.ts). */
 const WEB_CONSOLES = ['aws-console', 'grafana', 'prometheus', 'argocd', 'headlamp', 'vault', 'forge'] as const;
@@ -289,7 +290,7 @@ function LandingHeader() {
           size="sm"
           aria-label={`Theme: ${THEME_LABEL[theme]}. Switch to ${THEME_LABEL[nextTheme(theme)]}`}
           title={`Theme: ${THEME_LABEL[theme]}`}
-          onClick={() => actions().setSetting('theme', nextTheme(theme))}
+          onClick={() => pickTheme(nextTheme(theme))}
         >
           <svg className="dq-landing__theme-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
             <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="2" />
