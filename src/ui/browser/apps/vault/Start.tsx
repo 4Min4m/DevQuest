@@ -170,7 +170,7 @@ export function Auth({ ctx }: { ctx: Ctx }) {
         }}
       >
         <div className="vt-brand big" aria-hidden>
-          🔐 Vault
+          Secrets
         </div>
         <h1>Sign in to Vault</h1>
         {ctx.p.notice && <Alert kind="warning" title="Session ended">{ctx.p.notice}</Alert>}

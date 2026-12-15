@@ -63,7 +63,7 @@ export default function Vault({ page: raw, url, navigate, api }: AppPageProps) {
           ☰
         </button>
         <button type="button" className="vt-brand" onClick={() => go('/ui/vault/dashboard')} aria-label="Vault home">
-          <span aria-hidden>🔐</span> Vault
+          Secrets
         </button>
         <span className="vt-spacer" />
         <div className="vt-user">
@@ -98,8 +98,8 @@ export default function Vault({ page: raw, url, navigate, api }: AppPageProps) {
         </div>
       </header>
       <div className="vt-shell">
-        <nav className={`vt-side${menu ? ' open' : ''}`} aria-label="Vault">
-          <span className="vt-side-title">Vault</span>
+        <nav className={`vt-side${menu ? ' open' : ''}`} aria-label="Secrets">
+          <span className="vt-side-title">Secrets</span>
           {nav
             .filter(([, , show]) => show)
             .map(([to, label]) => (

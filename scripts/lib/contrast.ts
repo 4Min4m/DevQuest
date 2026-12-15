@@ -114,6 +114,13 @@ export const PAIRS: Pair[] = [
   { fg: 'bg', bg: 'text', kind: 'text', use: 'Cluster Explorer toast' },
   { fg: 'success', bg: 'surface', kind: 'text', use: 'diff added line, Running status' },
   { fg: 'warning', bg: 'surface', kind: 'text', use: 'warning text and Pending status on a console card' },
+  // Secrets and Code Hosting consoles (step 127d).
+  { fg: 'on-primary', bg: 'island-ml', kind: 'text', use: 'Code Hosting "Merged" pull request pill' },
+  { fg: 'island-ml', bg: 'bg', kind: 'text', use: 'Code Hosting merged pull request icon' },
+  { fg: 'warning', bg: 'bg', kind: 'text', use: 'Code Hosting warning text and pending check' },
+  { fg: 'success', bg: 'bg', kind: 'text', use: 'Code Hosting passing check and added line count' },
+  { fg: 'danger', bg: 'surface', kind: 'text', use: 'Secrets "bad" badge and failing step on a card' },
+  { fg: 'text-2', bg: 'surface-2', kind: 'text', use: 'Secrets neutral badge' },
   // Moments (step 126b, design 07).
   { fg: 'on-primary', bg: 'primary', kind: 'large', use: 'level-up medallion: "Level" and the number' },
   { fg: 'primary', bg: 'surface-2', kind: 'ui', use: 'level-up XP bar fill on its track' },

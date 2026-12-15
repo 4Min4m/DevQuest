@@ -73,3 +73,5 @@ either font.
 | Dashboards | log levels: critical `island-ml`, trace `text-2`, unknown `text-muted` | Explore logs volume, row borders, log details | Loki's level palette has seven levels; status tokens cover four |
 | GitOps, Cluster Explorer | card ring `0 0 0 1px var(--dq-border)` in place of the products' drop shadows | tiles, cards, tables | flat cards read in both themes; no ring token |
 | GitOps, Cluster Explorer | primary hover `color-mix(primary 85 %, text)` | primary buttons | no hover token for primary |
+| Code Hosting | "Merged" = `--dq-island-ml` | pull request pill and icon | no purple status token; the ML island's purple reads as a fourth state |
+| Code Hosting | avatar colour `hsl(<hash of the name> 45% 55%)` | user avatars | an identity colour per user, set inline; initials are decorative (`aria-hidden`) |

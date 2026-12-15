@@ -6,7 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**293 of 293 pairs pass.**
+**305 of 305 pairs pass.**
 
 ## Dark theme
 
@@ -161,6 +161,12 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `bg` #16130e | `text` #f3ead9 | 15.51 | 4.5 | pass | Cluster Explorer toast |
 | `success` #9ccf74 | `surface` #211c15 | 9.34 | 4.5 | pass | diff added line, Running status |
 | `warning` #e8c46a | `surface` #211c15 | 10.10 | 4.5 | pass | warning text and Pending status on a console card |
+| `on-primary` #16130e | `island-ml` #b59cf0 | 7.92 | 4.5 | pass | Code Hosting "Merged" pull request pill |
+| `island-ml` #b59cf0 | `bg` #16130e | 7.92 | 4.5 | pass | Code Hosting merged pull request icon |
+| `warning` #e8c46a | `bg` #16130e | 11.06 | 4.5 | pass | Code Hosting warning text and pending check |
+| `success` #9ccf74 | `bg` #16130e | 10.22 | 4.5 | pass | Code Hosting passing check and added line count |
+| `danger` #ff9a8a | `surface` #211c15 | 8.25 | 4.5 | pass | Secrets "bad" badge and failing step on a card |
+| `text-2` #dcd0bb | `surface-2` #2a241b | 10.09 | 4.5 | pass | Secrets neutral badge |
 | `on-primary` #16130e | `primary` #ff8a4c | 7.93 | 3 | pass | level-up medallion: "Level" and the number |
 | `primary` #ff8a4c | `surface-2` #2a241b | 6.58 | 3 | pass | level-up XP bar fill on its track |
 | `warning` #e8c46a | `surface` #211c15 | 10.10 | 3 | pass | streak moment day count |
@@ -304,6 +310,12 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `bg` #f3ead8 | `text` #2a2117 | 13.23 | 4.5 | pass | Cluster Explorer toast |
 | `success` #3f6b1f | `surface` #fbf6ea | 5.84 | 4.5 | pass | diff added line, Running status |
 | `warning` #85600b | `surface` #fbf6ea | 5.30 | 4.5 | pass | warning text and Pending status on a console card |
+| `on-primary` #ffffff | `island-ml` #5b4bc4 | 6.46 | 4.5 | pass | Code Hosting "Merged" pull request pill |
+| `island-ml` #5b4bc4 | `bg` #f3ead8 | 5.41 | 4.5 | pass | Code Hosting merged pull request icon |
+| `warning` #85600b | `bg` #f3ead8 | 4.78 | 4.5 | pass | Code Hosting warning text and pending check |
+| `success` #3f6b1f | `bg` #f3ead8 | 5.27 | 4.5 | pass | Code Hosting passing check and added line count |
+| `danger` #a3321f | `surface` #fbf6ea | 6.42 | 4.5 | pass | Secrets "bad" badge and failing step on a card |
+| `text-2` #4d4031 | `surface-2` #efe4cf | 7.96 | 4.5 | pass | Secrets neutral badge |
 | `on-primary` #ffffff | `primary` #b4440f | 5.56 | 3 | pass | level-up medallion: "Level" and the number |
 | `primary` #b4440f | `surface-2` #efe4cf | 4.42 | 3 | pass | level-up XP bar fill on its track |
 | `warning` #85600b | `surface` #fbf6ea | 5.30 | 3 | pass | streak moment day count |

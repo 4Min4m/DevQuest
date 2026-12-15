@@ -308,7 +308,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     reduced motion = the final frame faded in over 200 ms. Invented design copy left out ("New this level: …",
     "A week of practice."). Boss intros don't show moments (they play once the fight starts). The e2e fixture
     skips moments before any action (`keepMoments` turns that off; `e2e/moments.e2e.ts`). 237/237 contrast pairs.
-- [ ] **127 · Simulated consoles restyle** (L, split per app). Original "console panel" language from
+- [x] **127 · Simulated consoles restyle** (L, split per app). Original "console panel" language from
   `components.md` §5 for Cluster/Metrics, then AWS-like, Grafana-like, Argo-like, Prometheus-like, Headlamp-like,
   Vault-like and Forge; nothing that looks like the vendor product; each recorded in `design-gaps.md`. e2e tests
   keep passing (they use roles and labels, not colours).
@@ -344,7 +344,14 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     Fixed on the way: Esc on a moment shown over another dialog (a level-up over the boss win's share sheet) also
     cancelled that dialog; the moment now spends the key (`preventDefault`), with a gallery check (`components.e2e.ts`)
     and `skipMoments` in `e2e/fixtures.ts` so the boss test waits for the queue before sharing (it was flaky).
-  - [ ] *127d:* Secrets (Vault-like) and Code Hosting (Forge).
+  - [x] *127d:* Secrets (Vault-like) and Code Hosting (Forge). `vault.css` and `forge.css` were light-only
+    (`color-scheme: light`, a black top bar): now both follow the theme, top bar and side menu on
+    `--dq-c-console-bg`, cards on `surface`, primary actions ember (Forge's green merge button too), links and
+    the selected item sea, badges, banners, diff lines and log lines tinted from the status tokens, "Merged" in
+    `island-ml` (no purple token). Page heads say "Secrets" (no emoji) and "Forge". Contrast 305/305. The white
+    pixels at the docked browser's rounded corners (127c note): about a dozen anti-aliased pixels, only in a
+    Chromium screenshot of a scrolled pane, not from any console colour (`clip-path` on the pane changes nothing);
+    left as is.
 - [ ] **128 · Exam simulator + practice exams + projects + quizzes** (M). Notice, countdown, task list,
   flag-for-review, results; the undesigned screens restyled with tokens (design gaps).
 - [ ] **129 · Progress safety + feedback** (M, D1, D7). First-visit notice, export with schema version + date +
