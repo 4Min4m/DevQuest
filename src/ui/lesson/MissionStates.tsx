@@ -98,7 +98,7 @@ export function countUpValue(target: number, elapsed: number, duration = COUNT_U
   return Math.round(target * (1 - (1 - t) ** 3));
 }
 
-function useCountUp(target: number): number {
+export function useCountUp(target: number): number {
   const instant = reducedMotion();
   const [value, setValue] = useState(instant ? target : 0);
   useEffect(() => {

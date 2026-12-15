@@ -200,3 +200,79 @@
 @media (prefers-reduced-motion: reduce) {
   .objectives__list li.is-done .objectives__tick, .hint-panel, .stuck-panel { animation: none; }
 }
+
+/* --- Step 126a: boss fight (design 04): intro, HUD under the mission bar, win and lose in place of the key row --- */
+.mission-screen__top { grid-area: bar; min-width: 0; }
+.mission-screen__top .dq-hud { margin: var(--dq-space-2) var(--dq-space-3) 0; }
+
+.mission-screen--intro { display: flex; flex-direction: column; overflow: auto; }
+.mission-screen--intro > * { flex: none; }
+.boss-intro {
+  flex: 1; display: grid; gap: var(--dq-space-6); align-content: start;
+  width: 100%; max-width: 1040px; margin: 0 auto; padding: var(--dq-space-6) var(--dq-space-5);
+}
+@media (min-width: 768px) { .boss-intro { grid-template-columns: minmax(220px, 2fr) 3fr; align-items: center; } }
+.boss-art {
+  display: grid; place-items: center; min-height: 200px; aspect-ratio: 4 / 3;
+  border-radius: var(--dq-radius-3xl); background: var(--dq-c-island-fill);
+  border: var(--dq-border-width) solid var(--dq-c-island);
+  animation: dq-rise 400ms var(--dq-ease-out) both;
+}
+.boss-art__flag { width: 96px; height: auto; }
+@media (max-width: 767px) { .boss-art { aspect-ratio: auto; min-height: 0; height: 140px; } .boss-art__flag { width: 56px; } }
+.boss-art__flag .dq-flag__pole { fill: var(--dq-text); }
+.boss-art__flag .dq-flag__pennant { fill: var(--dq-c-island); }
+.boss-intro__text { display: grid; gap: var(--dq-space-3); }
+.boss-intro__kicker, .boss-win__kicker, .boss-lose__kicker {
+  margin: 0; font: 700 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-sans);
+  letter-spacing: var(--dq-tracking-label); text-transform: uppercase; color: var(--dq-text-2);
+}
+.boss-intro__title {
+  margin: 0; font-size: var(--dq-text-display-m); line-height: var(--dq-lh-display-m);
+  font-stretch: var(--dq-stretch-display); font-weight: 800; letter-spacing: var(--dq-tracking-display);
+  animation: boss-stamp 160ms var(--dq-ease-out) 300ms both;
+}
+@keyframes boss-stamp { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+.boss-intro__brief p { margin: 0; color: var(--dq-text-2); font-size: var(--dq-text-body-l); line-height: var(--dq-lh-body-l); }
+.boss-intro__facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.boss-intro__facts li {
+  padding: 4px 12px; border-radius: var(--dq-radius-pill); border: var(--dq-border-width) solid var(--dq-border);
+  font: 600 var(--dq-text-caption)/1.6 var(--dq-font-mono); color: var(--dq-text);
+}
+.boss-intro__hearts { color: var(--dq-danger); }
+.boss-intro__hearts .is-lost { opacity: 0.35; }
+.boss-intro__rule, .boss-intro__skip { margin: 0; font-size: var(--dq-text-caption); color: var(--dq-text-2); }
+.boss-intro__timer { display: flex; align-items: center; gap: 8px; min-height: var(--dq-touch-min); font-size: var(--dq-text-body-s); }
+.boss-intro__timer input { width: 20px; height: 20px; accent-color: var(--dq-primary); }
+.boss-intro__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.boss-intro__text > * { animation: dq-fade var(--dq-dur-base) var(--dq-ease-out) 200ms both; }
+.boss-intro.is-skipped *, .boss-intro.is-skipped { animation: none !important; }
+
+.boss-win, .boss-lose {
+  position: relative; display: grid; gap: 10px; margin: 12px; padding: 16px 18px;
+  border-radius: var(--dq-radius-xl); color: var(--dq-text);
+}
+.boss-win { background: var(--dq-c-island-fill); border: var(--dq-border-width) solid var(--dq-c-island); }
+.boss-win__flag { position: absolute; top: 14px; right: 18px; width: 30px; height: auto; animation: boss-flag 500ms var(--dq-ease-spring, var(--dq-ease-out)) both; }
+.boss-win__flag .dq-flag__pole { fill: var(--dq-text); }
+.boss-win__flag .dq-flag__pennant { fill: var(--dq-c-island); }
+@keyframes boss-flag { from { opacity: 0; transform: translateY(-40px); } to { opacity: 1; transform: none; } }
+.boss-win__title, .boss-lose__title { font-size: 20px; font-weight: 800; font-stretch: var(--dq-stretch-display); }
+.boss-win__stats { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; }
+.boss-win__stats div { display: grid; }
+.boss-win__stats dt { font-size: var(--dq-text-caption); color: var(--dq-text-2); }
+.boss-win__stats dd { margin: 0; font: 700 18px/1.3 var(--dq-font-mono); }
+.boss-win__actions, .boss-lose__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.boss-lose { background: var(--dq-surface); border: var(--dq-border-width) solid var(--dq-border-strong); }
+.boss-lose p { margin: 0; color: var(--dq-text-2); }
+.boss-lose__costs { padding: 10px 12px; border-radius: var(--dq-radius-lg); background: var(--dq-surface-2); }
+.boss-lose__costs-head { font: 700 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-sans) !important; letter-spacing: var(--dq-tracking-label); text-transform: uppercase; }
+.boss-lose__costs ul { margin: 6px 0 0; padding-left: 18px; }
+.boss-lose__costs .md p { margin: 0; color: var(--dq-text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .boss-art, .boss-intro__title, .boss-intro__text > *, .boss-win__flag { animation-name: dq-fade; }
+}
+/* Cards under the terminal scroll inside themselves on short screens; the terminal keeps a few lines. */
+.terminal-frame .terminal-host { min-height: 96px; }
+.boss-win, .boss-lose, .stuck-panel, .terminal-frame .dq-term__success { flex: 0 1 auto; min-height: 0; max-height: 65%; overflow-y: auto; }

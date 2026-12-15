@@ -98,6 +98,13 @@ with the real terminal output, a cheat-sheet and common mistakes.
 | Boss fight | no (walkthrough when stuck) | A broken, realistic system ("payments is down", "the canary is burning the budget"). Diagnose first, then fix. |
 | Knowledge check | — | Multiple-choice questions; you can skip, but skipped counts as unsolved. |
 
+**Boss fights** open with an intro: the boss, its island, your hearts, how many objectives and the XP. Tick
+**Play with a timer** if you want a stopwatch (it only counts your time; nothing runs out). During the fight a bar
+under the mission bar shows the boss, your hearts, the objectives done and the stopwatch. Win, and a card with
+your time, hearts left, hints and XP replaces the extra keys; **Share this win** makes an image card (nothing is
+uploaded). Run out of hearts, and the card lists what cost each one, with **Try again** (hearts refilled) and
+**Read the walkthrough**.
+
 **Guards.** Some missions also list things you must *not* break ("keep the receipts bucket", "don't
 lock yourself out of SSH"). Breaking a guard is a destructive mistake: it costs a heart and blocks
 success until you reset.

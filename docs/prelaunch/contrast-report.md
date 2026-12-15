@@ -6,7 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**199 of 199 pairs pass.**
+**225 of 225 pairs pass.**
 
 ## Dark theme
 
@@ -79,6 +79,19 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-sre` #f07f9a | `island-sre-fill` #3a1a24 | 6.07 | 3 | pass | sre island name / stat in stroke colour |
 | `island-platform` #e8c46a | `island-platform-fill` #2b2414 | 9.18 | 3 | pass | platform island name / stat in stroke colour |
 | `island-ml` #b59cf0 | `island-ml-fill` #241d36 | 6.89 | 3 | pass | ml island name / stat in stroke colour |
+| `text-2` #dcd0bb | `island-basecamp-fill` #22301a | 9.15 | 4.5 | pass | boss win card kicker and stat labels on the basecamp fill |
+| `text-2` #dcd0bb | `island-devops-fill` #3b2618 | 9.34 | 4.5 | pass | boss win card kicker and stat labels on the devops fill |
+| `text-2` #dcd0bb | `island-cloud-fill` #16303a | 9.08 | 4.5 | pass | boss win card kicker and stat labels on the cloud fill |
+| `text-2` #dcd0bb | `island-sre-fill` #3a1a24 | 10.19 | 4.5 | pass | boss win card kicker and stat labels on the sre fill |
+| `text-2` #dcd0bb | `island-platform-fill` #2b2414 | 10.10 | 4.5 | pass | boss win card kicker and stat labels on the platform fill |
+| `text-2` #dcd0bb | `island-ml-fill` #241d36 | 10.57 | 4.5 | pass | boss win card kicker and stat labels on the ml fill |
+| `island-basecamp` #9ccf74 | `island-basecamp-fill` #22301a | 7.70 | 3 | pass | boss intro art and win card border on the basecamp fill |
+| `island-devops` #ff8a4c | `island-devops-fill` #3b2618 | 6.09 | 3 | pass | boss intro art and win card border on the devops fill |
+| `island-cloud` #67b7c9 | `island-cloud-fill` #16303a | 6.06 | 3 | pass | boss intro art and win card border on the cloud fill |
+| `island-sre` #f07f9a | `island-sre-fill` #3a1a24 | 6.07 | 3 | pass | boss intro art and win card border on the sre fill |
+| `island-platform` #e8c46a | `island-platform-fill` #2b2414 | 9.18 | 3 | pass | boss intro art and win card border on the platform fill |
+| `island-ml` #b59cf0 | `island-ml-fill` #241d36 | 6.89 | 3 | pass | boss intro art and win card border on the ml fill |
+| `danger` #ff9a8a | `bg` #16130e | 9.03 | 3 | pass | hearts on the boss intro |
 | `on-primary` #16130e | `island-basecamp` #9ccf74 | 10.22 | 4.5 | pass | context button on the basecamp colour |
 | `on-primary` #16130e | `island-devops` #ff8a4c | 7.93 | 4.5 | pass | context button on the devops colour |
 | `on-primary` #16130e | `island-cloud` #67b7c9 | 8.11 | 4.5 | pass | context button on the cloud colour |
@@ -181,6 +194,19 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-sre` #a8304f | `island-sre-fill` #f5d9e0 | 4.96 | 3 | pass | sre island name / stat in stroke colour |
 | `island-platform` #85600b | `island-platform-fill` #f3e6c2 | 4.60 | 3 | pass | platform island name / stat in stroke colour |
 | `island-ml` #5b4bc4 | `island-ml-fill` #e4def8 | 4.96 | 3 | pass | ml island name / stat in stroke colour |
+| `text-2` #4d4031 | `island-basecamp-fill` #dfe8cf | 7.92 | 4.5 | pass | boss win card kicker and stat labels on the basecamp fill |
+| `text-2` #4d4031 | `island-devops-fill` #f7dccb | 7.67 | 4.5 | pass | boss win card kicker and stat labels on the devops fill |
+| `text-2` #4d4031 | `island-cloud-fill` #d6e8ec | 7.94 | 4.5 | pass | boss win card kicker and stat labels on the cloud fill |
+| `text-2` #4d4031 | `island-sre-fill` #f5d9e0 | 7.59 | 4.5 | pass | boss win card kicker and stat labels on the sre fill |
+| `text-2` #4d4031 | `island-platform-fill` #f3e6c2 | 8.08 | 4.5 | pass | boss win card kicker and stat labels on the platform fill |
+| `text-2` #4d4031 | `island-ml-fill` #e4def8 | 7.69 | 4.5 | pass | boss win card kicker and stat labels on the ml fill |
+| `island-basecamp` #3f6b1f | `island-basecamp-fill` #dfe8cf | 4.97 | 3 | pass | boss intro art and win card border on the basecamp fill |
+| `island-devops` #b4440f | `island-devops-fill` #f7dccb | 4.25 | 3 | pass | boss intro art and win card border on the devops fill |
+| `island-cloud` #1d6577 | `island-cloud-fill` #d6e8ec | 5.22 | 3 | pass | boss intro art and win card border on the cloud fill |
+| `island-sre` #a8304f | `island-sre-fill` #f5d9e0 | 4.96 | 3 | pass | boss intro art and win card border on the sre fill |
+| `island-platform` #85600b | `island-platform-fill` #f3e6c2 | 4.60 | 3 | pass | boss intro art and win card border on the platform fill |
+| `island-ml` #5b4bc4 | `island-ml-fill` #e4def8 | 4.96 | 3 | pass | boss intro art and win card border on the ml fill |
+| `danger` #a3321f | `bg` #f3ead8 | 5.79 | 3 | pass | hearts on the boss intro |
 | `on-primary` #ffffff | `island-basecamp` #3f6b1f | 6.30 | 4.5 | pass | context button on the basecamp colour |
 | `on-primary` #ffffff | `island-devops` #b4440f | 5.56 | 4.5 | pass | context button on the devops colour |
 | `on-primary` #ffffff | `island-cloud` #1d6577 | 6.60 | 4.5 | pass | context button on the cloud colour |

@@ -278,6 +278,22 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     count-up. 199/199 contrast pairs.
 - [ ] **126 · Boss fight + moments** (M). Boss intro, HUD (hearts, objectives, optional timer, simulated metrics),
   win/lose; level-up, streak and badge moments with reduced-motion versions, no loops, no sound.
+  Split in two (two design screens, 04 and 07):
+  - [x] *126a:* the boss fight (`src/ui/lesson/Boss.tsx`, `src/game/boss.ts`). Intro before the machine starts
+    (island colours and the expedition flag as the landmark: no invented art; kicker "<Island> · summit boss", the
+    boss name from the mission title, the prompt's first paragraph, hearts, objectives, XP; art rises 400 ms, the
+    title stamps 1.06 → 1; any key or tap finishes the animation, Esc skips, "Not now" goes to the map; recall
+    challenges and retries skip it). HUD under the mission bar (`Hud`: boss, hearts with the loss animation, an
+    Objectives bar instead of the design's sample metric (a generic mission has no such series), an optional
+    stopwatch: `elapsed`, it only counts, nothing runs out). Win replaces the key row: "Summit reached · <Island>",
+    the flag drops with one overshoot (500 ms), time/hearts/hints, XP counts up, Next, **Share this win** (the
+    step-122 share sheet, tier 3 card `bossCard`, name kept in settings, link `/bosses/<id>`). Lose: what was done,
+    "What cost a heart" (broken guards' messages, Checks with objectives open), Try again (hearts refilled), Read
+    the walkthrough (the new attempt opens with it), Back to the map; the lesson panel's out-of-hearts box is not
+    repeated. Design copy that does not match the game was left out ("Hearts drop only on harmful actions": a
+    failed Check costs one too; "you keep the XP from completed objectives": there is none). Cards under the
+    terminal scroll inside themselves on short screens. 225/225 contrast pairs.
+  - [ ] *126b:* level-up, streak and badge moments (design 07).
 - [ ] **127 · Simulated consoles restyle** (L, split per app). Original "console panel" language from
   `components.md` §5 for Cluster/Metrics, then AWS-like, Grafana-like, Argo-like, Prometheus-like, Headlamp-like,
   Vault-like and Forge; nothing that looks like the vendor product; each recorded in `design-gaps.md`. e2e tests

@@ -23,6 +23,11 @@ import './mission.css';
 import { QuizRunner } from './QuizRunner';
 import { CoachArea, MissionSuccess, missionSummary, StuckPanel, type Coach } from './MissionStates';
 import { STUCK_IDLE_MS, stuckReason } from '../../game/stuck';
+import { BossIntro, BossLose, BossWin, type BossInfo } from './Boss';
+import { bossName } from '../../game/boss';
+import { ISLAND_NAMES, ISLAND_TONES, islandOf } from '../../game/archipelago';
+import { catalogOf } from '../../content/catalog';
+import { Hud } from '../components/Hud';
 
 /** Strip markdown backticks for plain terminal output. */
 const plain = (s: string) => s.replace(/`/g, '');
@@ -131,7 +136,7 @@ type MissionTab = 'lesson' | 'work' | 'console';
 function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; missionIndex: number; mode: 'lesson' | 'review' }) {
   const mission = lesson.missions[missionIndex];
   const review = mode === 'review';
-  const { lessons: roleLessons } = useRoadmap();
+  const { lessons: roleLessons, roadmap } = useRoadmap();
   const storeHearts = useProgress((p) => heartsLeft(p, lesson.id));
   // Recall challenges use their own practice hearts; they never cost lesson hearts.
   const [reviewHearts, setReviewHearts] = useState(MAX_HEARTS);
@@ -152,6 +157,14 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
   const [askedStuck, setAskedStuck] = useState(false);
   const [idle, setIdle] = useState(false);
   const [activity, setActivity] = useState(0);
+  /** Boss fights (design 04): the intro, the optional stopwatch, what cost each heart, the hearts left at the win. */
+  const [bossStarted, setBossStarted] = useState(false);
+  const [timerOn, setTimerOn] = useState(false);
+  const startedAt = useRef(0);
+  const [seconds, setSeconds] = useState(0);
+  const [costs, setCosts] = useState<string[]>([]);
+  const [winHearts, setWinHearts] = useState(MAX_HEARTS);
+  const [walkOnStart, setWalkOnStart] = useState(false);
   /** The Console pane (views, 🌐 Browser): whether the machine has anything for it, and the drawer at 1024–1279 px. */
   const [consoleEl, setConsoleEl] = useState<HTMLElement | null>(null);
   const [consoleState, setConsoleState] = useState({ available: false, browsing: false });
@@ -206,6 +219,9 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
     setCoach(null);
     setAskedStuck(false);
     setIdle(false);
+    setCosts([]);
+    setSeconds(0);
+    startedAt.current = performance.now();
   }, []);
 
   /** A mistake costs a heart; at zero the attempt fails. */
@@ -224,6 +240,9 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
 
   const onPassed = useCallback(() => {
     const xpBefore = progressStore.getState().progress.xp;
+    // Finishing the lesson refills its hearts: keep what was left for the boss's win card.
+    setWinHearts(review ? reviewHeartsRef.current : heartsLeft(progressStore.getState().progress, lesson.id));
+    setSeconds(Math.floor((performance.now() - startedAt.current) / 1000));
     if (review) {
       setReward(reviewRewardView(actions().completeReview(session.mission, session.stats), xpBefore));
     } else {
@@ -246,6 +265,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
         if (e.type === 'passed') onPassed();
         else if (e.type === 'guardBroken') {
           setMistakes((m) => [...m, e.result.message]);
+          setCosts((c) => [...c, e.result.message]);
           setCoach({ lead: 'Careful.', text: `${e.result.message} (−1 ♥) This can't be undone here: **Reset lab** restores the starting machine.` });
           penalize();
         }
@@ -274,7 +294,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
       else if (e.type === 'objective') extra += `\x1b[32m✓ Objective ${e.index + 1} of ${mission.validator.checks.length} complete\x1b[0m\n`;
       else extra += `\x1b[33m⚠ ${plain(e.result.message)} (−1 ♥)\x1b[0m\n`;
     }
-    if (session.status === 'failed') extra += '\x1b[31m💔 Out of hearts — press "Retry mission" in the lesson panel.\x1b[0m\n';
+    if (session.status === 'failed') extra += mission.type === 'boss' ? '\x1b[31m💔 Out of hearts.\x1b[0m\n' : '\x1b[31m💔 Out of hearts — press "Retry mission" in the lesson panel.\x1b[0m\n';
     lastEvents.current = [];
     return extra;
   }, [session, mission]);
@@ -286,6 +306,23 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
     const t = setTimeout(() => setIdle(true), STUCK_IDLE_MS);
     return () => clearTimeout(t);
   }, [active, activity, isQuiz, isNotebook, attempt]);
+
+  // The boss's stopwatch ticks while the fight is on.
+  useEffect(() => {
+    if (!timerOn || !active) return;
+    const t = setInterval(() => setSeconds(Math.floor((performance.now() - startedAt.current) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [timerOn, active, attempt]);
+
+  // "Read the walkthrough" after a lost fight: the new attempt opens with it.
+  useEffect(() => {
+    if (!walkOnStart || !(session instanceof MissionSession) || session.status !== 'active') return;
+    session.askStuck();
+    session.showWalkthrough();
+    setWalkOnStart(false);
+    setTab('lesson');
+    rerender();
+  }, [walkOnStart, session]);
 
   const next = review ? null : nextTarget(lesson, missionIndex);
   const banner =
@@ -308,6 +345,38 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
   }
 
   const terminal = session instanceof MissionSession ? session : null;
+  const isBoss = mission.type === 'boss' && !!terminal;
+  const islandId = islandOf(lesson.id, roadmap.id, catalogOf);
+  const boss: BossInfo = { name: bossName(mission.title), island: ISLAND_NAMES[islandId], tone: ISLAND_TONES[islandId] };
+  const retry = () => {
+    if (review) {
+      reviewHeartsRef.current = MAX_HEARTS;
+      setReviewHearts(MAX_HEARTS);
+    } else actions().refillHearts(lesson.id);
+    restart();
+  };
+  if (isBoss && !review && !bossStarted && terminal.status === 'active') {
+    return (
+      <div className="mission-screen mission-screen--intro">
+        <MissionBar lesson={lesson} missionIndex={missionIndex} review={review} />
+        <BossIntro
+          boss={boss}
+          prompt={mission.prompt}
+          hearts={{ left: hearts, total: MAX_HEARTS }}
+          objectives={terminal.objectives.length}
+          xp={mission.xp}
+          onStart={(timer) => {
+            setTimerOn(timer);
+            startedAt.current = performance.now();
+            setBossStarted(true);
+            setTab('work');
+          }}
+          onLater={() => navigate({ view: 'tree' })}
+        />
+      </div>
+    );
+  }
+  const done = terminal ? terminal.objectives.filter((o) => o.passed).length : 0;
   const stuck = terminal ? stuckReason({ active: terminal.status === 'active', asked: askedStuck, failedRuns: terminal.failedRuns, idleMs: idle ? STUCK_IDLE_MS : 0 }) : null;
   const dismissStuck = () => {
     setAskedStuck(false);
@@ -322,7 +391,19 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
   const shown: MissionTab = tab === 'console' && !hasConsole ? 'work' : tab;
   return (
     <div className="mission-screen" data-tab={shown} data-console={hasConsole ? (drawer ? 'open' : 'closed') : 'none'} data-browsing={consoleState.browsing || undefined}>
-      <MissionBar lesson={lesson} missionIndex={missionIndex} review={review} />
+      <div className="mission-screen__top">
+        <MissionBar lesson={lesson} missionIndex={missionIndex} review={review} />
+        {isBoss && terminal && (
+          <Hud
+            boss={boss.name}
+            tone={boss.tone}
+            hearts={{ left: hearts, total: MAX_HEARTS }}
+            objective={{ label: 'Objectives', progress: terminal.objectives.length ? done / terminal.objectives.length : 0, text: `${done} of ${terminal.objectives.length}` }}
+            timer={timerOn ? seconds : undefined}
+            elapsed
+          />
+        )}
+      </div>
       <Tabs<MissionTab>
         className="mission-screen__tabs"
         label="Mission panes"
@@ -354,6 +435,8 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
             setFeedback(v.results);
             const todo = v.results.find((r) => !r.passed);
             if (todo) setCoach({ lead: 'Not yet.', text: `${todo.message} (−1 ♥)` });
+            const open = v.results.filter((r) => !r.passed).length;
+            setCosts((c) => [...c, `**Check** with ${open} objective${open === 1 ? '' : 's'} still open`]);
             penalize();
           }
           rerender();
@@ -376,14 +459,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
             : undefined
         }
         onReset={restart}
-        onRetry={() => {
-          if (review) {
-            reviewHeartsRef.current = MAX_HEARTS;
-            setReviewHearts(MAX_HEARTS);
-          }
-          else actions().refillHearts(lesson.id);
-          restart();
-        }}
+        onRetry={retry}
         onNext={onNext}
         nextLabel={nextLabel}
       />
@@ -426,7 +502,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
             onConsole={onConsole}
             notes={
               <>
-                <CoachArea coach={coach} />
+                <CoachArea coach={session.status === 'active' ? coach : null} />
                 {stuck && (
                   <StuckPanel
                     reason={stuck}
@@ -448,7 +524,31 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
               </>
             }
             finished={
-              session.status === 'passed' && reward ? (
+              isBoss && session.status === 'failed' ? (
+                <BossLose
+                  boss={boss}
+                  done={done}
+                  total={terminal!.objectives.length}
+                  costs={costs}
+                  onRetry={retry}
+                  onWalkthrough={
+                    review || !mission.solution?.length
+                      ? undefined
+                      : () => {
+                          setWalkOnStart(true);
+                          retry();
+                        }
+                  }
+                />
+              ) : isBoss && session.status === 'passed' && reward ? (
+                <BossWin
+                  boss={boss}
+                  result={{ seconds: timerOn ? seconds : undefined, hearts: { left: winHearts, total: MAX_HEARTS }, hints: session.stats.hintsUsed, xp: reward.total, lesson: lesson.title, missionId: mission.id }}
+                  onNext={onNext}
+                  nextLabel={nextLabel}
+                  onDetails={() => setTab('lesson')}
+                />
+              ) : session.status === 'passed' && reward ? (
                 <MissionSuccess xp={reward.total} summary={missionSummary(session.stats)} levelUp={reward.levelUp} onNext={onNext} nextLabel={nextLabel} onDetails={() => setTab('lesson')} />
               ) : undefined
             }

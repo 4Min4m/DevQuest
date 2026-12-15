@@ -45,11 +45,12 @@ export interface HudProps {
   hearts: { left: number; total: number };
   /** The objective or severity bar: "Error rate 6.2% → <1%" at 38 % done. */
   objective?: { label: string; progress: number; text: string };
-  /** Seconds left on the optional timer. */
+  /** Seconds on the optional timer: left, or spent when `elapsed`. */
   timer?: number;
+  elapsed?: boolean;
 }
 
-export function Hud({ boss, tone, hearts, objective, timer }: HudProps) {
+export function Hud({ boss, tone, hearts, objective, timer, elapsed }: HudProps) {
   const pct = objective ? Math.round(Math.min(1, Math.max(0, objective.progress)) * 100) : 0;
   return (
     <div className={cx('dq-hud', `dq-island--${tone}`)} role="group" aria-label={`Boss fight: ${boss}`}>
@@ -65,7 +66,7 @@ export function Hud({ boss, tone, hearts, objective, timer }: HudProps) {
         </div>
       )}
       {timer !== undefined && (
-        <span className="dq-hud__timer" role="timer" aria-label={`${formatTimer(timer)} left`}>
+        <span className="dq-hud__timer" role="timer" aria-label={`${formatTimer(timer)} ${elapsed ? 'elapsed' : 'left'}`}>
           {formatTimer(timer)}
         </span>
       )}

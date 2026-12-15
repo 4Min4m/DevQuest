@@ -65,6 +65,9 @@ export const PAIRS: Pair[] = [
   { fg: 'on-success', bg: 'success', kind: 'text', use: 'landing honesty strip' },
   ...ISLANDS.map((i) => ({ fg: 'text', bg: `island-${i}-fill`, kind: 'text' as Kind, use: `boss HUD and island label on the ${i} fill` })),
   ...ISLANDS.map((i) => ({ fg: `island-${i}`, bg: `island-${i}-fill`, kind: 'large' as Kind, use: `${i} island name / stat in stroke colour` })),
+  ...ISLANDS.map((i) => ({ fg: 'text-2', bg: `island-${i}-fill`, kind: 'text' as Kind, use: `boss win card kicker and stat labels on the ${i} fill` })),
+  ...ISLANDS.map((i) => ({ fg: `island-${i}`, bg: `island-${i}-fill`, kind: 'ui' as Kind, use: `boss intro art and win card border on the ${i} fill` })),
+  { fg: 'danger', bg: 'bg', kind: 'ui', use: 'hearts on the boss intro' },
   ...ISLANDS.map((i) => ({ fg: 'on-primary', bg: `island-${i}`, kind: 'text' as Kind, use: `context button on the ${i} colour` })),
   // Non-text (WCAG 1.4.11): boundaries a user needs to see.
   { fg: 'focus', bg: 'bg', kind: 'ui', use: 'focus ring on the page' },

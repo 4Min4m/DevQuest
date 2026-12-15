@@ -183,7 +183,8 @@ export function MissionPane(props: Props) {
           </div>
         )}
 
-        {failed && (
+        {/* A boss fight shows its own lose card under the terminal. */}
+        {failed && !(mission.type === 'boss' && objectives) && (
           <div className="notice error" role="alert" ref={endRef}>
             <h3>💔 Out of hearts</h3>
             <p>Wrong checks and destructive mistakes cost a heart. Take another look at the theory and try again — your hearts are refilled.</p>

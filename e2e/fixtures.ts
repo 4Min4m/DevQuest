@@ -123,7 +123,8 @@ function lessonIndex(): Map<string, { prerequisites: string[]; missions: string[
  * Open mission `n` (1-based) of a lesson as a learner who finished everything before it: every
  * mission of its prerequisite chain and its earlier missions are marked done in the saved profile.
  */
-export async function openMission(page: Page, lesson: string, n: number): Promise<void> {
+/** Opens a mission; a boss fight's intro is passed with "Face the boss" unless `intro` keeps it on screen. */
+export async function openMission(page: Page, lesson: string, n: number, { intro = false } = {}): Promise<void> {
   const index = lessonIndex();
   const done = new Set<string>();
   const walk = (id: string) => {
@@ -145,6 +146,12 @@ export async function openMission(page: Page, lesson: string, n: number): Promis
   // Reload before navigating: opening another roadmap's lesson saves the store, which would write the old profile back.
   await page.reload();
   await page.goto(`/lessons/${lesson}/${n}`);
+  const face = page.getByRole('button', { name: 'Face the boss' });
+  await face.or(page.locator('.xterm').first()).first().waitFor({ state: 'attached', timeout: 60_000 });
+  if (await face.isVisible()) {
+    if (intro) return;
+    await face.click();
+  }
   await page.locator('.xterm').first().waitFor({ state: 'attached', timeout: 60_000 });
   await expect.poll(async () => PROMPT.test((await screen(page)).split('\n').filter((l) => l.trim()).pop() ?? ''), { timeout: 60_000 }).toBe(true);
 }
