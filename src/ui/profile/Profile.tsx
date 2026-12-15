@@ -7,6 +7,11 @@ import { weakAreas } from '../../game/recommend';
 import { totalReviews } from '../../game/review';
 import { actions, useProgress, useRoadmap } from '../state';
 import { BackupPanel } from '../backup/BackupPanel';
+import { archipelago, currentWaypoint } from '../../game/archipelago';
+import { catalog, catalogOf } from '../../content/catalog';
+import { Button } from '../components/Button';
+import { routePath } from '../router';
+import { EmptyState } from '../states/EmptyState';
 
 /** The profile; `badge` (from `/achievements/<id>`) is scrolled into view and highlighted. */
 export function Profile({ badge }: { badge?: string } = {}) {
@@ -37,6 +42,7 @@ export function Profile({ badge }: { badge?: string } = {}) {
         <span aria-hidden>{roadmap.icon}</span> {roadmap.title} roadmap — your level, XP and streak are shared by every roadmap: a lesson
         finished in one counts wherever it appears.
       </p>
+      {records.length === 0 && <FirstMission />}
       <div className="stat-grid">
         <div className="stat">
           <span className="stat-value">{lvl.level}</span>
@@ -155,5 +161,21 @@ export function Profile({ badge }: { badge?: string } = {}) {
         )}
       </section>
     </div>
+  );
+}
+
+/** Design 10's empty state: nothing done yet, so the one way forward is the first open mission on the map. */
+function FirstMission() {
+  const progress = useProgress();
+  const { roadmap } = useRoadmap();
+  const here = currentWaypoint(archipelago(progress, catalog, catalogOf), roadmap.id);
+  return (
+    <EmptyState
+      cap="no flags yet"
+      title="Nothing logged yet"
+      action={<Button href={here ? routePath({ view: 'lesson', lessonId: here.lessonId, mission: 0 }) : routePath({ view: 'tree' })}>Start your first mission</Button>}
+    >
+      Missions you finish, your streak and your badges show up here. Your first mission is a few commands in a simulated terminal.
+    </EmptyState>
   );
 }

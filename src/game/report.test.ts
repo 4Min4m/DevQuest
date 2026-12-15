@@ -58,7 +58,9 @@ describe('report a mistake', () => {
   it('every prefilled field exists in its issue form', () => {
     const all = Object.fromEntries(reportFields({ ...mission }, { includeCommands: true }));
     for (const id of Object.keys(all)) expect(form(TEMPLATES.mistake).ids).toContain(id);
-    for (const id of Object.keys(Object.fromEntries(reportFields({ where: 'x' })))) expect(form(TEMPLATES.bug).ids).toContain(id);
+    for (const id of Object.keys(Object.fromEntries(reportFields({ where: 'x', error: 'ref: sim-1 · TypeError: x' })))) expect(form(TEMPLATES.bug).ids).toContain(id);
+    expect(Object.keys(all)).not.toContain('error');
+    expect(form(TEMPLATES.mistake).ids).toContain('error');
     expect(form(TEMPLATES.lesson).ids).toContain('version');
   });
 

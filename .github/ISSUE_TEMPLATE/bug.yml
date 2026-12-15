@@ -29,6 +29,12 @@ body:
     attributes:
       label: Where
       description: Filled in by the app.
+  - type: textarea
+    id: error
+    attributes:
+      label: Error
+      description: Filled in by the app when something crashed.
+      render: text
   - type: input
     id: browser
     attributes:

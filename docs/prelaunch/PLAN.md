@@ -448,7 +448,22 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     The toast region and a share host (`ui/share/Celebrations.tsx`, asked through `shareRequests.ts`) are a lazy
     chunk mounted by the shell, so toasts work on any page and the first load stays at 299.5 kB of 300. Unit tests
     + `e2e/achievements.e2e.ts` (each tier, desktop and phone).
-- [ ] **131 · States** (S). Empty, loading, offline, global error boundary with "Report this", 404.
+- [x] **131 · States** (S). Empty, loading, offline, global error boundary with "Report this", 404. Done
+  (`src/ui/states/`, `states.css`, in the shell): **error boundary** around every page and the landing (resets when
+  the route changes): "This page hit a snag", Reload / **Report this** (the report carries `ref: app-xxxxxx · the error`,
+  new `error` field in both issue forms and the email); a lazy part that cannot download says what it is instead
+  (offline: "This page isn't saved for offline use yet"; online: "DevQuest was updated", reload). A lesson that fails to
+  download is now an error, not "Lesson not found". **Lab crashed**: an exception from the simulator on a command is
+  caught by `TerminalPane` (red line in the terminal + `TerminalCrashed` in place of the key row; "Restart the lab" =
+  the mission's Reset in lessons, "Keep going" elsewhere; report with `ref: sim-xxxxxx`, the error and, if ticked, the
+  commands). Copy changed from the design's "restarts from your last finished objective", which is not what restart
+  does. **Offline banner** under the header (`navigator.onLine`; detail hidden below 768 px). **Loading**: nothing for
+  300 ms, then a terminal boot log with only true lines (terminal ready → loading the lesson → starting the
+  simulators; project, exam sitting) or one quiet line; the design's progress bar is left out (no real fraction).
+  **Empty**: a new Profile, "Nothing logged yet" → the first open mission (a guided mission of a few commands on every
+  path, checked). **404** restyled: dashed ring, "Back to Base Camp" (`/map`). Shell kept under budget by loading the
+  pack loader with the sandbox (−6 kB; with the states, 298 kB of 300). e2e `states.e2e.ts` (a broken lesson is served by rewriting its
+  chunk: a numeric `cwd` breaks the page, a numeric env value breaks `echo $FOO`).
 - [ ] **132 · Remaining screens** (M). Start here, Profile/settings (theme picker, display name, backups,
   analytics opt-out), Sandbox, Interview, Learn sections, notebooks, mobile menu — tokens + design gaps.
 - [ ] **133 · SEO + prerendering** (L). Build-time prerender (Vite SSR build + `react-dom/server`, no new

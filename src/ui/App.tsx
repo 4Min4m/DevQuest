@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { findLessonMeta, lessonOfMission } from '../content/catalog';
-import { loadAllPacks } from '../game/packs';
 import { BackupBanner } from './BackupBanner';
 import { Footer } from './Footer';
 import { Header } from './Header';
@@ -11,13 +10,18 @@ import { navigate, Route, useRoute } from './router';
 import { BADGES } from '../game/badges';
 import { actions, useRoadmap } from './state';
 import { Landing } from './landing/Landing';
+import { ErrorBoundary } from './states/ErrorBoundary';
+import { PageLoading, TerminalLoading } from './states/Loading';
+import { OfflineBanner } from './states/OfflineBanner';
+import './states/states.css';
 
 // Everything that needs the terminal and the simulators loads when it is first opened,
 // so the skill tree appears quickly.
 const LessonView = lazy(() => import('./lesson/LessonView').then((m) => ({ default: m.LessonView })));
 const ReviewView = lazy(() => import('./lesson/LessonView').then((m) => ({ default: m.ReviewView })));
 // The Sandbox is for everything, so it waits for every simulator pack.
-const Sandbox = lazy(() => Promise.all([import('./sandbox/Sandbox'), loadAllPacks()]).then(([m]) => ({ default: m.Sandbox })));
+// The pack loader stays out of the shell: it comes with the sandbox.
+const Sandbox = lazy(() => Promise.all([import('./sandbox/Sandbox'), import('../game/packs').then((p) => p.loadAllPacks())]).then(([m]) => ({ default: m.Sandbox })));
 const CapstoneView = lazy(() => import('./capstone/CapstoneView').then((m) => ({ default: m.CapstoneView })));
 const ExamView = lazy(() => import('./exam/ExamView').then((m) => ({ default: m.ExamView })));
 const ExamSimView = lazy(() => import('./exam/ExamSimView').then((m) => ({ default: m.ExamSimView })));
@@ -126,8 +130,11 @@ export function App() {
   if (route.view === 'home' && !missing)
     return (
       <>
+        <OfflineBanner />
         <BackupBanner alertsOnly />
-        <Landing />
+        <ErrorBoundary where="the landing page" resetKey="/">
+          <Landing />
+        </ErrorBoundary>
         <UpdatePrompt />
         <Safety />
       </>
@@ -135,8 +142,13 @@ export function App() {
   return (
     <div className="app">
       <Header route={route} />
+      <OfflineBanner />
       {route.view !== 'lesson' && route.view !== 'review' && <BackupBanner />}
-      <Suspense fallback={<div className="loading-screen">{route.view === 'start' ? 'Loading the guide…' : FULL_SCREEN.has(route.view) ? 'Loading the terminal…' : 'Loading…'}</div>}>{body}</Suspense>
+      <ErrorBoundary where={`the page ${window.location.pathname}`} resetKey={window.location.pathname}>
+        <Suspense fallback={route.view === 'start' ? <PageLoading>Loading the guide…</PageLoading> : FULL_SCREEN.has(route.view) || (route.view === 'projects' && route.projectId) || (route.view === 'exams' && route.examId) ? <TerminalLoading now="loading the terminal" /> : <PageLoading />}>
+          {body}
+        </Suspense>
+      </ErrorBoundary>
       {!FULL_SCREEN.has(route.view) && <Footer route={route} />}
       <UpdatePrompt />
       <Safety />

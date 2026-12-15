@@ -1,3 +1,4 @@
+import { TerminalLoading } from '../states/Loading';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { loadExamSim } from '../../content/load';
 import type { BadgeDef } from '../../game/badges';
@@ -62,7 +63,7 @@ export function ExamSimView({ examId }: { examId: string }) {
     setPhase({ kind: 'done', exam, result, xp, badges });
   }, []);
 
-  if (phase.kind === 'loading') return <div className="loading-screen">Loading the exam…</div>;
+  if (phase.kind === 'loading') return <TerminalLoading done={['terminal ready']} now="loading the exam and any saved sitting" />;
   if (phase.kind === 'error') {
     return (
       <div className="locked-screen">

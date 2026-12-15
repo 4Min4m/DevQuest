@@ -9,7 +9,10 @@ import { allCommands, isPackLoaded } from '../../sim/registry';
 import type { Shell } from '../../sim/shell/shell';
 import type { EditRequest, RunResult } from '../../sim/shell/types';
 import '../components/components.css';
-import { TerminalFrame } from '../components/Terminal';
+import { TerminalCrashed, TerminalFrame } from '../components/Terminal';
+import { buttonClass } from '../components/Button';
+import { ReportLink } from '../ReportLink';
+import { describeError, errorRef } from '../states/errorRef';
 import { hasViews, ViewsPanel } from '../views/ViewsPanel';
 import { Editor } from './Editor';
 import { promptParts } from '../../sim/prompt';
@@ -66,6 +69,19 @@ interface Props {
   notes?: ReactNode;
   /** Replaces the key row (the mission's success state). */
   finished?: ReactNode;
+  /**
+   * When the simulator throws (a bug), the crash panel replaces the key row: "Restart the lab" calls this. Without it
+   * the panel offers to keep going on the same machine.
+   */
+  onRestart?: () => void;
+  /** Where a crash report says it happened, e.g. `lesson "Linux basics", mission 2`. */
+  reportWhere?: string;
+}
+
+interface Crash {
+  ref: string;
+  error: string;
+  commands: string[];
 }
 
 /** How many lines of the last command's output the screen-reader log keeps. */
@@ -79,7 +95,8 @@ export function logText(line: string, output: string[]): string {
   return [`$ ${line}`, ...lines.slice(-LOG_LINES)].join('\n');
 }
 
-export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, title, consoleTarget, onConsole, notes, finished }: Props) {
+export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, title, consoleTarget, onConsole, notes, finished, onRestart, reportWhere }: Props) {
+  const [crash, setCrash] = useState<Crash | null>(null);
   /** The last command and its output, for the `role="log"` live region (xterm's canvas says nothing). */
   const [said, setSaid] = useState('');
   const host = useRef<HTMLDivElement>(null);
@@ -135,7 +152,19 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, t
 
     const execute = (line: string) => {
       const run = callbacks.current.execute ?? ((l: string) => shell.run(l));
-      const result = run(line);
+      let result: RunResult;
+      try {
+        result = run(line);
+      } catch (e) {
+        // A simulator bug: say so in the terminal, and offer a fresh lab and a report (design 10, "lab crashed").
+        const error = describeError(e);
+        const ref = errorRef('sim', error);
+        console.error(e);
+        term.write(`${RED}devquest: the simulator crashed on this command (ref: ${ref}). That's a bug in DevQuest, not in your command.${RESET}\r\n`);
+        setCrash({ ref, error, commands: [...shell.state.history].slice(-10) });
+        term.write(editor.render(true));
+        return;
+      }
       announceCommand();
       if (result.clear) term.clear();
       for (const chunk of result.output) {
@@ -233,8 +262,25 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, t
         {said}
       </div>
       {!edit && notes}
-      {!edit && finished}
-      {!edit && !finished && (
+      {!edit && crash && (
+        <TerminalCrashed
+          reference={crash.ref}
+          onRestart={() => {
+            setCrash(null);
+            onRestart?.();
+          }}
+          restartLabel={onRestart ? 'Restart the lab' : 'Keep going'}
+          text={onRestart ? undefined : "That's on us, not you. Your progress is safe. You can keep going on this machine; please report it if it happens again."}
+          report={
+            <ReportLink
+              className={buttonClass({ variant: 'ghost' })}
+              context={() => ({ where: reportWhere ?? `the terminal on ${window.location.pathname}`, commands: crash.commands, error: `ref: ${crash.ref} · ${crash.error}` })}
+            />
+          }
+        />
+      )}
+      {!edit && !crash && finished}
+      {!edit && !crash && !finished && (
         <div className="extra-keys" role="toolbar" aria-label="Extra keys">
           {EXTRA_KEYS.map((k) => (
             <button

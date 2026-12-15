@@ -13,3 +13,4 @@
 }
 .rp-muted { color: var(--dq-text-muted); font-size: var(--dq-text-body-s); }
 @media (max-width: 479px) { .rp-facts { grid-template-columns: minmax(0, 1fr); gap: 2px; } .rp-facts dd { margin-bottom: 6px; } }
+.rp-facts .rp-error { font: 400 var(--dq-text-caption)/var(--dq-lh-caption) var(--dq-font-mono); }

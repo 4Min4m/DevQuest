@@ -1,3 +1,4 @@
+import { PageLoading } from '../states/Loading';
 import { useEffect, useMemo, useState } from 'react';
 import { guideCatalog } from '../../content/guideCatalog';
 import { loadGuide } from '../../content/load';
@@ -31,7 +32,7 @@ export function StartHere() {
       live = false;
     };
   }, [roadmap.id]);
-  if (guide === undefined) return <div className="loading-screen">Loading the guide…</div>;
+  if (guide === undefined) return <PageLoading>Loading the guide…</PageLoading>;
   if (guide === null)
     return (
       <div className="exam-list start-here">

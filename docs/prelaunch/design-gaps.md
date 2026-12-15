@@ -128,3 +128,13 @@ No design of its own beyond design 10's "Report a mistake" ghost button; the dia
 |---|---|---|
 | counts 44 px, `--dq-warning` | path complete step | the moments' display numbers, smaller (three side by side) |
 | toasts as a bottom sheet on phones | lesson / milestone toasts over the win card | components.md §7; the lesson toast leaves after 6 s, a milestone toast has ×  |
+
+## States (step 131)
+
+| Value with no token | Used | Why |
+|---|---|---|
+| empty island 260 × 84 px, 3 px dashed, organic radius `52% 48% 60% 40% / 45% 55% 45% 55%` | empty state | design 10's values |
+| 404 ring 260 × 110 px, 3 px dashed `--dq-info`, 404 at 44 px | 404 page | design 10's values |
+| loading appears after 300 ms, one line per 80 ms | boot log | design 10's timing; no delay tokens |
+| boot log in-progress line `--dq-terminal-text` | loading | the design's `#e8c46a` is the dark warning; the light theme's warning is unreadable on the always-dark terminal |
+| offline strip: detail hidden below 768 px | offline banner | the pill alone fits a phone header |

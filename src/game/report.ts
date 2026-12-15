@@ -19,6 +19,8 @@ export interface ReportContext {
   commands?: string[];
   /** Checks that are still failing. */
   failing?: string[];
+  /** What crashed (step 131): the error's message and its reference, e.g. "ref: sim-3f2a1c · TypeError: …". */
+  error?: string;
 }
 
 export interface ReportOptions {
@@ -58,6 +60,7 @@ export function reportFields(ctx: ReportContext, opts: ReportOptions = {}): [str
     ['lesson', ctx.lessonId],
     ['step', ctx.step],
     ['checks', ctx.failing?.slice(0, 5).map((f) => `- ${clip(f)}`).join('\n')],
+    ['error', ctx.error && clip(ctx.error)],
     ['commands', cmds.join('\n')],
     ['version', opts.version ?? APP_VERSION],
   ];
@@ -69,6 +72,7 @@ const LABELS: Record<string, string> = {
   lesson: 'Lesson',
   step: 'Step',
   checks: 'Checks still failing',
+  error: 'Error',
   commands: 'Last commands',
   version: 'App version',
 };

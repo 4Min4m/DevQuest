@@ -27,7 +27,7 @@ test('an unknown path shows the 404 screen with a way back @phone', async ({ pag
   await page.goto('/no/such/trail');
   await expect(page.getByRole('heading', { name: 'Off the map.' })).toBeVisible();
   await expect(page.getByText('/no/such/trail')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to the map' }).click();
+  await page.getByRole('link', { name: 'Back to Base Camp' }).click();
   await expect(page).toHaveURL(/\/map$/);
   await page.goto('/lessons/no-such-lesson/1');
   await expect(page.getByRole('heading', { name: 'Off the map.' })).toBeVisible();

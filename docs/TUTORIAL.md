@@ -207,6 +207,13 @@ visitor-counter switch is on the Privacy page. If saved progress ever cannot be 
 keeps an untouched copy and offers it as a download; nothing is overwritten first. In a private window (or
 when the browser blocks storage) the app works in memory and warns you to export before you leave.
 
+**Offline and when something breaks.** Every lab runs in your browser, so going offline changes little: a strip under
+the header says **Offline · all labs still work**; only sharing and links to outside pages wait. A page you never
+opened on this device isn't stored yet, and says so (reconnect once). If a page itself fails, it shows **This page hit
+a snag** with **Reload the page** and **Report this** (with a short reference such as `app-1a2b3c`); the rest of the
+app keeps working. If the simulator itself fails on a command (a bug in DevQuest, not in your command), the terminal
+says so and **Restart the lab** gives the mission a fresh machine; **Report a mistake** includes the reference.
+
 ## 8. A suggested learning path
 
 The **Start here** tab has these paths step by step, with your progress and a button to the next step.

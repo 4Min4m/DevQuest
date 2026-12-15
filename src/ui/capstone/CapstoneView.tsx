@@ -1,3 +1,4 @@
+import { TerminalLoading } from '../states/Loading';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { loadCapstone } from '../../content/load';
 import type { BadgeDef } from '../../game/badges';
@@ -56,7 +57,7 @@ function useCapstone(id: string, generation: number): Loaded {
 export function CapstoneView({ projectId }: { projectId: string }) {
   const [generation, setGeneration] = useState(0);
   const loaded = useCapstone(projectId, generation);
-  if (!loaded) return <div className="loading-screen">Loading the project…</div>;
+  if (!loaded) return <TerminalLoading done={['terminal ready']} now="loading the project and your saved machine" />;
   if ('error' in loaded) {
     return (
       <div className="locked-screen">

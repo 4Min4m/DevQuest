@@ -38,6 +38,12 @@ body:
     attributes:
       label: Checks still failing
   - type: textarea
+    id: error
+    attributes:
+      label: Error
+      description: Filled in by the app when something crashed.
+      render: text
+  - type: textarea
     id: commands
     attributes:
       label: Last commands

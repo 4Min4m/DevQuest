@@ -62,6 +62,12 @@ export function ReportDialog({ context, onClose }: { context: ReportContext; onC
             <dd>{failing}</dd>
           </>
         )}
+        {context.error && (
+          <>
+            <dt>Error</dt>
+            <dd className="rp-error">{context.error}</dd>
+          </>
+        )}
         <dt>App version</dt>
         <dd>
           <code>{APP_VERSION}</code>

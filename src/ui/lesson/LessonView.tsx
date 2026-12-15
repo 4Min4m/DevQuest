@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { catalog, findLessonMeta, lessonOfMission } from '../../content/catalog';
 import { loadLesson } from '../../content/load';
 import { loadPacks, packsForMissions } from '../../game/packs';
+import { isPackLoaded } from '../../sim/registry';
+import { TerminalLoading } from '../states/Loading';
 import { heartsLeft, isLessonComplete, isMissionDone, isMissionUnlocked, levelInfo, MAX_HEARTS } from '../../game/progress';
 import { QuizSession } from '../../game/quiz';
 import { NotebookSession } from '../../game/notebook';
@@ -54,35 +56,44 @@ function Locked({ text }: { text: string }) {
   );
 }
 
-/** The full lesson, fetched the first time it is opened: undefined while loading, null when it failed. */
-function useLesson(id: string | undefined): Lesson | null | undefined {
-  // A lesson counts as loaded once the simulator packs its missions need are loaded too.
-  const [state, setState] = useState<{ id?: string; lesson: Lesson | null | undefined }>(() => ({ id, lesson: id ? undefined : null }));
+/**
+ * The full lesson, fetched the first time it is opened, with the simulator packs its missions need. While loading:
+ * which part is on its way. A failed download is thrown to the error boundary (offline: "not saved for offline use").
+ */
+function useLesson(id: string | undefined): { lesson?: Lesson; phase: 'lesson' | 'simulators' } {
+  const [state, setState] = useState<{ id?: string; lesson?: Lesson; phase: 'lesson' | 'simulators'; error?: unknown }>(() => ({ id, phase: 'lesson' }));
   useEffect(() => {
     if (!id) return;
     let live = true;
+    setState({ id, phase: 'lesson' });
     loadLesson(id)
-      .then((lesson) => loadPacks(packsForMissions(lesson.missions)).then(() => lesson))
+      .then((lesson) => {
+        const packs = packsForMissions(lesson.missions);
+        if (live && !packs.every(isPackLoaded)) setState({ id, phase: 'simulators' });
+        return loadPacks(packs).then(() => lesson);
+      })
       .then(
-      (lesson) => live && setState({ id, lesson }),
-      () => live && setState({ id, lesson: null }),
-    );
+        (lesson) => live && setState({ id, lesson, phase: 'simulators' }),
+        (error) => live && setState({ id, phase: 'lesson', error: error ?? new Error('the lesson did not load') }),
+      );
     return () => {
       live = false;
     };
   }, [id]);
-  return state.id === id ? state.lesson : id ? undefined : null;
+  if (state.id !== id) return { phase: 'lesson' };
+  if (state.error) throw state.error;
+  return state;
 }
 
-function Loading() {
-  return <div className="loading-screen">Loading the lesson…</div>;
+function Loading({ phase = 'lesson' }: { phase?: 'lesson' | 'simulators' }) {
+  return phase === 'lesson' ? <TerminalLoading done={['terminal ready']} now="loading the lesson" /> : <TerminalLoading done={['terminal ready', 'lesson loaded']} now="starting the simulators" />;
 }
 
 export function LessonView({ lessonId, missionIndex }: { lessonId: string; missionIndex: number }) {
   const progress = useProgress();
   const meta = findLessonMeta(lessonId);
-  const lesson = useLesson(meta?.id);
-  if (!meta || missionIndex >= meta.missions.length || lesson === null) {
+  const { lesson, phase } = useLesson(meta?.id);
+  if (!meta || missionIndex >= meta.missions.length) {
     return (
       <div className="locked-screen">
         <h2>Lesson not found</h2>
@@ -91,7 +102,7 @@ export function LessonView({ lessonId, missionIndex }: { lessonId: string; missi
     );
   }
   if (!isMissionUnlocked(progress, meta, missionIndex, catalog)) return <Locked text="Finish the earlier missions and lessons first." />;
-  if (!lesson) return <Loading />;
+  if (!lesson) return <Loading phase={phase} />;
   return <MissionScreen key={`${lesson.id}/${missionIndex}`} lesson={lesson} missionIndex={missionIndex} mode="lesson" />;
 }
 
@@ -99,10 +110,10 @@ export function LessonView({ lessonId, missionIndex }: { lessonId: string; missi
 export function ReviewView({ missionId }: { missionId: string }) {
   const done = useProgress((p) => isMissionDone(p, missionId));
   const meta = lessonOfMission(missionId);
-  const lesson = useLesson(meta?.id);
-  if (!meta || lesson === null) return <Locked text="This mission doesn't exist." />;
+  const { lesson, phase } = useLesson(meta?.id);
+  if (!meta) return <Locked text="This mission doesn't exist." />;
   if (!done) return <Locked text="Recall challenges are for missions you've already completed." />;
-  if (!lesson) return <Loading />;
+  if (!lesson) return <Loading phase={phase} />;
   const index = lesson.missions.findIndex((m) => m.id === missionId);
   return <MissionScreen key={`review/${missionId}`} lesson={lesson} missionIndex={index} mode="review" />;
 }
@@ -518,6 +529,8 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
             title={`Terminal · ${session.shell.state.hostname}`}
             consoleTarget={consoleEl}
             onConsole={onConsole}
+            onRestart={restart}
+            reportWhere={`lesson "${lesson.title}", mission ${missionIndex + 1} of ${lesson.missions.length} (${mission.id})`}
             notes={
               <>
                 <CoachArea coach={session.status === 'active' ? coach : null} />
