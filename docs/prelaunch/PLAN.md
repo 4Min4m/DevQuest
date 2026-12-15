@@ -495,6 +495,20 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     `/profile/<badge>` (the profile's badge highlight moved there). Every share link (`achievementUrl`) now opens
     its type's page. The landing page became its own chunk (`ui/landing/load.ts`, fetched before the first render on
     `/`, in the service worker's start-up set): shell 300 → 281 kB. e2e `achievement-pages.e2e.ts`.
+  - [x] **133b** done. `npm run build` = `vite build` + `npm run prerender` (`scripts/prerender.tsx`, vite-node, no new
+    dependency): 41 pages (landing, 5 content pages, `/lessons`, 5 path guides, 29 achievement pages; list in
+    `ui/prerenderRoutes.ts`) as `dist/<path>.html`, which vite preview, Cloudflare Pages and Netlify serve for `/<path>`.
+    Each has its own title, description, canonical URL, Open Graph and Twitter tags (`ui/meta.ts`; the app applies the
+    same head on every navigation). `robots.txt` + `sitemap.xml`; a `<noscript>` note. index.html is also the hosts'
+    answer for app paths (`/map`, a lesson): its head script (allowed by hash in the CSP) hides the landing copy there
+    until the app draws. A prerendered page's chunk (and guide) is fetched before the first render (`preloadRoute`),
+    so the copy is replaced by the same page with no loading line; each page's styles and chunks are linked from
+    its HTML (from the build manifest), so it reads right without JavaScript. Bundle: `check:bundle` now counts the
+    landing's chunks too (index.html preloads them; `/` waited for them since 133a, when the real first load was
+    already ~301 kB): 298 kB of 300 after taking the head texts (`ui/meta.ts`, loaded after the first render), the
+    exam records (`game/examRecord.ts`) and the exam count (`game/examCount.ts`, checked by `exams.test.ts`) out of
+    the first load. Little room is left for step 134. e2e `prerender.e2e.ts`. Not done: a stored theme that differs from the system's shows the system theme until the
+    script runs (the page used to be blank until then).
 - [ ] **134 · Analytics events** (S, D5). Also the Privacy page's counter section (events come from `EVENTS` in `counter.ts`). The brief's 17 events, no personal data or free text, campaign tagging
   on inbound links per GoatCounter's docs; `docs/ops/analytics.md`; Privacy page lists them.
 

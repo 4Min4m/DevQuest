@@ -3,7 +3,7 @@
  * game's own tables, so a new lesson or exam changes the numbers without anyone editing copy. Never invent a number.
  */
 import { catalog, examSimCatalog } from '../../content/catalog';
-import { EXAMS } from '../../game/exams';
+import { PRACTICE_EXAM_COUNT } from '../../game/examCount';
 import { ROADMAPS } from '../../game/roadmaps';
 import type { LessonMeta } from '../../game/types';
 
@@ -20,7 +20,7 @@ export interface LandingNumbers {
   practiceExams: number;
 }
 
-export function landingNumbers(lessons: LessonMeta[] = catalog, sims = examSimCatalog.length, exams = EXAMS.length, paths = ROADMAPS.length): LandingNumbers {
+export function landingNumbers(lessons: LessonMeta[] = catalog, sims = examSimCatalog.length, exams = PRACTICE_EXAM_COUNT, paths = ROADMAPS.length): LandingNumbers {
   const missions = lessons.flatMap((l) => l.missions);
   const count = (...types: string[]) => missions.filter((m) => types.includes(m.type)).length;
   return { missions: count('guided', 'free'), bosses: count('boss'), lessons: lessons.length, checks: count('quiz'), paths, examSims: sims, practiceExams: exams };

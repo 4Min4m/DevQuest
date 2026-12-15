@@ -1,4 +1,5 @@
 import { COUNTER_SCRIPT, COUNTER_URL } from '../../src/config/site';
+import { staleScriptSource } from './prerender';
 
 /**
  * The HTTP headers every host serves (step 115). One source: the build writes them to `dist/_headers`, which
@@ -17,15 +18,15 @@ export function counterOrigins(): { script: string[]; send: string[] } {
 
 /**
  * The Content-Security-Policy. `wasm-unsafe-eval` lets the self-hosted Python runtime compile its WebAssembly;
- * `style-src 'unsafe-inline'` is needed by the terminal (xterm.js writes its own style element). Nothing else
- * inline, no other host.
+ * `style-src 'unsafe-inline'` is needed by the terminal (xterm.js writes its own style element). One inline script, by
+ * its hash: the prerendered pages' stale check (`prerender.ts`). Nothing else inline, no other host.
  */
 export function contentSecurityPolicy(): string {
   const { script, send } = counterOrigins();
   const list = (...xs: string[]) => xs.filter(Boolean).join(' ');
   return [
     `default-src 'self'`,
-    `script-src ${list(`'self'`, `'wasm-unsafe-eval'`, ...script)}`,
+    `script-src ${list(`'self'`, staleScriptSource(), `'wasm-unsafe-eval'`, ...script)}`,
     `style-src 'self' 'unsafe-inline'`,
     `img-src ${list(`'self'`, 'data:', 'blob:', ...send)}`,
     `font-src 'self' data:`,

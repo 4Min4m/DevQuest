@@ -1,5 +1,4 @@
-import { useEffect } from 'react';
-import { APP_NAME, APP_TAGLINE, REPO_PUBLIC, REPO_URL } from '../../config/site';
+import { APP_TAGLINE, REPO_PUBLIC, REPO_URL } from '../../config/site';
 import { CounterOptOut } from '../profile/CounterOptOut';
 import { Markdown } from '../Markdown';
 import { ReportLink } from '../ReportLink';
@@ -9,13 +8,6 @@ import { OPT_OUT_MARK, PAGE_TITLES, pageMarkdown } from './pages';
 /** One content page from src/content/pages/, with the visitor-counter switch on the Privacy page. */
 export function ContentPage({ page }: { page: PageId }) {
   const title = PAGE_TITLES[page];
-  useEffect(() => {
-    const before = document.title;
-    document.title = `${title} · ${APP_NAME}`;
-    return () => {
-      document.title = before;
-    };
-  }, [title]);
   const [before, after] = pageMarkdown(page).split(OPT_OUT_MARK);
   return (
     <div className={`about-page content-page page-${page}`}>

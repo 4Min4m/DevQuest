@@ -176,3 +176,10 @@ None of these screens has a design; they follow design 05's lists (eyebrow, disp
 | achievement icon disc 112 px, rings 4 px primary + 2 px border-strong | achievement page | echoes the share card's medal without the card's fixed palette |
 | lesson lists in columns `minmax(300px, 1fr)`, stage boxes on `--dq-surface` | lesson index | a long list that stays scannable; one column on a phone |
 | path jump links as 40 px pills | lesson index | |
+
+## Prerendered pages (step 133b)
+
+| Value with no token | Used | Why |
+|---|---|---|
+| `<noscript>` note: `--dq-surface-2` band, body-s text, bottom border | every page without JavaScript | says why the terminal and progress need it; the page text stays readable |
+| prerendered pages paint in the system theme first | prerendered pages, stored theme ≠ system | the stored theme is applied by the app's script; reading it earlier would need storage outside `src/storage/` |

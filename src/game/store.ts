@@ -6,7 +6,7 @@ import { MAX_DISPLAY_NAME, MAX_NOTE } from '../storage/schema';
 import { BackupMeta, completedMissions } from './backup';
 import { awardBadges, BadgeDef } from './badges';
 import { claimDaily, ensureDaily } from './daily';
-import { recordExam, RecordableExam, RecordableResult } from './exams';
+import { recordExam, RecordableExam, RecordableResult } from './examRecord';
 import { InterviewResult, recordInterview } from './interview';
 import * as P from './progress';
 import * as R from './review';

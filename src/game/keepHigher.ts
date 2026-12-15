@@ -3,7 +3,7 @@
  * which adds two roadmaps' profiles together, this takes the better value of each item, so importing the same file
  * twice changes nothing. Loaded only by the import dialog.
  */
-import type { ExamRecord } from './exams';
+import type { ExamRecord } from './examRecord';
 import { earlier, later, mergeCapstone, mergeStreak, union } from './merge';
 import type { MissionRecord, ProgressState, Struggle } from './progress';
 

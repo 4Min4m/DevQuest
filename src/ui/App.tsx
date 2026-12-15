@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
 import { findLessonMeta, lessonOfMission } from '../content/catalog';
 import { BackupBanner } from './BackupBanner';
 import { Footer } from './Footer';
@@ -6,9 +6,11 @@ import { Header } from './Header';
 import { UpdatePrompt } from './UpdatePrompt';
 import { FirstVisitGate } from './backup/notice';
 import { NotFound } from './NotFound';
-import { navigate, Route, useRoute } from './router';
+import { navigate, Route, routePath, useRoute } from './router';
+import { STALE_CLASS } from './staleClass';
 import { BADGES } from '../game/badges';
-import { actions, useRoadmap } from './state';
+import { actions, progressStore, useRoadmap } from './state';
+import { lazyPage } from './lazyPage';
 import { landingLoaded, loadLanding } from './landing/load';
 import { ErrorBoundary } from './states/ErrorBoundary';
 import { PageLoading, TerminalLoading } from './states/Loading';
@@ -25,8 +27,9 @@ const Sandbox = lazy(() => Promise.all([import('./sandbox/Sandbox'), import('../
 const CapstoneView = lazy(() => import('./capstone/CapstoneView').then((m) => ({ default: m.CapstoneView })));
 const ExamView = lazy(() => import('./exam/ExamView').then((m) => ({ default: m.ExamView })));
 const ExamSimView = lazy(() => import('./exam/ExamSimView').then((m) => ({ default: m.ExamSimView })));
-const StartHere = lazy(() => import('./guide/StartHere').then((m) => ({ default: m.StartHere })));
-const ContentPage = lazy(() => import('./pages/ContentPage').then((m) => ({ default: m.ContentPage })));
+// Pages that are prerendered (step 133b): `preloadRoute` fetches them before the first render.
+const StartHere = lazyPage(() => import('./guide/StartHere').then((m) => m.StartHere));
+const ContentPage = lazyPage(() => import('./pages/ContentPage').then((m) => m.ContentPage));
 // The component gallery exists on the dev server only: in a production build `import.meta.env.DEV` is false and
 // the import is dropped, so `/dev/components` answers 404 there.
 const ComponentsGallery = import.meta.env.DEV ? lazy(() => import('./dev/ComponentsGallery').then((m) => ({ default: m.ComponentsGallery }))) : undefined;
@@ -70,8 +73,29 @@ function Safety() {
 const Profile = lazy(() => import('./profile/Profile').then((m) => ({ default: m.Profile })));
 const CapstoneList = lazy(() => import('./capstone/CapstoneList').then((m) => ({ default: m.CapstoneList })));
 const ExamList = lazy(() => import('./exam/ExamList').then((m) => ({ default: m.ExamList })));
-const AchievementView = lazy(() => import('./achievement/AchievementView').then((m) => ({ default: m.AchievementView })));
-const LessonIndex = lazy(() => import('./lessons/LessonIndex').then((m) => ({ default: m.LessonIndex })));
+const AchievementView = lazyPage(() => import('./achievement/AchievementView').then((m) => m.AchievementView));
+const LessonIndex = lazyPage(() => import('./lessons/LessonIndex').then((m) => m.LessonIndex));
+
+/**
+ * What a route needs before its first render, so a prerendered page is replaced by the same page at once: its chunk
+ * (and a guide's text). Never fails: a page that could not be fetched ahead loads as usual.
+ */
+export function preloadRoute(route: Route): Promise<unknown> {
+  const roadmap = route.view === 'start' ? (route.roadmap ?? progressStore.getState().active) : undefined;
+  const loads: Promise<unknown>[] =
+    route.view === 'home'
+      ? [loadLanding()]
+      : route.view === 'page'
+        ? [ContentPage.preload()]
+        : route.view === 'achievement'
+          ? [AchievementView.preload()]
+          : route.view === 'lessons'
+            ? [LessonIndex.preload()]
+            : roadmap
+              ? [StartHere.preload(), import('../content/load').then((m) => m.loadGuide(roadmap))]
+              : [];
+  return Promise.all(loads).catch(() => undefined);
+}
 const InterviewView = lazy(() => import('./interview/InterviewView').then((m) => ({ default: m.InterviewView })));
 
 /** Views that use the whole window (terminal layouts): no footer. */
@@ -101,6 +125,9 @@ export function App() {
   useEffect(() => {
     if (boss && bossIndex >= 0) navigate({ view: 'lesson', lessonId: boss.id, mission: bossIndex }, { replace: true });
   }, [boss, bossIndex]);
+  // A prerendered copy of another page (the host's fallback for a path it has no file for) is hidden by the head script
+  // of index.html until the app has drawn the real one (scripts/lib/prerender.ts).
+  useLayoutEffect(() => document.documentElement.classList.remove(STALE_CLASS), []);
   let body;
   const missing =
     route.view === 'notfound' ||
@@ -108,6 +135,13 @@ export function App() {
     (route.view === 'boss' && bossIndex < 0) ||
     (route.view === 'dev' && !ComponentsGallery) ||
     (route.view === 'profile' && route.badge !== undefined && !BADGES.some((b) => b.id === route.badge));
+  const path = routePath(route);
+  // The head (title, description, canonical, social tags) follows the page. Its texts are a small chunk of their own:
+  // a prerendered page arrives with its head already right.
+  useEffect(() => {
+    const target: Route = missing ? { view: 'notfound', path } : route;
+    import('./meta').then((m) => m.applyMeta(target), () => undefined);
+  }, [path, missing]); // eslint-disable-line react-hooks/exhaustive-deps
   if (missing) {
     body = <NotFound path={window.location.pathname} />;
   } else if (route.view === 'boss') {
@@ -115,7 +149,7 @@ export function App() {
   } else if (route.view === 'lesson') {
     body = <LessonView lessonId={route.lessonId} missionIndex={route.mission} />;
   } else if (route.view === 'start') {
-    body = <StartHere />;
+    body = <StartHere roadmapId={route.roadmap} />;
   } else if (route.view === 'page') {
     body = <ContentPage key={route.page} page={route.page} />;
   } else if (route.view === 'achievement') {

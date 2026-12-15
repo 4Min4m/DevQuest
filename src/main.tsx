@@ -5,11 +5,10 @@ import { startServiceWorker } from './sw';
 // The shared components' styles first, where the landing used to bring them in: the shell's own pieces (404, error
 // card, buttons) use them, and styles.css comes after them in the cascade.
 import './ui/components/components.css';
-import { App } from './ui/App';
+import { App, preloadRoute } from './ui/App';
 import { applyTheme } from './ui/theme';
 import { progressStore } from './ui/state';
-import { interceptLinks, upgradeLegacyUrl } from './ui/router';
-import { loadLanding } from './ui/landing/load';
+import { interceptLinks, parsePath, upgradeLegacyUrl } from './ui/router';
 import './ui/design/tokens.css';
 import './ui/design/fonts.css';
 import './ui/design/motion.css';
@@ -22,9 +21,9 @@ interceptLinks();
 // The stored theme first, so the first paint is already in the right colours.
 applyTheme(progressStore);
 
-// On the landing page, its chunk first: the page then draws in one go (see ui/landing/load.ts).
-const ready = window.location.pathname === '/' ? loadLanding().catch(() => undefined) : Promise.resolve();
-void ready.then(() =>
+// A prerendered page's chunk first (the landing, a content page, a guide...): the page then draws in one go and
+// replaces the prerendered copy without a loading line in between (see ui/App.tsx preloadRoute).
+void preloadRoute(parsePath(window.location.pathname)).then(() =>
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />

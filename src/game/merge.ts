@@ -4,7 +4,7 @@
  * so most records never collide; the rules below decide the rest (XP adds up, the better or later
  * record wins, counters add up). Pure and order-insensitive except for the daily pick (kept from `a`).
  */
-import type { ExamRecord } from './exams';
+import type { ExamRecord } from './examRecord';
 import type { CapstoneRecord, MissionRecord, ProgressState, StreakState, Struggle } from './progress';
 
 export function union<T>(a: Record<string, T>, b: Record<string, T>, both: (x: T, y: T) => T): Record<string, T> {

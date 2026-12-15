@@ -1,3 +1,4 @@
+import { PRACTICE_EXAM_COUNT } from './examCount';
 import { describe, expect, it } from 'vitest';
 import { lessons } from '../content';
 import { findRoadmap } from './roadmaps';
@@ -110,5 +111,11 @@ describe('practice exams', () => {
     const passed = store.getState().recordExam(cka, { ...scoreExam(cka, [], 1), percent: 90, passed: true });
     expect(passed.badges.map((b) => b.id)).toContain('certified');
     expect(passed.xp).toBe(160);
+  });
+});
+
+describe('practice exam count (step 133b)', () => {
+  it("the landing page's count is the number of practice exams", () => {
+    expect(PRACTICE_EXAM_COUNT).toBe(EXAMS.length);
   });
 });

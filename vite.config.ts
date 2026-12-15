@@ -101,6 +101,9 @@ export default defineConfig({
   // Relative base so the build works at the site root (Netlify) and from any sub-path.
   // Path URLs (step 121): every file is addressed from the site root, whatever page is open.
   base: '/',
+  // The build manifest (dist/.vite/manifest.json) tells the prerender which chunk and styles each page needs; the
+  // prerender reads it and removes it (scripts/prerender.tsx).
+  build: { manifest: true },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],

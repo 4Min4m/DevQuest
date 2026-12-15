@@ -1,8 +1,9 @@
 import { PageLoading } from '../states/Loading';
 import { useEffect, useMemo, useState } from 'react';
 import { guideCatalog } from '../../content/guideCatalog';
-import { loadGuide } from '../../content/load';
+import { cachedGuide, loadGuide } from '../../content/load';
 import { Guide, GuidePath, pathView, StepView } from '../../game/guide';
+import { findRoadmap, Roadmap, RoadmapId } from '../../game/roadmaps';
 import { nextMissionIndex } from '../../game/progress';
 import { Markdown } from '../Markdown';
 import { navigate } from '../router';
@@ -23,14 +24,20 @@ function rememberPath(roadmap: string, id: string): void {
 const STATUS_ICON: Record<StepView['status'], string> = { done: '✓', 'in-progress': '▶', available: '○', locked: '🔒' };
 const KIND_LABEL: Record<StepView['kind'], string> = { lesson: 'Lesson', capstone: 'Project', exam: 'Practice exam', examSim: 'Exam simulator' };
 
-/** The "Start here" page: how lessons work, learning paths per goal and what to read per track. */
-export function StartHere() {
-  const { roadmap } = useRoadmap();
-  const [guide, setGuide] = useState<Guide | null | undefined>(undefined);
+/**
+ * The "Start here" page: how lessons work, learning paths per goal and what to read per track. `roadmapId` = the
+ * path in the address (`/paths/<roadmap>`), else the active role. A guide loaded before (the first render of a
+ * prerendered page, step 133b) draws at once.
+ */
+export function StartHere({ roadmapId }: { roadmapId?: RoadmapId }) {
+  const active = useRoadmap().roadmap;
+  const roadmap = roadmapId ? findRoadmap(roadmapId) : active;
+  const [guide, setGuide] = useState<Guide | null | undefined>(() => cachedGuide(roadmap.id));
   useEffect(() => {
     let live = true;
-    setGuide(undefined);
-    loadGuide(roadmap.id).then((g) => live && setGuide(g));
+    const ready = cachedGuide(roadmap.id);
+    setGuide(ready);
+    if (ready === undefined) loadGuide(roadmap.id).then((g) => live && setGuide(g));
     return () => {
       live = false;
     };
@@ -43,11 +50,10 @@ export function StartHere() {
         <p className="sh-lead">The {roadmap.title} roadmap has no guide yet. Open the skill tree to see its curriculum.</p>
       </div>
     );
-  return <GuidePage guide={guide} />;
+  return <GuidePage guide={guide} roadmap={roadmap} />;
 }
 
-function GuidePage({ guide }: { guide: Guide }) {
-  const { roadmap } = useRoadmap();
+function GuidePage({ guide, roadmap }: { guide: Guide; roadmap: Roadmap }) {
   const [pathId, setPathId] = useState(() => {
     const saved = rememberedPath(roadmap.id);
     return guide.paths.some((p) => p.id === saved) ? saved! : guide.paths[0].id;
@@ -85,7 +91,7 @@ function GuidePage({ guide }: { guide: Guide }) {
             </li>
           ))}
         </ul>
-        <PathPanel path={path} />
+        <PathPanel path={path} roadmap={roadmap} />
       </section>
 
       <section className="sh-section" aria-labelledby="sh-reading">
@@ -115,9 +121,8 @@ function GuidePage({ guide }: { guide: Guide }) {
   );
 }
 
-function PathPanel({ path }: { path: GuidePath }) {
+function PathPanel({ path, roadmap }: { path: GuidePath; roadmap: Roadmap }) {
   const progress = useProgress();
-  const { roadmap } = useRoadmap();
   const cat = useMemo(() => guideCatalog(roadmap.id), [roadmap.id]);
   const view = pathView(path, progress, cat);
   const open = (s: StepView) => {

@@ -1566,3 +1566,19 @@ samp {
   background: var(--dq-bg);
   border-bottom: 1px solid var(--dq-border);
 }
+
+/* A prerendered copy of another page, shown by the host for an address it has no file for (step 133b): hidden until
+   the app has drawn the real page (the head script in scripts/lib/prerender.ts sets the class, ui/App.tsx removes it). */
+.dq-stale #root {
+  visibility: hidden;
+}
+
+/* Without JavaScript: the prerendered page stays readable; this note says why the rest does not work. */
+.dq-noscript {
+  margin: 0;
+  padding: var(--dq-space-3) var(--dq-space-4);
+  background: var(--dq-surface-2);
+  color: var(--dq-text);
+  font: 400 var(--dq-text-body-s) / var(--dq-lh-body-s) var(--dq-font-sans);
+  border-bottom: 1px solid var(--dq-border);
+}

@@ -50,10 +50,16 @@ export async function loadExamSim(id: string): Promise<ExamSim> {
 
 const guideFiles = import.meta.glob('./*/guide/start.yaml', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
 
+const guides = new Map<RoadmapId, Guide | null>();
+/** A guide `loadGuide` already loaded (null: the roadmap has none), or undefined when it has not been loaded. */
+export const cachedGuide = (roadmap: RoadmapId): Guide | null | undefined => guides.get(roadmap);
+
 /** The "Start here" guide of a roadmap, or null when it has none. */
 export async function loadGuide(roadmap: RoadmapId): Promise<Guide | null> {
   const path = `./${roadmap}/guide/start.yaml`;
-  return guideFiles[path] ? parseGuide(await guideFiles[path](), path, roadmap) : null;
+  const guide = guideFiles[path] ? parseGuide(await guideFiles[path](), path, roadmap) : null;
+  guides.set(roadmap, guide);
+  return guide;
 }
 
 /** The full missions with these ids (loading the lessons that contain them). */

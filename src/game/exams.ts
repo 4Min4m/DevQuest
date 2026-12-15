@@ -4,7 +4,6 @@
  * credit per task, and a report with the weak domains at the end. This file is light (no simulator
  * imports) so the app shell can list exams; scoring a task against its machine is in `examScore.ts`.
  */
-import type { ProgressState } from './progress';
 import { findRoadmap, RoadmapId } from './roadmaps';
 import type { LessonMeta } from './types';
 
@@ -188,41 +187,6 @@ export function scoreExam(def: ExamDef, tasks: TaskScore[], elapsedMs: number): 
   return { examId: def.id, percent, passed: percent >= def.passPercent, elapsedMs, tasks, domains, weak };
 }
 
-export interface ExamRecord {
-  attempts: number;
-  passes: number;
-  /** Best score so far, 0..100. */
-  best: number;
-  last: number;
-  lastAt: string;
-  /** The latest attempts, oldest first (at most HISTORY_LIMIT). */
-  history?: ExamAttempt[];
-}
-
-export interface ExamAttempt {
-  at: string;
-  percent: number;
-  passed: boolean;
-}
-
-export const HISTORY_LIMIT = 20;
-
-/** Change since the attempt before the last one (null with fewer than two attempts). */
-export function trend(r: ExamRecord | undefined): number | null {
-  const h = r?.history ?? [];
-  return h.length >= 2 ? h[h.length - 1].percent - h[h.length - 2].percent : null;
-}
-
-/** Store a result. XP is paid for improving the best score, so repeating an exam can't be farmed. */
-/** What recording needs from an exam and its result (practice exams and exam simulators alike). */
-export type RecordableExam = Pick<ExamDef, 'id' | 'xp'>;
-export type RecordableResult = Pick<ExamResult, 'percent' | 'passed'>;
-
-export function recordExam(p: ProgressState, def: RecordableExam, result: RecordableResult, now: Date): { progress: ProgressState; xp: number } {
-  const prev = p.exams[def.id];
-  const best = Math.max(prev?.best ?? 0, result.percent);
-  const xp = Math.round(((best - (prev?.best ?? 0)) / 100) * def.xp);
-  const history = [...(prev?.history ?? []), { at: now.toISOString(), percent: result.percent, passed: result.passed }].slice(-HISTORY_LIMIT);
-  const record: ExamRecord = { attempts: (prev?.attempts ?? 0) + 1, passes: (prev?.passes ?? 0) + (result.passed ? 1 : 0), best, last: result.percent, lastAt: now.toISOString(), history };
-  return { progress: { ...p, xp: p.xp + xp, exams: { ...p.exams, [def.id]: record } }, xp };
-}
+// Records of results live in examRecord.ts: the app shell's store needs them without the exam definitions above.
+export { HISTORY_LIMIT, recordExam, trend } from './examRecord';
+export type { ExamAttempt, ExamRecord, RecordableExam, RecordableResult } from './examRecord';

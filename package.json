@@ -6,12 +6,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && npm run prerender",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "vite build && playwright test",
+    "e2e": "vite build && npm run prerender && playwright test",
     "e2e:only": "playwright test",
     "monitor": "playwright test -c playwright.monitor.config.ts --trace off",
     "sim": "vite-node scripts/sim-cli.ts",
@@ -25,7 +25,8 @@
     "accuracy": "vite-node scripts/accuracy-report.ts",
     "contrast": "vite-node scripts/contrast.ts",
     "icons": "vite-node scripts/icons.ts",
-    "similarity": "vite-node scripts/similarity-check.ts --"
+    "similarity": "vite-node scripts/similarity-check.ts --",
+    "prerender": "vite-node --mode production scripts/prerender.tsx"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
