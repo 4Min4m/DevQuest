@@ -577,7 +577,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   mid-way with backup and restore, moving to another browser, slow network, offline, 320 px, tablet, keyboard
   only), each with the result the app is built to give. **Part 4:** a 10-question anonymous feedback form. Also a
   record sheet per tester and the launch blockers. Every label it names is the app's own.
-- **→ C4** when Phase 5 is green.
+- [x] **→ C4** when Phase 5 is green: report `docs/prelaunch/05-quality-report.md`, waiting for the owner.
 
 ## Phase 6 — Repository and launch readiness
 
