@@ -1,0 +1,55 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { LIGHTHOUSE_PAGES, LIGHTHOUSE_VERSION, lighthouseReport, type PageResult } from './lib/lighthouse';
+
+/**
+ * Step 137 (brief 5.3): Lighthouse, mobile, on the landing page (every category) and the main pages (accessibility,
+ * best practices, SEO), with the pre-installed Chromium. Writes docs/prelaunch/lighthouse-report.md and fails when
+ * a score is under its budget. Needs the production build served: `npx vite preview --port 4173` (or `BASE_URL`).
+ * Lighthouse runs through npx at a pinned version: it is an authoring tool, not a dependency of the app.
+ * The visitor counter's host is blocked, so audits never count a visit.
+ */
+const root = join(__dirname, '..');
+const base = process.env.BASE_URL ?? 'http://localhost:4173';
+const out = join(root, '.cache/lighthouse');
+mkdirSync(out, { recursive: true });
+
+const results: PageResult[] = [];
+for (const page of LIGHTHOUSE_PAGES) {
+  const file = join(out, `${page.path.replace(/\W+/g, '_') || 'root'}.json`);
+  execFileSync(
+    'npx',
+    [
+      '-y',
+      `lighthouse@${LIGHTHOUSE_VERSION}`,
+      base + page.path,
+      '--quiet',
+      '--form-factor=mobile',
+      `--only-categories=${page.categories.join(',')}`,
+      '--blocked-url-patterns=*goatcounter*',
+      '--chrome-flags=--headless=new --no-sandbox --disable-component-update --no-first-run',
+      '--output=json',
+      `--output-path=${file}`,
+    ],
+    { env: { ...process.env, CHROME_PATH: chromium.executablePath() }, stdio: 'inherit' },
+  );
+  const lhr = JSON.parse(readFileSync(file, 'utf8'));
+  const scores = Object.fromEntries(Object.values<{ id: string; score: number }>(lhr.categories).map((c) => [c.id, Math.round(c.score * 100)]));
+  const failing = Object.values<{ id: string; title: string; score: number | null; scoreDisplayMode: string }>(lhr.audits)
+    .filter((a) => a.score !== null && a.score < 1 && ['binary', 'numeric', 'metricSavings'].includes(a.scoreDisplayMode))
+    .map((a) => a.id);
+  const metrics = page.categories.includes('performance')
+    ? Object.fromEntries(['first-contentful-paint', 'largest-contentful-paint', 'total-blocking-time', 'cumulative-layout-shift', 'speed-index'].map((k) => [k, lhr.audits[k].displayValue as string]))
+    : undefined;
+  results.push({ path: page.path, scores, failing, metrics });
+  console.log(`lighthouse: ${page.path} ${Object.entries(scores).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+}
+const { markdown, problems } = lighthouseReport(results);
+writeFileSync(join(root, 'docs/prelaunch/lighthouse-report.md'), markdown);
+if (problems.length) {
+  console.error(`lighthouse: under budget:\n${problems.join('\n')}`);
+  process.exit(1);
+}
+console.log('lighthouse: every page within budget (docs/prelaunch/lighthouse-report.md)');

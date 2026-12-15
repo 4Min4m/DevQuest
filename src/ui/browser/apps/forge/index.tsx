@@ -137,7 +137,7 @@ export default function Forge({ page: raw, url, navigate, api }: AppPageProps) {
           )}
         </div>
       )}
-      <main className="fg-main">
+      <div className="fg-main">
         {p.page === 'dashboard' && <Dashboard ctx={ctx} />}
         {p.page === 'empty' && <Empty ctx={ctx} />}
         {p.page === 'tree' && <Tree ctx={ctx} />}
@@ -162,7 +162,7 @@ export default function Forge({ page: raw, url, navigate, api }: AppPageProps) {
             </Link>
           </div>
         )}
-      </main>
+      </div>
       <div className="fg-toasts" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`fg-toast ${t.kind}`} role={t.kind === 'error' ? 'alert' : 'status'}>

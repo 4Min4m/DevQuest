@@ -358,7 +358,7 @@ function Sitting({ exam, session, resumed, onFinish }: SittingProps) {
               />
             </details>
           </div>
-          <main className="terminal-area xs-term">
+          <div className="terminal-area xs-term">
             <TerminalPane
               shell={session.shell}
               banner={banner}
@@ -369,7 +369,7 @@ function Sitting({ exam, session, resumed, onFinish }: SittingProps) {
               }}
               onFileSaved={save}
             />
-          </main>
+          </div>
           <footer className="xs-foot">
             <Button variant="secondary" disabled={index === 0} onClick={() => go(index - 1)}>
               ← Prev

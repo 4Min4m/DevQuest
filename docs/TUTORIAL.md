@@ -147,6 +147,7 @@ It's a bash-like shell with real-looking output and real exit codes.
 |---|---|
 | ↑ / ↓ | command history |
 | Tab | complete commands and paths |
+| Esc, then Tab (or Shift+Tab) | leave the terminal with the keyboard, to the rest of the page |
 | Ctrl+C | cancel the line · Ctrl+L clear screen · Ctrl+U / Ctrl+K cut to start / end · Ctrl+W delete word |
 | `nano FILE` | an editor in the browser (Ctrl+O save, Ctrl+X exit) |
 | `help` | list every simulated command; most commands accept `--help` |

@@ -187,14 +187,14 @@ export default function AwsConsole({ page: raw, url, navigate, api }: AppPagePro
             </ul>
           </nav>
         )}
-        <main className="aws-main">
+        <div className="aws-main">
           {flash && (
             <Alert kind={flash.kind} onDismiss={() => setFlash(null)}>
               {flash.text}
             </Alert>
           )}
           <Route p={p} ctx={ctx} />
-        </main>
+        </div>
       </div>
     </div>
   );

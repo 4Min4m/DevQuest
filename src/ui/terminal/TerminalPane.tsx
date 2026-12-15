@@ -2,7 +2,7 @@ import { announceCommand } from '../backup/notice';
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { loadPacks, packsInText } from '../../game/packs';
 import { allCommands, isPackLoaded } from '../../sim/registry';
@@ -114,6 +114,8 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, t
   /** Counts executed commands and saved files: the views above the terminal follow it. */
   const [tick, setTick] = useState(0);
   const ctrlArmed = useRef(false);
+  /** The terminal input's description: how to leave it with the keyboard. */
+  const leaveHint = useId();
 
   useEffect(() => {
     if (!host.current) return;
@@ -219,6 +221,19 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, t
       }
     };
     const sub = term.onData((data) => input.current(data));
+    // Step 137, no keyboard trap (WCAG 2.1.2): Tab completes inside the terminal, so Escape releases it and the next
+    // Tab or Shift+Tab moves the focus on, as the browser does elsewhere. Any other key keeps the terminal's Tab.
+    let released = false;
+    term.attachCustomKeyEventHandler((ev) => {
+      if (ev.type !== 'keydown') return true;
+      if (ev.key === 'Escape') released = true;
+      else if (ev.key === 'Tab' && released) {
+        released = false;
+        return false;
+      } else if (!['Shift', 'Control', 'Alt', 'Meta'].includes(ev.key)) released = false;
+      return true;
+    });
+    term.textarea?.setAttribute('aria-describedby', leaveHint);
 
     // Refit whenever the panel changes size (window resize or layout changes).
     const ro = new ResizeObserver(refit);
@@ -258,6 +273,9 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, t
     <div className="terminal-wrap">
       {consoleTarget ? createPortal(views, consoleTarget) : consoleTarget === undefined && views}
       <div ref={host} className="terminal-host" />
+      <p id={leaveHint} className="dq-visually-hidden">
+        Tab completes commands. To leave the terminal, press Escape, then Tab.
+      </p>
       <div className="dq-visually-hidden" role="log" aria-live="polite" aria-label="Terminal output">
         {said}
       </div>

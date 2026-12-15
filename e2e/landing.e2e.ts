@@ -5,8 +5,9 @@ import { expect, test } from './fixtures';
 test('the sections come in the brief\'s order, with numbers from the content @phone', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your DevOps expedition starts here.');
+  // The mini-sandbox's console panel has its own heading inside the hero: not a section of the page.
   const order = await page.locator('h1, h2, [aria-label="Numbers"], [aria-label="Features"], [aria-label="The honest part"], footer').evaluateAll((els) =>
-    els.map((e) => e.getAttribute('aria-label') ?? (e.tagName === 'FOOTER' ? 'footer' : e.textContent)),
+    els.filter((e) => !e.closest('.dq-console')).map((e) => e.getAttribute('aria-label') ?? (e.tagName === 'FOOTER' ? 'footer' : e.textContent)),
   );
   expect(order).toEqual(['Your DevOps expedition starts here.', 'Numbers', 'Your first 30 minutes', 'How it works', 'Features', 'The honest part', 'footer']);
   const nums = page.getByRole('region', { name: 'Numbers' }).locator('dd');

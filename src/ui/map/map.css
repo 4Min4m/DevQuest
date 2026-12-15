@@ -31,7 +31,7 @@
 .dq-isle__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--dq-c-island, var(--dq-primary)); }
 .dq-island.is-summit .dq-isle__bar > span { background: var(--dq-on-primary); }
 .dq-isle__fog { font-size: var(--dq-text-body-s); }
-.dq-isle__open { display: inline-block; margin-top: var(--dq-space-3); color: inherit; font-size: var(--dq-text-body-s); font-weight: 600; }
+.dq-isle__open { display: inline-flex; align-items: center; min-height: var(--dq-touch-min); margin-top: var(--dq-space-1); color: inherit; font-size: var(--dq-text-body-s); font-weight: 600; }
 .dq-isle__open:hover { color: var(--dq-primary); }
 .dq-island.is-summit .dq-isle__open:hover { color: inherit; }
 .dq-isle__here {

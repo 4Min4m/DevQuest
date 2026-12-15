@@ -199,7 +199,7 @@ export function ComponentsGallery() {
   };
 
   return (
-    <main className="dq-gallery">
+    <div className="dq-gallery">
       <header className="dq-gallery__head">
         <div>
           <p className="dq-gallery__kicker">Development only · not in the production build</p>
@@ -546,6 +546,6 @@ export function ComponentsGallery() {
         </Button>
         <ShareSheet open={share} onClose={() => setShare(false)} card={CARDS[1]} name={cardName} onNameChange={setCardName} url="https://example.org/bosses/pager" />
       </Section>
-    </main>
+    </div>
   );
 }

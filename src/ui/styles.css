@@ -42,6 +42,16 @@ samp {
   height: 100dvh;
 }
 
+/* The page's main landmark: it takes the room between the header and the footer, as the page itself did before.
+   Most pages scroll inside themselves; one that does not scrolls here instead of running under the footer. */
+.app-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
 .app-header {
   display: flex;
   align-items: baseline;
@@ -559,7 +569,29 @@ samp {
   color: var(--dq-text-2);
 }
 .dq-menu__site .footer-links { display: flex; flex-wrap: wrap; gap: 0 var(--dq-space-4); font-size: 15px; }
-.dq-menu__site .footer-links a { display: inline-flex; align-items: center; min-height: var(--dq-touch-min); }
+.dq-menu__site /* Targets (step 137): 24 px tall at least (WCAG 2.5.8), 44 px on a phone. */
+.footer-links a, .footer-links .report-link { display: inline-flex; align-items: center; min-height: 24px; }
+@media (max-width: 767.98px) {
+  .footer-links a, .footer-links .report-link { min-height: var(--dq-touch-min); min-width: var(--dq-touch-min); }
+}
+
+/* Step 137 (brief 5.4): every control in an app page is a 44 px touch target on a phone. The simulated web apps in
+   the Browser keep their own (desktop) density; the terminal draws its own rows. */
+@media (max-width: 767.98px) {
+  .app-main :is(button, select, input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), [role='tab']):not(.browser *, .xterm *) {
+    min-height: var(--dq-touch-min);
+  }
+  .app-main summary:not(.browser *) { padding-block: 10px; }
+  .app-main .mission-screen__all > summary { min-height: var(--dq-touch-min); box-sizing: border-box; }
+  .app-header .logo { min-width: var(--dq-touch-min); }
+  :is(.app-main, .dq-menu) .dq-theme-picker label { min-height: var(--dq-touch-min); }
+  .app-main .counter-opt-out { min-height: var(--dq-touch-min); align-items: center; }
+  .about-links a { display: inline-flex; align-items: center; min-height: var(--dq-touch-min); }
+  /* Lists of links (Further reading, Start here's reading cards): each link is a target, not part of a sentence. */
+  :is(.reading-links, .sh-reading__links) a { display: inline-flex; align-items: center; min-height: var(--dq-touch-min); }
+}
+
+.footer-links a { display: inline-flex; align-items: center; min-height: var(--dq-touch-min); }
 
 .dq-menu__field {
   display: grid;

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, sh, test } from './fixtures';
+import { expect, sh, test, allowConsoleErrors } from './fixtures';
 
 // Step 131, design 10: offline, error, crashed lab, empty. (404: routing.e2e.ts.)
 
@@ -15,6 +15,8 @@ async function brokenLesson(page: Page, edit: (yaml: string) => string) {
 }
 
 test('offline: a banner says the labs still work, and goes when the connection is back @phone', async ({ page, context }, info) => {
+  // Going offline makes the browser log each chunk it cannot fetch: expected here.
+  allowConsoleErrors(page, /ERR_INTERNET_DISCONNECTED/, /Unable to preload CSS/);
   await page.goto('/map');
   const banner = page.getByRole('status').filter({ hasText: 'Offline · all labs still work' });
   await expect(banner).toHaveCount(0);
@@ -28,6 +30,8 @@ test('offline: a banner says the labs still work, and goes when the connection i
 });
 
 test('offline: a page never opened on this device says so, not "something broke"', async ({ page, context }) => {
+  // Going offline makes the browser log each chunk it cannot fetch: expected here.
+  allowConsoleErrors(page, /ERR_INTERNET_DISCONNECTED/, /Unable to preload CSS/);
   await page.goto('/map');
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
   await context.setOffline(true);
@@ -41,6 +45,8 @@ test('offline: a page never opened on this device says so, not "something broke"
 });
 
 test('a page that throws shows the error state with "Report this"; the rest of the app keeps working', async ({ page }) => {
+  // The lesson is broken on purpose: React and the shell report the error they catch.
+  allowConsoleErrors(page, /TypeError/);
   await brokenLesson(page, (s) => s.replace('    initialState:\n', '    initialState:\n      cwd: 5\n'));
   await page.goto('/lessons/linux-basics/1');
   const state = page.getByRole('alert').filter({ hasText: 'This page hit a snag' });
@@ -58,6 +64,8 @@ test('a page that throws shows the error state with "Report this"; the rest of t
 });
 
 test('a simulator crash on a command: the lab-crashed panel, a report with its reference, a fresh lab @phone', async ({ page }) => {
+  // The lesson is broken on purpose: React and the shell report the error they catch.
+  allowConsoleErrors(page, /TypeError/);
   await brokenLesson(page, (s) => s.replace('    initialState:\n', '    initialState:\n      env:\n        FOO: 5\n'));
   await page.goto('/lessons/linux-basics/1');
   await page.locator('.xterm').first().waitFor({ state: 'attached' });

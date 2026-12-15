@@ -28,9 +28,13 @@ export const test = base.extend<{ localOnly: void }>({
       await page.addLocatorHandler(firstVisitNotice(page), () => firstVisitNotice(page).getByRole('button', { name: 'Got it' }).click());
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
-      // The preview server sends the production Content-Security-Policy (scripts/lib/headers.ts): nothing may break it.
+      // Zero console errors on every flow (step 137), a Content Security Policy violation included: the preview server
+      // sends the production policy (scripts/lib/headers.ts). A test that causes an error on purpose (offline, a
+      // refused request) lists what it expects with allowConsoleErrors().
       page.on('console', (m) => {
-        if (m.type() === 'error' && /Content Security Policy/i.test(m.text())) errors.push(m.text());
+        if (m.type() !== 'error') return;
+        const text = `${m.text()} ${m.location().url ?? ''}`.trim();
+        if (!allowed.get(page)?.some((re) => re.test(text))) errors.push(`console.error: ${text}`);
       });
       await use();
       expect(external, 'requests to other hosts').toEqual([]);
@@ -40,6 +44,13 @@ export const test = base.extend<{ localOnly: void }>({
   ],
 });
 export { expect };
+
+const allowed = new WeakMap<Page, RegExp[]>();
+
+/** Console errors a test causes on purpose (offline, a refused request): matched against the message and its URL. */
+export function allowConsoleErrors(page: Page, ...patterns: RegExp[]): void {
+  allowed.set(page, [...(allowed.get(page) ?? []), ...patterns]);
+}
 
 /** An open moment dialog (level-up, streak, badge). */
 export function moments(page: Page): Locator {

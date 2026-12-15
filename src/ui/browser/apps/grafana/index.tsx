@@ -52,7 +52,7 @@ export default function Grafana({ page: raw, url, navigate, api }: AppPageProps)
           </>
         )}
       </header>
-      <main className="graf-main">
+      <div className="graf-main">
         {p.page === 'home' && <Home p={p} ctx={ctx} />}
         {p.page === 'dashboards' && <Dashboards p={p} ctx={ctx} />}
         {p.page === 'dashboard' && <Dashboard key={p.model.uid || 'new'} p={p} ctx={ctx} />}
@@ -70,7 +70,7 @@ export default function Grafana({ page: raw, url, navigate, api }: AppPageProps)
             </button>
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 }

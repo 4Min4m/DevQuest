@@ -221,7 +221,7 @@ function Sitting({ title, minutes, tasks, missions, startedAt, onFinish }: Sitti
           </Button>
         </div>
       </div>
-      <main className="terminal-area">
+      <div className="terminal-area">
         <TerminalPane
           key={index}
           shell={session.shell}
@@ -229,7 +229,7 @@ function Sitting({ title, minutes, tasks, missions, startedAt, onFinish }: Sitti
           execute={(line) => session.run(line).result}
           onFileSaved={() => void session.reevaluate()}
         />
-      </main>
+      </div>
       <Modal
         open={confirming}
         onClose={() => setConfirming(false)}

@@ -28,7 +28,8 @@
     "similarity": "vite-node scripts/similarity-check.ts --",
     "prerender": "vite-node --mode production scripts/prerender.tsx",
     "og": "vite-node scripts/og.ts",
-    "design:qa": "vite-node scripts/design-qa.ts"
+    "design:qa": "vite-node scripts/design-qa.ts",
+    "lighthouse": "vite-node scripts/lighthouse.ts"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",

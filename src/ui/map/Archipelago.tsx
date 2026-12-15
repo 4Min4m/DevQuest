@@ -38,7 +38,7 @@ function IslandEntry({ isle, expanded, here }: { isle: IslandModel; expanded: bo
                   Mission {here.next + 1} of {here.missions}
                 </span>
                 <Button size="sm" href={lessonHref(here)}>
-                  Go
+                  Go<span className="dq-visually-hidden"> to {here.title}</span>
                 </Button>
               </div>
             )}
@@ -78,6 +78,8 @@ export function Archipelago() {
       </header>
       <div className="dq-archipelago__body">
         <div className="dq-archipelago__map">
+          {/* The islands' names are h3: this keeps the outline h1 → h2 → h3 (step 137). */}
+          <h2 className="dq-visually-hidden">Islands</h2>
           {wide ? (
             <SeaMap map={map} />
           ) : (

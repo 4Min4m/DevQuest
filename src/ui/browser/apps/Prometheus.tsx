@@ -35,14 +35,14 @@ export default function Prometheus({ page: raw, url, navigate }: AppPageProps) {
           ))}
         </nav>
       </header>
-      <main className="webapp-main">
+      <div className="webapp-main">
         {page.page === 'query' && <Query page={page} navigate={navigate} />}
         {page.page === 'alerts' && <Alerts page={page} />}
         {page.page === 'targets' && <Targets page={page} />}
         {page.page === 'rules' && <Rules page={page} />}
         {page.page === 'config' && <pre className="webapp-code">{page.yaml || '(empty)'}</pre>}
         {page.page === 'status' && <Status page={page} />}
-      </main>
+      </div>
     </div>
   );
 }

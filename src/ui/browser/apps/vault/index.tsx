@@ -109,9 +109,9 @@ export default function Vault({ page: raw, url, navigate, api }: AppPageProps) {
             ))}
           <span className="vt-side-foot">v{p.vaultVersion}</span>
         </nav>
-        <main className="vt-main">
+        <div className="vt-main">
           <Page ctx={ctx} />
-        </main>
+        </div>
       </div>
       {toastList}
     </div>

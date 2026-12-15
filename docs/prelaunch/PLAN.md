@@ -551,9 +551,24 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   768, path cards and lesson index at 320, exam title at 320, locked/not-found screens as the empty state with
   "Back to the map", uppercase boss title, the logo mark in the app header, the compact header up to 1279 px, the
   footer's links in the Menu on phones) and every kept deviation with its reason.
-- [ ] **137 · Budgets + accessibility + robustness** (M). Lighthouse mobile on the landing (Perf ≥ 90, A11y ≥ 95,
+- [x] **137 · Budgets + accessibility + robustness** (M). Lighthouse mobile on the landing (Perf ≥ 90, A11y ≥ 95,
   SEO ≥ 95, BP ≥ 95; run with the pre-installed Chromium); bundle before/after; keyboard-only (terminal, map),
   focus, 44 px targets; zero console errors on the main flows (an e2e fixture that fails on `console.error`).
+  *Done.* `npm run lighthouse` (`scripts/lighthouse.ts`, Lighthouse 13 through npx with the pre-installed Chromium, not
+  a dependency; counter host blocked) audits the landing page (every category) and 10 main pages (accessibility,
+  best practices, SEO) and fails under budget: landing performance 93–98 across runs, accessibility, best practices
+  and SEO 100 on every page
+  (`lighthouse-report.md`). Fixes from it: one `<main>` landmark for every app page (inner panes and the simulated web
+  apps' own `main`s became plain containers), heading order (console title `h2`, a hidden "Islands" `h2` on the map),
+  "Go" links say where, the hearts are `role="img"`, link targets ≥ 24 px. Bundle before/after (`node
+  scripts/bundle-report.mjs`, `bundle-report.md`, measured on a worktree of a71da00): first load 281 → 299 kB raw
+  (85 → 94 kB gzip), within the 300 kB budget; the discovery note's chunk sizes were gzip, the first-load figure raw.
+  Accessibility: the terminal was a keyboard trap (Tab always completes): Escape, then Tab or Shift+Tab, now leaves
+  it, and its input's description says so (TUTORIAL §5). `e2e/a11y.e2e.ts` = the trap test, keyboard only from the
+  landing page through the first mission with visible focus at every Tab stop, and 44 px targets on a phone on 8 main pages (a phone rule in
+  `styles.css` for buttons, inputs, selects, tabs, summaries, list links; the simulated web apps keep their
+  density). Robustness: the e2e fixture now fails on any `console.error`; tests that cause one on purpose (offline,
+  a broken lesson) declare it with `allowConsoleErrors`.
 - [ ] **138 · Friend test script** (S). `docs/qa/FRIEND-TEST.md` per brief 5.6.
 - **→ C4** when Phase 5 is green.
 

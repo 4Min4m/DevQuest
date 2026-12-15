@@ -17,7 +17,8 @@ export function ConsolePanel({ id, tabs, children, className }: { id: string; ta
     <section className={cx('dq-console', className)} aria-label={title}>
       {tabs}
       <div className="dq-console__title">
-        <span>{title}</span>
+        {/* The panel's heading, so its resource cards (h3) sit under it in the outline. */}
+        <h2 className="dq-console__name">{title}</h2>
         <SimBadge on="page" />
       </div>
       {children}

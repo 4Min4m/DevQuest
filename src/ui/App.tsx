@@ -195,11 +195,14 @@ export function App() {
       <Header route={route} />
       <OfflineBanner />
       {route.view !== 'lesson' && route.view !== 'review' && <BackupBanner />}
-      <ErrorBoundary where={`the page ${window.location.pathname}`} resetKey={window.location.pathname}>
-        <Suspense fallback={route.view === 'start' ? <PageLoading>Loading the guide…</PageLoading> : FULL_SCREEN.has(route.view) || (route.view === 'projects' && route.projectId) || (route.view === 'exams' && route.examId) ? <TerminalLoading now="loading the terminal" /> : <PageLoading />}>
-          {body}
-        </Suspense>
-      </ErrorBoundary>
+      {/* The page's one main landmark (step 137): inner panes are plain containers. */}
+      <main className="app-main">
+        <ErrorBoundary where={`the page ${window.location.pathname}`} resetKey={window.location.pathname}>
+          <Suspense fallback={route.view === 'start' ? <PageLoading>Loading the guide…</PageLoading> : FULL_SCREEN.has(route.view) || (route.view === 'projects' && route.projectId) || (route.view === 'exams' && route.examId) ? <TerminalLoading now="loading the terminal" /> : <PageLoading />}>
+            {body}
+          </Suspense>
+        </ErrorBoundary>
+      </main>
       {!FULL_SCREEN.has(route.view) && <Footer route={route} />}
       <UpdatePrompt />
       <Safety />

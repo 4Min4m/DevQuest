@@ -89,7 +89,7 @@ export default function Headlamp({ page: raw, url, navigate, api }: AppPageProps
           ))}
           <p className="hl-version">v{p.version}</p>
         </nav>
-        <main className="hl-main">
+        <div className="hl-main">
           {p.progressing && (
             <div className="hl-live" role="status">
               {paused ? (
@@ -124,7 +124,7 @@ export default function Headlamp({ page: raw, url, navigate, api }: AppPageProps
           {p.page === 'list' && <List ctx={ctx} />}
           {p.page === 'detail' && <Detail ctx={ctx} />}
           {p.page === 'not-found' && <NotFound ctx={ctx} />}
-        </main>
+        </div>
       </div>
       <div className="hl-toasts" aria-live="polite">
         {toasts.map((t) => (

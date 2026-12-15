@@ -37,9 +37,9 @@ export function Sandbox({ preset: presetId }: { preset?: string }) {
           Reset machine
         </Button>
       </div>
-      <main className="terminal-area">
+      <div className="terminal-area">
         <TerminalPane key={`${preset.id}:${generation}`} shell={shell} banner={banner(preset.title, preset.tips)} />
-      </main>
+      </div>
     </div>
   );
 }
