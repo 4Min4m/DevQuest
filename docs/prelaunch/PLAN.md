@@ -599,8 +599,13 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
 
   `REPO_PUBLIC` stays `false` until the repository is actually public, so the issue links never 404; the switch is
   item 1 of that file.
-- [ ] **140 · `docs/LAUNCH-READINESS.md`** (S). The brief's checklist, each line linked to its evidence.
-- [ ] **141 · Checkpoint 13 + handover** (S).
+- [x] **140 · `docs/LAUNCH-READINESS.md`** (S). The brief's checklist, each line linked to its evidence.
+  Done: the 10 lines with a status (4 done, 3 done in the build with a live check left, 3 the owner's) and the
+  evidence, plus the launch-day order in 9 steps. It describes a deliberate monitoring failure that needs no code
+  change (`MIRROR_URL` pointed at an address that does not exist).
+- [x] **141 · Checkpoint 13 + handover** (S). Done: Checkpoint 13 at the top of `docs/CHECKPOINT.md` (Checkpoint 12
+  items marked done); `docs/AFTER_MERGE.md` for this branch; `docs/NEXT_SESSION_PROMPT.md` for a fix-up session after
+  the friend test; the stray `actionlint_py-*.tar.gz` (committed by mistake in step 117) removed.
 
 ## Dependencies (short)
 

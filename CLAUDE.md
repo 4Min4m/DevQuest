@@ -7,7 +7,7 @@ response, all simulated in TypeScript. No backend, no runtime network calls (one
 `src/counter.ts`: our own sender to GoatCounter's `/count` endpoint, no third-party script; production only, honours Do Not Track and an opt-out; events in `src/counterEvents.ts`, documented in `docs/ops/analytics.md`), no AI calls at runtime, no recurring cost. The owner's goal: *a local and free place to practise and learn DevOps/Platform
 work* (and, next, other roles such as ML Engineer).
 
-**Current body of work (from step 106): the pre-launch program** — brief `docs/prelaunch/BRIEF.md`, discovery
+**Pre-launch program (steps 106–141): finished** (Checkpoint 13); what is left for the launch is the owner's list in `docs/LAUNCH-READINESS.md`. Brief `docs/prelaunch/BRIEF.md`, discovery
 `docs/prelaunch/00-discovery.md`, plan and open decisions `docs/prelaunch/PLAN.md`, the "Expedition" design in
 `design/` (`handoff/tokens.css` is the single source of design values). Content plans for after launch:
 `docs/CONTENT_ROADMAP.md`.
