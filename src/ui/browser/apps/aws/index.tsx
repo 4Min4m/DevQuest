@@ -9,6 +9,7 @@ import { Iam } from './Iam';
 import { S3 } from './S3';
 import { ChangePassword, SignIn } from './Signin';
 import { Vpc } from './Vpc';
+import './aws.css';
 
 /** Each service's side navigation: [path, label] (a heading when the path is empty). */
 const NAV: Record<string, [string, string][]> = {
@@ -62,7 +63,7 @@ export default function AwsConsole({ page: raw, url, navigate, api }: AppPagePro
     <div className="aws">
       <header className="aws-top">
         <button type="button" className="aws-brand" onClick={() => go('/console/home')} aria-label="Console Home">
-          <span aria-hidden>☁️</span> Console
+          Console
         </button>
         <button type="button" className="aws-top-btn" aria-expanded={menu === 'services'} onClick={() => setMenu(menu === 'services' ? null : 'services')}>
           Services

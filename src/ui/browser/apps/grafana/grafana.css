@@ -1,0 +1,879 @@
+/* ---------- step 78: Grafana web UI (in-app browser) ---------- */
+.graf {
+  --g-bg: var(--dq-bg);
+  --g-panel: var(--dq-surface);
+  --g-border: var(--dq-border-strong);
+  --g-text: var(--dq-text);
+  --g-muted: var(--dq-text-muted);
+  --g-blue: var(--dq-info);
+  --g-link: var(--dq-info);
+  --g-hover: color-mix(in srgb, var(--dq-text) 8%, transparent);
+  background: var(--g-bg);
+  color: var(--g-text);
+  font: 13px var(--dq-font-sans);
+  min-height: 100%;
+}
+
+.graf .muted {
+  color: var(--g-muted);
+}
+
+.graf button,
+.graf select,
+.graf input,
+.graf textarea {
+  font: inherit;
+  color: var(--g-text);
+  background: var(--g-bg);
+  border: 1px solid var(--g-border);
+  border-radius: var(--dq-radius-xs);
+  padding: 4px 8px;
+}
+
+.graf button {
+  cursor: pointer;
+  background: var(--g-panel);
+}
+
+.graf button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.graf button.primary {
+  background: var(--dq-primary);
+  border-color: var(--dq-primary);
+  color: var(--dq-on-primary);
+}
+
+.graf button.danger {
+  background: var(--dq-danger);
+  border-color: var(--dq-danger);
+  color: var(--dq-on-primary);
+}
+
+.graf button.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--g-link);
+  text-align: left;
+}
+
+.graf button.wide {
+  width: 100%;
+}
+
+.graf .mono,
+.graf code {
+  font-family: var(--dq-font-mono);
+  font-size: 12px;
+}
+
+.graf .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.graf-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  background: var(--g-panel);
+  border-bottom: 1px solid var(--g-border);
+}
+
+.graf-head nav {
+  display: flex;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+
+.graf-head nav button {
+  border-color: transparent;
+  background: none;
+}
+
+.graf-head nav button.active {
+  border-bottom: 2px solid var(--dq-primary);
+  color: var(--dq-text);
+}
+
+.graf-brand {
+  color: var(--dq-text);
+  white-space: nowrap;
+}
+
+.graf-spacer {
+  flex: 1;
+}
+
+.graf-main {
+  container-type: inline-size;
+  padding: 10px;
+}
+
+.graf-page h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--dq-text);
+}
+
+.graf-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.graf-toolbar h2 {
+  margin: 0;
+}
+
+.graf-crumbs {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.graf-crumbs strong {
+  color: var(--dq-text);
+}
+
+.graf-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.graf-alert {
+  padding: 8px 10px;
+  margin: 8px 0;
+  border-left: 3px solid var(--g-blue);
+  background: color-mix(in srgb, var(--dq-info) 12%, transparent);
+  border-radius: var(--dq-radius-xs);
+}
+
+.graf-alert.error {
+  border-color: var(--dq-danger);
+  background: color-mix(in srgb, var(--dq-danger) 12%, transparent);
+}
+
+.graf-alert.success {
+  border-color: var(--dq-success);
+  background: color-mix(in srgb, var(--dq-success) 12%, transparent);
+}
+
+.graf-alert.warning {
+  border-color: var(--dq-warning);
+  background: color-mix(in srgb, var(--dq-warning) 12%, transparent);
+}
+
+.graf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0 0 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.graf-field > span {
+  font-weight: 500;
+  color: var(--dq-text);
+}
+
+.graf-field.inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.graf-field.inline > span {
+  white-space: nowrap;
+  color: var(--g-muted);
+}
+
+.graf-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.graf-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 6px 0;
+}
+
+.graf-form {
+  max-width: 640px;
+}
+
+.graf-login {
+  display: flex;
+  justify-content: center;
+  padding: 32px 12px;
+  background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--dq-info) 14%, var(--g-bg)), var(--g-bg) 70%);
+  min-height: 360px;
+}
+
+.graf-login-card {
+  width: min(360px, 100%);
+  text-align: center;
+}
+
+.graf-login-card form {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.graf-login-card h2 {
+  color: var(--dq-text);
+  font-weight: 400;
+}
+
+.graf-logo {
+  font-size: 44px;
+}
+
+.graf-cards {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.graf-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 200px;
+  padding: 14px !important;
+  text-align: left;
+}
+
+.graf-card.done strong {
+  text-decoration: line-through;
+  color: var(--g-muted);
+}
+
+.graf-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.graf-list li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--g-border);
+}
+
+.graf-tag {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: var(--dq-radius-xs);
+  background: var(--dq-info);
+  color: var(--dq-on-primary);
+}
+
+.graf-search {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.graf-folder summary {
+  cursor: pointer;
+  padding: 6px 0;
+  color: var(--dq-text);
+}
+
+.graf-ds-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.graf-ds {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  text-align: left;
+  padding: 10px !important;
+}
+
+.graf-ds .muted {
+  flex-basis: 100%;
+}
+
+.graf-vars {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.graf-var {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--g-border);
+}
+
+.graf-var > span:first-child {
+  padding: 4px 8px;
+  background: var(--g-panel);
+  color: var(--dq-text);
+}
+
+.graf-var select,
+.graf-var input {
+  border: 0;
+}
+
+.graf-var select[multiple] {
+  height: auto;
+  max-height: 72px;
+}
+
+.graf-grid {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  grid-auto-rows: 30px;
+  gap: 8px;
+}
+
+.graf-cell {
+  min-width: 0;
+  min-height: 0;
+}
+
+.graf-row-panel {
+  display: flex;
+  align-items: center;
+  font-weight: 500;
+}
+
+@container (max-width: 620px) {
+  .graf-grid {
+    display: flex;
+    flex-direction: column;
+  }
+  .graf-cell {
+    height: var(--h);
+    min-height: 150px;
+  }
+  .graf-editor-body {
+    flex-direction: column;
+  }
+  .graf-options {
+    width: auto !important;
+  }
+}
+
+.graf-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--g-panel);
+  border: 1px solid var(--g-border);
+  border-radius: var(--dq-radius-xs);
+  min-height: 0;
+}
+
+.graf-panel + .graf-panel {
+  margin-top: 8px;
+}
+
+.graf-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  min-height: 28px;
+}
+
+.graf-panel-head h4 {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dq-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.graf-panel-err {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  background: var(--dq-danger);
+  color: var(--dq-on-primary);
+  font-weight: 700;
+  border-radius: var(--dq-radius-xs);
+  cursor: help;
+}
+
+.graf button.graf-icon {
+  border: 0;
+  background: none;
+  padding: 0 4px;
+  color: var(--g-muted);
+}
+
+.graf-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 8px 6px;
+}
+
+.graf-panel-body .chart-plot {
+  width: 100%;
+  max-height: 100%;
+}
+
+.graf-error {
+  color: var(--dq-danger);
+  font-family: var(--dq-font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.graf-nodata {
+  color: var(--g-muted);
+  text-align: center;
+  margin-top: 16px;
+}
+
+.graf-stats {
+  height: 100%;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+
+.graf-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 90px;
+  flex: 1;
+}
+
+.graf-stat-name {
+  color: var(--g-muted);
+  font-size: 12px;
+}
+
+.graf-stat-value {
+  font-size: clamp(20px, 6cqi, 40px);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.graf-spark {
+  width: 100%;
+  height: 22px;
+}
+
+.graf-gauge {
+  margin: 0;
+  flex: 1;
+  min-width: 110px;
+  max-width: 220px;
+  text-align: center;
+}
+
+.graf-gauge figcaption {
+  color: var(--g-muted);
+  font-size: 12px;
+}
+
+.graf-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.graf-bars li {
+  display: grid;
+  grid-template-columns: minmax(60px, 30%) 1fr auto;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0;
+}
+
+.graf-bar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--g-muted);
+}
+
+.graf-bar {
+  height: 14px;
+  background: var(--g-hover);
+}
+
+.graf-bar span {
+  display: block;
+  height: 100%;
+}
+
+.graf-table th {
+  color: var(--g-link);
+}
+
+.graf-logs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font: 12px var(--dq-font-mono);
+}
+
+.graf-logs li {
+  padding: 1px 0 1px 6px;
+  border-left: 3px solid var(--dq-success);
+  overflow-wrap: anywhere;
+}
+
+.graf-logs li.error {
+  border-color: var(--dq-danger);
+}
+
+.graf-logs li.warn {
+  border-color: var(--dq-warning);
+}
+
+.graf-logs time {
+  color: var(--g-muted);
+}
+
+.graf-text {
+  white-space: pre-wrap;
+}
+
+.graf-empty {
+  text-align: center;
+  padding: 32px 12px;
+  border: 1px dashed var(--g-border);
+}
+
+.graf-empty h3 {
+  color: var(--dq-text);
+  font-weight: 400;
+}
+
+.graf-modal {
+  margin: 8px 0;
+  padding: 12px;
+  background: var(--g-panel);
+  border: 1px solid var(--g-border);
+  max-width: 520px;
+}
+
+.graf-modal h3 {
+  margin: 0 0 10px;
+  color: var(--dq-text);
+  font-weight: 500;
+}
+
+.graf-modal textarea {
+  width: 100%;
+}
+
+.graf-editor-body {
+  display: flex;
+  gap: 10px;
+}
+
+.graf-editor-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.graf-editor-preview {
+  height: 260px;
+  margin-bottom: 8px;
+}
+
+.graf-queries,
+.graf-options {
+  background: var(--g-panel);
+  border: 1px solid var(--g-border);
+  padding: 8px;
+}
+
+.graf-options {
+  width: 260px;
+  flex-shrink: 0;
+}
+
+.graf-options h5 {
+  margin: 12px 0 6px;
+  color: var(--dq-text);
+  font-size: 13px;
+}
+
+.graf-query {
+  margin: 8px 0;
+  padding: 6px;
+  border: 1px solid var(--g-border);
+}
+
+.graf-query-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.graf-query-head strong {
+  color: var(--g-link);
+}
+
+.graf-query textarea,
+.graf-explore-q textarea,
+.graf-json {
+  width: 100%;
+  resize: vertical;
+}
+
+.graf-explore-q {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.graf-explore-tools {
+  margin-bottom: 6px;
+}
+
+.graf-labelbrowser {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  background: var(--g-panel);
+  border: 1px solid var(--g-border);
+}
+
+.graf-labelbrowser h4 {
+  margin: 6px 0 4px;
+  font-weight: 500;
+  color: var(--dq-text);
+}
+
+.graf-chips,
+.graf-labelcols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.graf-labelcols {
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.graf-labelcol ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  max-height: 160px;
+  overflow: auto;
+}
+
+.graf .graf-labelbrowser button.on {
+  background: var(--g-blue);
+  color: var(--dq-on-primary);
+}
+
+.graf-selector {
+  padding: 4px 6px;
+  background: var(--g-bg);
+  border: 1px solid var(--g-border);
+  overflow-wrap: anywhere;
+}
+
+.graf-volume {
+  margin: 0;
+}
+
+.graf-volume svg {
+  width: 100%;
+  height: 90px;
+  display: block;
+  border-bottom: 1px solid var(--g-border);
+}
+
+.graf-volume figcaption {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.graf-legend {
+  margin-right: 10px;
+}
+
+.graf-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 4px;
+  vertical-align: middle;
+}
+
+.graf-explore-logs {
+  margin-top: 8px;
+}
+
+.graf-logopts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--g-border);
+  font-size: 12px;
+}
+
+.graf-common {
+  margin: 4px 8px;
+  font-size: 12px;
+  color: var(--g-muted);
+}
+
+.graf-logrows {
+  padding: 4px 8px;
+}
+
+.graf .graf-logrow {
+  all: unset;
+  display: block;
+  width: 100%;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.graf-logrow:hover,
+.graf-logrow:focus-visible {
+  background: var(--g-hover);
+}
+
+.graf-logrow > * + * {
+  margin-left: 8px;
+}
+
+.graf-logrows.nowrap li {
+  overflow-wrap: normal;
+}
+
+.graf-logrows.nowrap .graf-logrow {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.graf-logrow .pre {
+  white-space: pre-wrap;
+  display: block;
+}
+
+.graf-ulabels {
+  color: var(--g-link);
+}
+
+.graf-dupes {
+  padding: 0 4px;
+  border-radius: var(--dq-radius-sm);
+  background: color-mix(in srgb, var(--dq-info) 25%, transparent);
+  font-size: 11px;
+}
+
+.graf-logs li.graf-logdetails {
+  border-left: 3px solid transparent;
+  padding: 4px 0 8px 12px;
+}
+
+.graf-logdetails table {
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.graf-logdetails th,
+.graf-logdetails td {
+  padding: 1px 8px 1px 0;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.graf-logdetails th[colspan] {
+  padding-top: 6px;
+  color: var(--dq-text);
+  font-weight: 500;
+}
+
+.graf-filterbtns {
+  white-space: nowrap;
+}
+
+.graf .graf-filterbtns button {
+  padding: 0 3px;
+  font-size: 11px;
+  background: none;
+  border: 1px solid transparent;
+}
+
+.graf-filterbtns button:hover {
+  border-color: var(--g-border);
+}
+
+.graf-thresholds {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+
+.graf-thresholds li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 3px 0;
+}
+
+.graf-thresholds input {
+  width: 80px;
+}
+
+.graf-inspect code {
+  display: block;
+  overflow-wrap: anywhere;
+}

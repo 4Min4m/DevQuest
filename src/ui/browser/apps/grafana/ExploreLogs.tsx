@@ -4,14 +4,15 @@ import { dedupRows, filterQuery, parseFields, rowLevel, type Dedup, type LogLeve
 import type { LogRow } from '../../../../sim/grafana/units';
 
 /** Grafana's level colours (logs volume bars and the bar at the start of each row). */
+/** Level colours from the design tokens (the theme decides the shade). */
 export const LEVEL_COLORS: Record<LogLevel, string> = {
-  critical: '#705da0',
-  error: '#e24d42',
-  warning: '#eab839',
-  info: '#7eb26d',
-  debug: '#1f78c1',
-  trace: '#6ed0e0',
-  unknown: '#8e8e9a',
+  critical: 'var(--dq-island-ml)',
+  error: 'var(--dq-danger)',
+  warning: 'var(--dq-warning)',
+  info: 'var(--dq-success)',
+  debug: 'var(--dq-info)',
+  trace: 'var(--dq-text-2)',
+  unknown: 'var(--dq-text-muted)',
 };
 
 const stamp = (t: number) => {

@@ -6,7 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**255 of 255 pairs pass.**
+**280 of 280 pairs pass.**
 
 ## Dark theme
 
@@ -140,6 +140,19 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `on-primary` #16130e | `info` #67b7c9 | 8.11 | 4.5 | pass | selected console tab, web page section tab, Go and Run buttons |
 | `text` #f3ead9 | `bg` #16130e | 15.51 | 4.5 | pass | browser address bar and simulated web page text |
 | `danger` #ff9a8a | `bg` #16130e | 9.03 | 4.5 | pass | web page error text (target errors, failed reloads) |
+| `on-primary` #16130e | `danger` #ff9a8a | 9.03 | 4.5 | pass | danger button and error badge in the Cloud and Dashboards consoles |
+| `on-primary` #16130e | `primary` #ff8a4c | 7.93 | 4.5 | pass | primary button in the Cloud and Dashboards consoles |
+| `info` #67b7c9 | `surface` #211c15 | 7.40 | 4.5 | pass | links and link buttons on a console panel |
+| `info` #67b7c9 | `bg` #16130e | 8.11 | 4.5 | pass | links on a console page |
+| `text` #f3ead9 | console panel (literal) #1a1611 | 15.07 | 4.5 | pass | Cloud console top bar and code blocks |
+| `text-muted` #b9ab92 | `surface` #211c15 | 7.49 | 4.5 | pass | secondary text on a console panel |
+| `island-ml` #b59cf0 | `surface` #211c15 | 7.23 | 4.5 | pass | log level name (island-ml) in Explore's log details |
+| `danger` #ff9a8a | `surface` #211c15 | 8.25 | 4.5 | pass | log level name (danger) in Explore's log details |
+| `warning` #e8c46a | `surface` #211c15 | 10.10 | 4.5 | pass | log level name (warning) in Explore's log details |
+| `success` #9ccf74 | `surface` #211c15 | 9.34 | 4.5 | pass | log level name (success) in Explore's log details |
+| `info` #67b7c9 | `surface` #211c15 | 7.40 | 4.5 | pass | log level name (info) in Explore's log details |
+| `text-2` #dcd0bb | `surface` #211c15 | 11.10 | 4.5 | pass | log level name (text-2) in Explore's log details |
+| `text-muted` #b9ab92 | `surface` #211c15 | 7.49 | 4.5 | pass | log level name (text-muted) in Explore's log details |
 | `on-primary` #16130e | `primary` #ff8a4c | 7.93 | 3 | pass | level-up medallion: "Level" and the number |
 | `primary` #ff8a4c | `surface-2` #2a241b | 6.58 | 3 | pass | level-up XP bar fill on its track |
 | `warning` #e8c46a | `surface` #211c15 | 10.10 | 3 | pass | streak moment day count |
@@ -266,6 +279,18 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `on-primary` #ffffff | `info` #1d6577 | 6.60 | 4.5 | pass | selected console tab, web page section tab, Go and Run buttons |
 | `text` #2a2117 | `bg` #f3ead8 | 13.23 | 4.5 | pass | browser address bar and simulated web page text |
 | `danger` #a3321f | `bg` #f3ead8 | 5.79 | 4.5 | pass | web page error text (target errors, failed reloads) |
+| `on-primary` #ffffff | `danger` #a3321f | 6.92 | 4.5 | pass | danger button and error badge in the Cloud and Dashboards consoles |
+| `on-primary` #ffffff | `primary` #b4440f | 5.56 | 4.5 | pass | primary button in the Cloud and Dashboards consoles |
+| `info` #1d6577 | `surface` #fbf6ea | 6.12 | 4.5 | pass | links and link buttons on a console panel |
+| `info` #1d6577 | `bg` #f3ead8 | 5.53 | 4.5 | pass | links on a console page |
+| `text-muted` #6b5b45 | `surface` #fbf6ea | 6.07 | 4.5 | pass | secondary text on a console panel |
+| `island-ml` #5b4bc4 | `surface` #fbf6ea | 5.99 | 4.5 | pass | log level name (island-ml) in Explore's log details |
+| `danger` #a3321f | `surface` #fbf6ea | 6.42 | 4.5 | pass | log level name (danger) in Explore's log details |
+| `warning` #85600b | `surface` #fbf6ea | 5.30 | 4.5 | pass | log level name (warning) in Explore's log details |
+| `success` #3f6b1f | `surface` #fbf6ea | 5.84 | 4.5 | pass | log level name (success) in Explore's log details |
+| `info` #1d6577 | `surface` #fbf6ea | 6.12 | 4.5 | pass | log level name (info) in Explore's log details |
+| `text-2` #4d4031 | `surface` #fbf6ea | 9.30 | 4.5 | pass | log level name (text-2) in Explore's log details |
+| `text-muted` #6b5b45 | `surface` #fbf6ea | 6.07 | 4.5 | pass | log level name (text-muted) in Explore's log details |
 | `on-primary` #ffffff | `primary` #b4440f | 5.56 | 3 | pass | level-up medallion: "Level" and the number |
 | `primary` #b4440f | `surface-2` #efe4cf | 4.42 | 3 | pass | level-up XP bar fill on its track |
 | `warning` #85600b | `surface` #fbf6ea | 5.30 | 3 | pass | streak moment day count |

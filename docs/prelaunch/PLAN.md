@@ -326,7 +326,13 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     Everything follows the app theme (D10); a page written in the simulator stays a white page. 255/255 contrast.
     Note for 127c/d: Vault and Headlamp switch to their narrow layout under a 700 px container (Forge 760 px); the
     docked browser at 1440 px gives them about 706 px, so the browser frame keeps an 8 px padding.
-  - [ ] *127b:* Cloud (AWS-like) and Dashboards (Grafana-like).
+  - [x] *127b:* Cloud (AWS-like) and Dashboards (Grafana-like). Their rules moved out of `styles.css` into
+    `apps/aws/aws.css` and `apps/grafana/grafana.css` (loaded with the lazy renderer, so off the first load);
+    each app's palette variables now point at tokens, the vendor fonts, orange/blue product colours, pill
+    buttons and the remaining literal colours are gone (tints by `color-mix`). Primary actions are ember in
+    both; links and the selected state are sea (`info`). Explore's log level colours come from tokens. The
+    brand marks in the page heads say "Console" / "Cloud Console" / "Dashboards" without emoji; the page text
+    keeps the real product's wording, under the SIMULATED label. 25 contrast pairs added (280/280).
   - [ ] *127c:* GitOps (Argo-like) and Cluster Explorer (Headlamp-like).
   - [ ] *127d:* Secrets (Vault-like) and Code Hosting (Forge).
 - [ ] **128 · Exam simulator + practice exams + projects + quizzes** (M). Notice, countdown, task list,

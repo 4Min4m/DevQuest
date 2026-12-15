@@ -68,3 +68,6 @@ either font.
 | Chart | series = `island-cloud`, `island-devops`, `island-ml`, `island-sre`, then dashed | line chart, legend | no chart palette token; success/warning (= basecamp/platform) are status colours |
 | Cluster | box radius 12 px (`--dq-radius-md` value in an SVG `rx`) | topology boxes | SVG attributes can't read CSS variables |
 | Browser | `#fff` page behind simulator-written HTML | `.browser-html` iframe | the visitor's own page, shown as a browser shows it |
+| Cloud, Dashboards | tints `color-mix(<status token> 10–18 %, transparent)` | alerts, row hover and selection, label browser | no tint tokens; mixing keeps both themes right |
+| Cloud | modal scrim `rgba(15, 13, 9, 0.7)` | console dialogs | same value as the app's own scrim |
+| Dashboards | log levels: critical `island-ml`, trace `text-2`, unknown `text-muted` | Explore logs volume, row borders, log details | Loki's level palette has seven levels; status tokens cover four |

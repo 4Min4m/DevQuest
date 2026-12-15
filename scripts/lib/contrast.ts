@@ -97,6 +97,14 @@ export const PAIRS: Pair[] = [
   { fg: 'on-primary', bg: 'info', kind: 'text', use: 'selected console tab, web page section tab, Go and Run buttons' },
   { fg: 'text', bg: 'bg', kind: 'text', use: 'browser address bar and simulated web page text' },
   { fg: 'danger', bg: 'bg', kind: 'text', use: 'web page error text (target errors, failed reloads)' },
+  // Cloud and Dashboards consoles (step 127b).
+  { fg: 'on-primary', bg: 'danger', kind: 'text', use: 'danger button and error badge in the Cloud and Dashboards consoles' },
+  { fg: 'on-primary', bg: 'primary', kind: 'text', use: 'primary button in the Cloud and Dashboards consoles' },
+  { fg: 'info', bg: 'surface', kind: 'text', use: 'links and link buttons on a console panel' },
+  { fg: 'info', bg: 'bg', kind: 'text', use: 'links on a console page' },
+  { fg: 'text', bg: 'console', kind: 'text', use: 'Cloud console top bar and code blocks', literal: { dark: '#1a1611' } },
+  { fg: 'text-muted', bg: 'surface', kind: 'text', use: 'secondary text on a console panel' },
+  ...['island-ml', 'danger', 'warning', 'success', 'info', 'text-2', 'text-muted'].map((fg) => ({ fg, bg: 'surface', kind: 'text' as Kind, use: `log level name (${fg}) in Explore's log details` })),
   // Moments (step 126b, design 07).
   { fg: 'on-primary', bg: 'primary', kind: 'large', use: 'level-up medallion: "Level" and the number' },
   { fg: 'primary', bg: 'surface-2', kind: 'ui', use: 'level-up XP bar fill on its track' },

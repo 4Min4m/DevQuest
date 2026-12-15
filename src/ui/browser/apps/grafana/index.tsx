@@ -5,6 +5,7 @@ import { Explore } from './Explore';
 import { Alerting } from './alerting';
 import type { AlertPage } from '../../../../sim/grafana/alerting/pages';
 import { Dashboards, DataSources, EditDataSource, Home, Login, NewDataSource } from './Pages';
+import './grafana.css';
 
 const ALERT_PAGES = ['alert-list', 'alert-rule', 'alert-edit', 'contact-points', 'contact-point-edit', 'policies', 'mute-timing-edit', 'silences', 'silence-edit', 'alert-groups'];
 
@@ -25,10 +26,8 @@ export default function Grafana({ page: raw, url, navigate, api }: AppPageProps)
   return (
     <div className="graf">
       <header className="graf-head">
-        <strong className="graf-brand">
-          <span aria-hidden>📊</span> Grafana
-        </strong>
-        <nav aria-label="Grafana">
+        <strong className="graf-brand">Dashboards</strong>
+        <nav aria-label="Dashboards">
           {nav
             .filter((n) => n[2])
             .map(([to, label]) => (
