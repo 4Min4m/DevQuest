@@ -38,7 +38,8 @@ test('a boss fight: intro, HUD with a stopwatch, losing with what cost a heart, 
   await win.getByRole('button', { name: 'Share this win' }).click();
   const sheet = page.getByRole('dialog', { name: 'Share this win' });
   await expect(sheet).toBeVisible();
-  await expect(sheet).toContainText('Boss defeated');
+  await expect(sheet).toContainText('I beat “CrashLoop at 3 AM”, a boss fight in a simulated terminal, in ');
+  await expect(sheet.getByRole('link', { name: 'Bluesky' })).toHaveAttribute('href', /^https:\/\/bsky\.app\/intent\/compose\?text=I%20beat/);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
 });

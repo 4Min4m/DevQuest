@@ -1,13 +1,14 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { SITE_URL } from '../../config/site';
+import { APP_NAME, SITE_URL } from '../../config/site';
 import { MOMENT_GAP_MS, type Moment } from '../../game/moments';
 import { levelInfo } from '../../game/progress';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
-import { ShareSheet } from '../components/ShareSheet';
+import { postText } from '../components/ShareSheet';
+import { AchievementShare } from '../share/AchievementShare';
 import type { CardData } from '../components/achievementCard';
 import { routePath } from '../router';
-import { actions, progressStore } from '../state';
+import { progressStore } from '../state';
 
 /** The dots of a streak moment: one per day, at most a week; the last one is today. */
 export function streakDots(days: number): number {
@@ -15,8 +16,15 @@ export function streakDots(days: number): number {
 }
 
 /** The share card of a moment (level-ups aren't shared): tier 2 for a streak, tier 4 for a badge. */
+/** Streaks that make a card (brief 4.9, tier 2); the other milestones are celebrated without one. */
+export const CARD_STREAKS = [7, 30, 100];
+
+/** Whether a moment makes a card (a badge, or a streak in CARD_STREAKS). */
+export const momentShareable = (m: Moment) => m.kind === 'badge' || (m.kind === 'streak' && CARD_STREAKS.includes(m.days));
+
+/** The tier 2 card for a streak milestone or a badge; null when the moment has none. */
 export function momentCard(m: Moment, stats: { level: number; best: number; badges: number }, date = new Date()): Omit<CardData, 'name'> | null {
-  if (m.kind === 'streak')
+  if (m.kind === 'streak' && CARD_STREAKS.includes(m.days))
     return {
       tier: 2,
       kicker: 'Streak milestone',
@@ -31,7 +39,7 @@ export function momentCard(m: Moment, stats: { level: number; best: number; badg
     };
   if (m.kind === 'badge')
     return {
-      tier: 4,
+      tier: 2,
       kicker: 'Badge unlocked',
       title: m.badge.title,
       sub: m.badge.description,
@@ -45,12 +53,19 @@ export function momentCard(m: Moment, stats: { level: number; best: number; badg
   return null;
 }
 
+/** The post for a moment's card. */
+export function momentPost(m: Moment): string | undefined {
+  if (m.kind === 'streak') return postText(`${m.days} days in a row of hands-on practice in a simulated terminal on ${APP_NAME}.`);
+  if (m.kind === 'badge') return postText(`I unlocked the “${m.badge.title}” badge on ${APP_NAME}.`);
+  return undefined;
+}
+
 function shareUrl(m: Moment): string {
   return m.kind === 'badge' ? `${SITE_URL}${routePath({ view: 'profile', badge: m.badge.id })}` : `${SITE_URL}/`;
 }
 
-/** One moment's dialog. `onShare` closes it and opens the share sheet. */
-export function MomentDialog({ moment, open, onClose, onShare }: { moment: Moment; open: boolean; onClose: () => void; onShare: () => void }) {
+/** One moment's dialog. `onShare` (when the moment makes a card) closes it and opens the share sheet. */
+export function MomentDialog({ moment, open, onClose, onShare }: { moment: Moment; open: boolean; onClose: () => void; onShare?: () => void }) {
   if (moment.kind === 'level')
     return (
       <Modal
@@ -105,9 +120,11 @@ export function MomentDialog({ moment, open, onClose, onShare }: { moment: Momen
             <Button variant="context" tone="warning" autoFocus onClick={onClose}>
               Nice
             </Button>
-            <Button variant="ghost" onClick={onShare}>
-              Share
-            </Button>
+            {onShare && (
+              <Button variant="ghost" onClick={onShare}>
+                Share
+              </Button>
+            )}
           </>
         }
       >
@@ -135,9 +152,11 @@ export function MomentDialog({ moment, open, onClose, onShare }: { moment: Momen
           <Button variant="context" tone="cloud" autoFocus href={routePath({ view: 'profile', badge: b.id })} onClick={onClose}>
             See my badges
           </Button>
-          <Button variant="ghost" onClick={onShare}>
-            Share
-          </Button>
+          {onShare && (
+            <Button variant="ghost" onClick={onShare}>
+              Share
+            </Button>
+          )}
         </>
       }
     >
@@ -179,7 +198,6 @@ export function MomentHost() {
 export function MomentQueue({ moments, onShift }: { moments: Moment[]; onShift: () => void }) {
   const [showing, setShowing] = useState(false);
   const [sharing, setSharing] = useState<Moment | null>(null);
-  const [name, setName] = useState(() => progressStore.getState().settings.displayName);
   const pending = moments.length > 0 && !showing && !sharing;
 
   useEffect(() => {
@@ -204,22 +222,22 @@ export function MomentQueue({ moments, onShift }: { moments: Moment[]; onShift: 
           moment={current}
           open
           onClose={end}
-          onShare={() => {
-            setSharing(current);
-            end();
-          }}
+          onShare={
+            momentShareable(current)
+              ? () => {
+                  setSharing(current);
+                  end();
+                }
+              : undefined
+          }
         />
       )}
       {card && sharing && (
-        <ShareSheet
+        <AchievementShare
           open
           onClose={() => setSharing(null)}
           card={card}
-          name={name}
-          onNameChange={(n) => {
-            setName(n);
-            actions().setSetting('displayName', n);
-          }}
+          postText={momentPost(sharing)}
           url={shareUrl(sharing)}
         />
       )}

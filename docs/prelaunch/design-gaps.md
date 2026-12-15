@@ -115,3 +115,9 @@ No design of its own beyond design 10's "Report a mistake" ghost button; the dia
 |---|---|---|
 | checkbox 20 px, `accent-color: --dq-primary` | "Include my last commands" | native checkbox; the label row keeps `--dq-touch-min` |
 | commands box max-height 180 px | the commands that will be included | ten lines at most; scrolls beyond |
+
+## Share sheet (step 130a)
+
+| Value with no token | Used | Why |
+|---|---|---|
+| target grid `minmax(124px, 1fr)` | platform buttons | nine targets: three columns on desktop, two on a phone |

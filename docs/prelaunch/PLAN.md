@@ -422,7 +422,22 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   1200×627, 1080×1080, 1080×1920 after `document.fonts.ready`; fixed palette; the exact honesty line; share sheet
   (preview, name stored locally, format, Download PNG, Copy post text, Web Share with files, text links for
   LinkedIn share-offsite, X, Bluesky, Reddit, Mastodon (ask instance), Telegram, WhatsApp); never LinkedIn's
-  "Add license/certification".
+  "Add license/certification". Split in two:
+  - [x] **130a · Share sheet.** Every platform of the brief: LinkedIn share-offsite (URL only), X, Bluesky,
+    Reddit, Mastodon, Telegram, WhatsApp, Copy link, and **More…** where the browser has Web Share (shares the
+    PNG file with the post text when `canShare({files})`, else text + link). **Mastodon** asks for the server
+    once ("mastodon.social", `@me@server` and `https://` forms accepted, `mastodonServer()` in `config/site.ts`),
+    keeps it in settings (`mastodonServer`, stored document v5, no migration: a missing value reads as empty;
+    Privacy page updated) with "Change server". **Post text** per kind, honest and with the disclaimer + host
+    (`postText` in `achievementCard.ts`): boss ("I beat “X”, a boss fight in a simulated terminal, in m:ss"),
+    exam simulator ("a timed exam-style practice in a simulated cluster, with N% in …"), streak, badge.
+    `ui/share/AchievementShare.tsx` wraps the sheet with the display name and server from settings (boss win,
+    moments, exam simulator report). **Tiers fixed to the brief:** badges are tier 2 (were 4); streak cards
+    only at 7, 30 and 100 days (other streak moments have no Share).
+  - [ ] **130b · Triggers.** Tier 1 lesson-complete toast; tier 2 mission milestones (10/50/100) as a
+    dismissible toast that never opens the sheet by itself; tier 3 a track of a path complete (read as the
+    brief's "path stage") and a project complete, a secondary button on the win screen; tier 4 a whole career
+    path complete, a results step with "Not now" of equal weight.
 - [ ] **131 · States** (S). Empty, loading, offline, global error boundary with "Report this", 404.
 - [ ] **132 · Remaining screens** (M). Start here, Profile/settings (theme picker, display name, backups,
   analytics opt-out), Sandbox, Interview, Learn sections, notebooks, mobile menu — tokens + design gaps.

@@ -11,7 +11,7 @@ import { ToastView } from './Toast';
 import { AUTO_DISMISS_MS, Clock, createToastStore, EXIT_MS } from './toasts';
 import { ConsolePanel, EventList, PodGrid, ReplicaControl, ResourceCard, visibleEvents } from './Console';
 import { formatTimer, heartsLabel, Hud } from './Hud';
-import { ACHIEVEMENT_DISCLAIMER, SHARE_TARGETS } from '../../config/site';
+import { ACHIEVEMENT_DISCLAIMER, mastodonServer, SHARE_TARGETS } from '../../config/site';
 import { ratio, readTokens } from '../../../scripts/lib/contrast';
 import { CardData, cardFileName, cardName, cardPalette, CardTier, DARK, FORMATS, ISLAND_COLOURS, layoutCard, LIGHT, Measure, TextOp, wrap } from './achievementCard';
 import { Island, WaypointTrail, waypointLabel } from './Map';
@@ -432,5 +432,26 @@ describe('share sheet (components.md §10)', () => {
     expect(SHARE_TARGETS.linkedin('https://example.org/b')).toMatch(/^https:\/\/www\.linkedin\.com\//);
     expect(SHARE_TARGETS.x('t', 'u')).toMatch(/^https:\/\/x\.com\/intent\/post\?/);
     expect(out).not.toContain('More…');
+    // Brief 4.9: every platform, text-only; Mastodon asks for a server first.
+    for (const label of ['LinkedIn', 'X', 'Bluesky', 'Reddit', 'Mastodon…', 'Telegram', 'WhatsApp', 'Copy link']) expect(out).toContain(`>${label}</span>`);
+    expect(out).not.toMatch(/<img|<svg/);
+    const known = html(h(ShareSheet, { open: false, onClose: () => {}, card, name: '', onNameChange: () => {}, url: 'https://example.org/b', mastodon: 'fosstodon.org' }));
+    expect(known).toContain(`href="https://fosstodon.org/share?text=`);
+  });
+
+  it('opens each platform\'s own share page with the text and the link', () => {
+    const t = 'I beat it.';
+    const u = 'https://example.org/b';
+    expect(SHARE_TARGETS.bluesky(t, u)).toBe('https://bsky.app/intent/compose?text=I%20beat%20it.%20https%3A%2F%2Fexample.org%2Fb');
+    expect(SHARE_TARGETS.reddit(t, u)).toBe('https://www.reddit.com/submit?url=https%3A%2F%2Fexample.org%2Fb&title=I%20beat%20it.');
+    expect(SHARE_TARGETS.mastodon('mastodon.social', t, u)).toBe('https://mastodon.social/share?text=I%20beat%20it.%20https%3A%2F%2Fexample.org%2Fb');
+    expect(SHARE_TARGETS.telegram(t, u)).toBe('https://t.me/share/url?url=https%3A%2F%2Fexample.org%2Fb&text=I%20beat%20it.');
+    expect(SHARE_TARGETS.whatsapp(t, u)).toBe('https://wa.me/?text=I%20beat%20it.%20https%3A%2F%2Fexample.org%2Fb');
+    expect(Object.values(SHARE_TARGETS).map((f) => (f as (...a: string[]) => string)('mastodon.social', 'x', 'y')).join(' ')).not.toMatch(/certification|license/i);
+  });
+
+  it('reads a Mastodon server however it is typed, and refuses what is not one', () => {
+    expect(['mastodon.social', ' https://Fosstodon.org/ ', '@me@hachyderm.io', 'https://mas.to/@me'].map(mastodonServer)).toEqual(['mastodon.social', 'fosstodon.org', 'hachyderm.io', 'mas.to']);
+    expect(['', 'localhost', 'not a host', 'javascript:alert(1)', 'a.b/c d'].map(mastodonServer)).toEqual([null, null, null, null, null]);
   });
 });

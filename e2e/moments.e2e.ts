@@ -32,19 +32,23 @@ test('a mission ends with a level-up, a streak milestone and a badge, one at a t
   await expect(streak).toBeVisible();
   await expect(streak).toContainText('3');
   await expect(streak).toContainText('Missing a day just starts a new streak');
-  await streak.getByRole('button', { name: 'Share' }).click();
-  const sheet = page.getByRole('dialog', { name: /Share/ });
-  await expect(sheet).toBeVisible();
-  await expect(moments(page)).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(sheet).toBeHidden();
+  // A 3-day streak is celebrated but makes no card (cards: 7, 30 and 100 days).
+  await expect(streak.getByRole('button', { name: 'Share' })).toHaveCount(0);
+  await page.keyboard.press('x');
+  await expect(streak).toBeHidden();
 
-  // "On a roll" (the 3-day badge) is the streak moment itself, so only "First steps" follows.
+  // "On a roll" (the 3-day badge) is the streak moment itself, so only "First steps" follows: a tier 2 card.
   const badge = page.getByRole('alertdialog', { name: 'First steps' });
   await expect(badge).toBeVisible();
   await expect(badge).toContainText('Badge unlocked');
   await expect(badge.getByRole('link', { name: 'See my badges' })).toHaveAttribute('href', '/achievements/first-mission');
-  await expect(badge).toBeHidden({ timeout: 6000 });
+  await badge.getByRole('button', { name: 'Share' }).click();
+  const sheet = page.getByRole('dialog', { name: /Share/ });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toContainText('I unlocked the “First steps” badge on DevQuest. Practice achievement on DevQuest. Not an official certification.');
+  await expect(moments(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
   await page.waitForTimeout(600);
   await expect(moments(page)).toHaveCount(0);
 });

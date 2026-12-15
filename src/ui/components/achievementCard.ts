@@ -30,6 +30,11 @@ export interface CardStat {
 
 export const MAX_CARD_NAME = 32;
 
+/** A post: one honest sentence about the achievement, then the fixed disclaimer and the site. */
+export function postText(sentence: string): string {
+  return `${sentence} ${ACHIEVEMENT_DISCLAIMER} ${siteHost}`;
+}
+
 export interface FormatSpec {
   width: number;
   height: number;

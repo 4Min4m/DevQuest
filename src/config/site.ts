@@ -125,13 +125,29 @@ export const EXAM_DISCLAIMER =
 export const ACHIEVEMENT_DISCLAIMER = `Practice achievement on ${APP_NAME}. Not an official certification.`;
 
 /**
- * Where the share sheet's text-only platform buttons open (components.md §10): the platforms' own share pages, opened
- * by the visitor's click in a new tab. The app itself never contacts them, and no logos are used.
+ * Where the share sheet's text-only platform buttons open (components.md §10, brief 4.9): the platforms' own share
+ * pages, opened by the visitor's click in a new tab. The app itself never contacts them, and no logos are used. Never
+ * LinkedIn's "Add license or certification" flow: a practice achievement is not a certification.
  */
+const q = encodeURIComponent;
+/** Text and link in one, for platforms that take a single text. */
+const both = (text: string, url: string) => q(`${text} ${url}`);
 export const SHARE_TARGETS = {
-  linkedin: (url: string) => `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`,
-  x: (text: string, url: string) => `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
+  linkedin: (url: string) => `https://www.linkedin.com/sharing/share-offsite/?url=${q(url)}`,
+  x: (text: string, url: string) => `https://x.com/intent/post?text=${q(text)}&url=${q(url)}`,
+  bluesky: (text: string, url: string) => `https://bsky.app/intent/compose?text=${both(text, url)}`,
+  reddit: (title: string, url: string) => `https://www.reddit.com/submit?url=${q(url)}&title=${q(title)}`,
+  /** Mastodon has no central site: the visitor's own server (asked once, kept in this browser). */
+  mastodon: (server: string, text: string, url: string) => `https://${server}/share?text=${both(text, url)}`,
+  telegram: (text: string, url: string) => `https://t.me/share/url?url=${q(url)}&text=${q(text)}`,
+  whatsapp: (text: string, url: string) => `https://wa.me/?text=${both(text, url)}`,
 };
+
+/** A Mastodon server as typed ("mastodon.social", "https://fosstodon.org/") → its host, or null when it is not one. */
+export function mastodonServer(raw: string): string | null {
+  const host = raw.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^@?[^@\s/]*@/, '').replace(/\/.*$/, '');
+  return /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host) ? host : null;
+}
 
 /**
  * The privacy-friendly visitor counter (GoatCounter: no personal data). An empty string switches it off. It only

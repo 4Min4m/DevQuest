@@ -539,7 +539,12 @@ button.dq-card { width: 100%; }
 .dq-field input:focus-visible { outline: 3px solid var(--dq-focus); outline-offset: 3px; }
 .dq-field__help { font: 12px/1.5 var(--dq-font-mono); color: var(--dq-text-muted); }
 .dq-share__text { margin: 0; padding: 12px; border: var(--dq-border-width) solid var(--dq-border); border-radius: var(--dq-radius-md); background: var(--dq-bg); color: var(--dq-text-2); font-size: 14px; line-height: 1.5; }
-.dq-share__targets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dq-share__targets { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }
+.dq-share__server { margin-top: 10px; }
+.dq-share__server-form { display: grid; gap: 6px; }
+.dq-share__server-form label { font-size: 14px; font-weight: 600; color: var(--dq-text); }
+.dq-share__server-row { display: flex; align-items: center; gap: 8px; }
+.dq-share__server-row input { flex: 1; min-width: 0; }
 .dq-share__targets .dq-btn { margin-bottom: 0; }
 .dq-share__status { min-height: 1.5em; margin: 0; color: var(--dq-text-2); font-size: 14px; }
 @media (min-width: 1024px) {

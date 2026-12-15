@@ -3,13 +3,13 @@ import { APP_NAME, SITE_URL } from '../../config/site';
 import type { BadgeDef } from '../../game/badges';
 import type { ExamSim, ExamSimResult } from '../../game/examSim';
 import { Button } from '../components/Button';
-import { ShareSheet } from '../components/ShareSheet';
+import { AchievementShare } from '../share/AchievementShare';
 import { useCountUp } from '../lesson/MissionStates';
 import { Markdown } from '../Markdown';
 import { navigate, routePath } from '../router';
-import { actions, progressStore, useProgress } from '../state';
+import { useProgress } from '../state';
 import { ExamHistory } from './ExamHistory';
-import { examSimCard, practiseNext, tasksCorrect, usedText } from './simParts';
+import { examSimCard, examSimPost, practiseNext, tasksCorrect, usedText } from './simParts';
 import './examsim.css';
 
 interface Props {
@@ -23,7 +23,6 @@ interface Props {
 /** C: the results. The score counts up, each domain against the pass mark, what to practise next, every task on demand. */
 export function ExamSimReport({ exam, result, xp, badges, onRetry }: Props) {
   const record = useProgress((p) => p.exams[exam.id]);
-  const [name, setName] = useState(() => progressStore.getState().settings.displayName);
   const [share, setShare] = useState(false);
   const [review, setReview] = useState(false);
   const score = useCountUp(result.percent);
@@ -141,16 +140,12 @@ export function ExamSimReport({ exam, result, xp, badges, onRetry }: Props) {
         </div>
       )}
       {result.passed && (
-        <ShareSheet
+        <AchievementShare
           open={share}
           onClose={() => setShare(false)}
           title="Share this result"
           card={examSimCard(exam, result)}
-          name={name}
-          onNameChange={(n) => {
-            setName(n);
-            actions().setSetting('displayName', n);
-          }}
+          postText={examSimPost(exam, result)}
           url={`${SITE_URL}${routePath({ view: 'exam-sim', id: exam.id })}`}
         />
       )}

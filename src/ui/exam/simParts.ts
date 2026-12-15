@@ -2,7 +2,8 @@
  * Pure pieces of the exam simulator screens (design/screens/05-exam-simulator.html): the facts before the start, the
  * countdown text, what to practise next and the tier 4 share card. Every value comes from the exam and its result.
  */
-import type { CardData } from '../components/achievementCard';
+import { APP_NAME } from '../../config/site';
+import { postText, type CardData } from '../components/achievementCard';
 import type { ExamSim, ExamSimResult } from '../../game/examSim';
 
 /** The countdown when the timer turns ember and is announced once. */
@@ -40,6 +41,11 @@ export function practiseNext(result: ExamSimResult, passPercent: number): string
 }
 
 /** The hero card for a passed simulator (brief §4.9, tier 4): score, time and tasks. */
+/** The post for a passed exam simulator: exam-style practice, the score and the time. */
+export function examSimPost(exam: ExamSim, result: ExamSimResult): string {
+  return postText(`I passed “${exam.title}”, a timed exam-style practice in a simulated cluster, with ${result.percent}% in ${usedText(result.elapsedMs)} on ${APP_NAME}.`);
+}
+
 export function examSimCard(exam: ExamSim, result: ExamSimResult, date = new Date()): Omit<CardData, 'name'> {
   return {
     tier: 4,

@@ -104,7 +104,10 @@ with the real terminal output, a cheat-sheet and common mistakes.
 **Play with a timer** if you want a stopwatch (it only counts your time; nothing runs out). During the fight a bar
 under the mission bar shows the boss, your hearts, the objectives done and the stopwatch. Win, and a card with
 your time, hearts left, hints and XP replaces the extra keys; **Share this win** makes an image card (nothing is
-uploaded). Run out of hearts, and the card lists what cost each one, with **Try again** (hearts refilled) and
+uploaded): download it as a PNG, copy the post text, or open LinkedIn, X, Bluesky, Reddit, Mastodon (asks for your
+server once and remembers it in this browser), Telegram or WhatsApp with the text filled in; **More…** uses your
+device's own share menu when it has one. Every card and post says it is a practice achievement, not a
+certification. Run out of hearts, and the card lists what cost each one, with **Try again** (hearts refilled) and
 **Read the walkthrough**.
 
 **Guards.** Some missions also list things you must *not* break ("keep the receipts bucket", "don't

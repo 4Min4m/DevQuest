@@ -2,7 +2,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { skipsMoment } from '../components/Modal';
-import { MomentDialog, momentCard, streakDots } from './Moments';
+import { MomentDialog, momentCard, momentPost, momentShareable, streakDots } from './Moments';
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
 const noop = () => {};
@@ -38,11 +38,20 @@ describe('moments (design 07)', () => {
     expect(out).toMatch(/<a [^>]*href="\/achievements\/first-steps"[^>]*><span class="dq-btn__label">See my badges<\/span><\/a>/);
   });
 
-  it('shares a streak on a tier 2 card and a badge on a tier 4 card; a level-up is not shared', () => {
+  it('shares streaks of 7, 30 and 100 days and badges on tier 2 cards (brief 4.9); a level-up is not shared', () => {
     const stats = { level: 5, best: 9, badges: 1 };
     expect(momentCard({ kind: 'level', level: 5 }, stats, date)).toBeNull();
     expect(momentCard({ kind: 'streak', days: 7 }, stats, date)).toMatchObject({ tier: 2, title: '7 days in a row', stats: [{ value: '7' }, { value: '9' }, { value: '5' }] });
-    expect(momentCard({ kind: 'badge', badge }, stats, date)).toMatchObject({ tier: 4, kicker: 'Badge unlocked', title: 'First steps', sub: badge.description, stats: [{ value: '1', label: 'badge' }, {}, {}] });
+    expect(momentCard({ kind: 'streak', days: 3 }, stats, date)).toBeNull();
+    expect(momentCard({ kind: 'streak', days: 14 }, stats, date)).toBeNull();
+    expect(momentCard({ kind: 'badge', badge }, stats, date)).toMatchObject({ tier: 2, kicker: 'Badge unlocked', title: 'First steps', sub: badge.description, stats: [{ value: '1', label: 'badge' }, {}, {}] });
+    expect([3, 7, 30, 100].map((days) => momentShareable({ kind: 'streak', days }))).toEqual([false, true, true, true]);
+    expect(momentPost({ kind: 'badge', badge })).toMatch(/^I unlocked the “First steps” badge on DevQuest\. Practice achievement on DevQuest\. Not an official certification\. /);
+  });
+
+  it('a streak without a card has no Share button', () => {
+    expect(html(h(MomentDialog, { moment: { kind: 'streak', days: 3 }, open: true, onClose: noop }))).not.toContain('>Share<');
+    expect(html(h(MomentDialog, { moment: { kind: 'streak', days: 7 }, open: true, onClose: noop, onShare: noop }))).toContain('>Share<');
   });
 
   it('any key skips a moment except Tab, modifiers, and Enter or Space on its own buttons', () => {

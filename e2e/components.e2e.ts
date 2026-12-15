@@ -276,6 +276,26 @@ test('share sheet: format, name, download, copy, plain links, close @phone', asy
   await expect(linkedin).toHaveAttribute('href', /^https:\/\/www\.linkedin\.com\/sharing\/share-offsite\/\?url=https%3A%2F%2Fexample\.org%2Fbosses%2Fpager$/);
   await expect(linkedin).toHaveAttribute('target', '_blank');
   await expect(sheet.getByRole('link', { name: 'X' })).toHaveAttribute('href', /^https:\/\/x\.com\/intent\/post\?text=/);
+  for (const [name, href] of [
+    ['Bluesky', /^https:\/\/bsky\.app\/intent\/compose\?text=/],
+    ['Reddit', /^https:\/\/www\.reddit\.com\/submit\?url=/],
+    ['Telegram', /^https:\/\/t\.me\/share\/url\?url=/],
+    ['WhatsApp', /^https:\/\/wa\.me\/\?text=/],
+  ] as const)
+    await expect(sheet.getByRole('link', { name })).toHaveAttribute('href', href);
+  // Mastodon asks for the visitor's server, then opens its share page there (answered here by an empty page: no network).
+  await context.route(/fosstodon\.org/, (r) => r.fulfill({ body: '' }));
+  await sheet.getByRole('button', { name: 'Mastodon…' }).click();
+  const server = sheet.getByRole('textbox', { name: 'Your Mastodon server' });
+  await server.fill('nope');
+  await sheet.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(sheet.getByRole('status')).toHaveText(/does not look like a server address/);
+  await server.fill('@me@fosstodon.org');
+  const [popup] = await Promise.all([page.waitForEvent('popup'), sheet.getByRole('button', { name: 'Open', exact: true }).click()]);
+  expect(popup.url()).toMatch(/^https:\/\/fosstodon\.org\/share\?text=/);
+  await popup.close();
+  await expect(sheet.getByRole('link', { name: 'Mastodon' })).toHaveAttribute('href', /^https:\/\/fosstodon\.org\/share\?text=/);
+  await expect(sheet.getByText('Mastodon opens on fosstodon.org.')).toBeVisible();
   await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByRole('button', { name: 'Share this win' })).toBeFocused();

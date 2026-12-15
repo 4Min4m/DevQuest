@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import { SITE_URL } from '../../config/site';
+import { APP_NAME, SITE_URL } from '../../config/site';
 import { bossBrief } from '../../game/boss';
 import { Button } from '../components/Button';
 import { FlagMarker } from '../components/Flag';
 import { formatTimer, type IslandTone } from '../components/Hud';
-import { ShareSheet } from '../components/ShareSheet';
+import { AchievementShare } from '../share/AchievementShare';
+import { postText } from '../components/ShareSheet';
 import type { CardData } from '../components/achievementCard';
 import { routePath } from '../router';
 import { Markdown } from '../Markdown';
-import { actions, progressStore } from '../state';
 import { useCountUp } from './MissionStates';
 
 /**
@@ -118,12 +118,17 @@ export function bossCard(boss: BossInfo, r: BossResult, date = new Date()): Omit
   };
 }
 
+/** The post for a defeated boss: what it was (a simulated boss fight), and the time when it was timed. */
+export function bossPost(boss: BossInfo, r: BossResult): string {
+  const time = r.seconds !== undefined ? `, in ${formatTimer(r.seconds)}` : '';
+  return postText(`I beat “${boss.name}”, a boss fight in a simulated terminal${time} on ${APP_NAME}.`);
+}
+
 /** Replaces the key row when the boss falls: the flag drops, the stats count up, share or go on. */
 export function BossWin(props: { boss: BossInfo; result: BossResult; onNext?: () => void; nextLabel: string; onDetails: () => void }) {
   const { boss, result } = props;
   const xp = useCountUp(result.xp);
   const [share, setShare] = useState(false);
-  const [name, setName] = useState(() => progressStore.getState().settings.displayName);
   return (
     <div className={`boss-win dq-island--${boss.tone}`} role="status">
       <FlagMarker className="boss-win__flag" />
@@ -164,15 +169,11 @@ export function BossWin(props: { boss: BossInfo; result: BossResult; onNext?: ()
           Details
         </Button>
       </div>
-      <ShareSheet
+      <AchievementShare
         open={share}
         onClose={() => setShare(false)}
         card={bossCard(boss, result)}
-        name={name}
-        onNameChange={(n) => {
-          setName(n);
-          actions().setSetting('displayName', n);
-        }}
+        postText={bossPost(boss, result)}
         url={`${SITE_URL}${routePath({ view: 'boss', missionId: result.missionId })}`}
       />
     </div>
