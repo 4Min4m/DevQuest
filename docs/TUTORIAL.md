@@ -46,7 +46,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 |---|---|
 | **Start here** | How a lesson works, a **learning path** for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) with your progress on each step, and what to read before each track. |
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
-| **Interview** | A timed mock interview: 3 random missions you've already solved, 10 minutes, no hints. |
+| **Interview** | A timed mock interview: 3 random missions you've already solved, 10 minutes, no hints. It opens once you have solved three hands-on missions. |
 | **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki and a firing alert), an AWS account (CLI, Terraform and the AWS Console), or Kubernetes + Argo CD. The web UIs open in the 🌐 Browser view. |
 | **Profile** | Level, totals, badges, **Settings** (theme, the name on share cards, the visitor counter), Backup & restore (download / import / move to a new address) and reset. |
 | **About** (footer) | What the app is, how it was made, disclaimers, privacy and license. |

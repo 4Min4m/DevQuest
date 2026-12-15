@@ -151,3 +151,20 @@ The mobile menu and the settings page have no design (brief: build simple versio
 | theme picker: a segmented pill of three radios, the chosen one `--dq-primary` on `--dq-on-primary` | phone menu, Profile settings | the same shape as the Tabs' pill; a radio group so the choice is announced |
 | settings fields max 520 px, labels mono `--dq-text-label` | Profile settings | the form labels of the share sheet and report dialog |
 | places as a plain row under the header when the menu's chunk can't be fetched | phone menu offline | the menu chunk is fetched when the page is idle; this only shows offline before that |
+
+## Start here, Interview, Sandbox, Learn, notebooks (step 132b)
+
+None of these screens has a design; they follow design 05's lists (eyebrow, display title, section titles, cards).
+
+| Value with no token | Used | Why |
+|---|---|---|
+| path picker: cards `minmax(220px, 1fr)` (2 columns below 768 px), the chosen one `is-selected` | Start here | a choice among 3–6 goals reads better as cards than tabs with long names |
+| path steps: 48 px rows, a 26 px status ring (done = success fill, next = primary, locked = dashed) | Start here | the map's waypoint trail, as a list |
+| progress bar 160 × 8 px in `--dq-success` | Start here | the map's island progress |
+| reading cards `minmax(300px, 1fr)` | Start here | two or three per row on a desktop |
+| interview eyebrow `--dq-info`, clock `--dq-text-title-m` mono, urgent under 60 s in `--dq-danger` | Interview | design 05's timer; the exam simulator's sand accent is kept for exams |
+| sandbox bar: eyebrow + preset + summary + Reset (secondary sm); eyebrow hidden below 768 px | Sandbox | keeps the terminal as tall as possible |
+| Learn worked example and notebook code cells on `--dq-terminal-*` | Learn, notebooks | commands and code read like the terminal in both themes |
+| Learn mistakes as `--dq-surface-2` blocks, ✗ `--dq-danger`, ✓ `--dq-success` | Learn | |
+| notebook figures on white | notebooks | matplotlib draws on a white page |
+| Python start-up: the terminal boot log with Pyodide's own status line; failure = the error state card | notebooks | design 10's loading and error states |

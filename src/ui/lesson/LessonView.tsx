@@ -4,6 +4,7 @@ import { loadLesson } from '../../content/load';
 import { loadPacks, packsForMissions } from '../../game/packs';
 import { isPackLoaded } from '../../sim/registry';
 import { TerminalLoading } from '../states/Loading';
+import { Button } from '../components/Button';
 import { heartsLeft, isLessonComplete, isMissionDone, isMissionUnlocked, levelInfo, MAX_HEARTS } from '../../game/progress';
 import { QuizSession } from '../../game/quiz';
 import { NotebookSession } from '../../game/notebook';
@@ -360,16 +361,19 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
 
   if (!sessionOrNull) {
     return (
-      <div className="loading-screen">
+      <>
         {pyError ? (
-          <>
-            <p>Python could not start: {pyError}</p>
-            <button onClick={() => setAttempt((a) => a + 1)}>Try again</button>
-          </>
+          <section className="dq-state dq-state--error" role="alert">
+            <h1 className="dq-state__title">Python could not start</h1>
+            <p className="dq-state__text">{pyError}</p>
+            <div className="dq-state__actions">
+              <Button onClick={() => setAttempt((a) => a + 1)}>Try again</Button>
+            </div>
+          </section>
         ) : (
-          <p>🐍 {pyStatus}</p>
+          <TerminalLoading done={['terminal ready', 'lesson loaded']} now={pyStatus.replace(/…$/, '')} />
         )}
-      </div>
+      </>
     );
   }
 

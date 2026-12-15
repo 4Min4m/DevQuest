@@ -464,7 +464,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   path, checked). **404** restyled: dashed ring, "Back to Base Camp" (`/map`). Shell kept under budget by loading the
   pack loader with the sandbox (−6 kB; with the states, 298 kB of 300). e2e `states.e2e.ts` (a broken lesson is served by rewriting its
   chunk: a numeric `cwd` breaks the page, a numeric env value breaks `echo $FOO`).
-- [ ] **132 · Remaining screens** (M). Start here, Profile/settings (theme picker, display name, backups,
+- [x] **132 · Remaining screens** (M). Start here, Profile/settings (theme picker, display name, backups,
   analytics opt-out), Sandbox, Interview, Learn sections, notebooks, mobile menu — tokens + design gaps.
   Split: **132a** header + phone menu + Profile settings; **132b** Start here, Sandbox, Interview, Learn sections, notebooks.
   - [x] **132a** done. Below 768 px the header is one row (logo, streak, level, XP, **Menu**); the menu is a `Modal`
@@ -473,6 +473,14 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     (places, roadmap, theme button). **Profile → Settings** (`ui/profile/Settings.tsx`): theme picker
     (`ui/ThemePicker.tsx`), the name on share cards (the share sheet's `displayName`), the visitor counter
     (`CounterOptOut`, shared with the Privacy page); Backup & restore follows. Shell 299 kB of 300. e2e `header.e2e.ts`.
+  - [x] **132b** done. Each screen's CSS moved out of `styles.css` into its own file on tokens: Start here
+    (`guide/guide.css`, `sh-*`: path picker as cards, a panel with progress and the next step as a `Button`, steps as
+    a trail, reading cards; it no longer borrows the practice-exam grid, which had broken its layout), Interview
+    (`interview/interview.css`: eyebrow, display title, facts, rules card, a note when fewer than three missions are
+    solved, the result as score figures, the sitting's clock as a `timer`), Sandbox (`sandbox/sandbox.css`), Learn
+    (`lesson/learn.css`: worked example on the terminal tokens) and notebooks (`notebook/notebook.css`: code cells
+    like the terminal, `Button`s, keyboard hint); Python's start-up uses the boot log, a failure the error card.
+    e2e `screens.e2e.ts`.
 - [ ] **133 · SEO + prerendering** (L). Build-time prerender (Vite SSR build + `react-dom/server`, no new
   dependency) of landing, legal pages, path overviews, lesson index, one page per achievement type; unique
   title/description, OG + Twitter tags, canonical from `SITE_URL`; OG images 1200×630 rendered from

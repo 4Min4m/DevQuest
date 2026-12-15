@@ -18,6 +18,8 @@ import { Markdown } from '../Markdown';
 import { navigate } from '../router';
 import { actions, useProgress, useRoadmap } from '../state';
 import { TerminalPane } from '../terminal/TerminalPane';
+import { Button } from '../components/Button';
+import './interview.css';
 
 type Phase = { kind: 'intro' } | { kind: 'running'; questions: Mission[]; index: number; solved: boolean[]; startedAt: number } | { kind: 'done'; result: InterviewResult; badges: BadgeDef[] };
 
@@ -40,30 +42,43 @@ export function InterviewView() {
   }, []);
 
   if (phase.kind === 'intro') {
+    const short = pool.length < INTERVIEW_QUESTIONS;
     return (
-      <div className="interview-intro">
-        <h1>🎤 Interview Mode</h1>
-        <p>
-          You'll get <strong>{INTERVIEW_QUESTIONS} random missions</strong> you have already completed, with{' '}
-          <strong>{formatClock(INTERVIEW_TIME_MS)} minutes</strong> on the clock. No hints, no theory; just you and the terminal, like a
-          practical interview.
+      <div className="iv-page">
+        <p className="iv-eyebrow">Interview Mode</p>
+        <h1 className="iv-title">A practical interview</h1>
+        <p className="iv-facts">
+          {INTERVIEW_QUESTIONS} missions · {formatClock(INTERVIEW_TIME_MS)} on the clock · no hints
         </p>
-        <ul>
+        <p className="iv-lead">
+          You'll get <strong>{INTERVIEW_QUESTIONS} random missions</strong> you have already completed, with{' '}
+          <strong>{formatClock(INTERVIEW_TIME_MS)} minutes</strong> on the clock. No hints, no theory; just you and the terminal, like a practical
+          interview.
+        </p>
+        <ul className="iv-rules">
           <li>Each solved question earns XP; solving all of them in time is a pass (+bonus).</li>
           <li>You can skip a question, but it counts as unsolved.</li>
           <li>Wrong checks don't cost hearts here, but the clock keeps running.</li>
         </ul>
         {progress.interviews.attempts > 0 && (
-          <p className="muted">
+          <p className="iv-record">
             Your record: {progress.interviews.passed}/{progress.interviews.attempts} passed
             {progress.interviews.bestMs !== null && `, best time ${formatClock(progress.interviews.bestMs)}`}.
           </p>
         )}
-        <div className="actions">
-          <button className="primary" disabled={pool.length < INTERVIEW_QUESTIONS} onClick={start}>
-            {pool.length < INTERVIEW_QUESTIONS ? `Complete ${INTERVIEW_QUESTIONS} missions first` : 'Start the clock'}
-          </button>
-          <button onClick={() => navigate({ view: 'tree' })}>Back</button>
+        {short && (
+          <p className="iv-note">
+            Finish {INTERVIEW_QUESTIONS - pool.length} more hands-on {INTERVIEW_QUESTIONS - pool.length === 1 ? 'mission' : 'missions'} first: the questions
+            are drawn from missions you have solved.
+          </p>
+        )}
+        <div className="iv-actions">
+          <Button disabled={short} onClick={start}>
+            Start the clock
+          </Button>
+          <Button variant="secondary" onClick={() => navigate({ view: 'tree' })}>
+            Back
+          </Button>
         </div>
       </div>
     );
@@ -72,23 +87,33 @@ export function InterviewView() {
   if (phase.kind === 'done') {
     const r = phase.result;
     return (
-      <div className="interview-intro">
-        <h1>{r.passed ? '🎉 You passed!' : '📋 Interview over'}</h1>
-        <p>
-          Solved <strong>{r.solved}/{r.total}</strong> in <strong>{formatClock(r.elapsedMs)}</strong>
-          {!r.passed && r.elapsedMs > INTERVIEW_TIME_MS && ' (over time)'}.
+      <div className="iv-page">
+        <p className={`iv-eyebrow ${r.passed ? 'is-pass' : 'is-fail'}`}>{r.passed ? 'Passed' : 'Interview over'}</p>
+        <h1 className="iv-title">{r.passed ? 'You passed!' : 'Not this time'}</h1>
+        <p className="iv-score">
+          <span>
+            <b>
+              {r.solved}/{r.total}
+            </b>{' '}
+            solved
+          </span>
+          <span>
+            <b>{formatClock(r.elapsedMs)}</b> {!r.passed && r.elapsedMs > INTERVIEW_TIME_MS ? 'over time' : 'taken'}
+          </span>
+          <span>
+            <b>+{r.xp}</b> XP
+          </span>
         </p>
-        <p className="reward-total">+{r.xp} XP</p>
         {phase.badges.map((b) => (
-          <p key={b.id}>
-            {b.icon} <strong>Badge unlocked: {b.title}</strong>
+          <p key={b.id} className="iv-badge">
+            <span aria-hidden>{b.icon}</span> <strong>Badge unlocked: {b.title}</strong>
           </p>
         ))}
-        <div className="actions">
-          <button className="primary" onClick={() => setPhase({ kind: 'intro' })}>
-            Try another
-          </button>
-          <button onClick={() => navigate({ view: 'tree' })}>Back to the skill tree</button>
+        <div className="iv-actions">
+          <Button onClick={() => setPhase({ kind: 'intro' })}>Try another</Button>
+          <Button variant="secondary" onClick={() => navigate({ view: 'tree' })}>
+            Back to the map
+          </Button>
         </div>
       </div>
     );
@@ -133,30 +158,29 @@ function Question(props: { mission: Mission; number: number; total: number; star
     <div className="workspace interview" data-tab={tab}>
       <WorkspaceTabs tab={tab} onChange={setTab} workLabel="Terminal" lessons={false} />
       <div className="mission-pane">
-        <div className="interview-bar">
-          <span>
+        <div className="iv-bar">
+          <span className="iv-eyebrow">
             Question {number}/{total}
           </span>
-          <span className={`clock${left < 60_000 ? ' urgent' : ''}`} aria-live="polite">
-            ⏱ {formatClock(left)}
+          <span className={`iv-clock${left < 60_000 ? ' is-urgent' : ''}`} role="timer" aria-label="Time left">
+            {formatClock(left)}
           </span>
         </div>
-        <h2>{mission.title}</h2>
+        <h2 className="iv-question">{mission.title}</h2>
         <Markdown text={mission.prompt} />
-        {feedback && <div className="notice error">{feedback}</div>}
+        {feedback && !solved && (
+          <p className="iv-feedback" role="status">
+            {feedback}
+          </p>
+        )}
         {solved ? (
-          <div className="notice success">
-            <h3>✔ Solved</h3>
-            <div className="actions">
-              <button className="primary" onClick={() => onDone(true)}>
-                {number < total ? 'Next question →' : 'Finish interview'}
-              </button>
-            </div>
+          <div className="iv-solved" role="status">
+            <p className="iv-solved__title">✓ Solved</p>
+            <Button onClick={() => onDone(true)}>{number < total ? 'Next question →' : 'Finish interview'}</Button>
           </div>
         ) : (
-          <div className="actions">
-            <button
-              className="primary"
+          <div className="iv-actions">
+            <Button
               onClick={() => {
                 const v = session.check();
                 if (v.passed) setSolved(true);
@@ -164,8 +188,10 @@ function Question(props: { mission: Mission; number: number; total: number; star
               }}
             >
               Check
-            </button>
-            <button onClick={() => onDone(false)}>Skip</button>
+            </Button>
+            <Button variant="secondary" onClick={() => onDone(false)}>
+              Skip
+            </Button>
           </div>
         )}
       </div>

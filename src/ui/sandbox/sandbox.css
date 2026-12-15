@@ -1,0 +1,25 @@
+/* The sandbox (step 132b; design gap: no design of its own). Tokens only: a quiet bar over the terminal. */
+.sandbox { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sandbox .terminal-area { flex: 1; }
+.sandbox-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--dq-space-2) var(--dq-space-4);
+  padding: var(--dq-space-3) var(--dq-space-4) 0; color: var(--dq-text-2);
+}
+.sandbox-eyebrow {
+  font: 600 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-mono); letter-spacing: var(--dq-tracking-label);
+  text-transform: uppercase; color: var(--dq-primary);
+}
+.sandbox-preset { display: flex; align-items: center; gap: var(--dq-space-2); font-size: var(--dq-text-body-s); }
+.sandbox-preset select {
+  min-height: 36px; padding: 0 var(--dq-space-3); font: inherit; color: var(--dq-text);
+  background: var(--dq-surface-2); border: var(--dq-border-width) solid var(--dq-border-input); border-radius: var(--dq-radius-md);
+}
+.sandbox-preset select:focus-visible { outline: 3px solid var(--dq-focus); outline-offset: 2px; }
+.sandbox-summary { flex: 1; min-width: 200px; font-size: var(--dq-text-body-s); line-height: var(--dq-lh-body-s); color: var(--dq-text-muted); }
+@media (max-width: 767.98px) {
+  .sandbox-eyebrow { display: none; }
+  .sandbox-bar { flex-wrap: wrap; }
+  .sandbox-preset { flex: 1; min-width: 0; }
+  .sandbox-preset select { flex: 1; min-width: 0; }
+  .sandbox-summary { order: 3; flex-basis: 100%; }
+}

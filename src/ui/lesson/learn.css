@@ -1,0 +1,32 @@
+/*
+ * A lesson's "Learn the topic" section (step 132b; design gap: no design of its own). Tokens only. The worked example's
+ * commands and outputs are drawn like the terminal (always dark); mistakes and fixes in danger/success.
+ */
+.learn { min-width: 0; overflow-wrap: anywhere; }
+.learn > summary { color: var(--dq-primary); }
+.learn-contents { margin: var(--dq-space-2) 0 0; font: var(--dq-text-caption)/1.6 var(--dq-font-mono); color: var(--dq-text-muted); }
+.learn h3 {
+  margin: var(--dq-space-5) 0 var(--dq-space-2); font: 600 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-mono);
+  letter-spacing: var(--dq-tracking-label); text-transform: uppercase; color: var(--dq-text-2);
+}
+.learn-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--dq-space-3); }
+.learn-steps > li { min-width: 0; }
+.learn-term {
+  max-width: 100%; margin: 0; padding: var(--dq-space-3); overflow-x: auto; white-space: pre;
+  background: var(--dq-terminal-bg); color: var(--dq-terminal-text); border: 1px solid var(--dq-terminal-divider);
+  border-radius: var(--dq-radius-md); font: 12.5px/1.5 var(--dq-font-mono);
+}
+.learn-term code { font: inherit; color: inherit; background: none; padding: 0; border: 0; }
+.learn-prompt { color: var(--dq-terminal-prompt); user-select: none; }
+.learn-note { margin-top: var(--dq-space-1); font-size: var(--dq-text-body-s); line-height: var(--dq-lh-body-s); color: var(--dq-text-2); }
+.learn-note p { margin: 0; }
+.learn-cheats { width: 100%; border-collapse: collapse; font-size: var(--dq-text-body-s); line-height: var(--dq-lh-body-s); }
+.learn-cheats td { border-top: 1px solid var(--dq-border); padding: var(--dq-space-2) var(--dq-space-2) var(--dq-space-2) 0; vertical-align: top; color: var(--dq-text-2); }
+.learn-cheats td:first-child { width: 50%; word-break: break-word; }
+.learn-cheats code { color: var(--dq-text); }
+.learn-mistakes { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--dq-space-3); font-size: var(--dq-text-body-s); line-height: var(--dq-lh-body-s); }
+.learn-mistakes > li { display: grid; gap: var(--dq-space-1); padding: var(--dq-space-3); border-radius: var(--dq-radius-md); background: var(--dq-surface-2); }
+.learn-mistake, .learn-fix { display: flex; gap: var(--dq-space-2); }
+.learn-mistake p, .learn-fix p { margin: 0; }
+.learn-mistake > span { color: var(--dq-danger); font-weight: 700; }
+.learn-fix > span { color: var(--dq-success); font-weight: 700; }

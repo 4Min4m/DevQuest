@@ -1,0 +1,93 @@
+/*
+ * "Start here" (step 132b; design gap: no design of its own). Tokens and components only; it follows the lists of
+ * design 05 (eyebrow, display title, section titles) and the map's trail for the path's steps.
+ */
+.sh-page {
+  width: 100%; max-width: 1040px; margin: 0 auto; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: var(--dq-space-4); padding: var(--dq-space-8) var(--dq-space-5) var(--dq-space-10);
+  color: var(--dq-text);
+}
+.sh-eyebrow {
+  margin: 0; font: 600 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-mono);
+  letter-spacing: var(--dq-tracking-label); text-transform: uppercase; color: var(--dq-primary);
+}
+.sh-title {
+  margin: 0; font-weight: 800; font-stretch: var(--dq-stretch-display); text-transform: uppercase;
+  letter-spacing: var(--dq-tracking-display); font-size: var(--dq-text-display-m); line-height: var(--dq-lh-display-m);
+}
+.sh-lead { max-width: 68ch; font-size: var(--dq-text-body-m); line-height: var(--dq-lh-body-m); color: var(--dq-text-2); }
+.sh-lead p { margin: 0 0 var(--dq-space-3); }
+.sh-lead p:last-child { margin-bottom: 0; }
+
+.sh-how {
+  border: var(--dq-border-width) solid var(--dq-border); border-radius: var(--dq-radius-lg); background: var(--dq-surface);
+  padding: var(--dq-space-4) var(--dq-space-5); color: var(--dq-text-2); line-height: 1.55;
+}
+.sh-how summary { cursor: pointer; font-weight: 700; color: var(--dq-text); min-height: 28px; }
+.sh-how[open] summary { margin-bottom: var(--dq-space-3); }
+.sh-how ol { padding-left: 1.4em; margin: 0 0 var(--dq-space-3); display: grid; gap: var(--dq-space-2); max-width: 80ch; }
+.sh-how strong { color: var(--dq-text); }
+
+.sh-section { display: flex; flex-direction: column; gap: var(--dq-space-3); margin-top: var(--dq-space-6); }
+.sh-section__title { margin: 0; font-size: var(--dq-text-title-m); line-height: var(--dq-lh-title-m); font-weight: 800; font-stretch: var(--dq-stretch-display); }
+.sh-section__lead { margin: 0; max-width: 68ch; color: var(--dq-text-2); line-height: 1.55; }
+
+/* The path picker: one selectable card per goal. */
+.sh-paths { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--dq-space-3); grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.dq-card.sh-path { display: flex; align-items: center; gap: var(--dq-space-3); height: 100%; min-height: 56px; padding: var(--dq-space-3) var(--dq-space-4); border-radius: var(--dq-radius-lg); }
+.sh-path__icon { font-size: 20px; flex: none; }
+.sh-path__title { font-weight: 700; line-height: 1.3; }
+.dq-card.sh-path.is-selected .sh-path__title { color: var(--dq-primary); }
+
+/* The chosen path */
+.dq-card.sh-panel { display: flex; flex-direction: column; gap: var(--dq-space-3); padding: var(--dq-space-6); }
+.sh-panel__goal { margin: 0; font-size: var(--dq-text-title-s); line-height: var(--dq-lh-title-s); }
+.sh-panel__summary { color: var(--dq-text-2); line-height: 1.55; max-width: 80ch; }
+.sh-panel__summary p { margin: 0; }
+.sh-progress { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dq-space-3) var(--dq-space-4); }
+.sh-progress__bar {
+  display: inline-block; width: 160px; height: 8px; border-radius: var(--dq-radius-pill); overflow: hidden;
+  background: var(--dq-surface-2); border: 1px solid var(--dq-border);
+}
+.sh-progress__bar > span { display: block; height: 100%; background: var(--dq-success); }
+.sh-progress__text { font: var(--dq-text-caption)/1.6 var(--dq-font-mono); color: var(--dq-text-2); }
+.sh-progress__done { font-weight: 700; color: var(--dq-success); }
+
+/* The steps: a trail, the next one in the primary colour. */
+.sh-steps { margin: var(--dq-space-2) 0 0; padding: 0; list-style: none; display: grid; gap: var(--dq-space-2); }
+.sh-step button {
+  display: flex; align-items: flex-start; gap: var(--dq-space-3); width: 100%; box-sizing: border-box; min-height: 48px;
+  padding: var(--dq-space-3) var(--dq-space-4); text-align: start; font: inherit; color: var(--dq-text); cursor: pointer;
+  background: var(--dq-bg); border: var(--dq-border-width) solid var(--dq-border); border-radius: var(--dq-radius-md);
+}
+.sh-step button:hover:not(:disabled) { border-color: var(--dq-primary); }
+.sh-step button:focus-visible { outline: 3px solid var(--dq-focus); outline-offset: 2px; }
+.sh-step button:disabled { cursor: not-allowed; border-style: dashed; background: none; }
+.sh-step.is-locked .sh-step__title { color: var(--dq-text-muted); }
+.sh-step.is-next button { border-color: var(--dq-primary); background: color-mix(in srgb, var(--dq-primary) 8%, var(--dq-bg)); }
+.sh-step__icon {
+  flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  border: var(--dq-border-width) solid var(--dq-border-strong); font: 700 13px/1 var(--dq-font-mono); color: var(--dq-text-2);
+}
+.sh-step.is-done .sh-step__icon { border-color: var(--dq-success); background: var(--dq-success); color: var(--dq-on-primary); }
+.sh-step.is-in-progress .sh-step__icon, .sh-step.is-next .sh-step__icon { border-color: var(--dq-primary); color: var(--dq-primary); }
+.sh-step.is-locked .sh-step__icon { border-style: dashed; font-size: 11px; }
+.sh-step__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sh-step__title { font-weight: 700; }
+.sh-step__meta { font: var(--dq-text-caption)/1.6 var(--dq-font-mono); color: var(--dq-text-muted); }
+.sh-step__note { font-size: var(--dq-text-body-s); line-height: var(--dq-lh-body-s); color: var(--dq-text-2); }
+
+/* Reading per track */
+.sh-reading { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--dq-space-4); grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.dq-card.sh-reading__card { display: flex; flex-direction: column; gap: var(--dq-space-2); padding: var(--dq-space-5); color: var(--dq-text-2); line-height: 1.55; }
+.sh-reading__card h3 { margin: 0; font-size: var(--dq-text-title-s); line-height: var(--dq-lh-title-s); color: var(--dq-text); }
+.sh-reading__card .md p { margin: 0; }
+.sh-reading__links { margin: var(--dq-space-2) 0 0; padding-left: 1.2em; display: grid; gap: var(--dq-space-1); }
+.sh-reading__links a { color: var(--dq-primary); }
+
+@media (max-width: 767.98px) {
+  .sh-page { padding: var(--dq-space-6) var(--dq-space-4) var(--dq-space-8); }
+  .dq-card.sh-panel { padding: var(--dq-space-4); }
+  .sh-paths { grid-template-columns: 1fr 1fr; }
+  .sh-reading { grid-template-columns: minmax(0, 1fr); }
+}
