@@ -6,7 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**323 of 323 pairs pass.**
+**345 of 345 pairs pass.**
 
 ## Dark theme
 
@@ -176,6 +176,17 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `success` #9ccf74 | `surface-2` #2a241b | 8.48 | 3 | pass | results bar fill for an area at or over the pass mark |
 | `warning` #e8c46a | `surface-2` #2a241b | 9.17 | 3 | pass | results bar fill for an area under the pass mark |
 | `text-muted` #b9ab92 | `surface` #211c15 | 7.49 | 4.5 | pass | exam facts labels ("tasks", "hours") |
+| `success` #9ccf74 | console panel (literal) #2d2e1f | 7.61 | 4.5 | pass | knowledge check "Correct" on its feedback tint |
+| `text` #f3ead9 | console panel (literal) #2d2e1f | 11.55 | 4.5 | pass | knowledge check explanation after a right answer |
+| `text` #f3ead9 | console panel (literal) #33261e | 12.24 | 4.5 | pass | knowledge check "Not quite" and the correct answer |
+| `text` #f3ead9 | console panel (literal) #202724 | 12.77 | 4.5 | pass | knowledge check option, selected |
+| `text` #f3ead9 | console panel (literal) #262a1a | 12.31 | 4.5 | pass | knowledge check option, right answer |
+| `text` #f3ead9 | console panel (literal) #2d211a | 13.08 | 4.5 | pass | knowledge check option, wrong answer |
+| `text-2` #dcd0bb | console panel (literal) #202724 | 10.01 | 4.5 | pass | knowledge check option key number, selected |
+| `info` #67b7c9 | `bg` #16130e | 8.11 | 3 | pass | knowledge check option border, hover and selected |
+| `border-input` #756d61 | `bg` #16130e | 3.63 | 3 | pass | knowledge check option and move-button border |
+| `text-muted` #b9ab92 | `bg` #16130e | 8.21 | 4.5 | pass | practice exam task chip not opened yet |
+| `on-primary` #16130e | `success` #9ccf74 | 10.22 | 4.5 | pass | project stage done mark |
 | `on-primary` #16130e | `primary` #ff8a4c | 7.93 | 3 | pass | level-up medallion: "Level" and the number |
 | `primary` #ff8a4c | `surface-2` #2a241b | 6.58 | 3 | pass | level-up XP bar fill on its track |
 | `warning` #e8c46a | `surface` #211c15 | 10.10 | 3 | pass | streak moment day count |
@@ -334,6 +345,17 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `success` #3f6b1f | `surface-2` #efe4cf | 5.00 | 3 | pass | results bar fill for an area at or over the pass mark |
 | `warning` #85600b | `surface-2` #efe4cf | 4.54 | 3 | pass | results bar fill for an area under the pass mark |
 | `text-muted` #6b5b45 | `surface` #fbf6ea | 6.07 | 4.5 | pass | exam facts labels ("tasks", "hours") |
+| `success` #3f6b1f | console panel (literal) #e8e8d6 | 5.08 | 4.5 | pass | knowledge check "Correct" on its feedback tint |
+| `text` #2a2117 | console panel (literal) #e8e8d6 | 12.76 | 4.5 | pass | knowledge check explanation after a right answer |
+| `text` #2a2117 | console panel (literal) #f4e6da | 12.93 | 4.5 | pass | knowledge check "Not quite" and the correct answer |
+| `text` #2a2117 | console panel (literal) #d9dacc | 11.18 | 4.5 | pass | knowledge check option, selected |
+| `text` #2a2117 | console panel (literal) #dddbc2 | 11.28 | 4.5 | pass | knowledge check option, right answer |
+| `text` #2a2117 | console panel (literal) #ebd8c6 | 11.42 | 4.5 | pass | knowledge check option, wrong answer |
+| `text-2` #4d4031 | console panel (literal) #d9dacc | 7.09 | 4.5 | pass | knowledge check option key number, selected |
+| `info` #1d6577 | `bg` #f3ead8 | 5.53 | 3 | pass | knowledge check option border, hover and selected |
+| `border-input` #8e826a | `bg` #f3ead8 | 3.17 | 3 | pass | knowledge check option and move-button border |
+| `text-muted` #6b5b45 | `bg` #f3ead8 | 5.48 | 4.5 | pass | practice exam task chip not opened yet |
+| `on-primary` #ffffff | `success` #3f6b1f | 6.30 | 4.5 | pass | project stage done mark |
 | `on-primary` #ffffff | `primary` #b4440f | 5.56 | 3 | pass | level-up medallion: "Level" and the number |
 | `primary` #b4440f | `surface-2` #efe4cf | 4.42 | 3 | pass | level-up XP bar fill on its track |
 | `warning` #85600b | `surface` #fbf6ea | 5.30 | 3 | pass | streak moment day count |

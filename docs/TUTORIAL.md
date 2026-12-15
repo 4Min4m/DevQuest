@@ -298,16 +298,18 @@ what you build in one stage is what the next stage uses. Finish a stage (it comp
 **Check** to see what is missing), read the short debrief, then go to the next stage. Hints are free. The
 machine is saved in this browser after every command, so you can close the tab and continue later;
 stuck on a stage after two failed checks (or every hint), **Show walkthrough** gives its steps for half the stage's XP;
-**Restart the project** deletes the saved machine. Saved machines are not part of "Export progress".
+**Restart the project** (it asks first) deletes the saved machine. Saved machines are not part of "Export progress".
 
 ### Practice exams
 
 **Exams** in the header lists timed exams modelled on LFCS, CKA, CKAD, CKS, Terraform Associate and AWS. Each
 sitting draws different tasks from that exam's domains. Every task has its own machine; switch between
 tasks with the numbered buttons (your work is kept, the terminal screen is not), flag the ones you want
-to revisit, and press **Finish exam** when done or let the clock run out. There are no hints and no
-"mission complete" messages. The report shows what each task and domain scored and links to the lessons
-worth repeating. Each exam card keeps your last 20 scores as a small trend line (the dashed line is the
+to revisit, and press **Finish** (it asks first and tells you how many tasks you never opened) when done or
+let the clock run out; the clock turns ember with 10 minutes left. Leaving the page ends the sitting. There
+are no hints and no "mission complete" messages. The report shows your score in each area against the pass
+mark, links to the lessons worth repeating under **Practise next**, and every task with the requirements it
+met. Each exam card keeps your last 20 scores as a small trend line (the dashed line is the
 pass mark) with the change since the previous attempt.
 
 ### Exam simulators

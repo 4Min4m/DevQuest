@@ -1,11 +1,16 @@
+import { APP_NAME } from '../../config/site';
 import type { BadgeDef } from '../../game/badges';
 import type { ExamDef, ExamResult } from '../../game/exams';
-import { formatClock } from '../../game/interview';
 import type { Roadmap } from '../../game/roadmaps';
 import type { LessonMeta } from '../../game/types';
+import { Button } from '../components/Button';
+import { useCountUp } from '../lesson/MissionStates';
 import { navigate } from '../router';
 import { useProgress } from '../state';
 import { ExamHistory } from './ExamHistory';
+import { usedText } from './simParts';
+import './examsim.css';
+import './exam.css';
 
 interface Props {
   def: ExamDef;
@@ -17,99 +22,116 @@ interface Props {
   onRetry: () => void;
 }
 
-/** The score report: overall result, each task, each domain, and where to practise. */
+/** The score report: the score, each domain against the pass mark, where to practise, and each task. */
 export function ExamReport({ def, result, xp, badges, roadmap, lessons, onRetry }: Props) {
   const branchTitle = (id: string) => roadmap.branches.find((b) => b.id === id)?.title ?? id;
   const lessonOf = (branch: string) => lessons.find((l) => l.branch === branch);
   const record = useProgress((p) => p.exams[def.id]);
+  const score = useCountUp(result.percent);
+  const correct = result.tasks.filter((t) => t.fraction === 1).length;
   return (
-    <div className="exam-report">
-      <h1>{result.passed ? '🎓 Passed' : '📋 Not passed this time'}</h1>
-      <p className="exam-score">
-        <strong>{result.percent}%</strong>
-        <span className="muted">
-          {' '}
-          — pass mark {def.passPercent}% · time used {formatClock(result.elapsedMs)} of {def.minutes}:00
-        </span>
+    <div className="xs-results">
+      <p className={`xs-eyebrow ${result.passed ? 'is-pass' : 'is-fail'}`}>
+        {result.passed ? 'Practice passed' : 'Not passed yet'} · {def.title}
       </p>
-      <ExamHistory record={record} passPercent={def.passPercent} />
-      {xp > 0 && <p className="reward-total">+{xp} XP</p>}
-      {badges.map((b) => (
-        <p key={b.id}>
-          {b.icon} <strong>Badge unlocked: {b.title}</strong>
+      <div className="xs-results__top">
+        <p className="xs-score" aria-label={`Score ${result.percent}%`}>
+          {score}%
         </p>
-      ))}
-
-      <h2 className="section-title">Tasks</h2>
-      <table className="weak-table">
-        <thead>
-          <tr>
-            <th>Task</th>
-            <th>Domain</th>
-            <th>Requirements met</th>
-            <th>Score</th>
-          </tr>
-        </thead>
-        <tbody>
-          {result.tasks.map((t) => (
-            <tr key={t.missionId}>
-              <td>{t.title}</td>
-              <td>{branchTitle(t.branch)}</td>
-              <td>
-                {t.passed}/{t.total}
-                {t.guardsBroken > 0 && ' · broke something it had to keep (half credit)'}
-              </td>
-              <td>{Math.round(t.fraction * 100)}%</td>
-            </tr>
+        <p className="xs-results__meta">
+          pass mark {def.passPercent}%
+          <br />
+          time {usedText(result.elapsedMs)} of {usedText(def.minutes * 60_000)}
+          <br />
+          {correct} of {result.tasks.length} tasks correct
+        </p>
+      </div>
+      {(xp > 0 || badges.length > 0) && (
+        <p className="xs-rewards">
+          {xp > 0 && <strong>+{xp} XP</strong>}
+          {badges.map((b) => (
+            <span key={b.id}>
+              {' '}
+              {b.icon} Badge unlocked: {b.title}
+            </span>
           ))}
-        </tbody>
-      </table>
-
-      <h2 className="section-title">Domains</h2>
-      <table className="weak-table">
-        <thead>
-          <tr>
-            <th>Domain</th>
-            <th>Score</th>
-            <th>Result</th>
-          </tr>
-        </thead>
-        <tbody>
-          {result.domains.map((d) => (
-            <tr key={d.branch}>
-              <td>{branchTitle(d.branch)}</td>
-              <td>{d.percent}%</td>
-              <td>{d.percent >= def.passPercent ? '✓ at or above the pass mark' : '✕ below the pass mark'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      {result.weak.length > 0 && (
-        <>
-          <h2 className="section-title">Practise next</h2>
-          <ul className="due-list">
+        </p>
+      )}
+      <ul className="xs-domains" aria-label="Score by area">
+        {result.domains.map((d) => {
+          const low = d.percent < def.passPercent;
+          return (
+            <li key={d.branch} className={low ? 'is-low' : ''}>
+              <span className="xs-domains__name">{branchTitle(d.branch)}</span>
+              <span className="xs-domains__bar" aria-hidden="true">
+                <i style={{ width: `${d.percent}%` }} />
+              </span>
+              <span className="xs-domains__pct">
+                {d.percent}%<span className="xs-sr">{low ? ', below the pass mark' : ', at or above the pass mark'}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {result.weak.length > 0 ? (
+        <section className="xs-next ex-next" aria-labelledby="ex-next">
+          <h2 id="ex-next" className="ex-next__title">
+            Practise next
+          </h2>
+          <ul className="ex-next__list">
             {result.weak.map((branch) => {
               const lesson = lessonOf(branch);
               return (
                 <li key={branch}>
-                  <button disabled={!lesson} onClick={() => lesson && navigate({ view: 'lesson', lessonId: lesson.id, mission: 0 })}>
-                    {branchTitle(branch)}
-                    {lesson && <span className="muted"> · open the lesson "{lesson.title}"</span>}
-                  </button>
+                  <strong>{branchTitle(branch)}</strong>
+                  {lesson && (
+                    <Button variant="text" size="sm" onClick={() => navigate({ view: 'lesson', lessonId: lesson.id, mission: 0 })}>
+                      Open “{lesson.title}”
+                    </Button>
+                  )}
                 </li>
               );
             })}
           </ul>
-        </>
+        </section>
+      ) : (
+        <p className="xs-next">Every area reached the pass mark.</p>
       )}
-
-      <div className="actions">
-        <button className="primary" onClick={onRetry}>
-          Take it again (new tasks)
-        </button>
-        <button onClick={() => navigate({ view: 'exams' })}>All exams</button>
+      <div className="xs-actions">
+        <Button onClick={onRetry}>Take it again (new tasks)</Button>
+        <Button variant="text" onClick={() => navigate({ view: 'exams' })}>
+          All exams
+        </Button>
       </div>
+      <p className="xs-honest">Practice result on {APP_NAME}. Not an official certification.</p>
+
+      <section className="ex-tasks" aria-labelledby="ex-tasks">
+        <h2 id="ex-tasks" className="ex-section__title">
+          Tasks
+        </h2>
+        <ol className="ex-tasks__list">
+          {result.tasks.map((t) => {
+            const full = t.fraction === 1;
+            return (
+              <li key={t.missionId}>
+                <span className={`xs-mark ${full ? 'ok' : t.fraction > 0 ? 'part' : 'none'}`} aria-label={full ? 'correct' : t.fraction > 0 ? 'partly correct' : 'not correct'}>
+                  {full ? '✓' : t.fraction > 0 ? '◐' : '✕'}
+                </span>
+                <span className="ex-tasks__name">{t.title}</span>
+                <span className="xs-review__meta">
+                  {branchTitle(t.branch)} · {t.passed}/{t.total} requirements · {Math.round(t.fraction * 100)}%
+                  {t.guardsBroken > 0 && ' · broke something it had to keep (half credit)'}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+      {record && (
+        <div className="xs-record">
+          <ExamHistory record={record} passPercent={def.passPercent} />
+        </div>
+      )}
     </div>
   );
 }

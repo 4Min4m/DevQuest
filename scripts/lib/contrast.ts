@@ -131,6 +131,18 @@ export const PAIRS: Pair[] = [
   { fg: 'success', bg: 'surface-2', kind: 'ui', use: 'results bar fill for an area at or over the pass mark' },
   { fg: 'warning', bg: 'surface-2', kind: 'ui', use: 'results bar fill for an area under the pass mark' },
   { fg: 'text-muted', bg: 'surface', kind: 'text', use: 'exam facts labels ("tasks", "hours")' },
+  // Exams, projects and knowledge checks (step 128b). Tints = color-mix(<status> 8–12 %, surface or bg).
+  { fg: 'success', bg: 'quiz-right', kind: 'text', use: 'knowledge check "Correct" on its feedback tint', literal: { dark: '#2d2e1f', light: '#e8e8d6' } },
+  { fg: 'text', bg: 'quiz-right', kind: 'text', use: 'knowledge check explanation after a right answer', literal: { dark: '#2d2e1f', light: '#e8e8d6' } },
+  { fg: 'text', bg: 'quiz-wrong', kind: 'text', use: 'knowledge check "Not quite" and the correct answer', literal: { dark: '#33261e', light: '#f4e6da' } },
+  { fg: 'text', bg: 'option-selected', kind: 'text', use: 'knowledge check option, selected', literal: { dark: '#202724', light: '#d9dacc' } },
+  { fg: 'text', bg: 'option-right', kind: 'text', use: 'knowledge check option, right answer', literal: { dark: '#262a1a', light: '#dddbc2' } },
+  { fg: 'text', bg: 'option-wrong', kind: 'text', use: 'knowledge check option, wrong answer', literal: { dark: '#2d211a', light: '#ebd8c6' } },
+  { fg: 'text-2', bg: 'option-selected', kind: 'text', use: 'knowledge check option key number, selected', literal: { dark: '#202724', light: '#d9dacc' } },
+  { fg: 'info', bg: 'bg', kind: 'ui', use: 'knowledge check option border, hover and selected' },
+  { fg: 'border-input', bg: 'bg', kind: 'ui', use: 'knowledge check option and move-button border' },
+  { fg: 'text-muted', bg: 'bg', kind: 'text', use: 'practice exam task chip not opened yet' },
+  { fg: 'on-primary', bg: 'success', kind: 'text', use: 'project stage done mark' },
   // Moments (step 126b, design 07).
   { fg: 'on-primary', bg: 'primary', kind: 'large', use: 'level-up medallion: "Level" and the number' },
   { fg: 'primary', bg: 'surface-2', kind: 'ui', use: 'level-up XP bar fill on its track' },

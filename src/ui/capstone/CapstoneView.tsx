@@ -12,6 +12,11 @@ import { actions } from '../state';
 import { TerminalPane } from '../terminal/TerminalPane';
 import { assistedStageXp } from '../../game/walkthrough';
 import { Walkthrough } from '../lesson/Walkthrough';
+import { Button } from '../components/Button';
+import { Modal } from '../components/Modal';
+import { StageList } from './CapstoneList';
+import '../exam/examsim.css';
+import './capstone.css';
 
 const storage = browserCapstoneStorage();
 const plain = (s: string) => s.replace(/`/g, '');
@@ -129,21 +134,19 @@ function Project({ capstone, session, resumed, onRestart }: ProjectProps) {
   return (
     <div className="workspace interview" data-tab={tab}>
       <WorkspaceTabs tab={tab} onChange={setTab} workLabel="Terminal" lessons={false} />
-      <div className="mission-pane">
-        <div className="interview-bar">
-          <span>🚢 {capstone.title}</span>
-          <span>{session.finished ? 'Finished' : `Stage ${session.stage + 1}/${total}`}</span>
-        </div>
-        <ol className="stage-list">
-          {capstone.stages.map((s, i) => (
-            <li key={s.id} className={i < session.stage || (i === session.stage && session.stagePassed) ? 'done' : i === session.stage ? 'current' : ''}>
-              <span aria-hidden>{i < session.stage || (i === session.stage && session.stagePassed) ? '✓' : i + 1}</span> {s.title}
-            </li>
-          ))}
-        </ol>
+      <div className="mission-pane cp-pane">
+        <header className="cp-head">
+          <p className="xs-eyebrow">Project · {session.finished ? 'finished' : `stage ${session.stage + 1} of ${total}`}</p>
+          <h1 className="cp-head__title">{capstone.title}</h1>
+        </header>
+        <StageList
+          titles={capstone.stages.map((s) => s.title)}
+          done={session.stage + (session.stagePassed ? 1 : 0)}
+          current={session.finished || session.stagePassed ? undefined : session.stage}
+        />
 
         {session.stage === 0 && !session.stagePassed && (
-          <details className="capstone-intro" open>
+          <details className="cp-intro" open>
             <summary>The scenario</summary>
             <Markdown text={capstone.intro} />
           </details>
@@ -151,20 +154,21 @@ function Project({ capstone, session, resumed, onRestart }: ProjectProps) {
 
         {stage ? (
           <>
-            <h2>{stage.title}</h2>
-            <Markdown text={stage.prompt} />
+            <h2 className="cp-stage__title">{stage.title}</h2>
+            <div className="cp-stage__prompt">
+              <Markdown text={stage.prompt} />
+            </div>
             {session.stagePassed ? (
               <div className="notice success">
-                <h3>✔ Stage complete{reward && reward.xp > 0 ? ` · +${reward.xp} XP` : ''}</h3>
+                <h3>✓ Stage complete{reward && reward.xp > 0 ? ` · +${reward.xp} XP` : ''}</h3>
                 {reward?.badges.map((b) => (
                   <p key={b.id}>
                     {b.icon} <strong>Badge unlocked: {b.title}</strong>
                   </p>
                 ))}
                 {stage.explain && <Markdown text={stage.explain} />}
-                <div className="actions">
-                  <button
-                    className="primary"
+                <div className="cp-actions">
+                  <Button
                     onClick={() => {
                       session.advance();
                       setReward(null);
@@ -174,7 +178,7 @@ function Project({ capstone, session, resumed, onRestart }: ProjectProps) {
                     }}
                   >
                     {session.stage + 1 < total ? 'Next stage →' : 'Finish the project'}
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
@@ -205,9 +209,8 @@ function Project({ capstone, session, resumed, onRestart }: ProjectProps) {
                     </ul>
                   </div>
                 )}
-                <div className="actions">
-                  <button
-                    className="primary"
+                <div className="cp-actions">
+                  <Button
                     onClick={() => {
                       const before = session.stage;
                       const v = session.check();
@@ -219,8 +222,9 @@ function Project({ capstone, session, resumed, onRestart }: ProjectProps) {
                     }}
                   >
                     Check
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="secondary"
                     disabled={session.hintsRevealed >= stage.hints.length}
                     onClick={() => {
                       session.revealHint();
@@ -229,9 +233,10 @@ function Project({ capstone, session, resumed, onRestart }: ProjectProps) {
                     }}
                   >
                     {session.hintsRevealed >= stage.hints.length ? 'No more hints' : `Hint (${stage.hints.length - session.hintsRevealed} left)`}
-                  </button>
+                  </Button>
                   {session.walkthroughAvailable && (
-                    <button
+                    <Button
+                      variant="ghost"
                       title="Shows the reference solution for this stage. The stage still counts, for half its XP."
                       onClick={() => {
                         session.showWalkthrough();
@@ -239,8 +244,8 @@ function Project({ capstone, session, resumed, onRestart }: ProjectProps) {
                         rerender();
                       }}
                     >
-                      🧭 Stuck? Show walkthrough
-                    </button>
+                      Stuck? Show walkthrough
+                    </Button>
                   )}
                 </div>
               </>
@@ -248,34 +253,36 @@ function Project({ capstone, session, resumed, onRestart }: ProjectProps) {
           </>
         ) : (
           <div className="notice success">
-            <h3>🚢 Project complete</h3>
-            <p>
-              The shop is built by a pipeline, deployed from Git, watched by your alert, and it has been through an incident. The machine is
-              still yours: keep exploring it in the terminal, or start over.
-            </p>
-            <div className="actions">
-              <button className="primary" onClick={() => navigate({ view: 'projects' })}>
-                All projects
-              </button>
+            <h3>✓ Project complete</h3>
+            <p>Every stage of “{capstone.title}” is done. The machine is still yours: keep exploring it in the terminal, or start over.</p>
+            <div className="cp-actions">
+              <Button onClick={() => navigate({ view: 'projects' })}>All projects</Button>
             </div>
           </div>
         )}
 
-        <div className="capstone-footer">
-          {confirmRestart ? (
-            <div className="notice warn">
-              <p>Start this project over? The saved machine is deleted. XP you already earned stays.</p>
-              <div className="actions">
-                <button onClick={onRestart}>Yes, start over</button>
-                <button onClick={() => setConfirmRestart(false)}>Keep my machine</button>
-              </div>
-            </div>
-          ) : (
-            <button className="link-button" onClick={() => setConfirmRestart(true)}>
-              Restart the project
-            </button>
-          )}
+        <div className="cp-footer">
+          <Button variant="text" className="cp-restart" onClick={() => setConfirmRestart(true)}>
+            Restart the project
+          </Button>
         </div>
+        <Modal
+          open={confirmRestart}
+          onClose={() => setConfirmRestart(false)}
+          title="Start this project over?"
+          actions={
+            <>
+              <Button variant="ghost" onClick={() => setConfirmRestart(false)}>
+                Keep my machine
+              </Button>
+              <Button onClick={onRestart}>
+                Yes, start over
+              </Button>
+            </>
+          }
+        >
+          <p>The saved machine is deleted. XP you already earned stays.</p>
+        </Modal>
       </div>
       <main className="terminal-area">
         <TerminalPane

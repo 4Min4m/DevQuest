@@ -85,3 +85,14 @@ either font.
 | results score 72 px, 88 px from 768 px | the big percentage | design 05's results size; display-m is smaller |
 | task sidebar 260 px from 1024 px | task list | design 05 |
 | results area bar 10 px high | score by area | design 05 |
+
+## Exams, projects, knowledge checks (step 128b)
+
+No design of their own; they follow design 05 (eyebrow, display title, facts, sand timer, results bars).
+
+| Value with no token | Used | Why |
+|---|---|---|
+| tints `color-mix(success / danger / info 8–12 %, surface or bg)` | knowledge check options and feedback | no tint tokens; text on them is `--dq-text` (success text on its tint is checked) |
+| task chips 40 px square | practice exam task list | design 05's list rows are 40 px; touch-min is kept by the Prev / Flag / Next bar |
+| stage marks 24 px circles | project stage lists | no size token for list markers |
+| option and chip borders `--dq-border-input` | knowledge check options, move buttons, task chips | `border-strong` is under 3:1 on `bg`; controls need 3:1 |

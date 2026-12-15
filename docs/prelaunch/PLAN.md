@@ -352,7 +352,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     pixels at the docked browser's rounded corners (127c note): about a dozen anti-aliased pixels, only in a
     Chromium screenshot of a scrolled pane, not from any console colour (`clip-path` on the pane changes nothing);
     left as is.
-- [ ] **128 · Exam simulator + practice exams + projects + quizzes** (M). Notice, countdown, task list,
+- [x] **128 · Exam simulator + practice exams + projects + quizzes** (M). Notice, countdown, task list,
   flag-for-review, results; the undesigned screens restyled with tokens (design gaps). Split in two.
   - [x] *128a:* the exam simulator, design 05. **A, before you start:** the exam-style notice (warning border and
     tint, `role="note"` kept), facts (tasks, hours, pass mark, 0 hints), three promises, the exam's own intro, and
@@ -371,6 +371,21 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     design, for lack of data: the "✓ done" marks in the task list (correctness is not known during the sitting;
     the list shows flags) and the "N boss fights on <island> cover it" line in the results. Notice title and the
     Flagged button use `--dq-text` on the sand tint (sand text there is 4.0:1 in light). Contrast 323/323.
+  - [x] *128b:* practice exams, projects and knowledge checks, restyled with tokens after design 05 (they have no
+    design of their own). **Exams list:** eyebrow + display title, the disclaimer, "Exam simulators" and "Practice
+    exams" as `Card`s (sand edge for simulators) with a mono facts line, the record and its trend line.
+    **Practice exam:** the intro reuses the simulator's notice, facts and promises (no consent box: the simulator
+    is the exam-conditions sitting); the sitting has a sticky name + *Time left* bar (sand, ember from 10 minutes,
+    one announcement), task chips (current and flagged in sand; a flagged chip reads "1 flagged"), Prev / Flag /
+    Next, and *Finish* asks in a `Modal` with the tasks never opened and the flagged ones. **Report:** the
+    simulator's results look (count-up score, pass mark, time, tasks correct, area bars, honest line), *Practise
+    next* with a lesson per weak area, every task with its requirements. **Projects:** list cards with a shared
+    `StageList` (done ticked in green, current in sand, `aria-current="step"`), the project pane with eyebrow
+    "Project · stage n of N", the scenario, `Button`s, and *Restart the project* confirmed in a `Modal`. Fixed on
+    the way: a finished project said "The shop is built by a pipeline…" whatever the project was; it now names
+    the project. **Knowledge checks:** own `quiz.css`, "Knowledge check" eyebrow, options with
+    `border-input` edges (3:1), tinted states, `Button`s; the card no longer stretches to the pane's height.
+    Emoji left the headings (🎓 🧪 🚢 📋 💔 ✔). Contrast 345/345.
 - [ ] **129 · Progress safety + feedback** (M, D1, D7). First-visit notice, export with schema version + date +
   checksum, import with validation, summary, merge (keep higher) or replace (second confirm), reminder every 10
   missions (exists), "Move my progress to a new address" (compressed progress in the URL **fragment**, size
