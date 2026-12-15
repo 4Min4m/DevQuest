@@ -19,6 +19,8 @@ import { ContentPage } from '../src/ui/pages/ContentPage';
 import { prerenderRoutes } from '../src/ui/prerenderRoutes';
 import { Route, routePath } from '../src/ui/router';
 import { actions, progressStore } from '../src/ui/state';
+import { ogSpecs } from './lib/og';
+import { ogImageUrl } from '../src/ui/ogImage';
 import { fileFor, ManifestChunk, pageAssets, pageHtml, robotsTxt, sitemapXml } from './lib/prerender';
 
 const DIST = 'dist';
@@ -65,6 +67,7 @@ async function main(): Promise<void> {
   const manifestFile = join(DIST, '.vite', 'manifest.json');
   const manifest = JSON.parse(readFileSync(manifestFile, 'utf8')) as Record<string, ManifestChunk>;
   const routes = prerenderRoutes();
+  const images = new Map(ogSpecs().map((s) => [s.path, s]));
   // On the server React reads a store's *initial* state (zustand's server snapshot): make it the live one, so the
   // header shows the active roadmap set below.
   progressStore.getInitialState = progressStore.getState;
@@ -75,7 +78,9 @@ async function main(): Promise<void> {
     if (route.view === 'start' && route.roadmap) await loadGuide(route.roadmap);
     const path = routePath(route);
     const assets = pageAssets(manifest, SOURCE[route.view]!);
-    const html = pageHtml(template, { path, meta: routeMeta(route), html: renderToString(page(route)), ...assets });
+    const og = images.get(path)!;
+    const meta = { ...routeMeta(route), image: { url: ogImageUrl(path, (p) => images.has(p)), alt: og.alt } };
+    const html = pageHtml(template, { path, meta, html: renderToString(page(route)), ...assets });
     const file = join(DIST, fileFor(path));
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, html);

@@ -82,6 +82,16 @@ describe('prerender (step 133b)', () => {
     expect(html).toContain('<link rel="modulepreload" crossorigin href="/a.js">\n    <link rel="stylesheet" crossorigin href="/a.css">\n  </head>');
   });
 
+  it('adds the share image when the page has one', () => {
+    const tags = headTags({ title: 't', description: 'd', url: `${SITE_URL}/x`, image: { url: `${SITE_URL}/og/x.png`, alt: 'X' } });
+    expect(tags).toContain(`<meta property="og:image" content="${SITE_URL}/og/x.png" />`);
+    expect(tags).toContain('<meta property="og:image:width" content="1200" />');
+    expect(tags).toContain('<meta property="og:image:height" content="630" />');
+    expect(tags).toContain('<meta property="og:image:alt" content="X" />');
+    expect(tags).toContain('<meta name="twitter:card" content="summary_large_image" />');
+    expect(tags).toContain(`<meta name="twitter:image" content="${SITE_URL}/og/x.png" />`);
+  });
+
   it('refuses a template it cannot place the page in', () => {
     expect(() => pageHtml('<html><body></body></html>', { path: '/', meta: routeMeta({ view: 'home' }), html: '' })).toThrow(/no/);
   });

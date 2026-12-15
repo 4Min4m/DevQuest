@@ -26,7 +26,8 @@
     "contrast": "vite-node scripts/contrast.ts",
     "icons": "vite-node scripts/icons.ts",
     "similarity": "vite-node scripts/similarity-check.ts --",
-    "prerender": "vite-node --mode production scripts/prerender.tsx"
+    "prerender": "vite-node --mode production scripts/prerender.tsx",
+    "og": "vite-node scripts/og.ts"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",

@@ -89,6 +89,9 @@ whose IAM and VPC networking now decide like AWS.
 - [ ] **Cloudflare Pages (primary host, step 115):** create the Pages project and set `VITE_SITE_URL`, following
       `docs/ops/cloudflare-pages-setup.md`; then set Netlify's `VITE_SITE_URL` to the Cloudflare address and run
       the checks in that file on both hosts.
+- [ ] **When the site address is final (step 133c):** put it in `.env` (`VITE_SITE_URL`) and run `npm run og`: the
+      share images show the address, and `og.test.ts` fails until they are redrawn. Then check a link preview (e.g.
+      LinkedIn Post Inspector) on a path page and an achievement page.
 - [ ] **Operations (step 117, `docs/ops/`):** after the merge, run *Actions → Monitor* once by hand. Set the
       repository variable `MIRROR_URL` to the Netlify address. Set up the uptime monitor and status page
       (`monitoring.md` §2). Add the Codeberg secret and variable (`RUNBOOK.md` "Codeberg mirror"). Tag the first

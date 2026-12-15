@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { APP_NAME, SITE_URL } from '../../src/config/site';
 import { STALE_CLASS } from '../../src/ui/staleClass';
+import { OG_SIZE } from '../../src/ui/ogImage';
 
 /**
  * The prerender's pure parts (step 133b): which file a path goes to, the head of each page, the script that hides a
@@ -11,6 +12,8 @@ export interface Meta {
   title: string;
   description: string;
   url: string;
+  /** The share image (step 133c): its absolute URL and alternative text. */
+  image?: { url: string; alt: string };
 }
 
 /**
@@ -45,9 +48,11 @@ export function headTags(m: Meta): string {
     prop('og:title', m.title),
     prop('og:description', m.description),
     prop('og:url', m.url),
-    name('twitter:card', 'summary'),
+    ...(m.image ? [prop('og:image', m.image.url), prop('og:image:width', String(OG_SIZE.width)), prop('og:image:height', String(OG_SIZE.height)), prop('og:image:alt', m.image.alt)] : []),
+    name('twitter:card', m.image ? 'summary_large_image' : 'summary'),
     name('twitter:title', m.title),
     name('twitter:description', m.description),
+    ...(m.image ? [name('twitter:image', m.image.url), name('twitter:image:alt', m.image.alt)] : []),
   ].join('\n    ');
 }
 

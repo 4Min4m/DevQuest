@@ -3,6 +3,8 @@ import { catalog } from '../content/catalog';
 import { findAchievementPage } from '../game/achievementPages';
 import { findRoadmap, ROADMAPS } from '../game/roadmaps';
 import { PAGE_TITLES } from './pages/titles';
+import { ogImageUrl } from './ogImage';
+import { prerenderRoutes } from './prerenderRoutes';
 import { PageId, Route, routePath } from './router';
 
 /**
@@ -91,4 +93,13 @@ export function applyMeta(route: Route, doc: Document = document): void {
   set('meta[property="og:url"]', m.url);
   set('meta[name="twitter:title"]', m.title);
   set('meta[name="twitter:description"]', m.description);
+  const image = ogImageUrl(routePath(route), (p) => withImage().has(p));
+  set('meta[property="og:image"]', image);
+  set('meta[name="twitter:image"]', image);
+  set('meta[property="og:image:alt"]', m.title);
+  set('meta[name="twitter:image:alt"]', m.title);
 }
+
+let imagePaths: Set<string> | undefined;
+/** The paths with a share image of their own: the prerendered pages (`npm run og`). */
+const withImage = () => (imagePaths ??= new Set(prerenderRoutes().map(routePath)));

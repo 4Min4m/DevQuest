@@ -70,6 +70,8 @@ export function headerRules(): { path: string; headers: Record<string, string> }
     { path: '/pyodide/*', headers: { 'Cache-Control': 'public, max-age=604800' } },
     // Icons keep their names when the logo changes: cache for a day.
     { path: '/icons/*', headers: { 'Cache-Control': 'public, max-age=86400' } },
+    // Share images keep their names when redrawn (step 133c): cache for a day.
+    { path: '/og/*', headers: { 'Cache-Control': 'public, max-age=86400' } },
     ...[...HTML_PATHS, ...WORKER_PATHS].map((path) => ({ path, headers: { 'Cache-Control': 'no-cache' } })),
   ];
 }

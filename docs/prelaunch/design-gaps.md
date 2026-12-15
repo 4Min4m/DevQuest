@@ -183,3 +183,12 @@ None of these screens has a design; they follow design 05's lists (eyebrow, disp
 |---|---|---|
 | `<noscript>` note: `--dq-surface-2` band, body-s text, bottom border | every page without JavaScript | says why the terminal and progress need it; the page text stays readable |
 | prerendered pages paint in the system theme first | prerendered pages, stored theme ≠ system | the stored theme is applied by the app's script; reading it earlier would need storage outside `src/storage/` |
+
+## Share images (step 133c)
+
+| Value with no token | Used | Why |
+|---|---|---|
+| `--mu` #dcd0bb (footer text), grain `#ffffff06` dots every 5 px | share images | the OG template's own values; the rest comes from the dark tokens |
+| headline below 76 px (in 4 px steps, at least 52 px) when it would take a third line | 4 of 41 images (home 60, SRE path 56, exam simulator 52, …) | the template's 648 px text column holds about 11 capitals per line at 76 px |
+| host on its own footer line | share images | a long address wrapped mid-line after the last "·" |
+| dark only | share images | the template's default; no page sets the light theme for visitors |

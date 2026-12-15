@@ -9,6 +9,13 @@ test('a prerendered page is in the HTML itself, with its own head', async ({ req
   expect(html).toMatch(/<link rel="canonical" href="https?:\/\/[^"]+\/paths\/sre" \/>/);
   expect(html).toContain('<meta property="og:title" content="Site Reliability Engineer: start here · DevQuest" />');
   expect(html).toContain('<h1 class="sh-title">Start here</h1>');
+  // Step 133c: its share image, served by the host.
+  const image = /<meta property="og:image" content="https?:\/\/[^/"]+(\/og\/paths-sre\.png)" \/>/.exec(html);
+  expect(image).not.toBeNull();
+  const png = await request.get(image![1]);
+  expect(png.status()).toBe(200);
+  expect(png.headers()['content-type']).toBe('image/png');
+  expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
   expect(await (await request.get('/robots.txt')).text()).toMatch(/Sitemap: https?:\/\/[^\s]+\/sitemap\.xml/);
   const sitemap = await (await request.get('/sitemap.xml')).text();
   expect(sitemap).toMatch(/<loc>https?:\/\/[^<]+\/achievements\/boss<\/loc>/);

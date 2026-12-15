@@ -481,7 +481,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     (`lesson/learn.css`: worked example on the terminal tokens) and notebooks (`notebook/notebook.css`: code cells
     like the terminal, `Button`s, keyboard hint); Python's start-up uses the boot log, a failure the error card.
     e2e `screens.e2e.ts`.
-- [ ] **133 · SEO + prerendering** (L). Build-time prerender (Vite SSR build + `react-dom/server`, no new
+- [x] **133 · SEO + prerendering** (L). Build-time prerender (Vite SSR build + `react-dom/server`, no new
   dependency) of landing, legal pages, path overviews, lesson index, one page per achievement type; unique
   title/description, OG + Twitter tags, canonical from `SITE_URL`; OG images 1200×630 rendered from
   `og-template.html` with Playwright at build (kicker, ≤ 2-line headline, island accent); `robots.txt`,
@@ -509,6 +509,13 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     exam records (`game/examRecord.ts`) and the exam count (`game/examCount.ts`, checked by `exams.test.ts`) out of
     the first load. Little room is left for step 134. e2e `prerender.e2e.ts`. Not done: a stored theme that differs from the system's shows the system theme until the
     script runs (the page used to be blank until then).
+  - [x] **133c** done. `npm run og` (`scripts/og.ts`, model `scripts/lib/og.ts`) renders one 1200×630 PNG per
+    prerendered page (41, `public/og/`, ~2.8 MB, committed: host builds have no browser) from the OG template's dark
+    layout with the tokens and the self-hosted fonts: logo, kicker (≤ 28), headline (≤ 2 lines: set below 76 px, to
+    52 px at least, when the words need it), "Free · Simulated · Unofficial" + the site host, the emblem in the
+    primary colour or, on path pages, the island colour. `scripts/og-hash.txt` + `og.test.ts` fail when a page title,
+    the tokens, the fonts or the address changed since (rerun `npm run og`). Every prerendered page has `og:image`
+    (+ size, alt) and `twitter:card` `summary_large_image`; other paths use the landing image. `/og/*` cached a day.
 - [ ] **134 · Analytics events** (S, D5). Also the Privacy page's counter section (events come from `EVENTS` in `counter.ts`). The brief's 17 events, no personal data or free text, campaign tagging
   on inbound links per GoatCounter's docs; `docs/ops/analytics.md`; Privacy page lists them.
 
