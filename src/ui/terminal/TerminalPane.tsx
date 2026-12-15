@@ -1,7 +1,7 @@
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
-import { useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { loadPacks, packsInText } from '../../game/packs';
 import { allCommands, isPackLoaded } from '../../sim/registry';
@@ -61,6 +61,10 @@ interface Props {
   consoleTarget?: HTMLElement | null;
   /** Told whether the machine has anything for the console, and whether the browser is open in it. */
   onConsole?: (s: { available: boolean; browsing: boolean }) => void;
+  /** Under the terminal, above the key row: coach notes and the stuck panel (mission screen). */
+  notes?: ReactNode;
+  /** Replaces the key row (the mission's success state). */
+  finished?: ReactNode;
 }
 
 /** How many lines of the last command's output the screen-reader log keeps. */
@@ -74,7 +78,7 @@ export function logText(line: string, output: string[]): string {
   return [`$ ${line}`, ...lines.slice(-LOG_LINES)].join('\n');
 }
 
-export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, title, consoleTarget, onConsole }: Props) {
+export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, title, consoleTarget, onConsole, notes, finished }: Props) {
   /** The last command and its output, for the `role="log"` live region (xterm's canvas says nothing). */
   const [said, setSaid] = useState('');
   const host = useRef<HTMLDivElement>(null);
@@ -226,7 +230,9 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, t
       <div className="dq-visually-hidden" role="log" aria-live="polite" aria-label="Terminal output">
         {said}
       </div>
-      {!edit && (
+      {!edit && notes}
+      {!edit && finished}
+      {!edit && !finished && (
         <div className="extra-keys" role="toolbar" aria-label="Extra keys">
           {EXTRA_KEYS.map((k) => (
             <button

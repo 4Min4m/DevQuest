@@ -6,7 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**193 of 193 pairs pass.**
+**199 of 199 pairs pass.**
 
 ## Dark theme
 
@@ -90,6 +90,9 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `border-input` #756d61 | `bg` #16130e | 3.63 | 3 | pass | text input border |
 | `border-input` #756d61 | `surface` #211c15 | 3.32 | 3 | pass | text input border inside a card |
 | `border-input` #756d61 | `surface-2` #2a241b | 3.01 | 3 | pass | text input border on a raised panel |
+| `border-input` #756d61 | `surface` #211c15 | 3.32 | 3 | pass | open objective ring in the lesson panel |
+| `success` #9ccf74 | `surface` #211c15 | 9.34 | 3 | pass | done objective tick in the lesson panel |
+| `warning` #e8c46a | `surface-2` #2a241b | 9.17 | 3 | pass | used-hint pips on the hint panel |
 | `simulated` #f07f9a | `bg` #16130e | 7.24 | 3 | pass | SIMULATED badge border |
 | `terminal-badge` #f07f9a | `terminal-bg` #0f0d09 | 7.59 | 3 | pass | SIMULATED badge border on the terminal |
 | `primary` #ff8a4c | `bg` #16130e | 7.93 | 3 | pass | primary button shape, in-progress waypoint |
@@ -189,6 +192,9 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `border-input` #8e826a | `bg` #f3ead8 | 3.17 | 3 | pass | text input border |
 | `border-input` #8e826a | `surface` #fbf6ea | 3.51 | 3 | pass | text input border inside a card |
 | `border-input` #8e826a | `surface-2` #efe4cf | 3.00 | 3 | pass | text input border on a raised panel |
+| `border-input` #8e826a | `surface` #fbf6ea | 3.51 | 3 | pass | open objective ring in the lesson panel |
+| `success` #3f6b1f | `surface` #fbf6ea | 5.84 | 3 | pass | done objective tick in the lesson panel |
+| `warning` #85600b | `surface-2` #efe4cf | 4.54 | 3 | pass | used-hint pips on the hint panel |
 | `simulated` #a8304f | `bg` #f3ead8 | 5.49 | 3 | pass | SIMULATED badge border |
 | `terminal-badge` #f07f9a | `terminal-bg` #0f0d09 | 7.59 | 3 | pass | SIMULATED badge border on the terminal |
 | `primary` #b4440f | `bg` #f3ead8 | 4.66 | 3 | pass | primary button shape, in-progress waypoint |

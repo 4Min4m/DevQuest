@@ -8,7 +8,9 @@ import { brokenGuards, CheckResult, validate, ValidationContext, ValidationResul
 
 export type SessionEvent =
   | { type: 'passed' }
-  | { type: 'guardBroken'; result: CheckResult };
+  | { type: 'guardBroken'; result: CheckResult }
+  /** One of the mission's checks now holds (the mission as a whole is not done yet). `index` counts from 0. */
+  | { type: 'objective'; index: number; result: CheckResult };
 
 export interface SessionStats {
   commands: number;
@@ -37,6 +39,12 @@ export class MissionSession {
   commands = 0;
   readonly brokenGuardList: CheckResult[] = [];
   lastValidation: ValidationResult | null = null;
+  /** The mission's checks as they stand after the last command: the objectives list (never costs a heart). */
+  objectives: CheckResult[];
+  /** Commands in a row that failed (non-zero exit): three of them offer the stuck panel. */
+  failedRuns = 0;
+  /** The learner said they are stuck: the walkthrough is offered at once. */
+  stuckAsked = false;
   private readonly outputs: string[] = [];
   private readonly brokenGuardIdx = new Set<string>();
 
@@ -46,6 +54,7 @@ export class MissionSession {
   constructor(readonly mission: Mission) {
     this.shell = createShell(buildInitialState(mission.initialState));
     this.historyStart = this.shell.state.history.length;
+    this.objectives = validate(mission.validator, this.ctx()).results;
   }
 
   /** The command lines the learner typed in this attempt (for "Report a problem"). */
@@ -70,6 +79,7 @@ export class MissionSession {
     this.outputs.push(result.output.filter((c) => c.stream === 'stdout').map((c) => c.text).join(''));
     if (this.status !== 'active') return { result, events };
     this.commands++;
+    this.failedRuns = result.exitCode === 0 ? 0 : this.failedRuns + 1;
     return { result, events: this.evaluate() };
   }
 
@@ -90,6 +100,13 @@ export class MissionSession {
     }
     // A broken guard (e.g. the web server you were told to keep) blocks success until reset.
     const v = validate(this.mission.validator, this.ctx());
+    const before = this.objectives;
+    this.objectives = v.results;
+    if (!v.passed) {
+      v.results.forEach((r, index) => {
+        if (r.passed && !before[index]?.passed) events.push({ type: 'objective', index, result: r });
+      });
+    }
     if (v.passed && broken.length === 0) {
       this.status = 'passed';
       this.lastValidation = v;
@@ -104,6 +121,7 @@ export class MissionSession {
     const broken = brokenGuards(this.mission.validator, this.ctx());
     const v: ValidationResult = { passed: base.passed && broken.length === 0, results: [...base.results, ...broken] };
     if (this.status !== 'active') return v; // finished attempts don't change any more
+    this.objectives = base.results;
     this.lastValidation = v;
     if (v.passed) this.status = 'passed';
     else this.failedChecks++;
@@ -142,7 +160,13 @@ export class MissionSession {
       failedChecks: this.failedChecks,
       commands: this.commands,
       par: this.mission.par,
+      asked: this.stuckAsked,
     });
+  }
+
+  /** "I'm stuck": the walkthrough is offered from now on (it still costs the bonus XP). */
+  askStuck(): void {
+    if (this.status === 'active') this.stuckAsked = true;
   }
 
   showWalkthrough(): string[] {

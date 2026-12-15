@@ -248,7 +248,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     from 1280, two columns below the map from 768 to 1279. The waypoint window now centres on the lesson to play
     next (an open lesson can follow locked ones on a branching path). Locked waypoints on an island draw their dashed
     ring in `text-muted`: the fog border is under 3:1 on the dark island fills (no token changed); 193/193 pairs.
-- [ ] **125 · Mission screen** (L). Lesson / Terminal / Console; tabs < 1024, drawer 1024–1279, docked ≥ 1280;
+- [x] **125 · Mission screen** (L). Lesson / Terminal / Console; tabs < 1024, drawer 1024–1279, docked ≥ 1280;
   objectives, hint/success/error/stuck states; mobile key bar; terminal `role="log"` live region.
   Split in two:
   - [x] *125a:* the layout (`src/ui/lesson/mission.css`, `MissionBar.tsx`): a mission bar (← Map, island · lesson,
@@ -262,7 +262,20 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     restyled inside it (all eleven keys kept, Ctrl included); a visually hidden `role="log"` live region reads each
     command and its last 20 output lines (`logText`, tested). The lesson list moved to "All lessons on this path"
     at the foot of the lesson panel (the map replaces it).
-  - [ ] *125b:* objectives, the hint panel, success in place of the input row, error coach notes, the stuck panel.
+  - [x] *125b:* objectives, the hint panel, success in place of the input row, error coach notes, the stuck panel
+    (`src/ui/lesson/MissionStates.tsx`, rule `src/game/stuck.ts`). Objectives = the mission's own checks and their
+    messages, evaluated after every command at no cost (`MissionSession.objectives`, event `objective` → "✓ Objective
+    i of n complete" in the terminal); the tick scales 0.6 → 1 in 200 ms. The hint panel "Hint i of n" shows the
+    latest hint with its real XP cost (the design's "free" does not match the game: hints cost XP), pips, earlier
+    hints folded, "Next hint (−n XP)"; slides down 200 ms. Success replaces the key row (`TerminalPane` `finished`):
+    XP counts up over 600 ms, the next button has the focus (Enter = next), "Details" opens the lesson panel below
+    1024 px. Coach notes under the terminal (`notes`, polite live region) for a broken guard ("Careful.") and a
+    failed Check ("Not yet." + the first unmet objective); command errors keep the tool's text unchanged and cost
+    nothing, as before (no coach text is invented for them). The stuck panel opens on "I'm stuck", three failed
+    commands in a row or six idle minutes: Walk me through it (the walkthrough rule gains `asked`), Reset the lab,
+    Skip for now (to the map), Keep trying; recall challenges get no walkthrough. Hearts unchanged. The mission
+    meta lost "Mission i/n" and the XP badge (in the mission bar). Reduced motion: no tick scale, no slide, no
+    count-up. 199/199 contrast pairs.
 - [ ] **126 · Boss fight + moments** (M). Boss intro, HUD (hearts, objectives, optional timer, simulated metrics),
   win/lose; level-up, streak and badge moments with reduced-motion versions, no loops, no sound.
 - [ ] **127 · Simulated consoles restyle** (L, split per app). Original "console panel" language from

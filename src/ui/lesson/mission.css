@@ -141,3 +141,62 @@
   .mission-screen__work { padding: var(--dq-space-2); }
   .terminal-frame > .terminal-wrap { padding: var(--dq-space-1) var(--dq-space-2) var(--dq-space-2); }
 }
+
+/* --- Step 125b: objectives, hint panel, coach notes, stuck panel, success (design 03) --- */
+.objectives { margin: var(--dq-space-4) 0; }
+.objectives__head {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  margin: 0 0 8px; font: 700 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-sans);
+  letter-spacing: var(--dq-tracking-label); text-transform: uppercase; color: var(--dq-text-2);
+}
+.objectives__count { font-family: var(--dq-font-mono); text-transform: none; letter-spacing: 0; color: var(--dq-text-muted); }
+.objectives__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.objectives__list li { overflow-wrap: anywhere; display: flex; gap: 10px; align-items: flex-start; color: var(--dq-text); }
+.objectives__list li .md p { margin: 0; }
+.objectives__list li.is-done { color: var(--dq-text-2); }
+.objectives__tick {
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px;
+  border: var(--dq-border-width) solid var(--dq-border-input); border-radius: 50%;
+  font: 800 13px/1 var(--dq-font-sans); color: var(--dq-on-success);
+}
+.objectives__list li.is-done .objectives__tick {
+  border-color: var(--dq-success); background: var(--dq-success);
+  animation: mission-tick var(--dq-dur-base) var(--dq-ease-spring, var(--dq-ease-out)) both;
+}
+@keyframes mission-tick { from { transform: scale(0.6); } to { transform: none; } }
+
+.hint-panel {
+  display: grid; gap: 8px; margin: var(--dq-space-4) 0; padding: 16px;
+  border-radius: var(--dq-radius-xl); background: var(--dq-surface-2); color: var(--dq-text);
+  animation: mission-slide var(--dq-dur-base) var(--dq-ease-out) both;
+}
+.hint-panel__head { display: flex; justify-content: space-between; gap: 8px; font-size: var(--dq-text-caption); color: var(--dq-text-2); }
+.hint-panel__head b { color: var(--dq-warning); text-transform: uppercase; letter-spacing: var(--dq-tracking-label); }
+.hint-panel .md p { margin: 0; }
+.hint-panel__pips { display: flex; gap: 6px; }
+.hint-panel__pips i { width: 20px; height: 4px; border-radius: 2px; background: var(--dq-border-strong); }
+.hint-panel__pips i.is-on { background: var(--dq-warning); }
+.hint-panel__earlier summary { cursor: pointer; color: var(--dq-text-2); font-size: var(--dq-text-caption); }
+.hint-panel__earlier ol { margin: 6px 0 0; padding-left: 20px; }
+@keyframes mission-slide { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+
+/* Under the terminal, inside its dark frame. */
+.mission-coach:empty { display: none; }
+.mission-coach { padding: 0 12px; }
+.mission-coach .dq-coach .md, .mission-coach .dq-coach .md p { display: inline; margin: 0; }
+.stuck-panel {
+  display: grid; gap: 10px; margin: 8px 12px; padding: 14px 16px;
+  border-radius: var(--dq-radius-xl); background: var(--dq-surface); color: var(--dq-text);
+  animation: mission-slide var(--dq-dur-base) var(--dq-ease-out) both;
+}
+.stuck-panel__lead { font-size: 16px; }
+.stuck-panel__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.stuck-panel__note { margin: 0; font-size: var(--dq-text-caption); color: var(--dq-text-2); }
+.mission-success__level { margin: 0; font-weight: 700; color: var(--dq-text); }
+.dq-term__success-body p { margin: 0; color: var(--dq-text-2); }
+/* Side by side from 1024 px the lesson panel is in view: no need for the button that opens it. */
+@media (min-width: 1024px) { .mission-success__details { display: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .objectives__list li.is-done .objectives__tick, .hint-panel, .stuck-panel { animation: none; }
+}

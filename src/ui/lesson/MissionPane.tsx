@@ -10,6 +10,7 @@ import { Markdown } from '../Markdown';
 import { FurtherReading } from './FurtherReading';
 import { LearnPanel } from './LearnPanel';
 import { Walkthrough } from './Walkthrough';
+import { HintPanel, Objectives } from './MissionStates';
 import { ReportLink } from '../ReportLink';
 import { branchTitle } from '../../game/library';
 
@@ -29,6 +30,8 @@ interface Props {
   onHint: () => void;
   /** Show the reference solution (stuck learners; no bonus XP). */
   onWalkthrough?: () => void;
+  /** "I'm stuck": opens the stuck panel under the terminal (terminal missions). */
+  onStuck?: () => void;
   onReset: () => void;
   /** Out of hearts: refill and start the mission again. */
   onRetry: () => void;
@@ -86,7 +89,7 @@ function RewardPanel({ reward }: { reward: RewardView }) {
 }
 
 export function MissionPane(props: Props) {
-  const { lesson, missionIndex, session, hearts, reward, feedback, mistakes, onCheck, onHint, onWalkthrough, onReset, onRetry, onNext, nextLabel, mode } = props;
+  const { lesson, missionIndex, session, hearts, reward, feedback, mistakes, onCheck, onHint, onWalkthrough, onStuck, onReset, onRetry, onNext, nextLabel, mode } = props;
   const mission = session.mission;
   const review = mode === 'review';
   const [theoryOpen, setTheoryOpen] = useState(missionIndex === 0 && !review);
@@ -95,6 +98,7 @@ export function MissionPane(props: Props) {
   const stats = session.stats;
   const hints = session.revealedHints;
   const walk = 'walkthroughShown' in session ? session : null;
+  const objectives = 'objectives' in session ? session.objectives : null;
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (passed || failed) endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -115,16 +119,9 @@ export function MissionPane(props: Props) {
       {lesson.reading?.length && !review ? <FurtherReading links={lesson.reading} /> : null}
 
       <section className="mission">
+        {/* Which mission and its XP are in the mission bar above. */}
         <div className="mission-meta">
-          {review ? (
-            <span className="badge review">🔄 Recall challenge</span>
-          ) : (
-            <span>
-              Mission {missionIndex + 1}/{lesson.missions.length}
-            </span>
-          )}
           <span className={`badge ${mission.type}`}>{TYPE_LABEL[mission.type]}</span>
-          <span className="badge xp">{mission.xp} XP</span>
           {mission.type === 'quiz' ? (
             <span className="badge" title="Answer every question right the first time for the bonus">
               {mission.questions?.length ?? 0} questions
@@ -140,14 +137,15 @@ export function MissionPane(props: Props) {
         {review && <p className="stats">You solved this before. No hints this time: can you still do it?</p>}
         <Markdown text={mission.prompt} />
 
+        {objectives && <Objectives objectives={objectives} />}
+
         {hints.length > 0 && (
-          <ol className="hints">
-            {hints.map((h, i) => (
-              <li key={i}>
-                <Markdown text={h.text} />
-              </li>
-            ))}
-          </ol>
+          <HintPanel
+            hints={hints}
+            total={mission.hints.length}
+            next={session.hasMoreHints && !review ? mission.hints[hints.length] : undefined}
+            onNext={onHint}
+          />
         )}
 
         {walk?.walkthroughShown && (
@@ -234,7 +232,7 @@ export function MissionPane(props: Props) {
             <button className="primary" onClick={onCheck}>
               Check
             </button>
-            {session.hasMoreHints && !review && (
+            {session.hasMoreHints && !review && hints.length === 0 && (
               <button onClick={onHint}>
                 Hint ({hints.length + 1}/{mission.hints.length}, −{mission.hints[hints.length].cost} XP)
               </button>
@@ -245,8 +243,13 @@ export function MissionPane(props: Props) {
               </button>
             )}
             <button onClick={onReset} title="Restore the starting machine">
-              Reset
+              Reset lab
             </button>
+            {onStuck && (
+              <button className="link-button" onClick={onStuck}>
+                I'm stuck
+              </button>
+            )}
           </div>
         )}
       </section>

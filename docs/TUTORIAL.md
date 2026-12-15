@@ -67,16 +67,22 @@ with the real terminal output, a cheat-sheet and common mistakes.
 2. **Work in the terminal** exactly as you would on a real box. There is no "right command" to type —
    the mission checks the *result* (a file exists with the right content, a container runs with the
    right port, a pod is healthy, an alert stops firing, a bucket is public...).
-3. **The mission completes by itself** as soon as the goal is met — you'll see
-   *✓ Mission complete!* in the terminal and the reward panel on the left.
+3. **Objectives** under the task list what the mission checks. Each one ticks off as soon as it holds
+   (the terminal prints *✓ Objective 1 of 3 complete*); watching them costs nothing.
+   **The mission completes by itself** once all of them hold: *✓ Mission complete!* in the terminal, and
+   a success card with your XP takes the place of the extra keys (Enter goes to the next mission).
 4. **Check** asks "what's still missing?" and lists each unmet goal. A failed check costs a heart, so
    use it when you think you're done, not as a probe.
-5. **Hint** reveals the next hint (they get more concrete) and costs a little XP.
-6. **🧭 Stuck? Show walkthrough** appears when you have used every hint (guided missions), or after two
-   failed checks or twice the par in commands (free missions and bosses). It shows the reference
-   solution step by step and why it works. Type the steps yourself and read their output — the mission
+5. **Hint** opens the hint panel (*Hint 1 of 3*): each next hint is more concrete and costs a little XP.
+   A broken rule (deleting what you were told to keep) or a failed check also leaves a short coach note
+   under the terminal; the tool's own error text stays as it is.
+6. **I'm stuck** (or three failed commands in a row, or six minutes without a command) opens the stuck
+   panel under the terminal: **Walk me through it**, **Reset the lab**, or **Skip for now** (back to the
+   map, nothing lost). **🧭 Stuck? Show walkthrough** also appears by itself when you have used every hint (guided
+   missions), or after two failed checks or twice the par in commands (free missions and bosses). It
+   shows the reference solution step by step and why it works. Type the steps yourself and read their output — the mission
    still counts, but without the bonus XP, and it comes back as a recall challenge later.
-7. **Reset machine** restores the starting state (your mission progress — hints, hearts — stays).
+7. **Reset lab** restores the starting state (your mission progress — hints, hearts — stays).
 8. Under the theory, **📚 Further reading** links to free official documentation for the topic.
 9. **⚑ Report a problem** (under the mission) opens a pre-filled GitHub issue with the mission and your
    last commands; edit it before sending. Use it when something that should work is rejected.
@@ -203,8 +209,8 @@ Mode session once a week. Aim for "no hints, within par" on the second pass.
 - Investigate before fixing, as on call: `systemctl status`, `journalctl -u`, `docker logs`,
   `kubectl describe` / `logs`, `terraform plan`, `amtool alert`.
 - A command "isn't simulated"? The simulator says so explicitly — use the tool the lesson teaches.
-- Took a wrong turn? **Reset machine** and start clean.
-- Really stuck? Open the **walkthrough** (it appears after the last hint, or after two failed checks) —
+- Took a wrong turn? **Reset lab** and start clean.
+- Really stuck? Press **I'm stuck** for the **walkthrough** (it also appears after the last hint, or after two failed checks) —
   in terminal missions, notebook missions (the reference cells) and capstone stages alike.
   Don't just copy it: type each step, read its output, then **Replay** the mission later without it.
 

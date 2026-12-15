@@ -21,6 +21,8 @@ import { Tabs } from '../components/Tabs';
 import { MissionBar } from './MissionBar';
 import './mission.css';
 import { QuizRunner } from './QuizRunner';
+import { CoachArea, MissionSuccess, missionSummary, StuckPanel, type Coach } from './MissionStates';
+import { STUCK_IDLE_MS, stuckReason } from '../../game/stuck';
 
 /** Strip markdown backticks for plain terminal output. */
 const plain = (s: string) => s.replace(/`/g, '');
@@ -125,6 +127,7 @@ function reviewRewardView(r: ReviewReward, xpBefore: number): RewardView {
 
 type MissionTab = 'lesson' | 'work' | 'console';
 
+
 function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; missionIndex: number; mode: 'lesson' | 'review' }) {
   const mission = lesson.missions[missionIndex];
   const review = mode === 'review';
@@ -143,9 +146,12 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
    * theory comes first. The reward appears in the lesson pane.
    */
   const [tab, setTab] = useState<MissionTab>(missionIndex === 0 && !review ? 'lesson' : 'work');
-  useEffect(() => {
-    if (reward) setTab('lesson');
-  }, [reward]);
+  /** The coach note under the terminal: the last broken guard or failed check, until the next command. */
+  const [coach, setCoach] = useState<Coach | null>(null);
+  /** The stuck panel: asked for, or six idle minutes (three failed commands in a row come from the session). */
+  const [askedStuck, setAskedStuck] = useState(false);
+  const [idle, setIdle] = useState(false);
+  const [activity, setActivity] = useState(0);
   /** The Console pane (views, 🌐 Browser): whether the machine has anything for it, and the drawer at 1024–1279 px. */
   const [consoleEl, setConsoleEl] = useState<HTMLElement | null>(null);
   const [consoleState, setConsoleState] = useState({ available: false, browsing: false });
@@ -197,6 +203,9 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
     setFeedback(null);
     setMistakes([]);
     setReward(null);
+    setCoach(null);
+    setAskedStuck(false);
+    setIdle(false);
   }, []);
 
   /** A mistake costs a heart; at zero the attempt fails. */
@@ -235,8 +244,9 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
       lastEvents.current = events;
       for (const e of events) {
         if (e.type === 'passed') onPassed();
-        else {
+        else if (e.type === 'guardBroken') {
           setMistakes((m) => [...m, e.result.message]);
+          setCoach({ lead: 'Careful.', text: `${e.result.message} (−1 ♥) This can't be undone here: **Reset lab** restores the starting machine.` });
           penalize();
         }
       }
@@ -247,6 +257,9 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
 
   const execute = useCallback(
     (line: string): RunResult => {
+      setCoach(null);
+      setIdle(false);
+      setActivity((a) => a + 1);
       const { result, events } = (session as MissionSession).run(line);
       handleEvents(events);
       return result;
@@ -257,13 +270,22 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
   const onCommand = useCallback(() => {
     let extra = '';
     for (const e of lastEvents.current) {
-      if (e.type === 'passed') extra += '\n\x1b[1;32m✔ Mission complete!\x1b[0m See the lesson panel for your reward.\n\n';
+      if (e.type === 'passed') extra += '\n\x1b[1;32m✔ Mission complete!\x1b[0m\n\n';
+      else if (e.type === 'objective') extra += `\x1b[32m✓ Objective ${e.index + 1} of ${mission.validator.checks.length} complete\x1b[0m\n`;
       else extra += `\x1b[33m⚠ ${plain(e.result.message)} (−1 ♥)\x1b[0m\n`;
     }
     if (session.status === 'failed') extra += '\x1b[31m💔 Out of hearts — press "Retry mission" in the lesson panel.\x1b[0m\n';
     lastEvents.current = [];
     return extra;
-  }, [session]);
+  }, [session, mission]);
+
+  // Six minutes without a command offer the stuck panel.
+  const active = session?.status === 'active';
+  useEffect(() => {
+    if (!active || isQuiz || isNotebook) return;
+    const t = setTimeout(() => setIdle(true), STUCK_IDLE_MS);
+    return () => clearTimeout(t);
+  }, [active, activity, isQuiz, isNotebook, attempt]);
 
   const next = review ? null : nextTarget(lesson, missionIndex);
   const banner =
@@ -285,6 +307,16 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
     );
   }
 
+  const terminal = session instanceof MissionSession ? session : null;
+  const stuck = terminal ? stuckReason({ active: terminal.status === 'active', asked: askedStuck, failedRuns: terminal.failedRuns, idleMs: idle ? STUCK_IDLE_MS : 0 }) : null;
+  const dismissStuck = () => {
+    setAskedStuck(false);
+    setIdle(false);
+    if (terminal) terminal.failedRuns = 0;
+    setActivity((a) => a + 1);
+  };
+  const onNext = next ? () => navigate({ view: 'lesson', ...next }) : () => navigate({ view: 'tree' });
+  const nextLabel = next ? 'Next mission →' : review ? "Back to today's plan" : 'Lesson complete — back to the map';
   const workLabel = session instanceof QuizSession ? 'Questions' : session instanceof NotebookSession ? 'Notebook' : 'Terminal';
   const hasConsole = consoleState.available && !(session instanceof QuizSession) && !(session instanceof NotebookSession);
   const shown: MissionTab = tab === 'console' && !hasConsole ? 'work' : tab;
@@ -320,6 +352,8 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
           if (v.passed) onPassed();
           else {
             setFeedback(v.results);
+            const todo = v.results.find((r) => !r.passed);
+            if (todo) setCoach({ lead: 'Not yet.', text: `${todo.message} (−1 ♥)` });
             penalize();
           }
           rerender();
@@ -332,6 +366,15 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
           if (session instanceof MissionSession || session instanceof NotebookSession) session.showWalkthrough();
           rerender();
         }}
+        onStuck={
+          terminal
+            ? () => {
+                terminal.askStuck();
+                setAskedStuck(true);
+                setTab('work');
+              }
+            : undefined
+        }
         onReset={restart}
         onRetry={() => {
           if (review) {
@@ -341,8 +384,8 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
           else actions().refillHearts(lesson.id);
           restart();
         }}
-        onNext={next ? () => navigate({ view: 'lesson', ...next }) : () => navigate({ view: 'tree' })}
-        nextLabel={next ? 'Next mission →' : review ? "Back to today's plan" : 'Lesson complete — back to the map'}
+        onNext={onNext}
+        nextLabel={nextLabel}
       />
       <details className="mission-screen__all">
         <summary>All lessons on this path</summary>
@@ -381,6 +424,34 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
             title={`Terminal · ${session.shell.state.hostname}`}
             consoleTarget={consoleEl}
             onConsole={onConsole}
+            notes={
+              <>
+                <CoachArea coach={coach} />
+                {stuck && (
+                  <StuckPanel
+                    reason={stuck}
+                    onWalkthrough={
+                      review
+                        ? undefined
+                        : () => {
+                            session.askStuck();
+                            session.showWalkthrough();
+                            dismissStuck();
+                            setTab('lesson');
+                          }
+                    }
+                    onReset={restart}
+                    onSkip={() => navigate({ view: 'tree' })}
+                    onDismiss={dismissStuck}
+                  />
+                )}
+              </>
+            }
+            finished={
+              session.status === 'passed' && reward ? (
+                <MissionSuccess xp={reward.total} summary={missionSummary(session.stats)} levelUp={reward.levelUp} onNext={onNext} nextLabel={nextLabel} onDetails={() => setTab('lesson')} />
+              ) : undefined
+            }
             execute={execute}
             onCommand={onCommand}
             onFileSaved={() => {
