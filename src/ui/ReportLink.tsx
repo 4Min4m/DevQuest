@@ -1,23 +1,47 @@
-import { REPO_PUBLIC } from '../config/site';
-import { reportHref, ReportContext } from '../game/report';
+import { useState, type ComponentType } from 'react';
+import type { ReportContext } from '../game/report';
+import { plainReportHref, REPORTS_ON_GITHUB, suggestLessonHref } from '../game/reportLinks';
+
+type Dialog = ComponentType<{ context: ReportContext; onClose: () => void }>;
 
 /**
- * "Report a problem": opens a pre-filled report (an email while the repository is private, a GitHub
- * issue once it's public). The context is read at click time, so the report holds the commands typed
- * up to that moment. Nothing is sent by the app.
+ * "Report a mistake": opens a dialog that shows what the report holds (and offers to include the last commands),
+ * then a pre-filled email or GitHub issue. The context is read at click time. The dialog loads on demand; if it
+ * cannot (offline, before it was ever loaded), a plain report opens with where and the version only.
  */
-export function ReportLink({ context, className }: { context: () => ReportContext; className?: string }) {
+export function ReportLink({ context, className, label = 'Report a mistake' }: { context: () => ReportContext; className?: string; label?: string }) {
+  const [open, setOpen] = useState<{ Dialog: Dialog; ctx: ReportContext } | null>(null);
   return (
-    <a
-      className={className ?? 'report-link'}
-      href={reportHref({ where: 'unknown' })}
-      {...(REPO_PUBLIC ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-      title={REPO_PUBLIC ? 'Opens a pre-filled GitHub issue (you can edit it before sending)' : 'Opens a pre-filled email in your mail app (you can edit it before sending)'}
-      onClick={(e) => {
-        e.currentTarget.href = reportHref(context());
-      }}
-    >
-      ⚑ Report a problem
+    <>
+      <a
+        className={className ?? 'report-link'}
+        href={plainReportHref('unknown')}
+        aria-haspopup="dialog"
+        onClick={(e) => {
+          e.preventDefault();
+          const ctx = context();
+          import('./report/ReportDialog').then(
+            (m) => setOpen({ Dialog: m.ReportDialog, ctx }),
+            () => {
+              const href = plainReportHref(ctx.where);
+              if (REPORTS_ON_GITHUB) window.open(href, '_blank', 'noopener');
+              else window.location.href = href;
+            },
+          );
+        }}
+      >
+        {label}
+      </a>
+      {open && <open.Dialog context={open.ctx} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
+/** "Suggest a lesson": the lesson request form on GitHub, or an email with its questions. */
+export function SuggestLessonLink({ className }: { className?: string }) {
+  return (
+    <a className={className} href={suggestLessonHref()} {...(REPORTS_ON_GITHUB ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+      Suggest a lesson
     </a>
   );
 }

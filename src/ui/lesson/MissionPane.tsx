@@ -257,9 +257,9 @@ export function MissionPane(props: Props) {
       <p className="report-row">
         <ReportLink
           context={() => ({
-            where: `lesson ${lesson.id}, mission ${missionIndex + 1}${review ? ' (recall challenge)' : ''}`,
+            where: `lesson "${lesson.title}"${review ? ', recall challenge' : ''}`,
             lessonId: lesson.id,
-            missionId: mission.id,
+            step: `mission ${missionIndex + 1} of ${lesson.missions.length} (${mission.id})`,
             commands: 'typedCommands' in session ? session.typedCommands() : undefined,
             failing: feedback?.filter((r) => !r.passed).map((r) => r.message),
           })}

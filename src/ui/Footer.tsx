@@ -1,9 +1,9 @@
 import { APP_NAME, AUTHOR, REPO_PUBLIC, REPO_URL } from '../config/site';
 import { PAGE_TITLES } from './pages/titles';
 import { PAGE_IDS, routePath, Route } from './router';
-import { ReportLink } from './ReportLink';
+import { ReportLink, SuggestLessonLink } from './ReportLink';
 
-/** The footer on the overview pages: the content pages, the author's links, Report a problem. */
+/** The footer on the overview pages: the content pages, the author's links, Report a mistake, Suggest a lesson. */
 export function Footer({ route }: { route: Route }) {
   const external = [
     REPO_PUBLIC && { label: 'GitHub', href: REPO_URL },
@@ -24,7 +24,8 @@ export function Footer({ route }: { route: Route }) {
             {l.label} ↗
           </a>
         ))}
-        <ReportLink context={() => ({ where: route.view === 'page' ? `the ${PAGE_TITLES[route.page]} page` : `the ${route.view} page` })} />
+        <ReportLink context={() => ({ where: route.view === 'page' ? `the ${PAGE_TITLES[route.page]} page` : `the page ${window.location.pathname}` })} />
+        <SuggestLessonLink />
       </nav>
     </footer>
   );

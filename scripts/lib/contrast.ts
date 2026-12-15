@@ -151,6 +151,10 @@ export const PAIRS: Pair[] = [
   { fg: 'on-success', bg: 'success', kind: 'text', use: 'first-visit notice tile and a done move step' },
   { fg: 'border-input', bg: 'surface', kind: 'ui', use: 'first-visit notice outline, import drop zone dashed border, move step number ring' },
   { fg: 'warning', bg: 'surface', kind: 'ui', use: 'move panel border' },
+  // Report a mistake (step 129b): the dialog on the surface.
+  { fg: 'text-muted', bg: 'surface', kind: 'text', use: 'report dialog labels (Where, Lesson, Step, App version) and its privacy line' },
+  { fg: 'text', bg: 'surface-2', kind: 'text', use: 'report dialog: the commands that will be included' },
+  { fg: 'primary', bg: 'surface', kind: 'ui', use: 'report dialog checkbox "Include my last commands"' },
   // Moments (step 126b, design 07).
   { fg: 'on-primary', bg: 'primary', kind: 'large', use: 'level-up medallion: "Level" and the number' },
   { fg: 'primary', bg: 'surface-2', kind: 'ui', use: 'level-up XP bar fill on its track' },

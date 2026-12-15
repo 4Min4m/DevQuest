@@ -386,7 +386,7 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     the project. **Knowledge checks:** own `quiz.css`, "Knowledge check" eyebrow, options with
     `border-input` edges (3:1), tinted states, `Button`s; the card no longer stretches to the pane's height.
     Emoji left the headings (🎓 🧪 🚢 📋 💔 ✔). Contrast 345/345.
-- **129 · Progress safety + feedback** (M, D1, D7), split in two:
+- [x] **129 · Progress safety + feedback** (M, D1, D7), split in two:
   - [x] **129a · Progress safety** (design 08). **First-visit notice** "Your progress is saved in this browser"
     after the first command (not on arrival, as design 08 asks; the terminal fires `dq:command`; the notice is
     in the app shell, not loaded on demand, so it works offline: `offline.e2e.ts` caught a lazy chunk), bottom-left on desktop, a bottom sheet on phones, rises 16 px over 200 ms (fade only
@@ -406,8 +406,18 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
     Not written: design 08's "the old address stays readable for 6 months" (no such commitment exists).
     Profile: *Backup & restore* (`src/ui/backup/`) replaces "Your data"; Reset keeps its confirm. e2e
     `backup.e2e.ts` (notice, export/import/merge/replace, checksum, move link). Contrast 359/359.
-  - [ ] **129b · Feedback.** "Report a mistake" → prefilled GitHub issue (id, step, app version) with mail
-    fallback; issue templates (Content mistake, Bug, Lesson request); "Suggest a lesson" in the footer.
+  - [x] **129b · Feedback.** **Report a mistake** (was "Report a problem", same places: under every mission, the
+    footers, the 404 page as "Report a broken link", content pages) opens a dialog first (`src/ui/report/`, loaded on
+    demand): where, lesson, step ("mission 2 of 6 (id)"), checks still failing, app version, and **Include my last
+    commands** (off, D7; shows them when ticked). Then **Write the email** while the repository is private (D1), or
+    **Open a GitHub issue** + *Email instead* once `REPO_PUBLIC`: the issue form `content-mistake.yml` (in a
+    lesson) or `bug.yml`, fields filled from the URL by id (`src/game/report.ts`; `report.test.ts` checks every
+    id against the forms). **App version** `0.1.0+<commit>` (`APP_VERSION`, set by `vite.config.ts` from the
+    host's commit variable or git). **Issue forms** `.github/ISSUE_TEMPLATE/`: Content mistake, Bug, Lesson
+    request (career path dropdown = the roadmaps, tested). **Suggest a lesson** in both footers (email with the
+    form's questions until public). Offline, before the dialog was ever loaded, the link opens a plain report
+    (where + version). The landing's "Export my progress" goes to `/profile#backup`. Labels to create at launch:
+    AFTER_MERGE.md. Contrast 365/365.
 - [ ] **130 · Achievement cards + share sheet** (L). Tiers 1–4 per the brief's table; SVG → canvas → PNG at
   1200×627, 1080×1080, 1080×1920 after `document.fonts.ready`; fixed palette; the exact honesty line; share sheet
   (preview, name stored locally, format, Download PNG, Copy post text, Web Share with files, text links for

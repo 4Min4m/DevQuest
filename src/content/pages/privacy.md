@@ -57,9 +57,11 @@ logs.
 
 {APP_NAME}'s fonts (Archivo and Red Hat Mono) are served from this site, like everything else: no fonts, scripts
 or images are loaded from other sites, and the Python runtime used by the ML lessons is served from here too. The only other requests are the visitor counter
-above, links you choose to open (documentation opens in a new tab) and **Report a problem**, which opens an
-email in your own mail app, pre-filled with where you were and your last commands, for you to edit or delete
-before sending.
+above, links you choose to open (documentation opens in a new tab), **Report a mistake** and **Suggest a lesson**.
+Report a mistake first shows what the report holds: where you were, the lesson and step, checks still failing
+and the app version. Your last commands go in only if you tick "Include my last commands". It then opens an email
+in your own mail app (or, once the source is published, a GitHub issue, which is public), pre-filled for you to
+edit or delete before sending. {APP_NAME} sends nothing itself.
 
 ## Contact
 

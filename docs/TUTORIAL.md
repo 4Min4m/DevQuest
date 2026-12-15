@@ -84,8 +84,10 @@ with the real terminal output, a cheat-sheet and common mistakes.
    still counts, but without the bonus XP, and it comes back as a recall challenge later.
 7. **Reset lab** restores the starting state (your mission progress — hints, hearts — stays).
 8. Under the theory, **📚 Further reading** links to free official documentation for the topic.
-9. **⚑ Report a problem** (under the mission) opens a pre-filled GitHub issue with the mission and your
-   last commands; edit it before sending. Use it when something that should work is rejected.
+9. **Report a mistake** (under the mission) shows what the report will hold (lesson, step, checks still failing,
+   app version), lets you tick **Include my last commands** (off by default), then opens a pre-filled email (a
+   GitHub issue form once the repository is public); edit it before sending. Use it when something that should
+   work is rejected. **Suggest a lesson** at the bottom of the page asks for a topic you'd like to practise.
 10. After success, the **explanation** tells you why it worked and what professionals do in practice.
    **Next mission** moves on; **Replay** starts it again.
 

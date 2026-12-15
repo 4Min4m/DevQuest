@@ -24,5 +24,5 @@ or network, and fix it — with the same commands, the same errors and the same 
 
 ### Get in touch
 
-Find me on **LinkedIn**: {LINKEDIN}. Feedback on {APP_NAME} is always welcome — the **Report a problem** link
-under every mission opens a pre-filled email to me.
+Find me on **LinkedIn**: {LINKEDIN}. Feedback on {APP_NAME} is always welcome — the **Report a mistake** link
+under every mission opens a pre-filled report to me, and **Suggest a lesson** asks for a topic you'd like to practise.

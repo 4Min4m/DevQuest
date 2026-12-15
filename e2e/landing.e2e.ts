@@ -88,7 +88,8 @@ test('the footer links the content pages, the author and a report link', async (
   const footer = page.locator('footer');
   for (const name of ['About & disclaimers', 'Privacy', 'Terms of use', 'Sources', 'License', 'Export my progress']) await expect(footer.getByRole('link', { name })).toBeVisible();
   await expect(footer.getByRole('link', { name: /LinkedIn/ })).toHaveAttribute('target', '_blank');
-  await expect(footer.getByRole('link', { name: /Report a problem/ })).toBeVisible();
+  await expect(footer.getByRole('link', { name: 'Report a mistake' })).toBeVisible();
+  await expect(footer.getByRole('link', { name: 'Suggest a lesson' })).toHaveAttribute('href', /Lesson%20request/);
   await footer.getByRole('link', { name: 'Privacy' }).click();
   await expect(page).toHaveURL(/\/privacy$/);
 });

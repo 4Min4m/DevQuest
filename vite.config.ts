@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -7,10 +8,23 @@ import { APP_NAME, APP_TAGLINE } from './src/config/site';
 import { headersFile, securityHeaders } from './scripts/lib/headers';
 import { serviceWorkerSource, swOffFiles } from './scripts/lib/sw';
 import { darkTokens, faviconSvg, webManifest } from './scripts/lib/icons';
-import { OFFLINE_SUPPORT } from './src/config/site';
+import { appVersion, OFFLINE_SUPPORT } from './src/config/site';
 
 // Each host's build names itself on the Privacy page: Cloudflare Pages sets CF_PAGES, Netlify sets NETLIFY.
 process.env.VITE_HOSTING_PROVIDER ??= process.env.CF_PAGES ? 'Cloudflare Pages' : process.env.NETLIFY ? 'Netlify' : '';
+
+// The app version in reports ("Report a mistake"): package version + the commit the hosts built (their variables)
+// or the checkout's.
+function commit(): string {
+  const fromHost = process.env.CF_PAGES_COMMIT_SHA || process.env.COMMIT_REF || process.env.GITHUB_SHA;
+  if (fromHost) return fromHost;
+  try {
+    return execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  } catch {
+    return '';
+  }
+}
+process.env.VITE_APP_VERSION ??= appVersion((JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version, commit());
 
 export default defineConfig({
   plugins: [

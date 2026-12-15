@@ -106,8 +106,10 @@ whose IAM and VPC networking now decide like AWS.
 - [ ] **Watch CI on `main`** (Actions tab): two jobs. *test*: typecheck, about 2152 tests (with Pyodide), build and
       the first-load budget (279 kB of 300 kB). *e2e*: 17 Playwright tests of the web UIs (desktop + phone); on a
       failure its report is uploaded as an artifact. A push that only changes docs runs neither.
-- [ ] **Optional, once the repository is public:** set `REPO_PUBLIC = true` in `src/brand.ts` (reports then
-      open a pre-filled GitHub issue) and create the label `learner-report` (*Issues → Labels → New label*).
+- [ ] **When the repository goes public (decision D1, step 139):** set `REPO_PUBLIC = true` in
+      `src/config/site.ts` (reports and "Suggest a lesson" then open the issue forms in `.github/ISSUE_TEMPLATE/`)
+      and create the labels the forms use: `content`, `bug`, `lesson-request` (*Issues → Labels → New label*;
+      GitHub ignores a label that does not exist). The old `learner-report` label is no longer used.
 
 - [ ] **GoatCounter:** after the first deploy, open https://devquest.goatcounter.com — your own visit
       should appear within a minute (page `/tree` or `/start`). Finish a mission and look for the
@@ -117,8 +119,9 @@ whose IAM and VPC networking now decide like AWS.
 ## 2. Try it on the deployed site
 
 - [ ] Any lesson: open **📚 Further reading** under the theory; click a link or two.
-- [ ] In a mission, type a couple of commands, press **Check**, then **⚑ Report a problem**: your mail app
-      opens a message to your report address with the mission and your commands filled in. Don't send it.
+- [ ] In a mission, type a couple of commands, press **Check**, then **Report a mistake**: the dialog lists the
+      lesson, step and app version; tick **Include my last commands**, then **Write the email**: your mail app
+      opens a message to your report address with all of it filled in. Don't send it.
 - [ ] Footer → **About & disclaimers**: read it once — it speaks in your name (`src/content/about.md`).
 - [ ] Switch to **ML Engineer** → **Start here**: three paths (first model, MLOps, LLM apps).
 - [ ] Switch to **Site Reliability Engineer**: lessons you finished in DevOps are already ticked; its

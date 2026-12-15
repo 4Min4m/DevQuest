@@ -107,3 +107,11 @@ No design of their own; they follow design 05 (eyebrow, display title, facts, sa
 | step numbers 28 px circles | move panel | no size token for list markers |
 | notice outline `--dq-border-input` | first-visit notice | `border-strong` is under 3:1 on `surface` |
 
+## Report a mistake (step 129b)
+
+No design of its own beyond design 10's "Report a mistake" ghost button; the dialog uses `Modal`.
+
+| Value with no token | Used | Why |
+|---|---|---|
+| checkbox 20 px, `accent-color: --dq-primary` | "Include my last commands" | native checkbox; the label row keeps `--dq-touch-min` |
+| commands box max-height 180 px | the commands that will be included | ten lines at most; scrolls beyond |

@@ -1,0 +1,40 @@
+name: Bug
+description: The app itself misbehaves (a page, a button, saving progress, the terminal), outside any lesson's content.
+title: "Bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please don't paste real secrets, passwords or keys: everything here is public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Filled in by the app.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: e.g. Firefox 133 on Windows, Safari on iPhone
+  - type: input
+    id: version
+    attributes:
+      label: App version

@@ -57,7 +57,7 @@ export class MissionSession {
     this.objectives = validate(mission.validator, this.ctx()).results;
   }
 
-  /** The command lines the learner typed in this attempt (for "Report a problem"). */
+  /** The command lines the learner typed in this attempt (for "Report a mistake", when the learner includes them). */
   typedCommands(): string[] {
     return this.shell.state.history.slice(this.historyStart);
   }

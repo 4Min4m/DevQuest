@@ -27,7 +27,8 @@ The versions the simulators follow are on the [Sources](/sources) page.
 The lessons were written by the author with AI assistance at authoring time. Every mission's reference solution
 and every worked example is played against the simulator by an automated test suite, so the exercises are known
 to work. The app makes **no AI calls** while you use it. If something is wrong, unclear or doesn't work, please
-**report a problem**: the link is at the bottom of every page and under every mission.
+**report a mistake**: the link is at the bottom of every page and under every mission. Missing a topic? **Suggest a
+lesson** at the bottom of the page.
 
 ## Practice exams
 

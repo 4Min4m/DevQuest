@@ -27,4 +27,4 @@ the [License](/license) page; product names belong to their owners (see [About &
 
 ## Contact
 
-Questions or problems: {REPORT_EMAIL}, or **Report a problem** at the bottom of any page.
+Questions or problems: {REPORT_EMAIL}, or **Report a mistake** at the bottom of any page.

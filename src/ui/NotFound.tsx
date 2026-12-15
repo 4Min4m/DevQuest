@@ -17,7 +17,7 @@ export function NotFound({ path }: { path: string }) {
         <button className="primary" onClick={() => navigate({ view: 'tree' })}>
           Back to the map
         </button>
-        <ReportLink className="report-link" context={() => ({ where: `a broken link: ${path}` })} />
+        <ReportLink className="report-link" label="Report a broken link" context={() => ({ where: `a broken link: ${path}` })} />
       </div>
     </main>
   );

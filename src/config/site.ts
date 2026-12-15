@@ -47,15 +47,23 @@ export function siteUrl(path = '/', base = SITE_URL): string {
   return `${base}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
-/** The repository: source and licence, and issues for "Report a mistake" once it is public. */
+/** The repository: source and licence, and issues ("Report a mistake", "Suggest a lesson") once it is public. */
 export const REPO_URL = 'https://github.com/4Min4m/DevQuest';
 /**
  * While the repository is private, the About page hides its source/licence links and reports go by email.
  * The owner's decision D1: it becomes public at launch.
  */
 export const REPO_PUBLIC = false;
-/** Where "Report a problem" sends a pre-filled email (while the repository is private, and as the fallback). */
+/** Where "Report a mistake" and "Suggest a lesson" send a pre-filled email (while the repository is private, and as the fallback). */
 export const REPORT_EMAIL = 'm.a.amini2011@gmail.com';
+
+/** `0.1.0+abc1234`: the package version and the first 7 characters of the commit (just the version without one). */
+export function appVersion(pkg: string, sha = ''): string {
+  const short = sha.trim().slice(0, 7);
+  return /^[0-9a-f]{7}$/i.test(short) ? `${pkg}+${short.toLowerCase()}` : pkg;
+}
+/** This build's version, named in reports. "dev" when the build did not set it. */
+export const APP_VERSION = env?.VITE_APP_VERSION?.trim() || 'dev';
 
 /** The primary host (owner's plan, step 115): Cloudflare Pages, with a mirror on Netlify. */
 export const PRIMARY_HOST = 'Cloudflare Pages';

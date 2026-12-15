@@ -1,0 +1,49 @@
+name: Content mistake
+description: Something in a lesson, mission, hint, quiz or simulated tool is wrong, unclear or broken.
+title: "Mistake: "
+labels: [content]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! "Report a mistake" in the app fills in where you were. Please don't paste real
+        secrets, passwords or keys: everything here is public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong?
+      description: e.g. "this command should have worked", "the hint is wrong", "a typo in the theory".
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Filled in by the app.
+  - type: input
+    id: lesson
+    attributes:
+      label: Lesson
+  - type: input
+    id: step
+    attributes:
+      label: Step
+      description: The mission (its number and id), if any.
+  - type: textarea
+    id: checks
+    attributes:
+      label: Checks still failing
+  - type: textarea
+    id: commands
+    attributes:
+      label: Last commands
+      description: Only if you chose to include them.
+      render: bash
+  - type: input
+    id: version
+    attributes:
+      label: App version
