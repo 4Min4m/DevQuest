@@ -41,7 +41,7 @@ test('a mission ends with a level-up, a streak milestone and a badge, one at a t
   const badge = page.getByRole('alertdialog', { name: 'First steps' });
   await expect(badge).toBeVisible();
   await expect(badge).toContainText('Badge unlocked');
-  await expect(badge.getByRole('link', { name: 'See my badges' })).toHaveAttribute('href', '/achievements/first-mission');
+  await expect(badge.getByRole('link', { name: 'See my badges' })).toHaveAttribute('href', '/profile/first-mission');
   await badge.getByRole('button', { name: 'Share' }).click();
   const sheet = page.getByRole('dialog', { name: /Share/ });
   await expect(sheet).toBeVisible();

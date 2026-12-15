@@ -19,7 +19,9 @@ describe('path router (step 121)', () => {
     expect(parsePath('/exam-sims/cka-sim')).toEqual({ view: 'exam-sim', id: 'cka-sim' });
     expect(parsePath('/dev/components')).toEqual({ view: 'dev', page: 'components' });
     expect(parsePath('/achievements')).toEqual({ view: 'profile' });
-    expect(parsePath('/achievements/first-mission')).toEqual({ view: 'profile', badge: 'first-mission' });
+    expect(parsePath('/achievements/first-mission')).toEqual({ view: 'achievement', id: 'first-mission' });
+    expect(parsePath('/profile/first-mission')).toEqual({ view: 'profile', badge: 'first-mission' });
+    expect(parsePath('/lessons')).toEqual({ view: 'lessons' });
     expect(parsePath('/profile')).toEqual({ view: 'profile' });
     expect(parsePath('/privacy')).toEqual({ view: 'page', page: 'privacy' });
     expect(parsePath('/sandbox/aws')).toEqual({ view: 'sandbox', preset: 'aws' });
@@ -39,7 +41,7 @@ describe('path router (step 121)', () => {
       { view: 'page', page: 'license' }, { view: 'sandbox' }, { view: 'sandbox', preset: 'vault' }, { view: 'interview' },
       { view: 'exams' }, { view: 'exams', examId: 'cka' }, { view: 'exam-sim', id: 'cka-sim' }, { view: 'dev', page: 'components' }, { view: 'projects' },
       { view: 'projects', projectId: 'p' }, { view: 'review', missionId: 'x' }, { view: 'lesson', lessonId: 'a b', mission: 3 },
-      { view: 'boss', missionId: 'm' },
+      { view: 'boss', missionId: 'm' }, { view: 'achievement', id: 'path' }, { view: 'lessons' },
     ];
     for (const r of routes) expect(parsePath(routePath(r))).toEqual(r);
     expect(routePath({ view: 'lesson', lessonId: 'linux-basics', mission: 1 })).toBe('/lessons/linux-basics/2');

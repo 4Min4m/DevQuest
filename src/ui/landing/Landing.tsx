@@ -338,6 +338,7 @@ function LandingFooter() {
         <p id="foot-about" className="dq-landing__label">
           About
         </p>
+        <a href={routePath({ view: 'lessons' })}>Every lesson</a>
         {PAGE_IDS.map((p) => (
           <a key={p} href={routePath({ view: 'page', page: p })}>
             {PAGE_TITLES[p]}

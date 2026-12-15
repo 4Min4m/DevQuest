@@ -41,12 +41,12 @@ describe('moments (design 07)', () => {
     expect(buttons[0][1]).toBe(buttons[1][1]);
   });
 
-  it('a badge links to the achievements page', () => {
+  it('a badge links to itself on the profile', () => {
     const out = html(h(MomentDialog, { moment: { kind: 'badge', badge }, open: false, onClose: noop, onShare: noop }));
     expect(out).toContain('>Badge unlocked</span>');
     expect(out).toContain('>First steps</h2>');
     expect(out).toContain('Complete your first mission.');
-    expect(out).toMatch(/<a [^>]*href="\/achievements\/first-steps"[^>]*><span class="dq-btn__label">See my badges<\/span><\/a>/);
+    expect(out).toMatch(/<a [^>]*href="\/profile\/first-steps"[^>]*><span class="dq-btn__label">See my badges<\/span><\/a>/);
   });
 
   it('shares streaks of 7, 30 and 100 days and badges on tier 2 cards (brief 4.9); a level-up is not shared', () => {

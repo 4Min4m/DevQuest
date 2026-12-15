@@ -15,6 +15,9 @@ export type Moment =
   /** A whole path complete (tier 4): the last step of the results, with Share and "Not now" side by side. */
   | { kind: 'path'; path: PathAchievement };
 
+/** Streak lengths whose moment makes a share card (tier 2); the other milestones only show the moment. */
+export const CARD_STREAKS = [7, 30, 100];
+
 /** Streak lengths that earn a moment. Other days pass quietly (the streak is still shown on the profile). */
 export const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100, 180, 365];
 

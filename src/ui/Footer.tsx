@@ -14,6 +14,9 @@ export function Footer({ route }: { route: Route }) {
     <footer className="app-footer">
       <span className="muted">{APP_NAME} · free · source-available · runs in your browser · all tools are simulated</span>
       <nav className="footer-links" aria-label="About this site">
+        <a href={routePath({ view: 'lessons' })} aria-current={route.view === 'lessons' ? 'page' : undefined}>
+          Every lesson
+        </a>
         {PAGE_IDS.map((p) => (
           <a key={p} href={routePath({ view: 'page', page: p })} aria-current={route.view === 'page' && route.page === p ? 'page' : undefined}>
             {PAGE_TITLES[p]}

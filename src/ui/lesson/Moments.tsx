@@ -1,12 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { APP_NAME, SITE_URL } from '../../config/site';
-import { MOMENT_GAP_MS, type Moment } from '../../game/moments';
+import { APP_NAME } from '../../config/site';
+import { CARD_STREAKS, MOMENT_GAP_MS, type Moment } from '../../game/moments';
 import { levelInfo } from '../../game/progress';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { postText } from '../components/ShareSheet';
 import { AchievementShare } from '../share/AchievementShare';
-import { pathShare } from '../share/achievementCards';
+import { achievementUrl, pathShare } from '../share/achievementCards';
 import type { CardData } from '../components/achievementCard';
 import { routePath } from '../router';
 import { progressStore } from '../state';
@@ -17,7 +17,7 @@ export function streakDots(days: number): number {
 }
 
 /** Streaks that make a card (brief 4.9, tier 2); the other milestones are celebrated without one. */
-export const CARD_STREAKS = [7, 30, 100];
+export { CARD_STREAKS };
 
 /** Whether a moment makes a card (a badge, a finished path, or a streak in CARD_STREAKS). */
 export const momentShareable = (m: Moment) => m.kind === 'badge' || m.kind === 'path' || (m.kind === 'streak' && CARD_STREAKS.includes(m.days));
@@ -64,7 +64,7 @@ export function momentPost(m: Moment): string | undefined {
 
 function shareUrl(m: Moment): string {
   if (m.kind === 'path') return pathShare(m.path).url;
-  return m.kind === 'badge' ? `${SITE_URL}${routePath({ view: 'profile', badge: m.badge.id })}` : `${SITE_URL}/`;
+  return achievementUrl(m.kind === 'badge' ? m.badge.id : 'streak');
 }
 
 /** One moment's dialog. `onShare` (when the moment makes a card) closes it and opens the share sheet. */

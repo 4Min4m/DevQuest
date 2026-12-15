@@ -9,7 +9,7 @@ import { NotFound } from './NotFound';
 import { navigate, Route, useRoute } from './router';
 import { BADGES } from '../game/badges';
 import { actions, useRoadmap } from './state';
-import { Landing } from './landing/Landing';
+import { landingLoaded, loadLanding } from './landing/load';
 import { ErrorBoundary } from './states/ErrorBoundary';
 import { PageLoading, TerminalLoading } from './states/Loading';
 import { OfflineBanner } from './states/OfflineBanner';
@@ -43,6 +43,17 @@ const Celebrations = lazy(() =>
     () => ({ default: Nothing }),
   ),
 );
+const LazyLanding = lazy(() => loadLanding().then((Landing) => ({ default: Landing })));
+function LandingPage() {
+  const Ready = landingLoaded();
+  return Ready ? (
+    <Ready />
+  ) : (
+    <Suspense fallback={<PageLoading />}>
+      <LazyLanding />
+    </Suspense>
+  );
+}
 const hasMoveLink = () => /^#move=/.test(window.location.hash);
 function Safety() {
   return (
@@ -59,6 +70,8 @@ function Safety() {
 const Profile = lazy(() => import('./profile/Profile').then((m) => ({ default: m.Profile })));
 const CapstoneList = lazy(() => import('./capstone/CapstoneList').then((m) => ({ default: m.CapstoneList })));
 const ExamList = lazy(() => import('./exam/ExamList').then((m) => ({ default: m.ExamList })));
+const AchievementView = lazy(() => import('./achievement/AchievementView').then((m) => ({ default: m.AchievementView })));
+const LessonIndex = lazy(() => import('./lessons/LessonIndex').then((m) => ({ default: m.LessonIndex })));
 const InterviewView = lazy(() => import('./interview/InterviewView').then((m) => ({ default: m.InterviewView })));
 
 /** Views that use the whole window (terminal layouts): no footer. */
@@ -105,6 +118,10 @@ export function App() {
     body = <StartHere />;
   } else if (route.view === 'page') {
     body = <ContentPage key={route.page} page={route.page} />;
+  } else if (route.view === 'achievement') {
+    body = <AchievementView key={route.id} id={route.id} />;
+  } else if (route.view === 'lessons') {
+    body = <LessonIndex />;
   } else if (route.view === 'profile') {
     body = <Profile badge={route.badge} />;
   } else if (route.view === 'sandbox') {
@@ -133,7 +150,7 @@ export function App() {
         <OfflineBanner />
         <BackupBanner alertsOnly />
         <ErrorBoundary where="the landing page" resetKey="/">
-          <Landing />
+          <LandingPage />
         </ErrorBoundary>
         <UpdatePrompt />
         <Safety />

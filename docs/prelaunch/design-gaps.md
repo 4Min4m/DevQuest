@@ -168,3 +168,11 @@ None of these screens has a design; they follow design 05's lists (eyebrow, disp
 | Learn mistakes as `--dq-surface-2` blocks, ✗ `--dq-danger`, ✓ `--dq-success` | Learn | |
 | notebook figures on white | notebooks | matplotlib draws on a white page |
 | Python start-up: the terminal boot log with Pyodide's own status line; failure = the error state card | notebooks | design 10's loading and error states |
+
+## Lesson index and achievement pages (step 133a)
+
+| Value with no token | Used | Why |
+|---|---|---|
+| achievement icon disc 112 px, rings 4 px primary + 2 px border-strong | achievement page | echoes the share card's medal without the card's fixed palette |
+| lesson lists in columns `minmax(300px, 1fr)`, stage boxes on `--dq-surface` | lesson index | a long list that stays scannable; one column on a phone |
+| path jump links as 40 px pills | lesson index | |

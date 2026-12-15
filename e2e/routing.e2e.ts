@@ -40,8 +40,8 @@ test('a boss link opens its lesson at the boss fight', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Off the map.' })).toBeVisible();
 });
 
-test('an achievement link highlights the badge', async ({ page }) => {
-  await page.goto('/achievements/first-mission');
+test('a profile badge link highlights the badge', async ({ page }) => {
+  await page.goto('/profile/first-mission');
   const badge = page.locator('#badge-first-mission');
   await expect(badge).toHaveClass(/focused/);
   await expect(badge).toHaveAttribute('aria-current', 'true');

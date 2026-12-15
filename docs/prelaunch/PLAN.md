@@ -486,6 +486,15 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   title/description, OG + Twitter tags, canonical from `SITE_URL`; OG images 1200×630 rendered from
   `og-template.html` with Playwright at build (kicker, ≤ 2-line headline, island accent); `robots.txt`,
   `sitemap.xml`, `<noscript>`.
+  Split: **133a** the pages to prerender that did not exist (lesson index, achievement pages) + share links to them;
+  **133b** the prerender, per-route head tags, robots.txt, sitemap.xml, `<noscript>`; **133c** OG images.
+  - [x] **133a** done. `/lessons` (`ui/lessons/LessonIndex.tsx`): every lesson by path and stage, from the catalog,
+    linked from both footers. `/achievements/<id>` (`ui/achievement/AchievementView.tsx`, model
+    `game/achievementPages.ts`): one page per badge and per shared moment kind (missions, streak, boss, stage, path,
+    project, exam-sim), with the cards' honest line and an invitation; the earner sees the date and a link to
+    `/profile/<badge>` (the profile's badge highlight moved there). Every share link (`achievementUrl`) now opens
+    its type's page. The landing page became its own chunk (`ui/landing/load.ts`, fetched before the first render on
+    `/`, in the service worker's start-up set): shell 300 → 281 kB. e2e `achievement-pages.e2e.ts`.
 - [ ] **134 · Analytics events** (S, D5). Also the Privacy page's counter section (events come from `EVENTS` in `counter.ts`). The brief's 17 events, no personal data or free text, campaign tagging
   on inbound links per GoatCounter's docs; `docs/ops/analytics.md`; Privacy page lists them.
 

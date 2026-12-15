@@ -46,7 +46,7 @@ test('the last lesson of a stage: a lesson toast (tier 1) and a stage card offer
   await share.click();
   await expect(sheet(page)).toBeVisible();
   await expect(sheet(page)).toContainText(`I finished “Linux”, a stage of the DevOps Engineer path on DevQuest: ${linux.length} lessons and ${missionsOf(linux).length} missions in simulated labs. Practice achievement on DevQuest. Not an official certification.`);
-  await expect(sheet(page).getByRole('link', { name: 'Bluesky' })).toHaveAttribute('href', /%2Fmap%2Fdevops/);
+  await expect(sheet(page).getByRole('link', { name: 'Bluesky' })).toHaveAttribute('href', /%2Fachievements%2Fstage/);
   await page.keyboard.press('Escape');
   await expect(sheet(page)).toBeHidden();
 

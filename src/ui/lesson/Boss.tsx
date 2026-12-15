@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { APP_NAME, SITE_URL } from '../../config/site';
+import { APP_NAME } from '../../config/site';
 import { bossBrief } from '../../game/boss';
 import { Button } from '../components/Button';
 import { FlagMarker } from '../components/Flag';
@@ -8,6 +8,7 @@ import { AchievementShare } from '../share/AchievementShare';
 import { postText } from '../components/ShareSheet';
 import type { CardData } from '../components/achievementCard';
 import { routePath } from '../router';
+import { achievementUrl } from '../share/achievementCards';
 import { Markdown } from '../Markdown';
 import { useCountUp } from './MissionStates';
 
@@ -175,7 +176,7 @@ export function BossWin(props: { boss: BossInfo; result: BossResult; onNext?: ()
         onClose={() => setShare(false)}
         card={bossCard(boss, result)}
         postText={bossPost(boss, result)}
-        url={`${SITE_URL}${routePath({ view: 'boss', missionId: result.missionId })}`}
+        url={achievementUrl('boss')}
       />
     </div>
   );

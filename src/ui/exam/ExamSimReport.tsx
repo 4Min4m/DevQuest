@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { APP_NAME, SITE_URL } from '../../config/site';
+import { APP_NAME } from '../../config/site';
 import type { BadgeDef } from '../../game/badges';
 import type { ExamSim, ExamSimResult } from '../../game/examSim';
 import { Button } from '../components/Button';
 import { AchievementShare } from '../share/AchievementShare';
 import { useCountUp } from '../lesson/MissionStates';
 import { Markdown } from '../Markdown';
-import { navigate, routePath } from '../router';
+import { navigate } from '../router';
+import { achievementUrl } from '../share/achievementCards';
 import { useProgress } from '../state';
 import { ExamHistory } from './ExamHistory';
 import { examSimCard, examSimPost, practiseNext, tasksCorrect, usedText } from './simParts';
@@ -146,7 +147,7 @@ export function ExamSimReport({ exam, result, xp, badges, onRetry }: Props) {
           title="Share this result"
           card={examSimCard(exam, result)}
           postText={examSimPost(exam, result)}
-          url={`${SITE_URL}${routePath({ view: 'exam-sim', id: exam.id })}`}
+          url={achievementUrl('exam-sim')}
         />
       )}
     </div>

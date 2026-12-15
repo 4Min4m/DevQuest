@@ -49,6 +49,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 | **Interview** | A timed mock interview: 3 random missions you've already solved, 10 minutes, no hints. It opens once you have solved three hands-on missions. |
 | **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki and a firing alert), an AWS account (CLI, Terraform and the AWS Console), or Kubernetes + Argo CD. The web UIs open in the 🌐 Browser view. |
 | **Profile** | Level, totals, badges, **Settings** (theme, the name on share cards, the visitor counter), Backup & restore (download / import / move to a new address) and reset. |
+| **Every lesson** (footer) | Every lesson of every path, by stage, with what each holds; a link opens it. |
 | **About** (footer) | What the app is, how it was made, disclaimers, privacy and license. |
 
 **Tracks and branches.** *Theory & interviews* (Foundations, Networking, Storage & Databases, System
@@ -107,7 +108,8 @@ your time, hearts left, hints and XP replaces the extra keys; **Share this win**
 uploaded): download it as a PNG, copy the post text, or open LinkedIn, X, Bluesky, Reddit, Mastodon (asks for your
 server once and remembers it in this browser), Telegram or WhatsApp with the text filled in; **More…** uses your
 device's own share menu when it has one. Every card and post says it is a practice achievement, not a
-certification. Run out of hearts, and the card lists what cost each one, with **Try again** (hearts refilled) and
+certification. The shared link opens a public page for that kind of achievement (`/achievements/boss`, a badge's own
+page...) that says how it is earned; it shows nothing about you. Run out of hearts, and the card lists what cost each one, with **Try again** (hearts refilled) and
 **Read the walkthrough**.
 
 **Guards.** Some missions also list things you must *not* break ("keep the receipts bucket", "don't

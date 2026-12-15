@@ -1,0 +1,38 @@
+/* The lesson index (step 133a; design gap: no design of its own). Tokens only; a plain, readable list. */
+.li-page {
+  width: 100%; max-width: 1040px; margin: 0 auto; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: var(--dq-space-4); padding: var(--dq-space-8) var(--dq-space-5) var(--dq-space-10);
+  color: var(--dq-text);
+}
+.li-eyebrow {
+  margin: 0; font: 600 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-mono);
+  letter-spacing: var(--dq-tracking-label); text-transform: uppercase; color: var(--dq-primary);
+}
+.li-title {
+  margin: 0; font-weight: 800; font-stretch: var(--dq-stretch-display); text-transform: uppercase;
+  letter-spacing: var(--dq-tracking-display); font-size: var(--dq-text-display-m); line-height: var(--dq-lh-display-m);
+}
+.li-lead { margin: 0; max-width: 68ch; font-size: var(--dq-text-body-m); line-height: var(--dq-lh-body-m); color: var(--dq-text-2); }
+.li-jump { display: flex; flex-wrap: wrap; gap: var(--dq-space-2); }
+.li-jump a {
+  display: inline-flex; align-items: center; gap: var(--dq-space-2); min-height: 40px; padding: 0 var(--dq-space-4);
+  border: var(--dq-border-width) solid var(--dq-border); border-radius: var(--dq-radius-pill);
+  color: var(--dq-text); text-decoration: none; font-weight: 700;
+}
+.li-jump a:hover { border-color: var(--dq-primary); }
+.li-path { display: flex; flex-direction: column; gap: var(--dq-space-3); margin-top: var(--dq-space-6); scroll-margin-top: var(--dq-space-6); }
+.li-path__title { margin: 0; font-size: var(--dq-text-title-l); line-height: var(--dq-lh-title-l); font-weight: 800; font-stretch: var(--dq-stretch-display); }
+.li-path__lead { margin: 0; max-width: 80ch; color: var(--dq-text-2); line-height: 1.55; }
+.li-path a, .li-lessons a { color: var(--dq-primary); }
+.li-stage { padding: var(--dq-space-4) var(--dq-space-5); border: var(--dq-border-width) solid var(--dq-border); border-radius: var(--dq-radius-lg); background: var(--dq-surface); }
+.li-stage__title {
+  margin: 0 0 var(--dq-space-2); font: 600 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-mono);
+  letter-spacing: var(--dq-tracking-label); text-transform: uppercase; color: var(--dq-text-2);
+}
+.li-lessons { margin: 0; padding-left: 1.6em; display: grid; gap: var(--dq-space-1) var(--dq-space-6); grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.li-lessons li { line-height: 1.5; }
+.li-meta { display: block; font: var(--dq-text-caption)/1.5 var(--dq-font-mono); color: var(--dq-text-muted); }
+@media (max-width: 767.98px) {
+  .li-page { padding: var(--dq-space-6) var(--dq-space-4) var(--dq-space-8); }
+  .li-stage { padding: var(--dq-space-3) var(--dq-space-4); }
+}

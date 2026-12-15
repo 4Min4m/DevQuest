@@ -83,7 +83,10 @@ export default defineConfig({
       generateBundle(_options, bundle) {
         const entry = Object.values(bundle).find((f) => f.type === 'chunk' && f.isEntry);
         const css = entry && 'viteMetadata' in entry ? [...(entry.viteMetadata?.importedCss ?? [])] : [];
-        const shell = entry && entry.type === 'chunk' ? ['./', entry.fileName, ...entry.imports, ...css, ...Object.keys(appIconFiles())] : ['./'];
+        // The landing page is its own chunk (src/ui/landing/load.ts) but part of starting the app at `/`, offline too.
+        const landing = Object.values(bundle).find((f) => f.type === 'chunk' && !!f.facadeModuleId?.endsWith('/src/ui/landing/Landing.tsx'));
+        const landingFiles = landing && landing.type === 'chunk' ? [landing.fileName, ...landing.imports, ...(landing.viteMetadata?.importedCss ?? [])] : [];
+        const shell = entry && entry.type === 'chunk' ? [...new Set(['./', entry.fileName, ...entry.imports, ...css, ...landingFiles, ...Object.keys(appIconFiles())])] : ['./'];
         const assets = Object.keys(bundle).filter((f) => f.startsWith('assets/')).sort();
         const pyodide = (JSON.parse(readFileSync('scripts/pyodide-packages.json', 'utf8')) as { version: string }).version;
         this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorkerSource({ shell, assets, pyodide }, OFFLINE_SUPPORT) });

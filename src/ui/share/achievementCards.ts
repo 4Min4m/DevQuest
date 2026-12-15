@@ -27,7 +27,8 @@ export interface CardStats {
 const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many);
 const stat = (n: number, one: string, many?: string): CardStat => ({ value: String(n), label: plural(n, one, many) });
 const countStats = (c: LessonCounts): [CardStat, CardStat, CardStat] => [stat(c.lessons, 'lesson'), stat(c.missions, 'mission'), stat(c.bosses, 'boss', 'bosses')];
-const pathUrl = (roadmap: RoadmapId) => `${SITE_URL}${routePath({ view: 'tree', roadmap })}`;
+/** The public page of an achievement type (step 133a): what a shared link opens. */
+export const achievementUrl = (id: string) => `${SITE_URL}${routePath({ view: 'achievement', id })}`;
 
 /** Tier 2: 10, 50 or 100 hands-on missions. */
 export function missionsShare(count: number, s: CardStats, date = new Date()): ShareItem {
@@ -41,7 +42,7 @@ export function missionsShare(count: number, s: CardStats, date = new Date()): S
       date,
     },
     postText: postText(`I completed ${count} hands-on missions in simulated labs on ${APP_NAME}.`),
-    url: `${SITE_URL}/`,
+    url: achievementUrl('missions'),
   };
 }
 
@@ -60,7 +61,7 @@ export function trackShare(a: TrackAchievement, date = new Date()): ShareItem {
     postText: postText(
       `I finished “${a.track}”, a stage of the ${a.roadmapTitle} path on ${APP_NAME}: ${a.counts.lessons} ${plural(a.counts.lessons, 'lesson')} and ${a.counts.missions} ${plural(a.counts.missions, 'mission')} in simulated labs.`,
     ),
-    url: pathUrl(a.roadmap),
+    url: achievementUrl('stage'),
   };
 }
 
@@ -78,7 +79,7 @@ export function pathShare(a: PathAchievement, date = new Date()): ShareItem {
     postText: postText(
       `I finished every lesson of the ${a.roadmapTitle} path on ${APP_NAME}: ${a.counts.lessons} ${plural(a.counts.lessons, 'lesson')} and ${a.counts.missions} ${plural(a.counts.missions, 'mission')} in simulated labs.`,
     ),
-    url: pathUrl(a.roadmap),
+    url: achievementUrl('path'),
   };
 }
 
@@ -102,6 +103,6 @@ export function projectShare(p: ProjectInfo, s: CardStats, date = new Date()): S
       date,
     },
     postText: postText(`I finished “${p.title}”, a ${p.stages}-stage project on one simulated machine, on ${APP_NAME}.`),
-    url: `${SITE_URL}${routePath({ view: 'projects', projectId: p.id })}`,
+    url: achievementUrl('project'),
   };
 }
