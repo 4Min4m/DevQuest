@@ -664,9 +664,34 @@ removing a deploy workflow and for every step only they can do (repository renam
   nothing needed removing; written down as an emergency restore target only. `RUNBOOK.md`: "Primary and mirror"
   with the outage flow; `BCP.md` scenario 2 and `monitoring.md` follow it. All 41 prerendered pages carry a canonical
   link to the primary on every host (the same build), and the app sets it on every navigation.
-- [ ] **145 · Public-repository hygiene.** gitleaks over the full history; a search of files and history for
+- [x] **145 · Public-repository hygiene.** gitleaks over the full history; a search of files and history for
   private details; "Report a mistake" and the issue templates checked end to end; community files; workflow
   permissions, fork safety and pinned actions; the owner's checklist of GitHub settings.
+  Done (16 December 2026):
+  - **Secrets:** gitleaks (built from source, 236 commits, every branch) reports 89 hits, all lab values: Grafana's
+    default `admin:admin` and lesson passwords in `curl -u`, fake tokens of the wrong length (`ghp_` + 32 hex, a
+    `glcbt-` job token, a `ghs_` token), the keyboard-row key `AKIAQWERTYUIOPASDFGH` in a test, simulated private-key
+    templates (`…SimulatedKeyMaterial`), base64 of `0123456789abcdef…` in a Kubernetes lesson. No `.env.local`, key or
+    credential file was ever committed; `.env` only ever held the site address. Nothing to revoke.
+  - **Private details:** no phone numbers, home address, residence, immigration, tax or company registration
+    details, no "BBAP", no chat transcripts, and the account email is in no file or commit. Public on purpose: the
+    report address (`REPORT_EMAIL`), the author's name and LinkedIn (`AUTHOR`), the About page's "based in the
+    Netherlands" and career summary (`src/content/pages/author.md`). Worth knowing: `notes/` holds four technical
+    Linux study notes from the owner's vault (uploaded 3 November 2026), published with the code; every commit by
+    the assistant carries a `Claude-Session:` link to a claude.ai session, which only the owner can open.
+  - **Reports:** `REPO_PUBLIC = true` (step 143): the dialog opens the issue form with the template, lesson, step,
+    failing checks, app version and (only when ticked) the commands; "Email instead" keeps the mail fallback. The
+    three forms parse, use only valid field types, have unique ids and the fields the app fills (`report.test.ts`);
+    they are on `main`. The labels `content` and `lesson-request` don't exist on GitHub yet (owner). e2e
+    `report.e2e.ts` plays the flow up to the links; filing a real issue needs the owner's account.
+  - **Community files:** README, `LICENSE` (FSL-1.1-MIT), `LICENSE-CONTENT.md` (CC BY-NC-SA 4.0), CONTRIBUTING,
+    CODE_OF_CONDUCT, SECURITY present; "source-available" (`license.test.ts`); no `FUNDING.yml` and no monetization
+    (`monetization.test.ts`).
+  - **Actions:** every action pinned to the commit its `v4` tag points at today (checkout 4.4.0, setup-node 4.4.0,
+    cache 4.3.0, upload-artifact 4.6.2); `ci.yml` and `similarity.yml` now have `permissions: contents: read`
+    (`monitor.yml` adds `issues: write`, `release.yml` `contents: write`, tag pushes only); CI uses `pull_request`,
+    never `pull_request_target`, and no workflow a fork can start reads a secret; actionlint passes.
+  - **Owner's checklist:** `docs/ops/repository-settings.md` §2.
 - [ ] **146 · Documentation audit.** Inventory of every documentation file (purpose, last update, how it is updated,
   overlaps); stale current-state text fixed; the four jobs (change history, status snapshot, launch readiness, plan
   vs reality) mapped onto existing files and filled in.

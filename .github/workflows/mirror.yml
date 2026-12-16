@@ -27,7 +27,7 @@ jobs:
       - name: Skip when the mirror is not set up
         if: env.TOKEN == '' || env.REPO == ''
         run: echo "No CODEBERG_TOKEN secret or CODEBERG_REPO variable; nothing to mirror."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: env.TOKEN != '' && env.REPO != ''
         with:
           fetch-depth: 0
