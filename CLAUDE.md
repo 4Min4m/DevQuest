@@ -223,3 +223,16 @@ Launch-ready since steps 44–46 (Further reading, Report a problem, About page,
   handover), add a new dated checkpoint at the top of `docs/CHECKPOINT.md` with its four headings (what
   exists, known gaps, must-haves, direction) and mark finished items of older checkpoints as done —
   never delete history; it is the record of how the app was built.
+
+## Change history, status and documentation
+- After every change a user could notice, add an entry to `docs/HISTORY.md` ("Changes (newest first)") in plain language. Tag it `[post]` if it is worth announcing publicly.
+- At the end of any session that changed product facts (name, URLs, license, hosting, counts, features, launch gates), update `docs/ROADMAP.md` §1 (the status snapshot; its numbers come from `npm run readme`) and `docs/LAUNCH-READINESS.md`, and fix any current-state text in other docs that the change made stale.
+- Don't create new documentation files when an existing one fits.
+- Never commit or edit the external launch plan. Report facts only.
+
+Documentation map (step 146; full inventory in `docs/prelaunch/PLAN.md` step 146): change history = `docs/HISTORY.md`;
+status snapshot = `docs/ROADMAP.md` §1; launch readiness = `docs/LAUNCH-READINESS.md`; plan vs reality =
+`docs/prelaunch/06-launch-plan-review.md`; one checkpoint per body of work = `docs/CHECKPOINT.md`; owner's to-do after a
+merge = `docs/AFTER_MERGE.md`; next session = `docs/NEXT_SESSION_PROMPT.md`; content plans after launch =
+`docs/CONTENT_ROADMAP.md`; generated, never edited by hand: `docs/CATALOG.md`, the README's and ROADMAP §1's
+`generated:` blocks, `THIRD_PARTY_NOTICES.md`, the measured reports in `docs/prelaunch/`.

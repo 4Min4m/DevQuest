@@ -747,7 +747,9 @@ removing a deploy workflow and for every step only they can do (repository renam
     personal, career and tax parts are left out. Main findings: the plan's name, counts (86/244/66), "MIT" and
     Netlify-only hosting are out of date; its funding section conflicts with "no monetization"; the hero GIF,
     screenshots, GIFs and recordings do not exist yet; five owner decisions listed.
-- [ ] **148 · Permanent documentation rule in CLAUDE.md.**
+- [x] **148 · Permanent documentation rule in CLAUDE.md.** The section "Change history, status and documentation" at
+  the end of `CLAUDE.md`, with the real files (A `docs/HISTORY.md`, B `docs/ROADMAP.md` §1, C `docs/LAUNCH-READINESS.md`)
+  and the documentation map.
 - [ ] **149 · Handoff.** Checkpoint 14 in `docs/CHECKPOINT.md`, `docs/NEXT_SESSION_PROMPT.md`.
 
 ## Dependencies (short)
