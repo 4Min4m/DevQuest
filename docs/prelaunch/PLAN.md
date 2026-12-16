@@ -750,7 +750,7 @@ removing a deploy workflow and for every step only they can do (repository renam
 - [x] **148 · Permanent documentation rule in CLAUDE.md.** The section "Change history, status and documentation" at
   the end of `CLAUDE.md`, with the real files (A `docs/HISTORY.md`, B `docs/ROADMAP.md` §1, C `docs/LAUNCH-READINESS.md`)
   and the documentation map.
-- [ ] **149 · Handoff.** Checkpoint 14 in `docs/CHECKPOINT.md`, `docs/NEXT_SESSION_PROMPT.md`.
+- [x] **149 · Handoff.** Checkpoint 14 in `docs/CHECKPOINT.md`, `docs/NEXT_SESSION_PROMPT.md`.
 
 ## Dependencies (short)
 

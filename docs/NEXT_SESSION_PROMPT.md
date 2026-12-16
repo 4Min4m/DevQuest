@@ -1,6 +1,8 @@
 # Prompt for the next session
 
-The pre-launch program (steps 106–141) is finished; the launch is the owner's list in `docs/LAUNCH-READINESS.md`.
+The pre-launch program (steps 106–141) and the rename to Opsipelago (steps 142–149) are finished; the launch is the
+owner's list in `docs/LAUNCH-READINESS.md`. After the repository rename, attach `4Min4m/opsipelago` (not `DevQuest`) to
+the new session.
 Use this prompt for the next working session: fixing what the friend test or the live checks found, or, after
 launch, the first item of `docs/CONTENT_ROADMAP.md`. Copy everything below the line into a new chat with this
 repository attached, and fill in the part at the end first. (The prompt that started the pre-launch program is in
@@ -8,7 +10,8 @@ git history: this file at step 105.)
 
 ---
 
-Read, in this order: `CLAUDE.md`; the top of `docs/CHECKPOINT.md` (Checkpoint 13); `docs/LAUNCH-READINESS.md`;
+Read, in this order: `CLAUDE.md`; the top of `docs/CHECKPOINT.md` (Checkpoint 14); `docs/ROADMAP.md` §1 (the status snapshot);
+`docs/LAUNCH-READINESS.md`; `docs/prelaunch/06-launch-plan-review.md`;
 `docs/prelaunch/05-quality-report.md`; `docs/qa/FRIEND-TEST.md` if I give you friend-test results. Skim
 `docs/prelaunch/PLAN.md` (how the pre-launch steps were done, with notes), `docs/prelaunch/design-gaps.md` and
 `docs/prelaunch/design-qa.md` before touching a screen, and `docs/CATALOG.md` (what the app contains).
@@ -19,12 +22,12 @@ network call is the anonymous GoatCounter counter).
 
 How to work (my rules):
 
-- Plan first, then one numbered step at a time, continuing the numbering from **step 142**. After each step: typecheck,
+- Plan first, then one numbered step at a time, continuing the numbering from **step 150**. After each step: typecheck,
   the unit tests, `npm run build`, `node scripts/check-bundle.mjs`, `node scripts/licenses.mjs --check`,
   `npm run contrast` and the e2e suite; commit and push to the session's branch; **no pull requests**; summarize and
   wait for "start step N", unless I say "continue through step N".
 - Verify every UI change in a real browser (Playwright against `npx vite preview --port 4173`) at phone and desktop
-  widths, in both themes. Keep the first-load budget (300 kB; it is at 299 kB, so move something out before adding).
+  widths, in both themes. Keep the first-load budget (300 kB; it is at 299.8 kB, so move something out before adding).
 - Stop and ask before: deleting or substantially rewriting lesson content, a progress-format change that could lose
   data, a dependency over 50 kB gzipped, any third-party service, or changing a design token value.
 - **Fixed decisions (never revisit):** no accounts; no monetization of any kind; code FSL-1.1-MIT, content
@@ -35,6 +38,10 @@ How to work (my rules):
   self-hosted; never invent facts or numbers (counts come from the content); name, URLs and author links only from
   `src/config/site.ts`.
 - Recommend one choice when you need a decision; don't give me a survey. Park improvement ideas unless I ask.
+- Follow `CLAUDE.md` "Change history, status and documentation": a plain-language entry in `docs/HISTORY.md` for every
+  change a user could notice (`[post]` if worth announcing), `docs/ROADMAP.md` §1 and `docs/LAUNCH-READINESS.md` kept
+  true, no new documentation files when one fits. Never commit or edit my external launch plan.
+- First check: CI on `main` after the merge (the branch runs for steps 143–145 were cancelled by newer pushes).
 - Update `docs/CHECKPOINT.md` at the end of the body of work.
 
 What I want this session (edit before pasting):

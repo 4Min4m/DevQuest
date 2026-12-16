@@ -24,7 +24,7 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | App version | `0.1.0` in `package.json`; no `v*` release yet. |
 | Tags | `last-mit-release` exists locally, **not pushed** to GitHub; no release tags. |
 | `main` | `7f9877f` (2026-12-15). Steps 142–149 are on `claude/practical-ritchie-bom7vx`, not merged. |
-| Tests | Vitest about 3050 tests in 168 files; Playwright e2e 35 files (desktop + phone), run in CI. |
+| Tests | Vitest 3050 tests in 168 files; Playwright 206 tests in 35 files (desktop, Pixel 7, component gallery), run in CI. |
 | Launch | Not launched. Code side done; the owner's steps are in [LAUNCH-READINESS.md](LAUNCH-READINESS.md). |
 
 <!-- generated:try -->
