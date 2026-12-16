@@ -741,8 +741,12 @@ removing a deploy workflow and for every step only they can do (repository renam
     2. `docs/ROADMAP.md` §2–6 (assessment after step 96) into `docs/CONTENT_ROADMAP.md` (open gaps, larger options),
        then rename `docs/ROADMAP.md` to `docs/STATUS.md` so its name says its job. Recommended.
     3. Keep `docs/NEXT_SESSION_PROMPT.md` separate from `CHECKPOINT.md` (a prompt to paste, not a record).
-- [ ] **147 · Plan-vs-reality report** on the owner's external launch plan (read only, never committed): every item
+- [x] **147 · Plan-vs-reality report** on the owner's external launch plan (read only, never committed): every item
   done / not done / changed / obsolete, marketing assets with paths, risks, pending owner decisions.
+  - **Done:** [06-launch-plan-review.md](06-launch-plan-review.md). Product and repository facts only; the plan's
+    personal, career and tax parts are left out. Main findings: the plan's name, counts (86/244/66), "MIT" and
+    Netlify-only hosting are out of date; its funding section conflicts with "no monetization"; the hero GIF,
+    screenshots, GIFs and recordings do not exist yet; five owner decisions listed.
 - [ ] **148 · Permanent documentation rule in CLAUDE.md.**
 - [ ] **149 · Handoff.** Checkpoint 14 in `docs/CHECKPOINT.md`, `docs/NEXT_SESSION_PROMPT.md`.
 
