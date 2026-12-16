@@ -1,27 +1,72 @@
-# DevQuest — state of the project and what's next
+# Opsipelago: status snapshot and what's next
 
-A one-page view to continue from, in a new chat or on your own. For the to-do list right after the
-merge see `docs/AFTER_MERGE.md`; for how the code is organised see `CLAUDE.md`; for the history of each
-step see `docs/HISTORY.md`.
+**This file is the current status snapshot** (job B in `CLAUDE.md`, "Change history, status and documentation").
+Section 1 is kept true at the end of every session that changes a product fact; its numbers are generated
+(`npm run readme`, checked by `scripts/lib/readme.test.ts`). Sections 2–6 are the assessment written after step 96,
+kept as history, with what has changed since marked inline. Where else to look: the change log is
+[HISTORY.md](HISTORY.md) ("Changes (newest first)"), the launch checklist [LAUNCH-READINESS.md](LAUNCH-READINESS.md),
+the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the code is organised `CLAUDE.md`.
 
-> **Update, step 105 (2026-12-14):** the next body of work is the **pre-launch program** (`docs/prelaunch/PLAN.md`,
-> steps 106–141: legal/content audit, Cloudflare Pages, the "Expedition" redesign, launch features, quality). Content
-> plans for after launch moved to `docs/CONTENT_ROADMAP.md`. The sections below are the state after step 96 and
-> stay as history; forge and Grafana alerting (§5) are done (steps 97–103).
+## 1. Status snapshot (2026-12-16, after step 149)
 
-## 1. Where the project stands (December 2026, after step 96)
+| | |
+|---|---|
+| Name | **Opsipelago** (DevQuest until step 143, 2026-12-16) |
+| What it is | A free, fully client-side, gamified app for practising DevOps and platform work in simulated tools. No accounts, no backend, no runtime AI calls, no monetization. |
+| Code licence | FSL-1.1-MIT (source-available; versions up to the tag `last-mit-release` were MIT) |
+| Content licence | CC BY-NC-SA 4.0 (`src/content/`) |
+| Repository | Public. Links point to `github.com/4Min4m/opsipelago`; the repository itself is still named `4Min4m/DevQuest` until the owner renames it ([ops/repository-settings.md](ops/repository-settings.md) §0). |
+| Primary host | Cloudflare Pages, `opsipelago.pages.dev`: **unknown** whether the project exists yet (owner step). |
+| Mirror | Netlify, `opsipelago.netlify.app`, same commit; its 301 to the primary is written in `netlify.toml`, commented out until launch. Whether the Netlify site is renamed yet: **unknown** (owner step). |
+| GitHub Pages | Off (no workflow since step 45; the API reports no Pages site). Emergency option only. |
+| Counter | GoatCounter `devquest.goatcounter.com` (name kept on purpose), production only, honours Do Not Track and the opt-out. |
+| Reports | "Report a mistake" opens a pre-filled GitHub issue form in the public repository (email as the fallback). |
+| App version | `0.1.0` in `package.json`; no `v*` release yet. |
+| Tags | `last-mit-release` exists locally, **not pushed** to GitHub; no release tags. |
+| `main` | `7f9877f` (2026-12-15). Steps 142–149 are on `claude/practical-ritchie-bom7vx`, not merged. |
+| Tests | Vitest about 3050 tests in 168 files; Playwright e2e 35 files (desktop + phone), run in CI. |
+| Launch | Not launched. Code side done; the owner's steps are in [LAUNCH-READINESS.md](LAUNCH-READINESS.md). |
 
-A free, fully client-side learning platform: DevOps, SRE, Platform, Cloud and ML Engineer roadmaps on one
-shared library of lessons, practised in simulated tools with Duolingo-style progression. No backend, no
-account, no runtime API cost; static hosting on Netlify. Launch-ready since step 45. Since steps 77–81 a
-🌐 Browser view next to the terminal opens real web interfaces on the simulated machines: Prometheus, Grafana
-(with Loki log search in Explore), the AWS Console, Argo CD, Headlamp and Vault, which read and change the same
-state as the command line; each has a lesson played in it (steps 79, 84–86, 90, 93 and 95), the Sandbox opens
-ready-made machines (step 83), and a Playwright suite plays every UI in CI (step 91).
+<!-- generated:try -->
+**Try it: [opsipelago.pages.dev](https://opsipelago.pages.dev)**, free, no account. Source: [github.com/4Min4m/opsipelago](https://github.com/4Min4m/opsipelago).
+<!-- /generated:try -->
 
-- **Everything it contains and simulates** — roadmaps and lessons, projects and exams, every command, AWS
-  service, Terraform resource, Kubernetes kind and package: [CATALOG.md](CATALOG.md) (generated from the code).
-- **How it got here and what is missing:** the newest checkpoint in [CHECKPOINT.md](CHECKPOINT.md).
+**What it holds:**
+
+<!-- generated:numbers -->
+| | |
+|---|---|
+| Career paths | 5 |
+| Lessons (one shared library) | 94 |
+| Hands-on missions | 279 |
+| Boss fights (a broken system, no hints) | 74 |
+| Knowledge checks | 100 |
+| Capstone projects | 5 |
+| Practice exams | 6 |
+| Exam simulators | 3 |
+| Simulated commands | 237 |
+| Simulated web consoles | 7 |
+<!-- /generated:numbers -->
+
+**Career paths** (one shared library; a lesson can be on several paths):
+
+<!-- generated:paths -->
+- **DevOps Engineer**: 70 lessons
+- **Site Reliability Engineer**: 29 lessons
+- **Platform Engineer**: 37 lessons
+- **Cloud Engineer**: 26 lessons
+- **ML Engineer**: 14 lessons
+<!-- /generated:paths -->
+
+**Consoles:**
+
+<!-- generated:consoles -->
+- In the Browser: Metrics Console (simulated Prometheus), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub).
+- Beside the terminal: Containers Console (simulated Docker), Cluster Console (simulated Kubernetes), Cloud Network Console (simulated AWS), Chart Console (simulated Prometheus queries).
+<!-- /generated:consoles -->
+
+Everything it contains and simulates, command by command: [CATALOG.md](CATALOG.md) (generated). The newest
+checkpoint (known gaps, must-haves, direction): [CHECKPOINT.md](CHECKPOINT.md).
 
 ## 2. Is the content enough? (assessment after step 42)
 
@@ -44,7 +89,7 @@ What is thinner, in order of impact:
 
 ## 3. Open gaps (good first tasks, each small)
 
-- **Commands:** `watch`, `rsync`, `zip`, `yq`, `python3 -c`, `kubectl explain/debug/diff/cp`, `select`
+- **Commands:** `watch`, `rsync`, ~~`zip`~~ (✅ `zip`/`unzip`), `yq`, `python3 -c`, `kubectl explain/debug/diff/cp`, `select`
   and `>(cmd)` in the shell; `read` cannot prompt. Errors inside scripts say `bash:` instead of
   `./script.sh: line N:`. PostgreSQL: single-table `SELECT` only (no JOIN, GROUP BY, table aliases).
   `dig` cannot query SOA records. Not simulated: `docker history`, `column`, `kubectl run --overrides`,
@@ -64,11 +109,11 @@ What is thinner, in order of impact:
   ApplicationSets; Grafana alerting, users and teams; Prometheus TSDB status; Headlamp metrics charts, maps and
   plugins; Vault PKI/Transit/OIDC/namespaces in the UI; Explore live tail, "Add to dashboard", level filter from the
   volume legend, and the details/dedup view on dashboard Logs panels. The e2e suite covers each UI, not each
-  web-UI lesson (those playthroughs are still manual). YAML errors show the JavaScript parser's text, not Go's.
-  Not built yet: a forge UI (pull requests, Actions runs).
-- **LogQL:** `unpack`, `label_replace`, `vector()`, `absent_over_time`, `offset`; a numeric label filter on a
-  non-number should keep the line with `__error__="LabelFilterErr"` (it drops it); `logcli` metric output is
-  `{labels} => value`, not Loki's JSON.
+  web-UI lesson (✅ since step 104 the first mission and the boss of every web-UI lesson are played in e2e). YAML errors
+  show the JavaScript parser's text, not Go's. ✅ The forge UI (pull requests, Actions runs) was built in steps 97–100,
+  Grafana alerting in steps 101–103.
+- **LogQL:** `unpack`, `label_replace`, `vector()`, `absent_over_time`, `offset`. (✅ Fixed since: a numeric label
+  filter on a non-number keeps the line with `__error__="LabelFilterErr"`, and `logcli` metric queries print Loki's JSON.)
 - **TLS:** certbot/ACME for nginx on servers, DNS-01, GRPCRoute/TLSRoute.
 
 ## 4. Larger options (for more users and more roadmaps)
@@ -78,14 +123,19 @@ What is thinner, in order of impact:
   presets such as "a broken cluster" are one entry each in `src/game/sandboxPresets.ts`).
 - **A mistake journal** (every failed check and its fix, feeding recall challenges).
 - **A lesson editor in the app** (YAML with live validation and "play the reference solution").
-- **Accessibility pass and translations; optional sync** (GitHub Gist or a cloud-drive file, no server).
+- ✅ **Accessibility pass** (step 137). **Translations; optional sync** (GitHub Gist or a cloud-drive file, no server).
 - **More roadmaps** (each = a folder in `src/content/<roadmap>/` + an entry in `src/game/roadmaps.ts`):
   SRE (reuses the most), Cloud/Platform engineer, DevSecOps, Data engineer, ML Engineer (from your
   notes).
 
 ## 5. Recommended next job
 
-Steps 44–96 are done: launch-ready, DevQuest name and counter, the shared library, four role roadmaps on
+> **Superseded.** The recommendation now is the launch ([LAUNCH-READINESS.md](LAUNCH-READINESS.md)), then the
+> content plans in [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md). The forge UI and Grafana alerting below are done
+> (steps 97–103). The optional cloud save through Supabase conflicts with the brief's decision "no accounts" and is
+> off the table. The text below is the assessment after step 96, kept as history.
+
+Steps 44–96 are done: launch-ready, DevQuest name (Opsipelago since step 143) and counter, the shared library, four role roadmaps on
 top of DevOps (SRE, Platform, Cloud, ML), Cloud part 2, the catalog, six web interfaces (Prometheus, Grafana with
 Loki in Explore, the AWS Console, Argo CD, Headlamp, Vault), a lesson played in each of them, sandbox presets and an
 e2e suite in CI.

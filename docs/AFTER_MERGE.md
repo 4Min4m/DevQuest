@@ -1,11 +1,22 @@
 # After merging `claude/practical-ritchie-bom7vx` — your to-do list
 
-This branch holds pre-launch steps 125–141 on top of `main` (steps 106–124 were merged in
+This branch holds steps 142–149 on top of `main` (steps 125–141 were merged in [4Min4m/DevQuest#22](https://github.com/4Min4m/DevQuest/pull/22); steps 106–124 in
 [4Min4m/DevQuest#21](https://github.com/4Min4m/DevQuest/pull/21); steps 44–105 came from earlier branches). It lists
 everything **you** have to do or decide; you don't need to have read the chat. **The launch itself is a separate
 list: [LAUNCH-READINESS.md](LAUNCH-READINESS.md)** (the brief's checklist with its evidence and the launch-day order).
 
-**Newest on this branch (steps 125–141): the pre-launch program, finished.**
+**Newest on this branch (steps 142–149): renamed to Opsipelago, public-repository cleanup.** Steps 125–141 were merged
+in [4Min4m/DevQuest#22](https://github.com/4Min4m/DevQuest/pull/22), with two CI fixes after them ([4Min4m/DevQuest#23](https://github.com/4Min4m/DevQuest/pull/23), [4Min4m/DevQuest#24](https://github.com/4Min4m/DevQuest/pull/24)).
+- The brand link opens the landing page, which has a "Continue where you left off" button (142).
+- The product is **Opsipelago** everywhere; saved progress, projects and exam sittings move to the new storage names on
+  the first visit; old backup files still import (143). Links point to `github.com/4Min4m/opsipelago`.
+- Hosts: `opsipelago.pages.dev` (primary), `opsipelago.netlify.app` (mirror, 301 ready but off); GitHub Pages off (144).
+- Public repository: actions pinned to commits, read-only workflow tokens, reports open GitHub issues, a full settings
+  checklist (145). Documentation map, status snapshot, launch-plan review, the doc-keeping rule, Checkpoint 14 (146–149).
+- **Your manual steps, in order:** [LAUNCH-READINESS.md](LAUNCH-READINESS.md) "Launch day, in order" (merge, rename
+  the repository, push `last-mit-release`, the Netlify rename and the Cloudflare project, the GitHub settings, ...).
+
+**Earlier on this branch (steps 125–141): the pre-launch program, finished.**
 - **Screens** (125–133): the mission screen, boss fights, level-up and streak moments, every console restyled on the
   design tokens (light theme too), exam simulator and practice exams, progress safety (backup file, import preview,
   move link), Report a mistake, achievement cards and the share sheet, error/offline/loading states, the header
@@ -23,7 +34,7 @@ list: [LAUNCH-READINESS.md](LAUNCH-READINESS.md)** (the brief's checklist with i
   keep the 300 kB first-load budget (now 299 kB).
 - `SECURITY.md` promises "the author aims to reply within 7 days"; the Code of Conduct and `SECURITY.md` use the
   report email as the contact.
-- D3: the final name and address (then `.env` + `npm run og`).
+- ~~D3: the final name and address~~ ✅ decided: Opsipelago at `opsipelago.pages.dev` (steps 143–144).
 
 **Earlier branch (steps 97–105):** a GitHub-like forge, Grafana alerting, every web-UI lesson in e2e, and the
 pre-launch plan.**

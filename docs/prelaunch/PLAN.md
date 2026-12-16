@@ -692,9 +692,55 @@ removing a deploy workflow and for every step only they can do (repository renam
     (`monitor.yml` adds `issues: write`, `release.yml` `contents: write`, tag pushes only); CI uses `pull_request`,
     never `pull_request_target`, and no workflow a fork can start reads a secret; actionlint passes.
   - **Owner's checklist:** `docs/ops/repository-settings.md` §2.
-- [ ] **146 · Documentation audit.** Inventory of every documentation file (purpose, last update, how it is updated,
+- [x] **146 · Documentation audit.** Inventory of every documentation file (purpose, last update, how it is updated,
   overlaps); stale current-state text fixed; the four jobs (change history, status snapshot, launch readiness, plan
   vs reality) mapped onto existing files and filled in.
+  - **Inventory** (last meaningful update = last commit that changed the file; "gen" = written by a script and checked
+    by a test, "hand" = written by hand, "rule" = a rule in `CLAUDE.md` says when):
+
+    | File | Purpose | Last update | How updated | Overlaps |
+    |---|---|---|---|---|
+    | `README.md` | front page | 2026-12-16 | hand + gen blocks (`npm run readme`) | ROADMAP §1 numbers (same generator) |
+    | `CLAUDE.md` | architecture, rules, doc map | 2026-12-16 | hand, every step | TUTORIAL §10 (content format, on purpose) |
+    | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` | community files | 2026-12-16 / 12-15 / 12-16 | hand | none |
+    | `LICENSE-CONTENT.md`, `THIRD_PARTY_NOTICES.md` | licences | 2026-12-16 | hand / gen (`npm run licenses`) | `src/content/pages/license.md` (test keeps them consistent) |
+    | `design/README.md`, `design/handoff/*.md` | the design hand-off | 2026-12-16 | hand (designer's, kept) | none |
+    | `docs/HISTORY.md` | **job A** change log + step-by-step history 1–105 | 2026-12-16 | hand, rule (step 148) | CHECKPOINT (summaries per body of work), AFTER_MERGE (per-branch narrative) |
+    | `docs/ROADMAP.md` | **job B** status snapshot §1; assessment after step 96 §2–6 | 2026-12-16 | §1 hand + gen blocks; §2–6 history | CHECKPOINT gaps, CONTENT_ROADMAP |
+    | `docs/LAUNCH-READINESS.md` | **job C** launch checklist + launch-day order | 2026-12-16 | hand, rule | AFTER_MERGE §1 (merge and deploy) |
+    | `docs/CHECKPOINT.md` | one checkpoint per body of work | 2026-12-15 (14 in step 149) | hand, "update checkpoint" | ROADMAP §3, CONTENT_ROADMAP |
+    | `docs/AFTER_MERGE.md` | owner's to-do after each merge, per-branch narrative | 2026-12-16 | hand, per branch | LAUNCH-READINESS, HISTORY |
+    | `docs/NEXT_SESSION_PROMPT.md` | prompt to start the next session | 2026-12-15 (step 149) | hand, at handover | CHECKPOINT "direction" |
+    | `docs/CONTENT_ROADMAP.md` | content plans after launch | 2026-12-14 | hand | ROADMAP §3–4 |
+    | `docs/CATALOG.md` | everything simulated | 2026-12-16 | gen (`npm run catalog`) | none |
+    | `docs/TUTORIAL.md` | user guide + lesson format | 2026-12-16 | hand | CLAUDE.md content format |
+    | `docs/ops/*.md` (6) | hosting, monitoring, runbook, BCP, analytics, repository settings | 2026-12-16 | hand | RUNBOOK ↔ BCP (on purpose: what to do vs targets) |
+    | `docs/prelaunch/BRIEF.md`, `00-discovery.md` | the pre-launch brief and discovery | 2026-12-14 | frozen (history) | none |
+    | `docs/prelaunch/PLAN.md` | pre-launch plan + steps 142–149, **job D** index | 2026-12-16 | hand, ticked per step | HISTORY (step notes) |
+    | `docs/prelaunch/01-legal-report.md`, `05-quality-report.md`, `accuracy-review.md`, `contrast-c3.md` | checkpoint reports with the owner's answers | 2026-12-14…15 | frozen | none |
+    | `docs/prelaunch/accuracy-report.md`, `bundle-report.md`, `contrast-report.md`, `lighthouse-report.md`, `similarity-report.md` | measured reports | 2026-12-14…16 | gen (`npm run accuracy` / `bundle-report` / `contrast` / `lighthouse` / `similarity`) | none |
+    | `docs/prelaunch/design-gaps.md`, `design-qa.md` | design gaps and QA findings | 2026-12-15 | hand | none |
+    | `docs/qa/FRIEND-TEST.md` | friend-test script and record sheet | 2026-12-16 | hand | none |
+
+  - **Stale current-state text fixed:** ROADMAP (title, §1 rewritten as the status snapshot, done items marked in §3–5,
+    the Supabase cloud save marked as conflicting with "no accounts"), LAUNCH-READINESS (date, address decided,
+    repository public, the rename and GitHub settings in the launch-day order), AFTER_MERGE (this branch, D3 decided),
+    NEXT_SESSION_PROMPT (name, card line), README "More" table (status and launch files).
+  - **The four jobs:**
+
+    | Job | File | Reuse / extend / new | Why |
+    |---|---|---|---|
+    | A change history | `docs/HISTORY.md` "Changes (newest first)" | extend | already the history; a dated plain-language list on top, `[post]` tags |
+    | B status snapshot | `docs/ROADMAP.md` §1 | extend | it was "where the project stands"; numbers now generated (`fillStatus`, `readme.test.ts`) |
+    | C launch readiness | `docs/LAUNCH-READINESS.md` | reuse | already the checklist with evidence |
+    | D plan vs reality | `docs/prelaunch/06-launch-plan-review.md` | new | nothing fits: a one-off report on an external document, in the numbered pre-launch report series |
+
+  - **Proposed merges (waiting for the owner's approval, nothing merged):**
+    1. `docs/AFTER_MERGE.md` into `docs/LAUNCH-READINESS.md` and `docs/HISTORY.md`: its to-do lists duplicate the
+       launch-day order, its per-branch narrative duplicates the change log. Recommended.
+    2. `docs/ROADMAP.md` §2–6 (assessment after step 96) into `docs/CONTENT_ROADMAP.md` (open gaps, larger options),
+       then rename `docs/ROADMAP.md` to `docs/STATUS.md` so its name says its job. Recommended.
+    3. Keep `docs/NEXT_SESSION_PROMPT.md` separate from `CHECKPOINT.md` (a prompt to paste, not a record).
 - [ ] **147 · Plan-vs-reality report** on the owner's external launch plan (read only, never committed): every item
   done / not done / changed / obsolete, marketing assets with paths, risks, pending owner decisions.
 - [ ] **148 · Permanent documentation rule in CLAUDE.md.**

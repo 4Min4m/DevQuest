@@ -155,6 +155,8 @@ Versions up to `last-mit-release` were published under MIT.
 | [docs/TUTORIAL.md](docs/TUTORIAL.md) | how to use the app, the game rules, how to write lessons |
 | [docs/CATALOG.md](docs/CATALOG.md) | everything the app contains and simulates, generated from the code |
 | [CLAUDE.md](CLAUDE.md) | architecture, content format, rules enforced by tests |
-| [docs/HISTORY.md](docs/HISTORY.md) | how Opsipelago was built, step by step |
+| [docs/HISTORY.md](docs/HISTORY.md) | what changed, newest first, and how Opsipelago was built, step by step |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | the current status snapshot: name, addresses, licence, numbers |
+| [docs/LAUNCH-READINESS.md](docs/LAUNCH-READINESS.md) | the launch checklist and what is left |
 | [docs/CHECKPOINT.md](docs/CHECKPOINT.md) | one checkpoint per body of work: what exists, gaps, direction |
 | [docs/ops/](docs/ops/) | hosting, monitoring, runbook, business continuity, analytics |

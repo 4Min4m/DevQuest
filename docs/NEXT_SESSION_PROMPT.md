@@ -13,7 +13,7 @@ Read, in this order: `CLAUDE.md`; the top of `docs/CHECKPOINT.md` (Checkpoint 13
 `docs/prelaunch/PLAN.md` (how the pre-launch steps were done, with notes), `docs/prelaunch/design-gaps.md` and
 `docs/prelaunch/design-qa.md` before touching a screen, and `docs/CATALOG.md` (what the app contains).
 
-This is **DevQuest**, a free, browser-only, gamified learning platform for DevOps, SRE, platform, cloud and ML
+This is **Opsipelago** (DevQuest until step 143), a free, browser-only, gamified learning platform for DevOps, SRE, platform, cloud and ML
 engineering, with a simulated terminal and simulated web consoles (no backend, no runtime AI; the only runtime
 network call is the anonymous GoatCounter counter).
 
@@ -30,7 +30,7 @@ How to work (my rules):
 - **Fixed decisions (never revisit):** no accounts; no monetization of any kind; code FSL-1.1-MIT, content
   CC BY-NC-SA 4.0, say "source-available", never "open source"; everything simulated is labelled "Simulated"; no
   vendor or certification logos and no mascot-like emoji; exams are "exam-style practice"; an achievement card says
-  "Practice achievement on DevQuest. Not an official certification." and never uses LinkedIn's "Add
+  "Practice achievement on Opsipelago. Not an official certification." and never uses LinkedIn's "Add
   license/certification" flow; no new tracking, cookies or third-party requests beyond GoatCounter, fonts
   self-hosted; never invent facts or numbers (counts come from the content); name, URLs and author links only from
   `src/config/site.ts`.

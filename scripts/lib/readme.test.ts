@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fillReadme, readmeBlocks } from './readme';
+import { fillReadme, fillStatus, readmeBlocks } from './readme';
 
 const readme = () => readFileSync(resolve(__dirname, '../../README.md'), 'utf8');
 
@@ -32,5 +32,18 @@ describe('README.md', () => {
       expect(text).toContain(f);
       expect(() => readFileSync(resolve(__dirname, '../..', f))).not.toThrow();
     }
+  });
+});
+
+describe('docs/ROADMAP.md status snapshot', () => {
+  const roadmap = () => readFileSync(resolve(__dirname, '../../docs/ROADMAP.md'), 'utf8');
+
+  it('has its generated blocks up to date (run `npm run readme` after changing content, config or consoles)', () => {
+    const text = roadmap();
+    expect(fillStatus(text) === text).toBe(true);
+  });
+
+  it('fails when a block of the snapshot is missing', () => {
+    expect(() => fillStatus('nothing here')).toThrow(/ROADMAP: no generated block "try"/);
   });
 });
