@@ -60,8 +60,9 @@ primary keeps serving.
 - **Steps:**
   1. If Cloudflare reports an incident, wait up to 30 minutes, since most incidents clear in that time. Post
      the message below.
-  2. Otherwise, or after 30 minutes, check that the mirror is up and point people to it: update the status
-     page and post the message.
+  2. Otherwise, or after 30 minutes, turn off the mirror's 301 to the primary so the mirror serves the app
+     (`RUNBOOK.md`, "The primary is down"), check it, and point people to it: update the status page and post the
+     message.
   3. If the outage lasts beyond the day and there is a custom domain, point the domain at the mirror. Add the
      domain on Netlify, then change the DNS record at the registrar. With a `*.pages.dev` address nothing can be
      repointed, so the mirror address is the way.

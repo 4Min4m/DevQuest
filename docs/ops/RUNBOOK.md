@@ -5,12 +5,41 @@ are in `monitoring.md`.
 
 ## Deploy
 
-Merging into `main` deploys. Cloudflare Pages (primary) and Netlify (mirror) both build it with
-`npm run fetch:python && npm run build`. CI runs on the same push; a red CI means **roll back**, see below.
+Merging into `main` deploys. Cloudflare Pages (primary, https://opsipelago.pages.dev) and Netlify (mirror,
+https://opsipelago.netlify.app) both build the same commit with `npm run fetch:python && npm run build`. CI runs on the same push; a red CI means **roll back**, see below.
 After a deploy:
 
 1. Run the monitor by hand (*Actions*, *Monitor*, *Run workflow*), or run `npm run monitor` locally.
 2. Open the site. Visitors with the app open get "A new version of the app is available" (service worker).
+
+## Primary and mirror: how visitors are served
+
+| | Normal (from launch) | The primary is down |
+|---|---|---|
+| https://opsipelago.pages.dev (primary) | serves the app | down |
+| https://opsipelago.netlify.app (mirror) | answers every path with a 301 to the same path on the primary | serves the app itself |
+| Canonical tag on every page | the primary | the primary (unchanged) |
+
+Both hosts build every push to `main`, so the mirror always holds the same build as the primary, ready to serve. The
+301 lives in `netlify.toml` (the commented block above the app rewrite): it is switched on at launch by uncommenting
+it, and it is the only thing to change in an outage.
+
+### The primary is down
+
+1. Confirm it: the monitor or the uptime monitor fails for the primary, cloudflarestatus.com shows an incident, or
+   `curl -sI https://opsipelago.pages.dev/` fails. Give a Cloudflare incident up to 30 minutes (`BCP.md` scenario 2).
+2. Turn the mirror's redirect off: in `netlify.toml`, comment out the five lines of the 301 again, commit to `main`
+   and push. Netlify rebuilds (a few minutes; *Deploys* shows it). The mirror now serves the app.
+3. Check it: `curl -sI https://opsipelago.netlify.app/` answers `200`, not `301`; open it in a browser.
+4. Tell people: post the `BCP.md` scenario 2 message with the mirror address. Progress is stored per address, so a
+   learner moving to the mirror brings it with *Profile → Backup & restore* (a file or a move link).
+5. When the primary is back: uncomment the 301 again, push, and check that `https://opsipelago.netlify.app/` answers
+   `301` to the primary. Note the outage in the drill log (`BCP.md`).
+
+The Cloudflare build of that push may fail while Cloudflare is down; it builds the next push once it is back.
+
+GitHub Pages is not a third copy (it is off, `cloudflare-pages-setup.md`): it is only one of the places a release can
+be restored to if both hosts are down for long (below).
 
 ## Release (the backup, RPO)
 

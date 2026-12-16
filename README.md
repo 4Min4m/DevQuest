@@ -8,7 +8,7 @@ XP, levels, streaks, hearts, badges and boss fights. There is no account, no ins
 touches a real system.
 
 <!-- generated:try -->
-**Try it: [devopsquest.netlify.app](https://devopsquest.netlify.app)**, free, no account. Source: [github.com/4Min4m/opsipelago](https://github.com/4Min4m/opsipelago).
+**Try it: [opsipelago.pages.dev](https://opsipelago.pages.dev)**, free, no account. Source: [github.com/4Min4m/opsipelago](https://github.com/4Min4m/opsipelago).
 <!-- /generated:try -->
 
 <!-- Hero GIF placeholder: a 10–15 second recording of the first mission (type a command, the objective ticks, the

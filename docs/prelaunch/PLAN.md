@@ -651,10 +651,19 @@ removing a deploy workflow and for every step only they can do (repository renam
     `backupFile.test.ts`, `e2e/storage.e2e.ts`;
   - `.env` and `README.md` (the address `devopsquest.netlify.app`): step 144; `docs/ROADMAP.md`,
     `docs/NEXT_SESSION_PROMPT.md`, `docs/AFTER_MERGE.md`, `docs/LAUNCH-READINESS.md`: steps 146 and 149.
-- [ ] **144 · Hosting.** Cloudflare Pages `opsipelago.pages.dev` (primary), Netlify `opsipelago.netlify.app`
+- [x] **144 · Hosting.** Cloudflare Pages `opsipelago.pages.dev` (primary), Netlify `opsipelago.netlify.app`
   (mirror, same commit, the 301 switched on at launch and off when the primary is down) in `netlify.toml`, the
   setup docs and the runbook; GitHub Pages checked (live or not) and described as an emergency option only; a
   canonical tag to `SITE_URL` on every host's copy.
+  Done: `.env` = `https://opsipelago.pages.dev` (share images, the social preview and the README regenerated);
+  `netlify.toml` names the mirror and holds the 301 to `https://opsipelago.pages.dev/:splat`, commented until launch
+  and moved **above** the app rewrite (below it, Netlify would never have used it: the rewrite matches every path
+  first); `headers.test.ts` checks its target and position. `cloudflare-pages-setup.md`: the table of both hosts,
+  the project name `opsipelago`, the Netlify rename, `VITE_SITE_URL` left unset on both hosts, `MIRROR_URL`, and
+  GitHub Pages. GitHub Pages: no workflow since step 45 and the API reports no Pages site, so nothing was live and
+  nothing needed removing; written down as an emergency restore target only. `RUNBOOK.md`: "Primary and mirror"
+  with the outage flow; `BCP.md` scenario 2 and `monitoring.md` follow it. All 41 prerendered pages carry a canonical
+  link to the primary on every host (the same build), and the app sets it on every navigation.
 - [ ] **145 · Public-repository hygiene.** gitleaks over the full history; a search of files and history for
   private details; "Report a mistake" and the issue templates checked end to end; community files; workflow
   permissions, fork safety and pinned actions; the owner's checklist of GitHub settings.
