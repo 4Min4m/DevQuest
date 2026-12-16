@@ -45,7 +45,7 @@ primary keeps serving.
   1. Confirm on Netlify, under *Usage* or *Billing*, that the cause is credits rather than an incident
      (netlifystatus.com).
   2. Do nothing urgent: the primary serves everyone. Note the date in the drill log.
-  3. To lower usage, stop deploy previews and branch deploys (`AFTER_MERGE.md`). Builds use the most credits;
+  3. To lower usage, stop deploy previews and branch deploys ([LAUNCH-READINESS.md](../LAUNCH-READINESS.md) "Also open"). Builds use the most credits;
      Netlify skips builds for docs-only changes (`netlify.toml` `ignore`).
   4. If the primary is also down, go to scenario 2.
 - **Verification:** the mirror answers again after the credit reset, and the monitor's next run is green.

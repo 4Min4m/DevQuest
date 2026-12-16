@@ -751,6 +751,16 @@ removing a deploy workflow and for every step only they can do (repository renam
   the end of `CLAUDE.md`, with the real files (A `docs/HISTORY.md`, B `docs/ROADMAP.md` §1, C `docs/LAUNCH-READINESS.md`)
   and the documentation map.
 - [x] **149 · Handoff.** Checkpoint 14 in `docs/CHECKPOINT.md`, `docs/NEXT_SESSION_PROMPT.md`.
+- [x] **150 · Documentation merges (approved 2026-12-16) and web-UI-only owner steps.**
+  - `docs/AFTER_MERGE.md` removed: its branch paragraphs and settled decisions are in `docs/HISTORY.md` "Branch notes",
+    its still-open items in `docs/LAUNCH-READINESS.md` "Also open" (stale paths and the email report flow corrected).
+  - `docs/ROADMAP.md` renamed `docs/STATUS.md` (the status snapshot only; `fillStatus`, `readme.test.ts`, `npm run
+    readme`); its assessment after step 96 is `docs/CONTENT_ROADMAP.md` §7. References updated in `CLAUDE.md`, the
+    README, CATALOG (`scripts/lib/catalog.ts`), CHECKPOINT, LAUNCH-READINESS, NEXT_SESSION_PROMPT, BCP and the
+    launch-plan review; older history entries keep the old names.
+  - The owner works in the GitHub web UI only (no machine, no Codespace): `git remote set-url` is not needed
+    (repository-settings §0); `last-mit-release` and `v1.0.0` are made through *Releases* (LAUNCH-READINESS steps 3
+    and 9, RUNBOOK "Release").
 
 ## Dependencies (short)
 

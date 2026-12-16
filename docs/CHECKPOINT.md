@@ -2,8 +2,8 @@
 
 The journey of building this app, one checkpoint per body of work: what exists, what is known to be
 missing, what must be done before going public, and where it is heading. Newest checkpoint first.
-Change history and step-by-step history: `docs/HISTORY.md` (the README's "Status" until step 139). Current status: `docs/ROADMAP.md` §1. Owner's to-do after a
-merge: `docs/AFTER_MERGE.md`.
+Change history and step-by-step history: `docs/HISTORY.md` (the README's "Status" until step 139). Current status: `docs/STATUS.md` (`docs/ROADMAP.md` §1 until step 150). Owner's to-do list:
+`docs/LAUNCH-READINESS.md` (`docs/AFTER_MERGE.md` until step 150).
 
 **How to update:** when the owner says "update checkpoint" (or a body of work is merged), add a new
 dated section at the top with the same four headings, and mark items of older checkpoints as done
@@ -30,24 +30,24 @@ The owner renamed the product **DevQuest → Opsipelago** and made the repositor
 
 ### 1. What exists
 
-- **Product facts:** see `docs/ROADMAP.md` §1 (name, addresses, licences, numbers, consoles). Content unchanged:
+- **Product facts:** see `docs/STATUS.md` (was `docs/ROADMAP.md` §1) (name, addresses, licences, numbers, consoles). Content unchanged:
   94 lessons, 279 hands-on missions, 74 boss fights, 100 knowledge checks, 5 capstones, 6 practice exams, 3 exam
   simulators, 237 commands, 7 web consoles.
 - **Engineering:** 3050 unit tests (168 files) pass; 206 Playwright tests in 35 files (desktop, Pixel 7, component
   gallery). First load 299.8 of 300 kB (`NotFound` became a lazy chunk in step 143 to stay under).
-- **Documentation jobs:** change history `docs/HISTORY.md` "Changes (newest first)"; status `docs/ROADMAP.md` §1;
+- **Documentation jobs:** change history `docs/HISTORY.md` "Changes (newest first)"; status `docs/STATUS.md`;
   launch readiness `docs/LAUNCH-READINESS.md`; plan vs reality `docs/prelaunch/06-launch-plan-review.md`.
 
 ### 2. Known gaps
 
 - **Owner's manual steps, in order:** merge → rename the repository to `4Min4m/opsipelago` and
-  `git remote set-url` → push `last-mit-release` → rename the Netlify site to `opsipelago` (leave `VITE_SITE_URL`
+  nothing else for a web-UI-only setup (repository-settings §0) → push `last-mit-release` → rename the Netlify site to `opsipelago` (leave `VITE_SITE_URL`
   unset) and create the Cloudflare Pages project `opsipelago` → the GitHub settings checklist
   (`docs/ops/repository-settings.md` §2: security features, Actions permissions, `main` ruleset, labels `content` and
   `lesson-request`, topics, social preview) → `MIRROR_URL` and the monitoring test → enable the 301 → Post Inspector,
   Lighthouse live → friend test → `v1.0.0`.
 - **Between the merge and the repository rename** the app's GitHub links 404.
-- **Proposed documentation merges, waiting for approval** (PLAN step 146): `AFTER_MERGE.md` into
+- ✅ **Documentation merges done in step 150** (approved by the owner; PLAN step 150): `AFTER_MERGE.md` into
   `LAUNCH-READINESS.md` + `HISTORY.md`; `ROADMAP.md` §2–6 into `CONTENT_ROADMAP.md`, then `ROADMAP.md` → `STATUS.md`.
 - **Launch-plan decisions** (`06-launch-plan-review.md` §8): monetization vs the brief, the 12 January date, the
   simulated sign-in pages, how screenshots and GIFs are made, channel tags.
@@ -61,7 +61,7 @@ The owner renamed the product **DevQuest → Opsipelago** and made the repositor
 ### 3. Must-haves before going public
 
 The repository is already public. Before announcing: the manual steps above up to the friend test, and the facts in
-every post taken from `docs/ROADMAP.md` §1 (not the launch plan's older numbers).
+every post taken from `docs/STATUS.md` (not the launch plan's older numbers).
 
 ### 4. Direction
 

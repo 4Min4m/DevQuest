@@ -59,7 +59,7 @@ const BLOCK = /(<!-- generated:([a-z]+) -->\n)[\s\S]*?(\n<!-- \/generated:\2 -->
 
 /**
  * A document with its generated blocks refilled. Throws on a block it does not know, and on a block of `required`
- * that is missing (the README needs them all; `docs/ROADMAP.md`'s status snapshot only some).
+ * that is missing (the README needs them all; `docs/STATUS.md` only some).
  */
 export function fillGenerated(text: string, blocks: Record<string, string>, label: string, required: readonly string[]): string {
   const seen = new Set<string>();
@@ -77,10 +77,10 @@ export function fillReadme(text: string, blocks = readmeBlocks()): string {
   return fillGenerated(text, blocks, 'README', Object.keys(blocks));
 }
 
-/** The blocks of the status snapshot in `docs/ROADMAP.md` §1 (job B): where it lives and the numbers. */
+/** The blocks of the status snapshot `docs/STATUS.md` (job B): where it lives and the numbers. */
 export const STATUS_BLOCKS = ['try', 'numbers', 'paths', 'consoles'] as const;
 
-/** `docs/ROADMAP.md` with its status snapshot's blocks refilled. */
+/** `docs/STATUS.md` with its status snapshot's blocks refilled. */
 export function fillStatus(text: string, blocks = readmeBlocks()): string {
-  return fillGenerated(text, blocks, 'ROADMAP', STATUS_BLOCKS);
+  return fillGenerated(text, blocks, 'STATUS', STATUS_BLOCKS);
 }

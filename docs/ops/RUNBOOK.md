@@ -43,7 +43,9 @@ be restored to if both hosts are down for long (below).
 
 ## Release (the backup, RPO)
 
-Tag every deploy you would want to restore, at least at the end of each body of work:
+Tag every deploy you would want to restore, at least at the end of each body of work. **In the web UI** (no clone
+needed): *Releases → Draft a new release*, a new tag such as `v1.0.0` (*Create new tag on publish*), target `main`,
+*Publish release*; if no *Release* run starts, run it by hand (below). **From a clone:**
 
 ```bash
 git tag -a v1.0.0 -m "Launch"

@@ -4,7 +4,7 @@
 
 Everything the app contains and simulates, listed from the source itself. For how to use the app see
 [TUTORIAL.md](TUTORIAL.md); for how the code is organised see [CLAUDE.md](../CLAUDE.md); for gaps and next steps see
-[ROADMAP.md](ROADMAP.md).
+[CONTENT_ROADMAP.md](CONTENT_ROADMAP.md).
 
 ## Contents
 

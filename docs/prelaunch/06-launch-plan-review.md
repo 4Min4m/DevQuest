@@ -14,7 +14,7 @@ repository.
 | The plan says | True now | Where |
 |---|---|---|
 | Name "DevQuest" (posts, Show HN title, honesty text, case study) | **Opsipelago** (step 143); the repository moves to `4Min4m/opsipelago` | `src/config/site.ts`, [HISTORY.md](../HISTORY.md) "Changes" |
-| 86 lessons, 244 missions, 66 boss fights ("66 production incidents you are allowed to fail") | 94 lessons, 279 hands-on missions, 74 boss fights, 100 knowledge checks, 5 capstones, 6 practice exams, 3 exam simulators | generated: [ROADMAP.md](../ROADMAP.md) §1, `README.md` |
+| 86 lessons, 244 missions, 66 boss fights ("66 production incidents you are allowed to fail") | 94 lessons, 279 hands-on missions, 74 boss fights, 100 knowledge checks, 5 capstones, 6 practice exams, 3 exam simulators | generated: [STATUS.md](../STATUS.md), `README.md` |
 | "MIT code and CC BY-NC-SA content" | Code **FSL-1.1-MIT** (source-available, never "open source"); versions up to `last-mit-release` were MIT. Content CC BY-NC-SA 4.0 | `LICENSE`, `LICENSE-CONTENT.md` |
 | Hosting on Netlify ("check Netlify plan limits") | Primary **Cloudflare Pages** (`opsipelago.pages.dev`), Netlify is the mirror (`opsipelago.netlify.app`) with a 301 ready | [ops/cloudflare-pages-setup.md](../ops/cloudflare-pages-setup.md) |
 | A free, open project | Free and **source-available**; wording rule in `CLAUDE.md` | `CLAUDE.md` |

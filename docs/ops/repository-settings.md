@@ -11,15 +11,14 @@ README, "Report a mistake", "Suggest a lesson", the About page and the footer. I
 1. **Merge** the branch with the rename into `main`. Both hosts rebuild. Until step 2, the new issue and source links
    show GitHub's 404 page, so do step 2 right after.
 2. **Rename:** GitHub → the repository → **Settings → General → Repository name** → `opsipelago` → **Rename**.
-3. **Your clone:** in each local copy,
-
-   ```bash
-   git remote set-url origin https://github.com/4Min4m/opsipelago.git
-   ```
-
-   (`git remote -v` shows the result).
-4. **Deploys still trigger:** push a small change (for example a line in `docs/HISTORY.md`, which neither host
-   builds for) or use each dashboard's "retry deploy", then check that a new deploy appears in Cloudflare Pages
+3. **Clones: nothing to do if you work only in the GitHub web UI** (no machine, no Codespace): there is no clone to
+   update. GitHub forwards the old address, so an old clone or an open Claude session keeps pushing and pulling.
+   Only if you later make a clone on a machine or in a Codespace from before the rename, run there
+   `git remote set-url origin https://github.com/4Min4m/opsipelago.git` (`git remote -v` shows the result).
+   A new Codespace or Claude session made after the rename already uses the new name.
+4. **Deploys still trigger:** in the web UI, open `docs/HISTORY.md` on `main`, click the pencil (*Edit this file*),
+   change one line (for example a date in "Changes"), and *Commit changes* directly to `main`; or use each dashboard's
+   "retry deploy", then check that a new deploy appears in Cloudflare Pages
    (project → Deployments) and Netlify (site → Deploys). If one does not, reconnect the repository in that
    dashboard: Cloudflare Pages → Settings → Builds → Git repository; Netlify → Site configuration → Build & deploy →
    Link repository.

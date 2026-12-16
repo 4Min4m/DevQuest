@@ -10,7 +10,7 @@ git history: this file at step 105.)
 
 ---
 
-Read, in this order: `CLAUDE.md`; the top of `docs/CHECKPOINT.md` (Checkpoint 14); `docs/ROADMAP.md` §1 (the status snapshot);
+Read, in this order: `CLAUDE.md`; the top of `docs/CHECKPOINT.md` (Checkpoint 14); `docs/STATUS.md` (the status snapshot);
 `docs/LAUNCH-READINESS.md`; `docs/prelaunch/06-launch-plan-review.md`;
 `docs/prelaunch/05-quality-report.md`; `docs/qa/FRIEND-TEST.md` if I give you friend-test results. Skim
 `docs/prelaunch/PLAN.md` (how the pre-launch steps were done, with notes), `docs/prelaunch/design-gaps.md` and
@@ -39,7 +39,7 @@ How to work (my rules):
   `src/config/site.ts`.
 - Recommend one choice when you need a decision; don't give me a survey. Park improvement ideas unless I ask.
 - Follow `CLAUDE.md` "Change history, status and documentation": a plain-language entry in `docs/HISTORY.md` for every
-  change a user could notice (`[post]` if worth announcing), `docs/ROADMAP.md` §1 and `docs/LAUNCH-READINESS.md` kept
+  change a user could notice (`[post]` if worth announcing), `docs/STATUS.md` and `docs/LAUNCH-READINESS.md` kept
   true, no new documentation files when one fits. Never commit or edit my external launch plan.
 - First check: CI on `main` after the merge (the branch runs for steps 143–145 were cancelled by newer pushes).
 - Update `docs/CHECKPOINT.md` at the end of the body of work.

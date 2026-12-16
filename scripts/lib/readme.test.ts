@@ -35,8 +35,8 @@ describe('README.md', () => {
   });
 });
 
-describe('docs/ROADMAP.md status snapshot', () => {
-  const roadmap = () => readFileSync(resolve(__dirname, '../../docs/ROADMAP.md'), 'utf8');
+describe('docs/STATUS.md status snapshot', () => {
+  const roadmap = () => readFileSync(resolve(__dirname, '../../docs/STATUS.md'), 'utf8');
 
   it('has its generated blocks up to date (run `npm run readme` after changing content, config or consoles)', () => {
     const text = roadmap();
@@ -44,6 +44,6 @@ describe('docs/ROADMAP.md status snapshot', () => {
   });
 
   it('fails when a block of the snapshot is missing', () => {
-    expect(() => fillStatus('nothing here')).toThrow(/ROADMAP: no generated block "try"/);
+    expect(() => fillStatus('nothing here')).toThrow(/STATUS: no generated block "try"/);
   });
 });
