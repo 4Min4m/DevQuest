@@ -99,7 +99,7 @@ export const tar: CommandDef = {
             if (f === 'f') file = v;
             else dir = v;
             break;
-          } else if (f === 'j' || f === 'J') return fail(`devquest: tar -${f} (${f === 'j' ? 'bzip2' : 'xz'}) is not simulated; use -z (gzip)`, 1);
+          } else if (f === 'j' || f === 'J') return fail(`opsipelago: tar -${f} (${f === 'j' ? 'bzip2' : 'xz'}) is not simulated; use -z (gzip)`, 1);
           else return fail(`tar: invalid option -- '${f}'\nTry 'tar --help' or 'tar --usage' for more information.`);
         }
       } else names.push(a);

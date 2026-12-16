@@ -51,7 +51,7 @@ export const printf: CommandDef = {
     const args = [...ctx.args];
     if (args[0] === '--') args.shift();
     if (args[0] === '-v') {
-      ctx.err('devquest: printf -v is not supported\n');
+      ctx.err('opsipelago: printf -v is not supported\n');
       return 2;
     }
     const fmt = args.shift();

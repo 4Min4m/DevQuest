@@ -49,7 +49,7 @@ current free-plan terms when you sign up; any similar free service will do.
 1. Sign up with the email you want alerts at.
 2. Add a monitor of type *HTTP(s)* on the primary address, with the shortest interval the free plan allows.
 3. Add a second monitor on the mirror address.
-4. Add a keyword check: *Keyword* monitor, keyword `DevQuest` (the page title, `APP_NAME`), "alert if not
+4. Add a keyword check: *Keyword* monitor, keyword `Opsipelago` (the page title, `APP_NAME`), "alert if not
    exists". A host's error page then counts as down.
 5. Create a **status page** with both monitors. Use the status page's own address, not a subdomain of the
    site, so it stays up when the site is down. Put its link in `docs/ops/BCP.md` (Contacts) and, when the

@@ -1,11 +1,24 @@
-# DevQuest: how it was built
+# Opsipelago (formerly DevQuest): how it was built
+
+## Changes (newest first)
+
+What a learner or visitor could notice, in plain words, newest first. `[post]` marks a change worth announcing.
+Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
+developer history follows under "Status".
+
+- **2026-12-16** · The logo in the header now takes you to the home page from anywhere (it used to open the map), and
+  the home page offers "Continue where you left off" once you have played.
+- **2026-12-16** · "Report a mistake" and "Suggest a lesson" now open a pre-filled issue in the public GitHub
+  repository; email is still offered.
+- **2026-12-16** · [post] Renamed from DevQuest to Opsipelago. Progress saved in your browser moves to the new name
+  by itself, nothing to do.
+
+## Status (step by step, steps 1–105)
 
 The step-by-step history of DevQuest, one entry per step. It was the "Status" section of the README until step 139,
 when the README became the public front page; the text below is unchanged. The checkpoints (what exists, gaps,
 must-haves, direction at the end of each body of work) are in [CHECKPOINT.md](CHECKPOINT.md); the pre-launch
 program (steps 106–141) is in [prelaunch/PLAN.md](prelaunch/PLAN.md).
-
-## Status
 
 - **Step 1 done:** project scaffold, virtual filesystem, shell parser/executor and the core
   Linux commands, all unit-tested, wired to an xterm.js terminal page.

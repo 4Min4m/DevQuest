@@ -440,7 +440,7 @@ samp {
   cursor: pointer;
 }
 
-/* The DevQuest mark (LogoMark.tsx), in the app header and on the landing page. */
+/* The Opsipelago mark (LogoMark.tsx), in the app header and on the landing page. */
 .dq-mark__sun { fill: var(--dq-primary); }
 /* The hill is the dark ink in both themes (design: dark bg in dark, text colour in light); the flag the paper. */
 .dq-mark__hill { fill: var(--dq-bg); }

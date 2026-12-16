@@ -70,13 +70,13 @@ learn:
       - cmd: ls -l /etc/ssl/shop/
         output: |-
           total 8
-          -rw-r--r-- 1 root root 484 Nov  3 09:00 shop.crt
+          -rw-r--r-- 1 root root 488 Nov  3 09:00 shop.crt
           -rw------- 1 root root 147 Nov  3 09:00 shop.key
         note: The key is readable only by root; the certificate is public.
       - cmd: openssl x509 -in /etc/ssl/shop/shop.crt -noout -subject -issuer
         output: |-
           subject=CN = shop.local
-          issuer=O = DevQuest, CN = Acme Internal CA
+          issuer=O = Opsipelago, CN = Acme Internal CA
       - cmd: openssl x509 -in /etc/ssl/shop/shop.crt -noout -enddate
         output: |-
           notAfter=Jan 22 09:00:00 2027 GMT

@@ -116,7 +116,7 @@ export function kubectlSetSelector(k: KCtx, argv: string[]): number {
   }
   authorize(k, 'patch', t.res, ns, t.names[0]);
   const obj = findOne(k, t.res, ns, t.names[0]);
-  if (obj.kind !== 'Service') throw new KubectlError(`error: the ${obj.kind.toLowerCase()} "${obj.metadata.name}" cannot be updated: selector is immutable or not supported (devquest: set selector works on Services)`);
+  if (obj.kind !== 'Service') throw new KubectlError(`error: the ${obj.kind.toLowerCase()} "${obj.metadata.name}" cannot be updated: selector is immutable or not supported (opsipelago: set selector works on Services)`);
   obj.spec.selector = selector;
   k.out(`${qualified(obj.kind, obj.metadata.name)} selector updated\n`);
   return 0;

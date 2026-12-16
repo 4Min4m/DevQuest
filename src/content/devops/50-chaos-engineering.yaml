@@ -314,10 +314,10 @@ missions:
     title: Node maintenance without downtime
     type: guided
     prompt: |
-      Node `devquest-worker2` needs a kernel upgrade. `cart` runs **1 replica** — on that node — and is
+      Node `opsipelago-worker2` needs a kernel upgrade. `cart` runs **1 replica** — on that node — and is
       protected by a PodDisruptionBudget someone added after an outage.
 
-      **Drain `devquest-worker2`** (ignore the DaemonSets) so that `cart` keeps at least one ready pod
+      **Drain `opsipelago-worker2`** (ignore the DaemonSets) so that `cart` keeps at least one ready pod
       the whole time. Keep the budget.
     initialState:
       kubeImages:
@@ -376,15 +376,15 @@ missions:
       checks:
         - type: kubeResource
           kind: Node
-          name: devquest-worker2
+          name: opsipelago-worker2
           path: spec.unschedulable
           equals: "true"
-          message: devquest-worker2 isn't cordoned yet.
+          message: opsipelago-worker2 isn't cordoned yet.
         - type: kubePods
           selector: app=cart
           ready: 1
-          notNode: devquest-worker2
-          message: cart still has pods on devquest-worker2.
+          notNode: opsipelago-worker2
+          message: cart still has pods on opsipelago-worker2.
       guards:
         - type: kubeResource
           kind: PodDisruptionBudget
@@ -394,10 +394,10 @@ missions:
     par: 5
     solution:
       - kubectl get pdb cart
-      - kubectl drain devquest-worker2 --ignore-daemonsets --timeout=30s || true
+      - kubectl drain opsipelago-worker2 --ignore-daemonsets --timeout=30s || true
       - kubectl scale deployment cart --replicas=2
       - kubectl rollout status deployment/cart
-      - kubectl drain devquest-worker2 --ignore-daemonsets
+      - kubectl drain opsipelago-worker2 --ignore-daemonsets
     explain: |
       A budget of `minAvailable: 1` on a single replica allows zero disruptions: the drain retries
       forever and the upgrade stalls. With two replicas the eviction API lets one go at a time, and the

@@ -298,7 +298,7 @@ export const nginxCommand: CommandDef = {
       }
       return 0;
     }
-    ctx.err(`devquest: nginx runs as the nginx service (systemctl start nginx); here use nginx -t, nginx -T, nginx -s reload or nginx -v\n`);
+    ctx.err(`opsipelago: nginx runs as the nginx service (systemctl start nginx); here use nginx -t, nginx -T, nginx -s reload or nginx -v\n`);
     return 1;
   },
 };

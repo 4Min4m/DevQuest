@@ -91,7 +91,7 @@ const dbInstance: ResourceType = {
   create(p, cfg) {
     const c = p.aws();
     const id = str(cfg.identifier) ?? `terraform-${String(p.seed).padStart(26, '0').slice(0, 26)}`;
-    if (cfg.port !== undefined && cfg.port !== null && Number(cfg.port) !== 5432) throw new ProviderError('creating RDS DB Instance: devquest: a port other than 5432 is not simulated');
+    if (cfg.port !== undefined && cfg.port !== null && Number(cfg.port) !== 5432) throw new ProviderError('creating RDS DB Instance: opsipelago: a port other than 5432 is not simulated');
     const common = {
       subnetGroup: str(cfg.db_subnet_group_name),
       sgIds: strs(cfg.vpc_security_group_ids),

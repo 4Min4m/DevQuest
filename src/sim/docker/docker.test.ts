@@ -114,7 +114,7 @@ describe('docker run', () => {
     const t = docker();
     const r = t.run('docker run --name fg nginx');
     expect(r.out).toContain('Configuration complete; ready for start up');
-    expect(r.err).toContain("devquest: 'fg' keeps running in the foreground");
+    expect(r.err).toContain("opsipelago: 'fg' keeps running in the foreground");
     expect(t.run('docker ps --format "{{.Names}} {{.State}}"').out).toBe('fg running\n');
   });
 
@@ -461,7 +461,7 @@ describe('volumes and bind mounts', () => {
   it('validates mount specs', () => {
     const t = docker();
     expect(t.run('docker run -v data:relative nginx').err).toMatch(/invalid mount path: 'relative' mount path must be absolute/);
-    expect(t.run('docker run -v ./x:/y:ro nginx').err).toMatch(/mount options \('ro'\) are not supported in devquest yet/);
+    expect(t.run('docker run -v ./x:/y:ro nginx').err).toMatch(/mount options \('ro'\) are not supported in opsipelago yet/);
     expect(t.run('docker run -v "my vol":/data nginx').err).toMatch(/"my vol" includes invalid characters for a local volume name.*If you intended to pass a host directory, use absolute path/);
   });
 });

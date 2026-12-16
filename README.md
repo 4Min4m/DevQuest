@@ -1,19 +1,19 @@
-# DevQuest
+# Opsipelago
 
 **Learn DevOps, SRE, platform, cloud and ML engineering by doing it, in a simulated terminal.**
 
-DevQuest is a free practice ground in your browser. Every lesson ends in a terminal or a web console where you fix,
+Opsipelago is a free practice ground in your browser. Every lesson ends in a terminal or a web console where you fix,
 build and ship things on simulated Linux machines, Kubernetes clusters and AWS accounts, and the game keeps score:
 XP, levels, streaks, hearts, badges and boss fights. There is no account, no install and no cost, and nothing you do
 touches a real system.
 
 <!-- generated:try -->
-**Try it: [devopsquest.netlify.app](https://devopsquest.netlify.app)**, free, no account. Source: [github.com/4Min4m/DevQuest](https://github.com/4Min4m/DevQuest).
+**Try it: [devopsquest.netlify.app](https://devopsquest.netlify.app)**, free, no account. Source: [github.com/4Min4m/opsipelago](https://github.com/4Min4m/opsipelago).
 <!-- /generated:try -->
 
 <!-- Hero GIF placeholder: a 10–15 second recording of the first mission (type a command, the objective ticks, the
 success card), 1280×720, under 5 MB, saved as docs/media/hero.gif. Until it is recorded, the social preview stands in. -->
-![DevQuest: learn DevOps by doing it](.github/social-preview.png)
+![Opsipelago: learn DevOps by doing it](.github/social-preview.png)
 
 ## What you can do
 
@@ -25,7 +25,7 @@ success card), 1280×720, under 5 MB, saved as docs/media/hero.gif. Until it is 
 - **Fight bosses**: a broken system, a pager going off and no hints.
 - **Follow a path** for a role, take **capstone projects** that build one system stage by stage, sit **exam-style
   practice** with a clock, and keep your skills fresh with **spaced recall** and a **daily mission**.
-- **Share an achievement** as a card ("Practice achievement on DevQuest. Not an official certification.").
+- **Share an achievement** as a card ("Practice achievement on Opsipelago. Not an official certification.").
 - **Keep your progress** in your own browser, back it up to a file, or move it to another device with a link.
   It works offline once loaded.
 
@@ -102,7 +102,7 @@ visit counter, which you can turn off (see the Privacy page).
 ## Honesty
 
 <!-- generated:honesty -->
-> DevQuest is an independent, unofficial learning project. All environments, including Linux, Kubernetes, AWS, Terraform, Prometheus and Grafana, are simulations that run in your browser; no real cloud resources are created and nothing is billed. Practice exams are exam-style exercises written for DevQuest and contain no real exam questions. DevQuest was built by Amin Amini with AI assistance (Claude Code); all content was reviewed by the author, but mistakes are possible, so please report them. DevQuest is not affiliated with, endorsed by or sponsored by Amazon Web Services, the Cloud Native Computing Foundation, the Linux Foundation, Grafana Labs, HashiCorp or any other company or project mentioned. All product names and trademarks belong to their owners and are used only to identify what is being simulated.
+> Opsipelago is an independent, unofficial learning project. All environments, including Linux, Kubernetes, AWS, Terraform, Prometheus and Grafana, are simulations that run in your browser; no real cloud resources are created and nothing is billed. Practice exams are exam-style exercises written for Opsipelago and contain no real exam questions. Opsipelago was built by Amin Amini with AI assistance (Claude Code); all content was reviewed by the author, but mistakes are possible, so please report them. Opsipelago is not affiliated with, endorsed by or sponsored by Amazon Web Services, the Cloud Native Computing Foundation, the Linux Foundation, Grafana Labs, HashiCorp or any other company or project mentioned. All product names and trademarks belong to their owners and are used only to identify what is being simulated.
 <!-- /generated:honesty -->
 
 The simulators are subsets of the real tools: a command or flag that is not simulated says so. Check the official
@@ -110,7 +110,7 @@ documentation, linked from every lesson under **Further reading**, before relyin
 
 ### How AI was used
 
-DevQuest's code and lessons were written with AI assistance (Claude Code) at authoring time, and reviewed by the
+Opsipelago's code and lessons were written with AI assistance (Claude Code) at authoring time, and reviewed by the
 author. The app itself makes no AI calls. What keeps the content honest is the test suite: every reference
 solution and every worked example is played against the simulator, outputs in the lessons are the simulator's own,
 and a similarity check compares the lesson text with the official documentation so that none of it is copied.
@@ -139,7 +139,7 @@ first. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md), and report secur
 
 ## License
 
-DevQuest is **source-available**. The code (everything outside `src/content/`) is under the
+Opsipelago is **source-available**. The code (everything outside `src/content/`) is under the
 [Functional Source License, Version 1.1, MIT Future License](LICENSE) (FSL-1.1-MIT): you may use, copy, modify and
 share it for any purpose except a competing commercial product or service, and each version becomes MIT-licensed
 two years after it is published. The learning content in `src/content/` is under CC BY-NC-SA 4.0
@@ -155,6 +155,6 @@ Versions up to `last-mit-release` were published under MIT.
 | [docs/TUTORIAL.md](docs/TUTORIAL.md) | how to use the app, the game rules, how to write lessons |
 | [docs/CATALOG.md](docs/CATALOG.md) | everything the app contains and simulates, generated from the code |
 | [CLAUDE.md](CLAUDE.md) | architecture, content format, rules enforced by tests |
-| [docs/HISTORY.md](docs/HISTORY.md) | how DevQuest was built, step by step |
+| [docs/HISTORY.md](docs/HISTORY.md) | how Opsipelago was built, step by step |
 | [docs/CHECKPOINT.md](docs/CHECKPOINT.md) | one checkpoint per body of work: what exists, gaps, direction |
 | [docs/ops/](docs/ops/) | hosting, monitoring, runbook, business continuity, analytics |

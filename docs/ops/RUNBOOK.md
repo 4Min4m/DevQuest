@@ -25,7 +25,7 @@ git push origin v1.0.0
 ```
 
 `.github/workflows/release.yml` builds that tag, Python included, runs the unit tests, and attaches
-`devquest-v1.0.0.zip` and its `.sha256` to a GitHub Release. To rebuild an existing tag, go to *Actions*,
+`opsipelago-v1.0.0.zip` and its `.sha256` to a GitHub Release. To rebuild an existing tag, go to *Actions*,
 *Release*, *Run workflow*, and enter the tag.
 
 ## Roll back a bad deploy (minutes)
@@ -51,10 +51,10 @@ If you locked Netlify's auto publishing, unlock it once the fix is pushed.
 
 ## Restore from a release (no working build on either host)
 
-1. Download `devquest-<tag>.zip` from the GitHub Release and check it against the `.sha256` file:
+1. Download `opsipelago-<tag>.zip` from the GitHub Release and check it against the `.sha256` file:
 
 ```bash
-sha256sum -c devquest-<tag>.zip.sha256
+sha256sum -c opsipelago-<tag>.zip.sha256
 ```
 
 2. Unzip it. The folder is the whole site, including `_headers`, `sw.js` and Python. Any static host must answer unknown paths with `index.html` (SPA fallback), or deep links such as `/lessons/x/2` give the host's own 404.
@@ -87,11 +87,11 @@ deploy. On Netlify, use *Deploys*, *Trigger deploy*, *Clear cache and deploy sit
 
 `.github/workflows/mirror.yml` pushes `main` and every tag to Codeberg once it is set up:
 
-1. On codeberg.org, create an empty repository (no README), for example `<you>/devquest`.
+1. On codeberg.org, create an empty repository (no README), for example `<you>/opsipelago`.
 2. Create a token: *Settings*, *Applications*, *Generate new token*, with the repository read-and-write scope.
 3. On GitHub, open the repository's *Settings*, *Secrets and variables*, *Actions*:
    - Under *Secrets*, add `CODEBERG_TOKEN` (the token).
-   - Under *Variables*, add `CODEBERG_REPO` (`<you>/devquest`).
+   - Under *Variables*, add `CODEBERG_REPO` (`<you>/opsipelago`).
 4. Go to *Actions*, *Mirror*, *Run workflow*. The Codeberg repository now has `main` and the tags.
 
 Without the secret and the variable, the workflow does nothing and passes. If the token expires, the workflow

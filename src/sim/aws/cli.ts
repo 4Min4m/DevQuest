@@ -150,7 +150,7 @@ function parseArgs(raw: string[]): { pos: string[]; args: Args; g: Globals } {
     else if (key === 'profile') g.profile = vals[0];
     else if (key === 'output') g.output = vals[0];
     else if (key === 'query') g.query = vals[0];
-    else if (key === 'cli-input-json' || key === 'endpoint-url') throw new CliError(`\ndevquest: --${key} is not simulated\n`, 252);
+    else if (key === 'cli-input-json' || key === 'endpoint-url') throw new CliError(`\nopsipelago: --${key} is not simulated\n`, 252);
     else args[key] = [...((args[key] as string[]) ?? []), ...vals];
   }
   if (args['dry-run']) g.dryRun = true;
@@ -529,7 +529,7 @@ const ec2 = (x: Ctx): unknown => {
       const i = aws.instances.find((y) => y.id === id && y.region === c.region);
       if (!i) throw new AwsError('InvalidInstanceID.NotFound', `The instance ID '${id}' does not exist`, T);
       const raw = one(x, 'instance-type');
-      if (raw === undefined) throw new CliError('\ndevquest: aws ec2 modify-instance-attribute supports --instance-type only\n', 252);
+      if (raw === undefined) throw new CliError('\nopsipelago: aws ec2 modify-instance-attribute supports --instance-type only\n', 252);
       const type = raw.trim().startsWith('{') ? String((JSON.parse(raw) as { Value: string }).Value) : raw.replace(/^Value=/, '');
       if (!api.INSTANCE_TYPES[type]) throw new AwsError('InvalidParameterValue', `Invalid value '${type}' for InstanceType.`, T);
       if (i.state !== 'stopped') throw new AwsError('IncorrectInstanceState', `The instance '${id}' is not in the 'stopped' state.`, T);
@@ -630,7 +630,7 @@ const ec2 = (x: Ctx): unknown => {
 
 
 function unsupported(svc: string, op: string): CliError {
-  return new CliError(`\naws: [ERROR]: argument operation: Found invalid choice '${op}'\n\nusage: aws [options] <command> <subcommand> [<subcommand> ...] [parameters]\n\ndevquest: 'aws ${svc} ${op}' is not simulated (or doesn't exist). Try 'aws ${svc} help'.\n`, 252);
+  return new CliError(`\naws: [ERROR]: argument operation: Found invalid choice '${op}'\n\nusage: aws [options] <command> <subcommand> [<subcommand> ...] [parameters]\n\nopsipelago: 'aws ${svc} ${op}' is not simulated (or doesn't exist). Try 'aws ${svc} help'.\n`, 252);
 }
 
 function s3api(x: Ctx): unknown {
@@ -1084,7 +1084,7 @@ function configure(ctx: CommandContext, pos: string[], g: Globals): number {
   const answers = ctx.stdin.split('\n');
   const prompts: [string, string][] = [['AWS Access Key ID', 'aws_access_key_id'], ['AWS Secret Access Key', 'aws_secret_access_key'], ['Default region name', 'region'], ['Default output format', 'output']];
   if (!ctx.stdin) {
-    ctx.err('devquest: `aws configure` asks four questions; answer them with `aws configure set <name> <value>` (aws_access_key_id, aws_secret_access_key, region, output), or pipe the answers in.\n');
+    ctx.err('opsipelago: `aws configure` asks four questions; answer them with `aws configure set <name> <value>` (aws_access_key_id, aws_secret_access_key, region, output), or pipe the answers in.\n');
     return 1;
   }
   prompts.forEach(([label, key], i) => {
@@ -1178,7 +1178,7 @@ export const INVOKE_SERVICES = new Set(['ec2', 's3api', 'sts', 'iam', 'elbv2', '
  * missing or invalid option). Used by the AWS Management Console.
  */
 export function invoke(c: Caller, svc: string, op: string, opts: Record<string, string | string[] | boolean | number>, ctx: CommandContext): unknown {
-  if (!INVOKE_SERVICES.has(svc)) throw new AwsError('UnknownOperationException', `devquest: the ${svc} API is not simulated for the console`, opTitle(op));
+  if (!INVOKE_SERVICES.has(svc)) throw new AwsError('UnknownOperationException', `opsipelago: the ${svc} API is not simulated for the console`, opTitle(op));
   const args: Args = {};
   for (const [k, v] of Object.entries(opts)) {
     if (v === false || v === undefined || v === null) continue;
@@ -1222,14 +1222,14 @@ export const awsCommand: CommandDef = {
       return 252;
     }
     if (!AWS_CLI_SERVICES.has(svc)) {
-      ctx.err(`\nusage: aws [options] <command> <subcommand> [<subcommand> ...] [parameters]\n\naws: error: argument command: Invalid choice, valid choices are:\n\n${[...AWS_CLI_SERVICES].join(' | ')}\n\n(devquest simulates these services)\n`);
+      ctx.err(`\nusage: aws [options] <command> <subcommand> [<subcommand> ...] [parameters]\n\naws: error: argument command: Invalid choice, valid choices are:\n\n${[...AWS_CLI_SERVICES].join(' | ')}\n\n(opsipelago simulates these services)\n`);
       return 252;
     }
     try {
       if (svc === 'configure') return configure(ctx, [op, ...rest].filter(Boolean) as string[], g);
       if (!op) throw new CliError(`\nusage: aws [options] <command> <subcommand> [<subcommand> ...] [parameters]\n\naws: error: the following arguments are required: operation\n`, 252);
       if (op === 'help') {
-        ctx.out(`devquest: try \`aws ${svc} <operation>\`; see the lesson for the supported operations.\n`);
+        ctx.out(`opsipelago: try \`aws ${svc} <operation>\`; see the lesson for the supported operations.\n`);
         return 0;
       }
       const opName = svc === 's3' ? S3_OPS[op] ?? opTitle(op) : opTitle(op);

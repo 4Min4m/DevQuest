@@ -138,7 +138,7 @@ describe('sed: the rest of GNU sed', () => {
     expect(t.run("sed 'b nowhere' f.txt").err).toMatch(/can't find label for jump to `nowhere'/);
     expect(t.run("sed '{p' f.txt").err).toMatch(/unmatched `\{'/);
     expect(t.run("sed 'y/ab/c/' f.txt").err).toMatch(/strings for `y' command are different lengths/);
-    expect(t.run("sed 'l' f.txt").err).toMatch(/devquest: sed `l' is not simulated/);
+    expect(t.run("sed 'l' f.txt").err).toMatch(/opsipelago: sed `l' is not simulated/);
     expect(t.run("sed --bogus p f.txt").err).toMatch(/^sed: invalid option -- 'bogus'/);
   });
 });

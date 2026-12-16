@@ -163,7 +163,7 @@ export function expand(text: string, d: TemplateData, name = '__alert'): string 
   if (!text.includes('{{')) return text;
   try {
     return text.replace(/\{\{-?\s*(.*?)\s*-?\}\}/g, (_m, action: string) => {
-      if (/^(if|range|with|else|end|define|template|block)\b/.test(action)) throw new TplError(`devquest: the template action "${action.split(/\s/)[0]}" is not simulated (variables, pipelines and functions are)`);
+      if (/^(if|range|with|else|end|define|template|block)\b/.test(action)) throw new TplError(`opsipelago: the template action "${action.split(/\s/)[0]}" is not simulated (variables, pipelines and functions are)`);
       let v: Val;
       for (const [i, part] of action.split(/\s*\|\s*/).entries()) v = command(words(part), d, name, i ? v : undefined);
       return show(v);

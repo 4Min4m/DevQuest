@@ -23,7 +23,7 @@ function findRun(repo: ForgeRepo, id: string | undefined, ctx: CommandContext): 
   if (!id) {
     const latest = [...repo.runs].sort((a, b) => b.createdAt - a.createdAt || b.id - a.id)[0];
     if (!latest) throw new GhError('found no runs');
-    ctx.note('devquest: no interactive picker here; using the most recent run\n');
+    ctx.note('opsipelago: no interactive picker here; using the most recent run\n');
     return latest;
   }
   const run = repo.runs.find((r) => String(r.id) === id);
@@ -138,7 +138,7 @@ function ghRun(ctx: CommandContext, argv: string[]): number {
     }
     case 'view': {
       const p = parse(rest, ['log', 'log-failed', 'verbose', 'exit-status', 'web'], ['job', 'attempt', 'json', 'jq'], { v: 'verbose', j: 'job', q: 'jq' });
-      if (p.flags.web) throw new GhError('devquest: there is no browser here; use `gh run view ID` and `--log` instead');
+      if (p.flags.web) throw new GhError('opsipelago: there is no browser here; use `gh run view ID` and `--log` instead');
       const { repo } = target(ctx, p);
       const run = findRun(repo, p.args[0], ctx);
       if (printJsonFields(ctx, p, [runFields(repo, run, now)], true, RUN_FIELDS)) return 0;
@@ -166,7 +166,7 @@ function ghRun(ctx: CommandContext, argv: string[]): number {
       if (stuck.length) {
         ctx.state.clock = Math.max(ctx.state.clock, now + 10 * 60_000);
         ctx.out(runSummary(repo, run, ctx.state.clock, false));
-        ctx.note(`devquest: stopped watching after 10 minutes: ${stuck.map((j) => j.name).join(', ')} never started (Waiting for a runner to pick up this job...)\n`);
+        ctx.note(`opsipelago: stopped watching after 10 minutes: ${stuck.map((j) => j.name).join(', ')} never started (Waiting for a runner to pick up this job...)\n`);
         return 1;
       }
       ctx.out(`Refreshing run status every 3 seconds. Press Ctrl+C to quit.\n${runSummary(repo, run, ctx.state.clock, true)}`);
@@ -189,7 +189,7 @@ function ghRun(ctx: CommandContext, argv: string[]): number {
     case 'cancel':
     case 'delete':
     case 'download':
-      throw new GhError(`devquest: 'gh run ${sub}' is real, but not simulated here`);
+      throw new GhError(`opsipelago: 'gh run ${sub}' is real, but not simulated here`);
   }
   throw new GhError(`unknown command "${sub ?? ''}" for "gh run"\n\nAvailable commands: list, view, watch, rerun`);
 }
@@ -345,10 +345,10 @@ export const gh: CommandDef = {
           }
           if (rest[0] === 'token') {
             // Any token works with the simulated api.github.com; this one can't be mistaken for a real one.
-            ctx.out('gho_devquest_simulated_token\n');
+            ctx.out('gho_opsipelago_simulated_token\n');
             return 0;
           }
-          throw new GhError(`devquest: you're already logged in as student (try \`gh auth status\`)`);
+          throw new GhError(`opsipelago: you're already logged in as student (try \`gh auth status\`)`);
         case 'run':
           return ghRun(ctx, rest);
         case 'workflow':
@@ -365,7 +365,7 @@ export const gh: CommandDef = {
         case 'api':
         case 'browse':
         case 'cache':
-          throw new GhError(`devquest: 'gh ${sub}' is real, but not simulated here (simulated: pr, run, workflow, secret, variable, auth)`);
+          throw new GhError(`opsipelago: 'gh ${sub}' is real, but not simulated here (simulated: pr, run, workflow, secret, variable, auth)`);
       }
       throw new GhError(`unknown command "${sub}" for "gh"\n\nUsage:  gh <command> <subcommand> [flags]`);
     } catch (e) {

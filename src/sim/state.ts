@@ -255,7 +255,7 @@ export function createDefaultFs(clock = DEFAULT_CLOCK): DirNode {
     {
       bin: {},
       etc: {
-        hostname: 'devquest\n',
+        hostname: 'opsipelago\n',
         'sysctl.conf':
           '#\n# /etc/sysctl.conf - Configuration file for setting system variables\n# See /etc/sysctl.d/ for additional system variables.\n# See sysctl.conf (5) for information.\n#\n\n#kernel.domainname = example.com\n\n# Uncomment the next line to enable packet forwarding for IPv4\n#net.ipv4.ip_forward=1\n\n# Uncomment the next line to enable packet forwarding for IPv6\n#net.ipv6.conf.all.forwarding=1\n',
         'sysctl.d': {
@@ -267,8 +267,8 @@ export function createDefaultFs(clock = DEFAULT_CLOCK): DirNode {
           'student:x:1000:1000:Student:/home/student:/bin/bash\n' +
           'www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\n',
         group: 'root:x:0:\nsudo:x:27:student\nwww-data:x:33:\ncrontab:x:101:\ndocker:x:999:student\nstudent:x:1000:\n',
-        'os-release': 'NAME="DevQuest Linux"\nID=devquest\nVERSION_ID="1.0"\n',
-        hosts: '127.0.0.1\tlocalhost\n127.0.1.1\tdevquest\n::1\tlocalhost ip6-localhost ip6-loopback\n',
+        'os-release': 'NAME="Opsipelago Linux"\nID=opsipelago\nVERSION_ID="1.0"\n',
+        hosts: '127.0.0.1\tlocalhost\n127.0.1.1\topsipelago\n::1\tlocalhost ip6-localhost ip6-loopback\n',
         'resolv.conf': '# This is /run/systemd/resolve/stub-resolv.conf managed by systemd-resolved\nnameserver 127.0.0.53\noptions edns0 trust-ad\nsearch .\n',
         sudoers: DEFAULT_SUDOERS,
         'sudoers.d': { README: '# Files in this directory are read by sudo after /etc/sudoers.\n# Names with a dot or ending in ~ are ignored. Always check with: visudo -c\n' },
@@ -288,8 +288,8 @@ export function createDefaultFs(clock = DEFAULT_CLOCK): DirNode {
       proc: { sys: sysctlTree() },
       home: {
         student: {
-          'notes.txt': 'Welcome to DevQuest!\nType `help` to list available commands.\n',
-          '.gitconfig': '[user]\n\tname = Student\n\temail = student@devquest.local\n[init]\n\tdefaultBranch = main\n',
+          'notes.txt': 'Welcome to Opsipelago!\nType `help` to list available commands.\n',
+          '.gitconfig': '[user]\n\tname = Student\n\temail = student@opsipelago.local\n[init]\n\tdefaultBranch = main\n',
           projects: {},
         },
       },
@@ -299,9 +299,9 @@ export function createDefaultFs(clock = DEFAULT_CLOCK): DirNode {
       var: {
         log: {
           syslog:
-            'Nov  3 08:59:01 devquest systemd[1]: Started Daily apt download activities.\n' +
-            'Nov  3 08:59:30 devquest CRON[412]: (root) CMD (run-parts /etc/cron.hourly)\n' +
-            'Nov  3 09:00:00 devquest sshd[655]: Server listening on 0.0.0.0 port 22.\n',
+            'Nov  3 08:59:01 opsipelago systemd[1]: Started Daily apt download activities.\n' +
+            'Nov  3 08:59:30 opsipelago CRON[412]: (root) CMD (run-parts /etc/cron.hourly)\n' +
+            'Nov  3 09:00:00 opsipelago sshd[655]: Server listening on 0.0.0.0 port 22.\n',
         },
         www: {},
       },
@@ -328,7 +328,7 @@ export function createDefaultFs(clock = DEFAULT_CLOCK): DirNode {
 export function createInitialState(overrides: Partial<SimState> = {}): SimState {
   const clock = overrides.clock ?? DEFAULT_CLOCK;
   const base: SimState = {
-    hostname: 'devquest',
+    hostname: 'opsipelago',
     user: 'student',
     cwd: '/home/student',
     fs: createDefaultFs(clock),
@@ -341,7 +341,7 @@ export function createInitialState(overrides: Partial<SimState> = {}): SimState 
       PWD: '/home/student',
       LANG: 'C.UTF-8',
       TERM: 'xterm-256color',
-      HOSTNAME: 'devquest',
+      HOSTNAME: 'opsipelago',
     },
     exported: ['HOME', 'USER', 'LOGNAME', 'SHELL', 'PATH', 'PWD', 'LANG', 'TERM'],
     users: [
@@ -490,7 +490,7 @@ export function refreshProc(state: SimState): void {
   proc.children.loadavg = f(`${p.load.map((l) => l.toFixed(2)).join(' ')} ${running}/${state.processes.length + 60} ${state.nextPid}\n`);
   proc.children.uptime = f(`${p.uptimeSec.toFixed(2)} ${(p.uptimeSec * p.cpus * 0.95).toFixed(2)}\n`);
   proc.children.cpuinfo = f(
-    Array.from({ length: p.cpus }, (_, i) => `processor\t: ${i}\nmodel name\t: DevQuest Virtual CPU @ 2.40GHz\ncpu cores\t: ${p.cpus}\n`).join('\n'),
+    Array.from({ length: p.cpus }, (_, i) => `processor\t: ${i}\nmodel name\t: Opsipelago Virtual CPU @ 2.40GHz\ncpu cores\t: ${p.cpus}\n`).join('\n'),
   );
 }
 

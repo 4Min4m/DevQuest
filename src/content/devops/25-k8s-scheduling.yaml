@@ -69,14 +69,14 @@ learn:
     steps:
       - cmd: kubectl get nodes
         output: |-
-          NAME                     STATUS   ROLES           AGE   VERSION
-          devquest-control-plane   Ready    control-plane   10d   v1.31.2
-          devquest-worker          Ready    <none>          10d   v1.31.2
-          devquest-worker2         Ready    <none>          10d   v1.31.2
-      - cmd: kubectl taint nodes devquest-worker2 gpu=true:NoSchedule
+          NAME                       STATUS   ROLES           AGE   VERSION
+          opsipelago-control-plane   Ready    control-plane   10d   v1.31.2
+          opsipelago-worker          Ready    <none>          10d   v1.31.2
+          opsipelago-worker2         Ready    <none>          10d   v1.31.2
+      - cmd: kubectl taint nodes opsipelago-worker2 gpu=true:NoSchedule
         output: |-
-          node/devquest-worker2 tainted
-      - cmd: kubectl describe node devquest-worker2 | grep Taints
+          node/opsipelago-worker2 tainted
+      - cmd: kubectl describe node opsipelago-worker2 | grep Taints
         output: |-
           Taints:             gpu=true:NoSchedule
       - cmd: |
@@ -135,12 +135,12 @@ missions:
     title: A node just for training jobs
     type: guided
     prompt: |
-      `devquest-worker2` is getting a GPU. Only the ML team's pods may run there.
+      `opsipelago-worker2` is getting a GPU. Only the ML team's pods may run there.
 
-      1. **Taint** `devquest-worker2` with `gpu=true:NoSchedule` and **label** it `gpu=true`.
+      1. **Taint** `opsipelago-worker2` with `gpu=true:NoSchedule` and **label** it `gpu=true`.
       2. Apply `k8s/trainer.yaml` (it already has the matching toleration and nodeSelector).
 
-      All `trainer` pods must land on `devquest-worker2`.
+      All `trainer` pods must land on `opsipelago-worker2`.
     initialState:
       files:
         /home/student/k8s/trainer.yaml: |
@@ -169,9 +169,9 @@ missions:
                   image: busybox
                   command: ["sh", "-c", "sleep 3600"]
     hints:
-      - text: "`kubectl taint nodes devquest-worker2 gpu=true:NoSchedule`"
+      - text: "`kubectl taint nodes opsipelago-worker2 gpu=true:NoSchedule`"
         cost: 5
-      - text: "`kubectl label node devquest-worker2 gpu=true`"
+      - text: "`kubectl label node opsipelago-worker2 gpu=true`"
         cost: 5
       - text: "`kubectl apply -f k8s/trainer.yaml`, then `kubectl get pods -o wide` — check the NODE column."
         cost: 5
@@ -179,24 +179,24 @@ missions:
       checks:
         - type: kubeResource
           kind: Node
-          name: devquest-worker2
+          name: opsipelago-worker2
           path: spec.taints
           regex: '"key":"gpu".*"value":"true"|"value":"true".*"key":"gpu"'
-          message: devquest-worker2 should carry the taint gpu=true:NoSchedule.
+          message: opsipelago-worker2 should carry the taint gpu=true:NoSchedule.
         - type: kubeResource
           kind: Node
-          name: devquest-worker2
+          name: opsipelago-worker2
           path: metadata.labels.gpu
           equals: "true"
         - type: kubePods
           selector: app=trainer
           ready: 2
-          node: devquest-worker2
+          node: opsipelago-worker2
     xp: 50
     par: 5
     solution:
-      - kubectl taint nodes devquest-worker2 gpu=true:NoSchedule
-      - kubectl label node devquest-worker2 gpu=true
+      - kubectl taint nodes opsipelago-worker2 gpu=true:NoSchedule
+      - kubectl label node opsipelago-worker2 gpu=true
       - kubectl apply -f k8s/trainer.yaml
       - kubectl rollout status deployment/trainer
       - kubectl get pods -o wide
@@ -209,7 +209,7 @@ missions:
     title: Maintenance window
     type: guided
     prompt: |
-      `devquest-worker` needs a kernel upgrade. **Drain it** so the `web` pods move to other nodes
+      `opsipelago-worker` needs a kernel upgrade. **Drain it** so the `web` pods move to other nodes
       (keep all 4 replicas serving), then — "upgrade done" — **put it back into service**.
     initialState:
       kubeManifests: |
@@ -230,11 +230,11 @@ missions:
               - name: web
                 image: nginx:1.27
     hints:
-      - text: "`kubectl get pods -o wide` shows which pods run on devquest-worker."
+      - text: "`kubectl get pods -o wide` shows which pods run on opsipelago-worker."
         cost: 5
-      - text: "`kubectl drain devquest-worker --ignore-daemonsets` (kube-proxy and kindnet are DaemonSet pods: they stay)."
+      - text: "`kubectl drain opsipelago-worker --ignore-daemonsets` (kube-proxy and kindnet are DaemonSet pods: they stay)."
         cost: 5
-      - text: "`kubectl uncordon devquest-worker` when you're done."
+      - text: "`kubectl uncordon opsipelago-worker` when you're done."
         cost: 5
     validator:
       checks:
@@ -247,17 +247,17 @@ missions:
           replicas: 4
         - type: kubeResource
           kind: Node
-          name: devquest-worker
+          name: opsipelago-worker
           path: spec.unschedulable
           equals: ""
-          message: devquest-worker should be schedulable again (uncordoned).
+          message: opsipelago-worker should be schedulable again (uncordoned).
     xp: 50
     par: 5
     solution:
       - kubectl get pods -o wide
-      - kubectl drain devquest-worker --ignore-daemonsets
+      - kubectl drain opsipelago-worker --ignore-daemonsets
       - kubectl get pods -o wide
-      - kubectl uncordon devquest-worker
+      - kubectl uncordon opsipelago-worker
     explain: |
       `drain` = cordon + evict. The Deployment replaced each evicted pod on the remaining nodes, so the app
       never dropped below its replica count (with a **PodDisruptionBudget** you can make drain wait to

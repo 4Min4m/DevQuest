@@ -171,7 +171,7 @@ describe('journalctl', () => {
     const t = makeShell();
     t.setup('sudo systemctl restart cron');
     const all = t.run('journalctl -u cron').out.trim().split('\n');
-    expect(all.every((l) => /^Nov 03 \d\d:\d\d:\d\d devquest \S+\[\d+\]: /.test(l))).toBe(true);
+    expect(all.every((l) => /^Nov 03 \d\d:\d\d:\d\d opsipelago \S+\[\d+\]: /.test(l))).toBe(true);
     expect(t.run('journalctl -u cron -n 2').out.trim().split('\n')).toEqual(all.slice(-2));
     expect(t.run('journalctl -n1 -u cron').out.trim().split('\n')).toEqual(all.slice(-1));
     expect(t.run('journalctl -xeu cron').code).toBe(0);

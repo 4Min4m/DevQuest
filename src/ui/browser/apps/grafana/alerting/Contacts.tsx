@@ -109,7 +109,7 @@ function Fields({ d, set, n }: { d: Draft; set: (patch: Record<string, unknown>)
       </>
     );
   if (SIMULATED.includes(d.type)) return text('url', 'URL');
-  return <p className="muted">devquest: the {typeName(d.type)} integration is not simulated (Email, Webhook, Slack, Discord, Teams and Google Chat are).</p>;
+  return <p className="muted">opsipelago: the {typeName(d.type)} integration is not simulated (Email, Webhook, Slack, Discord, Teams and Google Chat are).</p>;
 }
 
 export function ContactPointForm({ p, ctx }: { p: Page<'contact-point-edit'>; ctx: Ctx }) {

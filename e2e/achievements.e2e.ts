@@ -45,7 +45,7 @@ test('the last lesson of a stage: a lesson toast (tier 1) and a stage card offer
   await expect(sheet(page)).toHaveCount(0);
   await share.click();
   await expect(sheet(page)).toBeVisible();
-  await expect(sheet(page)).toContainText(`I finished “Linux”, a stage of the DevOps Engineer path on DevQuest: ${linux.length} lessons and ${missionsOf(linux).length} missions in simulated labs. Practice achievement on DevQuest. Not an official certification.`);
+  await expect(sheet(page)).toContainText(`I finished “Linux”, a stage of the DevOps Engineer path on Opsipelago: ${linux.length} lessons and ${missionsOf(linux).length} missions in simulated labs. Practice achievement on Opsipelago. Not an official certification.`);
   await expect(sheet(page).getByRole('link', { name: 'Bluesky' })).toHaveAttribute('href', /%2Fachievements%2Fstage/);
   await page.keyboard.press('Escape');
   await expect(sheet(page)).toBeHidden();
@@ -68,7 +68,7 @@ test('the tenth hands-on mission: a toast offers a card, nothing opens by itself
   await expect(sheet(page)).toHaveCount(0);
   await toast.getByRole('button', { name: 'Share' }).click();
   await expect(sheet(page)).toBeVisible();
-  await expect(sheet(page)).toContainText('I completed 10 hands-on missions in simulated labs on DevQuest. Practice achievement on DevQuest. Not an official certification.');
+  await expect(sheet(page)).toContainText('I completed 10 hands-on missions in simulated labs on Opsipelago. Practice achievement on Opsipelago. Not an official certification.');
   await expect(toast).toBeHidden();
 });
 
@@ -99,7 +99,7 @@ test('the last lesson of a path: a results step with Share and Not now side by s
   await share.click();
   await expect(step).toBeHidden();
   await expect(sheet(page)).toBeVisible();
-  await expect(sheet(page)).toContainText('I finished every lesson of the Cloud Engineer path on DevQuest');
+  await expect(sheet(page)).toContainText('I finished every lesson of the Cloud Engineer path on Opsipelago');
 });
 
 test('a finished project offers its card (tier 3)', async ({ page }) => {
@@ -112,7 +112,7 @@ test('a finished project offers its card (tier 3)', async ({ page }) => {
       page.evaluate(
         () =>
           new Promise<boolean>((resolve) => {
-            const req = indexedDB.open('devops-quest', 2);
+            const req = indexedDB.open('opsipelago', 2);
             req.onsuccess = () => {
               const store = req.result.transaction('capstones', 'readwrite').objectStore('capstones');
               const get = store.get('landing-zone');
@@ -130,5 +130,5 @@ test('a finished project offers its card (tier 3)', async ({ page }) => {
   await page.getByRole('button', { name: 'Share this project' }).click();
   await expect(sheet(page)).toBeVisible();
   await expect(sheet(page)).toContainText('I finished “');
-  await expect(sheet(page)).toContainText('a 5-stage project on one simulated machine, on DevQuest.');
+  await expect(sheet(page)).toContainText('a 5-stage project on one simulated machine, on Opsipelago.');
 });

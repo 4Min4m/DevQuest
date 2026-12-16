@@ -76,7 +76,7 @@ export function kubeadmUpgrade(ctx: CommandContext, host: SimState, ks: KubeStat
     return 0;
   }
   if (sub !== 'apply') {
-    ctx.err(`devquest: kubeadm upgrade ${sub ?? ''} is not simulated (plan, apply, node)\n`);
+    ctx.err(`opsipelago: kubeadm upgrade ${sub ?? ''} is not simulated (plan, apply, node)\n`);
     return 1;
   }
   const versionArg = rest.find((a) => !a.startsWith('-'));

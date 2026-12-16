@@ -261,7 +261,7 @@ function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
           return kubectlReplace(k, args);
       }
       if (NOT_SIMULATED.has(sub)) {
-        ctx.err(`devquest: 'kubectl ${sub}' is real, but not simulated (see 'kubectl --help' for the simulated commands)\n`);
+        ctx.err(`opsipelago: 'kubectl ${sub}' is real, but not simulated (see 'kubectl --help' for the simulated commands)\n`);
         return 1;
       }
       ctx.err(`error: unknown command "${sub}" for "kubectl"\n\nDid you mean this?\n\t${['get', 'describe', 'apply', 'logs', 'exec', 'delete'].find((c) => c[0] === sub[0]) ?? 'get'}\n`);

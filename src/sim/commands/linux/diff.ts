@@ -159,7 +159,7 @@ export const diff: CommandDef = {
         if (a.includes('r')) o.recursive = true;
         if (a.includes('s')) o.same = true;
       } else if (a.startsWith('-') && a !== '-') {
-        ctx.err(`devquest: diff option ${a} is not simulated (supported: -u, -U N, -q, -r, -s)\n`);
+        ctx.err(`opsipelago: diff option ${a} is not simulated (supported: -u, -U N, -q, -r, -s)\n`);
         return 2;
       } else files.push(a);
     }

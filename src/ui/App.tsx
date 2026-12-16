@@ -5,7 +5,6 @@ import { Footer } from './Footer';
 import { Header } from './Header';
 import { UpdatePrompt } from './UpdatePrompt';
 import { FirstVisitGate } from './backup/notice';
-import { NotFound } from './NotFound';
 import { navigate, Route, routePath, useRoute } from './router';
 import { STALE_CLASS } from './staleClass';
 import { BADGES } from '../game/badges';
@@ -96,6 +95,8 @@ export function preloadRoute(route: Route): Promise<unknown> {
               : [];
   return Promise.all(loads).catch(() => undefined);
 }
+// The 404 page: its own small chunk (step 143 kept the first load within its budget); drawn inside the page's Suspense.
+const NotFound = lazy(() => import('./NotFound').then((m) => ({ default: m.NotFound })));
 const InterviewView = lazy(() => import('./interview/InterviewView').then((m) => ({ default: m.InterviewView })));
 
 /** Views that use the whole window (terminal layouts): no footer. */

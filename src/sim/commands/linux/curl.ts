@@ -111,7 +111,7 @@ export const curl: CommandDef = {
         resolves.push({ host: m[1].toLowerCase(), port: Number(m[2]), addr: m[3].replace(/^\[|\]$/g, '') });
       }
       else if (a.startsWith('-')) {
-        ctx.err(`curl: option ${a}: is unknown (or not supported in devquest)\ncurl: try 'curl --help' for more information\n`);
+        ctx.err(`curl: option ${a}: is unknown (or not supported in opsipelago)\ncurl: try 'curl --help' for more information\n`);
         return 2;
       } else urls.push(a);
     }

@@ -43,7 +43,7 @@ export function ReportDialog({ context, onClose }: { context: ReportContext; onC
     >
       <p>
         {REPORTS_ON_GITHUB ? 'Opens a GitHub issue' : 'Opens an email in your mail app'} with these details filled in. You see and edit everything
-        before you send it; DevQuest sends nothing itself.
+        before you send it; Opsipelago sends nothing itself.
       </p>
       <dl className="rp-facts">
         <dt>Where</dt>

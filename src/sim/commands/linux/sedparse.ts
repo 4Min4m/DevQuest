@@ -46,7 +46,7 @@ export class SedError extends Error {
   }
 }
 
-const SUPPORTED = 'sed commands in devquest: s y d D p P n N q Q a i c r w = h H g G x b t T : { } !';
+const SUPPORTED = 'sed commands in opsipelago: s y d D p P n N q Q a i c r w = h H g G x b t T : { } !';
 
 export function parseScript(script: string, extended: boolean): SedCmd[] {
   const cmds: SedCmd[] = [];
@@ -184,7 +184,7 @@ export function parseScript(script: string, extended: boolean): SedCmd[] {
         const repl = readDelimited(delim, 's');
         let flags = '';
         while (i < script.length && /[gipImMe0-9]/.test(script[i])) flags += script[i++];
-        if (flags.includes('e')) fail("devquest: the `e' flag of s (run a command) is not simulated");
+        if (flags.includes('e')) fail("opsipelago: the `e' flag of s (run a command) is not simulated");
         cmd.global = flags.includes('g');
         cmd.print = flags.includes('p');
         const nth = /\d+/.exec(flags);
@@ -221,7 +221,7 @@ export function parseScript(script: string, extended: boolean): SedCmd[] {
       case 'W':
         cmd.arg = readWord(false);
         if (!cmd.arg) fail('missing filename in r/R/w/W commands');
-        if (op === 'R' || op === 'W') fail(`devquest: sed \`${op}' is not simulated (use ${op.toLowerCase()})`);
+        if (op === 'R' || op === 'W') fail(`opsipelago: sed \`${op}' is not simulated (use ${op.toLowerCase()})`);
         break;
       case 'q':
       case 'Q':
@@ -267,7 +267,7 @@ export function parseScript(script: string, extended: boolean): SedCmd[] {
       case 'e':
       case 'F':
       case 'v':
-        fail(`devquest: sed \`${op}' is not simulated (${SUPPORTED})`);
+        fail(`opsipelago: sed \`${op}' is not simulated (${SUPPORTED})`);
         break;
       default:
         fail(`unknown command: \`${op}'`);

@@ -81,7 +81,7 @@ function up(ctx: CommandContext, engine: DockerEngine, project: Project, args: s
     for (const c of started) {
       for (const l of c.logs) ctx.out(`${(c.labels[LABEL_SERVICE] + '-1').padEnd(width)}| ${l.text}`);
     }
-    ctx.note('devquest: `docker compose up` would stay attached to these logs (Ctrl+C stops the services); here the services keep running in the background. Use -d next time.\n');
+    ctx.note('opsipelago: `docker compose up` would stay attached to these logs (Ctrl+C stops the services); here the services keep running in the background. Use -d next time.\n');
   }
   return 0;
 }
@@ -119,7 +119,7 @@ function logs(ctx: CommandContext, engine: DockerEngine, project: Project, args:
     if (p.opts.tail !== undefined) lines = lines.slice(-Number(p.opts.tail));
     for (const l of lines) (l.stream === 'stdout' ? ctx.out : ctx.err)(`${(c.labels[LABEL_SERVICE] + '-1').padEnd(width)}| ${l.text}`);
   }
-  if (p.opts.follow) ctx.note('devquest: -f (follow) is not supported; showing the logs so far\n');
+  if (p.opts.follow) ctx.note('opsipelago: -f (follow) is not supported; showing the logs so far\n');
   return 0;
 }
 
@@ -219,7 +219,7 @@ export function dockerCompose(ctx: CommandContext): number {
       case 'build': {
         const targets = project.services.filter((s) => s.build && (!args.length || args.includes(s.name)));
         for (const s of targets) buildService(ctx, engine, project, s.name);
-        if (!targets.length) ctx.note('devquest: no services with a "build:" section\n');
+        if (!targets.length) ctx.note('opsipelago: no services with a "build:" section\n');
         return 0;
       }
       case 'start':

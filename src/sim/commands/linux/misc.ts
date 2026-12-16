@@ -5,12 +5,12 @@ export const help: CommandDef = {
   name: 'help',
   summary: 'list the commands available in this simulator',
   run(ctx) {
-    ctx.out('DevQuest simulated shell. Available commands:\n\n');
+    ctx.out('Opsipelago simulated shell. Available commands:\n\n');
     const cmds = ctx.shell.listCommands();
     const width = Math.max(...cmds.map((c) => c.name.length));
     for (const c of cmds) ctx.out(`  ${c.name.padEnd(width)}  ${c.summary}\n`);
     ctx.out("\nShell features: pipes |, redirects > >> < 2> 2>&1 &>, && || ;, quotes, $VARS, globs * ? [..]\n");
-    ctx.out("Most commands accept --help to list the options devquest supports.\n");
+    ctx.out("Most commands accept --help to list the options opsipelago supports.\n");
     return 0;
   },
 };
@@ -66,7 +66,7 @@ export const sleep: CommandDef = {
         return 1;
       }
       if (a === 'infinity') {
-        ctx.err("devquest: 'sleep infinity' would never return; skipping\n");
+        ctx.err("opsipelago: 'sleep infinity' would never return; skipping\n");
         return 0;
       }
       total += Number(m![1]) * UNITS[m![2]];
@@ -82,13 +82,13 @@ export const exit: CommandDef = {
   run(ctx) {
     const code = ctx.args[0] !== undefined ? Number(ctx.args[0]) & 255 : ctx.state.lastExit;
     if (ctx.state.context) return code; // e.g. `sh -c "...; exit 3"` inside a container
-    ctx.err("devquest: this is your main shell — there's nothing to exit to\n");
+    ctx.err("opsipelago: this is your main shell — there's nothing to exit to\n");
     return code;
   },
 };
 
 /**
- * `nano FILE` (and vi/vim): opens DevQuest's simple editor. Permissions are
+ * `nano FILE` (and vi/vim): opens Opsipelago's simple editor. Permissions are
  * checked like a real editor would (read on open, write on save).
  */
 function editor(name: string): CommandDef {
@@ -98,7 +98,7 @@ function editor(name: string): CommandDef {
     run(ctx: CommandContext) {
       const files = ctx.args.filter((a) => !a.startsWith('-') && !a.startsWith('+'));
       if (files.length !== 1) {
-        ctx.err(`devquest: usage: ${name} FILE  (the simple editor opens one file at a time)\n`);
+        ctx.err(`opsipelago: usage: ${name} FILE  (the simple editor opens one file at a time)\n`);
         return 1;
       }
       const display = files[0];

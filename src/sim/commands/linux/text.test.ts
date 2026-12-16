@@ -24,7 +24,7 @@ describe('head', () => {
   it('reads stdin and prints headers for multiple files', () => {
     const t = withNums();
     expect(t.run('cat n.txt | head -n 1').out).toBe('line1\n');
-    expect(t.run('head -n 1 n.txt notes.txt').out).toBe('==> n.txt <==\nline1\n\n==> notes.txt <==\nWelcome to DevQuest!\n');
+    expect(t.run('head -n 1 n.txt notes.txt').out).toBe('==> n.txt <==\nline1\n\n==> notes.txt <==\nWelcome to Opsipelago!\n');
     expect(t.run('head -q -n 1 n.txt n.txt').out).toBe('line1\nline1\n');
   });
   it('errors', () => {
@@ -101,8 +101,8 @@ describe('grep', () => {
     const t = withLog();
     expect(t.run('cat app.log | grep timeout').out).toBe('ERROR timeout\n');
     expect(t.run('grep -H timeout app.log').out).toBe('app.log:ERROR timeout\n');
-    expect(t.run('grep Welcome app.log notes.txt').out).toBe('notes.txt:Welcome to DevQuest!\n');
-    expect(t.run('grep -h Welcome app.log notes.txt').out).toBe('Welcome to DevQuest!\n');
+    expect(t.run('grep Welcome app.log notes.txt').out).toBe('notes.txt:Welcome to Opsipelago!\n');
+    expect(t.run('grep -h Welcome app.log notes.txt').out).toBe('Welcome to Opsipelago!\n');
     expect(t.run('grep -l ERROR app.log notes.txt').out).toBe('app.log\n');
     expect(t.run('grep -L ERROR app.log notes.txt').out).toBe('notes.txt\n');
     expect(t.run('grep -c ERROR app.log notes.txt').out).toBe('app.log:2\nnotes.txt:0\n');
@@ -174,7 +174,7 @@ describe('find', () => {
     expect(t.run('find app -bogus').err).toBe("find: unknown predicate '-bogus'\n");
     expect(t.run('find app -name').err).toBe("find: missing argument to '-name'\n");
     expect(t.run('find app -type x').err).toBe('find: Unknown argument to -type: x\n');
-    expect(t.run('find app -exec rm {} ;').err).toMatch(/'-exec' is not supported in devquest/);
+    expect(t.run('find app -exec rm {} ;').err).toMatch(/'-exec' is not supported in opsipelago/);
     const r = t.run('find / -maxdepth 1 -name root');
     expect(r.out).toBe('/root\n');
     const deep = t.run('find /root');

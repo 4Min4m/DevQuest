@@ -160,7 +160,7 @@ export const logrotate: CommandDef = {
         debug ||= a.includes('d');
         verbose ||= a.includes('v') || a.includes('d');
       } else if (a.startsWith('-')) {
-        ctx.err(`logrotate: bad argument ${a}: unknown error\n(devquest supports: -f, -d, -v)\n`);
+        ctx.err(`logrotate: bad argument ${a}: unknown error\n(opsipelago supports: -f, -d, -v)\n`);
         return 1;
       } else files.push(a);
     }

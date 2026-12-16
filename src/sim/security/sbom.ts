@@ -213,7 +213,7 @@ export const syft: CommandDef = {
       return 1;
     }
     if (/^(dir|file):/.test(target) || target === '.') {
-      ctx.err('devquest: syft scans container images here (syft IMAGE); for a directory use trivy fs\n');
+      ctx.err('opsipelago: syft scans container images here (syft IMAGE); for a directory use trivy fs\n');
       return 1;
     }
     const ref = target.replace(/^(docker|registry):/, '');

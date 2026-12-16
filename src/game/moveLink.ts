@@ -35,7 +35,7 @@ export async function packLink(json: string): Promise<string> {
 /** The backup text from a packed fragment value. Throws a readable error. */
 export async function unpackLink(packed: string): Promise<string> {
   const m = /^1([dj])\.([A-Za-z0-9_-]+)$/.exec(packed);
-  if (!m) throw new Error('This link does not hold a DevQuest backup (it may have been cut short).');
+  if (!m) throw new Error('This link does not hold an Opsipelago backup (it may have been cut short).');
   try {
     const bytes = fromB64url(m[2]);
     if (m[1] === 'j') return new TextDecoder().decode(bytes);
@@ -43,7 +43,7 @@ export async function unpackLink(packed: string): Promise<string> {
     return new TextDecoder().decode(await through(bytes, new DecompressionStream('deflate-raw')));
   } catch (e) {
     if ((e as Error).message === 'unsupported') throw new Error('This browser cannot unpack the link. Download the backup file at the old address and import it here.');
-    throw new Error('This link does not hold a DevQuest backup (it may have been cut short).');
+    throw new Error('This link does not hold an Opsipelago backup (it may have been cut short).');
   }
 }
 

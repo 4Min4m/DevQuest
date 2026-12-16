@@ -70,7 +70,7 @@ export function loadTemplate(files: FileSrc[]): Template {
           break;
         case 'source': {
           const [type, name] = b.labels;
-          if (type !== 'amazon-ebs') throw new PackerError('Unknown source type ' + type, `devquest: only the amazon-ebs builder is simulated.`, where);
+          if (type !== 'amazon-ebs') throw new PackerError('Unknown source type ' + type, `opsipelago: only the amazon-ebs builder is simulated.`, where);
           for (const a of b.body.attrs) {
             if (!AMAZON_EBS_ARGS.has(a.name)) throw new PackerError('Unsupported argument', `An argument named "${a.name}" is not expected here.`, { file: f.name, line: a.pos.line, context: `source "${type}" "${name}"`, text: lineText(f, a.pos) });
           }
@@ -132,7 +132,7 @@ export function evaluateTemplate(t: Template, given: Record<string, string>, now
     root: (name, e) => {
       if (name === 'var') return vars;
       if (name === 'local') return locals;
-      throw new EvalError('Unsupported attribute', `devquest: "${name}" references are not simulated in Packer templates (use var.* or local.*)`, e.pos);
+      throw new EvalError('Unsupported attribute', `opsipelago: "${name}" references are not simulated in Packer templates (use var.* or local.*)`, e.pos);
     },
   };
   for (const [name, v] of Object.entries(t.variables)) {

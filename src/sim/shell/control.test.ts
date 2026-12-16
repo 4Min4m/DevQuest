@@ -100,7 +100,7 @@ describe('loops', () => {
   it('stops a runaway loop instead of freezing the page', () => {
     const t = makeShell();
     const r = t.run('while true; do :; done; echo after');
-    expect(r).toEqual({ out: '', err: 'devquest: stopped after 10000 loop iterations (an infinite loop?)\n', code: 130 });
+    expect(r).toEqual({ out: '', err: 'opsipelago: stopped after 10000 loop iterations (an infinite loop?)\n', code: 130 });
     expect(t.run('echo ok').out).toBe('ok\n');
   });
 
@@ -232,7 +232,7 @@ describe('scripts', () => {
   it('refuses interpreters that are not simulated', () => {
     const t = makeShell();
     t.run("printf '#!/usr/bin/env python3\\nprint(1)\\n' > x.py; chmod +x x.py");
-    expect(t.run('./x.py')).toMatchObject({ err: "devquest: ./x.py: the interpreter 'python3' is not simulated (only shell scripts run here)\n", code: 126 });
+    expect(t.run('./x.py')).toMatchObject({ err: "opsipelago: ./x.py: the interpreter 'python3' is not simulated (only shell scripts run here)\n", code: 126 });
     expect(t.run('bash').err).toContain("an interactive 'bash' inside the terminal is not simulated");
   });
 });

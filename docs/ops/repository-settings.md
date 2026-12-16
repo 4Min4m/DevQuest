@@ -3,14 +3,43 @@
 Step 139 prepared the repository files; these settings live on GitHub and only the owner can change them. Do them
 on launch day, when the repository goes public (decision D1).
 
-## 1. Make the repository public and switch the app over
+## 0. Rename the repository to `opsipelago` (step 143)
 
-1. GitHub → the repository → **Settings → General → Danger Zone → Change visibility → Public**.
-2. In `src/config/site.ts`, set `REPO_PUBLIC = true`. This turns on the About page's source and licence links,
-   and "Report a mistake" / "Suggest a lesson" open the GitHub issue forms instead of an email (the email stays as
-   the fallback). Commit to `main`; both hosts rebuild.
+The code already points at `https://github.com/4Min4m/opsipelago` (`REPO_URL` in `src/config/site.ts`): the
+README, "Report a mistake", "Suggest a lesson", the About page and the footer. In this order:
 
-Do step 2 only after step 1: while the repository is private, the issue links would show GitHub's 404 page.
+1. **Merge** the branch with the rename into `main`. Both hosts rebuild. Until step 2, the new issue and source links
+   show GitHub's 404 page, so do step 2 right after.
+2. **Rename:** GitHub → the repository → **Settings → General → Repository name** → `opsipelago` → **Rename**.
+3. **Your clone:** in each local copy,
+
+   ```bash
+   git remote set-url origin https://github.com/4Min4m/opsipelago.git
+   ```
+
+   (`git remote -v` shows the result).
+4. **Deploys still trigger:** push a small change (for example a line in `docs/HISTORY.md`, which neither host
+   builds for) or use each dashboard's "retry deploy", then check that a new deploy appears in Cloudflare Pages
+   (project → Deployments) and Netlify (site → Deploys). If one does not, reconnect the repository in that
+   dashboard: Cloudflare Pages → Settings → Builds → Git repository; Netlify → Site configuration → Build & deploy →
+   Link repository.
+5. **Old address redirects:** open `https://github.com/4Min4m/DevQuest`; GitHub should forward you to
+   `https://github.com/4Min4m/opsipelago`. Never create a new repository called `DevQuest` in your account: that
+   would end the redirect.
+
+What else the rename touches:
+
+- **Nothing in the workflows** names the repository; `mirror.yml` reads `CODEBERG_REPO`, and the monitor reads
+  `.env` and `vars.MIRROR_URL`. Variables and secrets stay with the repository.
+- **Claude Code sessions** are tied to the repository name: after the rename, start a new session with
+  `4Min4m/opsipelago` attached.
+- **Links already shared** to the old repository (issues, files) keep working through GitHub's redirect.
+
+## 1. The repository is public; the app knows it
+
+Done (December 2026): the repository is public and `REPO_PUBLIC = true` in `src/config/site.ts`, so the About page
+shows the source and licence links, and "Report a mistake" / "Suggest a lesson" open the GitHub issue forms (the
+email stays as the fallback, under "Email instead").
 
 ## 2. About box
 
@@ -40,11 +69,11 @@ The issue forms put the labels `bug`, `content` and `lesson-request` on new issu
 or with the GitHub CLI:
 
 ```bash
-gh api repos/4Min4m/DevQuest/labels -f name=content -f color=0e8a16 -f description="A mistake in a lesson, mission, hint, quiz or simulated tool"
+gh api repos/4Min4m/opsipelago/labels -f name=content -f color=0e8a16 -f description="A mistake in a lesson, mission, hint, quiz or simulated tool"
 ```
 
 ```bash
-gh api repos/4Min4m/DevQuest/labels -f name=lesson-request -f color=1d76db -f description="A lesson, tool or topic someone wants to practise"
+gh api repos/4Min4m/opsipelago/labels -f name=lesson-request -f color=1d76db -f description="A lesson, tool or topic someone wants to practise"
 ```
 
 ## 5. Security

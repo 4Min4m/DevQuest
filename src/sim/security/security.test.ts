@@ -11,17 +11,17 @@ import { Vfs } from '../vfs/vfs';
 function tlsLab(days: number) {
   const t = makeShell();
   const day = 86400000;
-  const ca = makeCert({ subject: { CN: 'DevQuest Internal CA', O: 'DevQuest' }, days: 3650, from: t.state.clock - 400 * day, keyId: 'ca'.repeat(20), isCA: true });
+  const ca = makeCert({ subject: { CN: 'Opsipelago Internal CA', O: 'Opsipelago' }, days: 3650, from: t.state.clock - 400 * day, keyId: 'ca'.repeat(20), isCA: true });
   const leaf = makeCert({ subject: { CN: 'shop.local' }, issuer: ca.subject, sans: ['shop.local'], days, from: t.state.clock - 90 * day, keyId: 'aa'.repeat(20), issuerKeyId: ca.keyId });
   const v = new Vfs(t.state.fs, { name: 'root', groups: ['root'] });
-  v.mkdir('/etc/ssl/devquest-ca', { parents: true });
+  v.mkdir('/etc/ssl/opsipelago-ca', { parents: true });
   v.mkdir('/etc/shop/tls', { parents: true });
   v.mkdir('/usr/local/bin', { parents: true });
   v.mkdir('/etc/systemd/system', { parents: true });
   v.mkdir('/etc/ssl/certs', { parents: true });
-  v.writeFile('/etc/ssl/certs/devquest-ca.pem', pem('cert', ca));
-  v.writeFile('/etc/ssl/devquest-ca/ca.pem', pem('cert', ca));
-  v.writeFile('/etc/ssl/devquest-ca/ca.key', keyPem(ca.keyId));
+  v.writeFile('/etc/ssl/certs/opsipelago-ca.pem', pem('cert', ca));
+  v.writeFile('/etc/ssl/opsipelago-ca/ca.pem', pem('cert', ca));
+  v.writeFile('/etc/ssl/opsipelago-ca/ca.key', keyPem(ca.keyId));
   v.writeFile('/etc/shop/tls/shop.crt', pem('cert', leaf));
   v.writeFile('/etc/shop/tls/shop.key', keyPem(leaf.keyId));
   v.writeFile('/usr/local/bin/shop', 'bin');
@@ -47,14 +47,14 @@ describe('TLS', () => {
   it('issues a new certificate from the CA (SANs need -copy_extensions)', () => {
     const t = tlsLab(60);
     t.setup('openssl genrsa -out shop.key 2048', 'openssl req -new -key shop.key -out shop.csr -subj "/CN=shop.local" -addext "subjectAltName=DNS:shop.local"');
-    t.setup('sudo openssl x509 -req -in shop.csr -CA /etc/ssl/devquest-ca/ca.pem -CAkey /etc/ssl/devquest-ca/ca.key -out nosan.crt -days 90');
+    t.setup('sudo openssl x509 -req -in shop.csr -CA /etc/ssl/opsipelago-ca/ca.pem -CAkey /etc/ssl/opsipelago-ca/ca.key -out nosan.crt -days 90');
     t.setup('sudo cp nosan.crt /etc/shop/tls/shop.crt', 'sudo cp shop.key /etc/shop/tls/shop.key', 'sudo systemctl restart shop');
     expect(t.run('curl -sS https://shop.local').err).toContain("no alternative certificate subject name matches target host name 'shop.local'");
-    t.setup('sudo openssl x509 -req -in shop.csr -CA /etc/ssl/devquest-ca/ca.pem -CAkey /etc/ssl/devquest-ca/ca.key -copy_extensions copy -out shop.crt -days 90', 'sudo cp shop.crt /etc/shop/tls/shop.crt');
+    t.setup('sudo openssl x509 -req -in shop.csr -CA /etc/ssl/opsipelago-ca/ca.pem -CAkey /etc/ssl/opsipelago-ca/ca.key -copy_extensions copy -out shop.crt -days 90', 'sudo cp shop.crt /etc/shop/tls/shop.crt');
     expect(t.run('curl -sS https://shop.local').err).toContain('no alternative');
     t.setup('sudo systemctl restart shop');
     expect(t.run('curl -sS https://shop.local').out).toBe('shop ok\n');
-    expect(t.run('openssl verify -CAfile /etc/ssl/devquest-ca/ca.pem shop.crt').out).toBe('shop.crt: OK\n');
+    expect(t.run('openssl verify -CAfile /etc/ssl/opsipelago-ca/ca.pem shop.crt').out).toBe('shop.crt: OK\n');
   });
   it('a mismatched key keeps the service down', () => {
     const t = tlsLab(60);

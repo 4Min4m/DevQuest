@@ -67,7 +67,7 @@ describe('exam wording', () => {
 
   it('the notice is the brief text, word for word', () => {
     expect(EXAM_NOTICE).toBe(
-      'Exam-style practice written for DevQuest. These are not real exam questions, and DevQuest is not affiliated with the certification owner.',
+      'Exam-style practice written for Opsipelago. These are not real exam questions, and Opsipelago is not affiliated with the certification owner.',
     );
     expect(banned(EXAM_DISCLAIMER)).toBeNull();
   });

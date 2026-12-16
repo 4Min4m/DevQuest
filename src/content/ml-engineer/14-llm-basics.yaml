@@ -2,7 +2,7 @@ id: ml-llm-basics
 title: LLM application basics
 branch: llm-basics
 prerequisites: []
-sources: ["General ML knowledge, written for DevQuest — replace with your notes"]
+sources: ["General ML knowledge, written for Opsipelago — replace with your notes"]
 reading:
   - title: Anthropic — prompt engineering
     url: https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/overview

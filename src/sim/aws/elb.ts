@@ -125,7 +125,7 @@ export function createLoadBalancer(c: Caller, o: CreateLbOptions): LoadBalancer 
   const op = 'CreateLoadBalancer';
   authorize(c, 'elasticloadbalancing:CreateLoadBalancer', op);
   const elb = elbOf(c.aws);
-  if ((o.type ?? 'application') !== 'application') throw new AwsError('ValidationError', `devquest: ${o.type} load balancers are not simulated (application only)`, op);
+  if ((o.type ?? 'application') !== 'application') throw new AwsError('ValidationError', `opsipelago: ${o.type} load balancers are not simulated (application only)`, op);
   if (!/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,30}[a-zA-Z0-9])?$/.test(o.name) || o.name.startsWith('internal-')) {
     if (o.name.length > 32) throw new AwsError('ValidationError', "LoadBalancer name cannot be longer than '32' characters", op);
     throw new AwsError('ValidationError', `Load balancer name '${o.name}' cannot begin or end with '-', must contain only alphanumeric characters or hyphens, and cannot begin with 'internal-'`, op);
@@ -222,8 +222,8 @@ export function validateHealth(h: HealthCheck, op: string): void {
 export function createTargetGroup(c: Caller, o: TgOptions): TargetGroup {
   const op = 'CreateTargetGroup';
   authorize(c, 'elasticloadbalancing:CreateTargetGroup', op);
-  if ((o.targetType ?? 'instance') !== 'instance') throw new AwsError('ValidationError', `devquest: target type '${o.targetType}' is not simulated (instance only)`, op);
-  if ((o.protocol ?? 'HTTP') !== 'HTTP') throw new AwsError('ValidationError', `devquest: protocol '${o.protocol}' is not simulated for target groups (HTTP only)`, op);
+  if ((o.targetType ?? 'instance') !== 'instance') throw new AwsError('ValidationError', `opsipelago: target type '${o.targetType}' is not simulated (instance only)`, op);
+  if ((o.protocol ?? 'HTTP') !== 'HTTP') throw new AwsError('ValidationError', `opsipelago: protocol '${o.protocol}' is not simulated for target groups (HTTP only)`, op);
   if (!o.port) throw new AwsError('ValidationError', "A port must be specified", op);
   if (!o.vpcId) throw new AwsError('ValidationError', 'A VPC ID must be specified', op);
   vpcOf(c, o.vpcId, op);
@@ -328,7 +328,7 @@ function checkActions(c: Caller, lb: LoadBalancer, actions: Action[], op: string
     } else if (a.type === 'fixed-response') {
       if (!/^[2-5]\d\d$/.test(a.fixed?.statusCode ?? '')) throw new AwsError('ValidationError', '1 validation error detected: Value null at \'defaultActions.1.member.fixedResponseConfig.statusCode\' failed to satisfy constraint: Member must not be null', op);
     } else {
-      throw new AwsError('ValidationError', `devquest: action type '${(a as Action).type}' is not simulated (forward, fixed-response)`, op);
+      throw new AwsError('ValidationError', `opsipelago: action type '${(a as Action).type}' is not simulated (forward, fixed-response)`, op);
     }
   }
 }
@@ -337,7 +337,7 @@ export function createListener(c: Caller, lbArn: string, protocol: string, port:
   const op = 'CreateListener';
   authorize(c, 'elasticloadbalancing:CreateListener', op, lbArn);
   const lb = lbOf(c, lbArn, op);
-  if (protocol === 'HTTPS') throw new AwsError('ValidationError', 'devquest: HTTPS listeners (ACM certificates) are not simulated; use HTTP', op);
+  if (protocol === 'HTTPS') throw new AwsError('ValidationError', 'opsipelago: HTTPS listeners (ACM certificates) are not simulated; use HTTP', op);
   if (protocol !== 'HTTP') throw new AwsError('ValidationError', `Listener protocol '${protocol}' must be one of 'HTTPS, HTTP'`, op);
   if (!(port >= 1 && port <= 65535)) throw new AwsError('ValidationError', `Listener port '${port}' must be between 1 and 65535`, op);
   const elb = elbOf(c.aws);
@@ -386,7 +386,7 @@ export function createRule(c: Caller, listenerArn: string, priority: number, con
   if (l.rules.some((r) => r.priority === priority)) throw new AwsError('PriorityInUse', `Priority '${priority}' is currently in use`, op);
   if (!conditions.length) throw new AwsError('ValidationError', 'A rule must have at least one condition', op);
   for (const cond of conditions) {
-    if (cond.field !== 'path-pattern' && cond.field !== 'host-header') throw new AwsError('ValidationError', `devquest: condition field '${cond.field}' is not simulated (path-pattern, host-header)`, op);
+    if (cond.field !== 'path-pattern' && cond.field !== 'host-header') throw new AwsError('ValidationError', `opsipelago: condition field '${cond.field}' is not simulated (path-pattern, host-header)`, op);
     if (!cond.values.length) throw new AwsError('ValidationError', `A condition value must be specified for field '${cond.field}'`, op);
   }
   checkActions(c, lbOf(c, l.lbArn, op), actions, op);

@@ -105,7 +105,7 @@ export const mount: CommandDef = {
         ctx.err('mount: only root can do that\n');
         return 1;
       }
-      ctx.err('devquest: mounting file systems is not simulated (mount with no arguments lists them)\n');
+      ctx.err('opsipelago: mounting file systems is not simulated (mount with no arguments lists them)\n');
       return 32;
     }
     const type = ctx.args.includes('-t') ? ctx.args[ctx.args.indexOf('-t') + 1] : undefined;
@@ -155,7 +155,7 @@ export const dpkg: CommandDef = {
       else ctx.out(`/.\n/usr\n/usr/share/doc/${name}\n`);
       return 0;
     }
-    ctx.err(`devquest: dpkg supports -l, -s and -L (install packages with apt)\n`);
+    ctx.err(`opsipelago: dpkg supports -l, -s and -L (install packages with apt)\n`);
     return 2;
   },
 };

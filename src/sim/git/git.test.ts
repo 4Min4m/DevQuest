@@ -25,7 +25,7 @@ describe('objects (real Git ids)', () => {
     const t = repo();
     expect(t.run('git hash-object README.md').out).toBe('ce013625030ba8dba906f756967f9e9ca394464a\n');
     expect(t.run('git cat-file -t HEAD').out).toBe('commit\n');
-    expect(t.run('git cat-file -p HEAD').out).toMatch(/^tree [0-9a-f]{40}\nauthor Student <student@devquest\.local> \d+ \+0000\ncommitter .*\n\nInitial commit\n$/);
+    expect(t.run('git cat-file -p HEAD').out).toMatch(/^tree [0-9a-f]{40}\nauthor Student <student@opsipelago\.local> \d+ \+0000\ncommitter .*\n\nInitial commit\n$/);
     expect(t.run('git cat-file -p HEAD^{tree}').out).toBe('100644 blob ce013625030ba8dba906f756967f9e9ca394464a\tREADME.md\n');
     expect(t.run('git cat-file -p ce01362').out).toBe('hello\n');
     expect(t.run('git cat-file -e nope').code).toBe(1);
@@ -136,7 +136,7 @@ describe('history: log, show, diff, reflog', () => {
     const t = repo();
     t.setup('echo b > b', 'git add b', 'git commit -qm "Add b"');
     const log = t.run('git log').out;
-    expect(log).toMatch(/^commit [0-9a-f]{40} \(HEAD -> main\)\nAuthor: Student <student@devquest\.local>\nDate:   Tue Nov 3 09:00:\d\d 2026 \+0000\n\n    Add b\n\ncommit [0-9a-f]{40}\n/);
+    expect(log).toMatch(/^commit [0-9a-f]{40} \(HEAD -> main\)\nAuthor: Student <student@opsipelago\.local>\nDate:   Tue Nov 3 09:00:\d\d 2026 \+0000\n\n    Add b\n\ncommit [0-9a-f]{40}\n/);
     expect(t.run('git log --oneline').out).toMatch(/^[0-9a-f]{7} \(HEAD -> main\) Add b\n[0-9a-f]{7} Initial commit\n$/);
     expect(t.run('git log -1 --format=%s').out).toBe('Add b\n');
     expect(t.run('git log --oneline -- README.md').out).toMatch(/^[0-9a-f]{7} Initial commit\n$/);

@@ -334,7 +334,7 @@ class Parser {
       const cols = this.eat('(') ? this.list(() => this.ident()) : [];
       if (cols.length) this.expect(')');
       this.expect('from');
-      if (!this.eat('stdin')) throw new SqlError('devquest: COPY ... FROM a file is not simulated (use FROM stdin)');
+      if (!this.eat('stdin')) throw new SqlError('opsipelago: COPY ... FROM a file is not simulated (use FROM stdin)');
       return { kind: 'copy', table, cols };
     }
     for (const [w, tag] of [['begin', 'BEGIN'], ['start', 'START TRANSACTION'], ['commit', 'COMMIT'], ['end', 'COMMIT'], ['rollback', 'ROLLBACK']] as const) {
@@ -524,7 +524,7 @@ class Parser {
       while (!this.end()) this.i++;
       return { kind: 'noop', tag: 'ALTER SEQUENCE' };
     }
-    throw new SqlError(`devquest: this ALTER ${what.toUpperCase()} is not simulated`);
+    throw new SqlError(`opsipelago: this ALTER ${what.toUpperCase()} is not simulated`);
   }
 
   grant(revoke: boolean): Stmt {

@@ -222,7 +222,7 @@ export class Shell {
     } catch (e) {
       this.frames = [];
       if (e instanceof LoopLimit) {
-        this.emit('stderr', `devquest: stopped after ${MAX_ITERATIONS} loop iterations (an infinite loop?)\n`);
+        this.emit('stderr', `opsipelago: stopped after ${MAX_ITERATIONS} loop iterations (an infinite loop?)\n`);
         state.lastExit = 130;
       } else if (e instanceof ExpansionError) {
         // Like bash, a failed expansion abandons the rest of the command line.
@@ -852,11 +852,11 @@ export class Shell {
     }
     const pack = packOfCommand(name);
     if (pack && !isPackLoaded(pack) && !this.state.context && !this.state.machine) {
-      err(`devquest: '${name}' is not loaded yet — type it directly at the prompt (not inside a script) and it will load\n`);
+      err(`opsipelago: '${name}' is not loaded yet — type it directly at the prompt (not inside a script) and it will load\n`);
       return 127;
     }
     if (NOT_SIMULATED.has(name)) {
-      err(`devquest: '${name}' is a real command, but it is not available in this simulator yet\n`);
+      err(`opsipelago: '${name}' is a real command, but it is not available in this simulator yet\n`);
       return 127;
     }
     // busybox/dash style shells word it differently from bash.

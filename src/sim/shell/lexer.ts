@@ -31,7 +31,7 @@ export interface LexResult {
 }
 
 export function unsupported(feature: string): ParseError {
-  return new ParseError(`devquest: ${feature} is not supported in this simulator`);
+  return new ParseError(`opsipelago: ${feature} is not supported in this simulator`);
 }
 
 export function nearToken(tok: string): ParseError {

@@ -31,7 +31,7 @@ describe('backup file: checksum', () => {
 
   it('an export carries the store version, the date and a checksum that verifies', () => {
     const file = JSON.parse(played(2).getState().exportJson()) as Record<string, unknown>;
-    expect(file).toMatchObject({ app: 'devops-quest', version: 4, schema: 5, exportedAt: now.toISOString() });
+    expect(file).toMatchObject({ app: 'opsipelago', version: 4, schema: 5, exportedAt: now.toISOString() });
     expect(Object.keys(file).at(-1)).toBe('checksum');
     expect(verify(file)).toBe('ok');
     expect(verify({ ...file, xp: 1 })).toBe('mismatch');
@@ -109,9 +109,9 @@ describe('the move link', () => {
   });
 
   it('a cut or foreign link gives a readable error', async () => {
-    await expect(unpackLink('nonsense')).rejects.toThrow('does not hold a DevQuest backup');
+    await expect(unpackLink('nonsense')).rejects.toThrow('does not hold an Opsipelago backup');
     const packed = await packLink('{"a":1}');
-    await expect(unpackLink(packed.slice(0, -3) + '***')).rejects.toThrow('does not hold a DevQuest backup');
+    await expect(unpackLink(packed.slice(0, -3) + '***')).rejects.toThrow('does not hold an Opsipelago backup');
   });
 });
 

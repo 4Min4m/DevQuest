@@ -54,7 +54,7 @@ function filterOf(raw: string | undefined, op: string): Matcher {
     if (e.Not) return (c) => !build(e.Not as Record<string, unknown>)(c);
     if (e.Dimensions) {
       const d = e.Dimensions as { Key: string; Values: string[] };
-      if (d.Key !== 'SERVICE') throw new AwsError('ValidationException', `devquest: filtering by dimension ${d.Key} is not simulated (SERVICE)`, op);
+      if (d.Key !== 'SERVICE') throw new AwsError('ValidationException', `opsipelago: filtering by dimension ${d.Key} is not simulated (SERVICE)`, op);
       return (c) => d.Values.includes(c.service);
     }
     if (e.Tags) {
@@ -76,12 +76,12 @@ export function ce(x: FinCtx): unknown {
     authorize(x.c, 'ce:GetCostAndUsage', 'GetCostAndUsage');
     const { start, end } = period(x);
     const gran = x.need('granularity').toUpperCase();
-    if (!['DAILY', 'MONTHLY'].includes(gran)) throw new AwsError('ValidationException', `devquest: granularity ${gran} is not simulated (DAILY, MONTHLY)`, 'GetCostAndUsage');
+    if (!['DAILY', 'MONTHLY'].includes(gran)) throw new AwsError('ValidationException', `opsipelago: granularity ${gran} is not simulated (DAILY, MONTHLY)`, 'GetCostAndUsage');
     const metrics = x.many('metrics');
     if (!metrics.length) throw new AwsError('ValidationException', 'Metrics are required', 'GetCostAndUsage');
     const groups = x.many('group-by').map((g) => x.shorthand(g) as { Type: string; Key: string });
     if (groups.length > 2) throw new AwsError('ValidationException', 'Group by values must be less than or equal to 2', 'GetCostAndUsage');
-    for (const g of groups) if (g.Type === 'DIMENSION' && !['SERVICE', 'USAGE_TYPE'].includes(g.Key)) throw new AwsError('ValidationException', `devquest: grouping by ${g.Key} is not simulated (SERVICE, USAGE_TYPE, or a TAG)`, 'GetCostAndUsage');
+    for (const g of groups) if (g.Type === 'DIMENSION' && !['SERVICE', 'USAGE_TYPE'].includes(g.Key)) throw new AwsError('ValidationException', `opsipelago: grouping by ${g.Key} is not simulated (SERVICE, USAGE_TYPE, or a TAG)`, 'GetCostAndUsage');
     const match = filterOf(x.one('filter'), 'GetCostAndUsage');
     const charges = allCharges(x.c.aws, now).filter(match);
     const metricsOf = (usd: number) => Object.fromEntries(metrics.map((m) => [m, m === 'UsageQuantity' ? { Amount: '0', Unit: 'N/A' } : { Amount: money(usd), Unit: 'USD' }]));
@@ -116,7 +116,7 @@ export function ce(x: FinCtx): unknown {
     const total = (hourly * (end - Math.max(start, now))) / 3600_000;
     return { Total: { Amount: money(total), Unit: 'USD' }, ForecastResultsByTime: [{ TimePeriod: { Start: isoDate(start), End: isoDate(end) }, MeanValue: money(total) }] };
   }
-  throw new AwsError('InvalidAction', `devquest: aws ce ${x.op} is not simulated (get-cost-and-usage, get-cost-forecast)`, x.op);
+  throw new AwsError('InvalidAction', `opsipelago: aws ce ${x.op} is not simulated (get-cost-and-usage, get-cost-forecast)`, x.op);
 }
 
 function budgetJson(b: Budget, x: FinCtx): Record<string, unknown> {
@@ -148,7 +148,7 @@ export function budgets(x: FinCtx, readParam: (v: string) => string): unknown {
     case 'create-budget': {
       const b = JSON.parse(readParam(x.need('budget'))) as { BudgetName?: string; BudgetLimit?: { Amount: string; Unit: string }; TimeUnit?: string; BudgetType?: string };
       if (!b.BudgetName || !b.BudgetLimit || !b.TimeUnit || !b.BudgetType) throw new AwsError('InvalidParameterException', 'Budget must have BudgetName, BudgetLimit, TimeUnit and BudgetType', op);
-      if (b.BudgetType !== 'COST') throw new AwsError('InvalidParameterException', `devquest: budget type ${b.BudgetType} is not simulated (COST)`, op);
+      if (b.BudgetType !== 'COST') throw new AwsError('InvalidParameterException', `opsipelago: budget type ${b.BudgetType} is not simulated (COST)`, op);
       if (list.some((x2) => x2.name === b.BudgetName)) throw new AwsError('DuplicateRecordException', `Error creating budget: the budget ${b.BudgetName} already exists`, op);
       const notes = x.one('notifications-with-subscribers');
       const parsed = notes ? (JSON.parse(readParam(notes)) as { Notification: { Threshold: number; NotificationType: string }; Subscribers: { Address: string }[] }[]) : [];
@@ -169,11 +169,11 @@ export function budgets(x: FinCtx, readParam: (v: string) => string): unknown {
       return undefined;
     }
   }
-  throw new AwsError('InvalidAction', `devquest: aws budgets ${x.op} is not simulated (create-budget, describe-budgets, describe-budget, delete-budget)`, op);
+  throw new AwsError('InvalidAction', `opsipelago: aws budgets ${x.op} is not simulated (create-budget, describe-budgets, describe-budget, delete-budget)`, op);
 }
 
 export function tagging(x: FinCtx): unknown {
-  if (x.op !== 'get-resources') throw new AwsError('InvalidAction', `devquest: aws resourcegroupstaggingapi ${x.op} is not simulated (get-resources)`, x.op);
+  if (x.op !== 'get-resources') throw new AwsError('InvalidAction', `opsipelago: aws resourcegroupstaggingapi ${x.op} is not simulated (get-resources)`, x.op);
   authorize(x.c, 'tag:GetResources', 'GetResources');
   const { aws, region } = x.c;
   const filters = x.many('tag-filters').map((f) => {

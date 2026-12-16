@@ -240,7 +240,7 @@ export function math(expression: string, inputs: (refId: string) => Result, refI
     if (n.k === 'num') return n.v;
     if (n.k === 'var') {
       const r = inputs(n.v);
-      if (r.kind === 'series') throw new ExprError(`[sse.math] failed to execute expression [${refId}]: devquest: Math on time series is not simulated - reduce $${n.v} first`);
+      if (r.kind === 'series') throw new ExprError(`[sse.math] failed to execute expression [${refId}]: opsipelago: Math on time series is not simulated - reduce $${n.v} first`);
       return r.items;
     }
     if (n.k === 'un') {

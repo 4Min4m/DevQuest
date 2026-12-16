@@ -108,7 +108,7 @@ function cloudwatch(x: MonCtx): unknown {
       const period = int(x, 'period', 'Period');
       if (period === undefined) throw x.usage('\naws: error: the following arguments are required: --period\n');
       const stats = x.many('statistics');
-      if (x.many('extended-statistics').length) throw new AwsError('InvalidParameterCombination', 'devquest: percentile statistics are not simulated', 'GetMetricStatistics');
+      if (x.many('extended-statistics').length) throw new AwsError('InvalidParameterCombination', 'opsipelago: percentile statistics are not simulated', 'GetMetricStatistics');
       if (!stats.length) throw new AwsError('MissingParameter', 'Must specify either Statistics or ExtendedStatistics', 'GetMetricStatistics');
       for (const s of stats) if (!STATISTICS.includes(s as Statistic)) throw new AwsError('InvalidParameterValue', `The parameter Statistics.member.1 must be a value in the set [ Maximum, Minimum, Sum, SampleCount, Average ].`, 'GetMetricStatistics');
       if (period < 60 || period % 60) throw new AwsError('InvalidParameterValue', 'The parameter Period must be a multiple of 60.', 'GetMetricStatistics');
@@ -134,7 +134,7 @@ function cloudwatch(x: MonCtx): unknown {
       return { Label: name, Datapoints: points };
     }
     case 'get-metric-data':
-      throw new AwsError('InvalidParameterValue', 'devquest: get-metric-data (metric math) is not simulated; use get-metric-statistics', 'GetMetricData');
+      throw new AwsError('InvalidParameterValue', 'opsipelago: get-metric-data (metric math) is not simulated; use get-metric-statistics', 'GetMetricData');
     case 'put-metric-alarm': {
       const flag = (k: string) => (x.flag(k) ? true : x.flag(`no-${k}`) ? false : undefined);
       al.putMetricAlarm(c, {
@@ -158,7 +158,7 @@ function cloudwatch(x: MonCtx): unknown {
         unit: x.one('unit'),
         tags: tagMap(x),
       });
-      if (x.one('metrics')) throw new AwsError('ValidationError', 'devquest: metric math alarms are not simulated', 'PutMetricAlarm');
+      if (x.one('metrics')) throw new AwsError('ValidationError', 'opsipelago: metric math alarms are not simulated', 'PutMetricAlarm');
       return undefined;
     }
     case 'describe-alarms': {
@@ -308,7 +308,7 @@ function logsCli(x: MonCtx): unknown {
         if (fmt === 'short') x.print(`${t.slice(0, 19)} ${e.msg}\n`);
         else x.print(`${t.replace('Z', '000+00:00')} ${s} ${e.msg}\n`);
       }
-      if (x.flag('follow')) x.print('devquest: --follow is not simulated (the sim is not interactive); showing the events so far\n');
+      if (x.flag('follow')) x.print('opsipelago: --follow is not simulated (the sim is not interactive); showing the events so far\n');
       return undefined;
     }
   }
@@ -337,7 +337,7 @@ function snsCli(x: MonCtx): unknown {
       authorize(c, 'sns:SetTopicAttributes', 'SetTopicAttributes');
       const t = sns.topicOf(c, x.need('topic-arn'), 'SetTopicAttributes');
       const name = x.need('attribute-name');
-      if (name !== 'DisplayName') throw new AwsError('InvalidParameter', `devquest: topic attribute ${name} is not simulated (DisplayName)`, 'SetTopicAttributes');
+      if (name !== 'DisplayName') throw new AwsError('InvalidParameter', `opsipelago: topic attribute ${name} is not simulated (DisplayName)`, 'SetTopicAttributes');
       t.displayName = x.one('attribute-value') ?? '';
       return undefined;
     }
@@ -359,7 +359,7 @@ function snsCli(x: MonCtx): unknown {
       return { Subscriptions: t.subs.map((s) => sns.subShape(t, s)) };
     }
     case 'publish': {
-      if (x.one('phone-number') || x.one('target-arn')) throw new AwsError('InvalidParameter', 'devquest: publishing to a phone number or endpoint is not simulated; use --topic-arn', 'Publish');
+      if (x.one('phone-number') || x.one('target-arn')) throw new AwsError('InvalidParameter', 'opsipelago: publishing to a phone number or endpoint is not simulated; use --topic-arn', 'Publish');
       return { MessageId: sns.publish(c, x.need('topic-arn'), x.need('message'), x.one('subject')) };
     }
   }

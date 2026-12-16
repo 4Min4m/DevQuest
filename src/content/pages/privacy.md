@@ -15,6 +15,7 @@ Only on your device, never sent anywhere:
 | Local storage | `{KEY_PROGRESS}` | your progress (XP, completed missions, streak, badges, exam scores), when you last exported a backup and whether you have seen the note about where progress is saved, your notes, and your settings: theme, display name if you set one, your Mastodon server if you share there, whether the visitor counter is off, the path you picked on each "Start here" page |
 | Local storage | `{KEY_UNREADABLE}<time>` | only if your saved progress could not be read: an untouched copy of it, kept so nothing is lost (the app offers it as a download) |
 | IndexedDB | `{IDB_NAME}` | saved capstone projects and exam-simulator sittings (the whole simulated machine, so you can resume) |
+| Local storage | `{KEY_NO_COUNT}` | only if a script (such as our own tests) sets it before the app starts, to switch the visitor counter off: moved into your settings and removed at once |
 | Cache storage | `{CACHE_PREFIX}…` | copies of the site's own files, kept by a service worker so the app opens offline; it holds nothing about you. Open `/sw-off` to remove them |
 
 **To delete it:** **Profile → Reset progress** clears your progress, or use your browser's "clear site data"

@@ -28,7 +28,7 @@ function connect(host: SimState, ks: KubeState, mr: KObj): { caller: Caller } | 
   const setup = 'connect failed: cannot get terraform setup: ';
   if (!pc) return { error: `${setup}cannot get referenced ProviderConfig: ProviderConfig.aws.upbound.io "${pcName}" not found` };
   const cr = pc.spec.credentials ?? {};
-  if (cr.source !== 'Secret') return { error: `${setup}devquest: credentials source "${cr.source}" is not simulated (use Secret)` };
+  if (cr.source !== 'Secret') return { error: `${setup}opsipelago: credentials source "${cr.source}" is not simulated (use Secret)` };
   const ref = cr.secretRef ?? {};
   const secret = getObj(ks, 'Secret', ref.namespace, ref.name ?? '');
   if (!secret) return { error: `${setup}cannot get credentials: cannot get credentials secret: Secret "${ref.name}" not found` };
@@ -39,7 +39,7 @@ function connect(host: SimState, ks: KubeState, mr: KObj): { caller: Caller } | 
   const id = field('aws_access_key_id');
   const sec = field('aws_secret_access_key');
   if (!id || !sec) return { error: `${setup}cannot get credentials: failed to retrieve aws credentials from aws config: failed to get shared config profile, default` };
-  if (!host.aws) return { error: `${setup}devquest: this mission has no AWS account` };
+  if (!host.aws) return { error: `${setup}opsipelago: this mission has no AWS account` };
   const key = host.aws.keys[id];
   if (!key || key.status === 'Inactive') return { api: new AwsError('InvalidAccessKeyId', 'The AWS Access Key Id you provided does not exist in our records.') };
   if (key.secret !== sec) return { api: new AwsError('SignatureDoesNotMatch', 'The request signature we calculated does not match the signature you provided. Check your key and signing method.') };

@@ -92,7 +92,7 @@ export function goTemplate(template: string, data: unknown): string {
     if ((m = /^json\s+(\.[\w.]*)$/.exec(expr))) return JSON.stringify(lookup(data, m[1]) ?? null);
     if ((m = /^index\s+(\.[\w.]*)\s+"([^"]+)"$/.exec(expr))) return show(lookupKey(lookup(data, m[1]), m[2]));
     if ((m = /^(\.[\w.]*)$/.exec(expr))) return show(lookup(data, m[1]));
-    throw new Error(`template: unsupported in devquest: "{{${expr}}}" (supported: {{.Field}}, {{json .Field}}, {{index .Field "key"}})`);
+    throw new Error(`template: unsupported in opsipelago: "{{${expr}}}" (supported: {{.Field}}, {{json .Field}}, {{index .Field "key"}})`);
   });
 }
 

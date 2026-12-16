@@ -17,7 +17,7 @@ export function promptParts(state: SimState): PromptParts {
   return { userHost: style === 'bash' ? `${state.user}@${state.hostname}` : '', path, sigil, style };
 }
 
-/** e.g. `student@devquest:~$ `, `root@3f2a1b9c8d7e:/# `, or busybox `/ # `. */
+/** e.g. `student@opsipelago:~$ `, `root@3f2a1b9c8d7e:/# `, or busybox `/ # `. */
 export function plainPrompt(state: SimState): string {
   const p = promptParts(state);
   return p.style === 'bash' ? `${p.userHost}:${p.path}${p.sigil} ` : `${p.path} ${p.sigil} `;

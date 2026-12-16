@@ -264,13 +264,13 @@ function build(vfs: Vfs, dir: string, depth: number): Res[] {
   }
   const unknown = Object.keys(k).find((key) => !KNOWN.has(key));
   if (unknown) throw new KustomizeError(`Error: invalid Kustomization: json: unknown field "${unknown}"`);
-  if (k.components?.length) throw new KustomizeError('devquest: kustomize components are not simulated');
+  if (k.components?.length) throw new KustomizeError('opsipelago: kustomize components are not simulated');
   const rel = (p: string) => p;
   // ---- resources (files, or directories = bases built first)
   let all: Res[] = [];
   for (const r of [...(k.resources ?? []), ...(k.bases ?? [])]) {
     const path = normalize(joinPath(dir, String(r)));
-    if (/^https?:\/\/|^github\.com\//.test(String(r))) throw new KustomizeError(`devquest: remote resources (${r}) are not simulated (no network): copy them into a directory`);
+    if (/^https?:\/\/|^github\.com\//.test(String(r))) throw new KustomizeError(`opsipelago: remote resources (${r}) are not simulated (no network): copy them into a directory`);
     if (vfs.exists(path) && vfs.isDir(path)) {
       all.push(...build(vfs, path, depth + 1).map((x) => ({ obj: x.obj, orig: x.obj.metadata.name, hash: x.hash })));
       continue;
@@ -473,7 +473,7 @@ export const kustomize: CommandDef = {
             if (i >= 0) k.replicas[i] = r;
             else k.replicas.push(r);
           }
-        } else throw new KustomizeError(`devquest: kustomize edit ${[action, what].filter(Boolean).join(' ')} is not simulated (add resource, set image|namespace|nameprefix|namesuffix|replicas are)`);
+        } else throw new KustomizeError(`opsipelago: kustomize edit ${[action, what].filter(Boolean).join(' ')} is not simulated (add resource, set image|namespace|nameprefix|namesuffix|replicas are)`);
         ctx.vfs.writeFile(path, stringify(k));
         return 0;
       }

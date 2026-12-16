@@ -71,13 +71,13 @@ test('a new build shows "New version available", and Reload switches to it', asy
 test('/sw-off removes the worker and its caches, and keeps progress', async ({ page }) => {
   await page.goto('/');
   await controlled(page);
-  const progress = await page.evaluate(() => localStorage.getItem('devops-quest-progress'));
+  const progress = await page.evaluate(() => localStorage.getItem('opsipelago-progress'));
   expect(progress).not.toBeNull();
   await page.goto('/sw-off');
   await expect(page.getByRole('heading', { name: 'Offline support turned off' })).toBeVisible();
   expect(await registrations(page)).toBe(0);
   expect(await cacheNames(page)).toEqual([]);
-  expect(await page.evaluate(() => localStorage.getItem('devops-quest-progress'))).toBe(progress);
+  expect(await page.evaluate(() => localStorage.getItem('opsipelago-progress'))).toBe(progress);
 });
 
 test('the kill switch page works without a worker too', async ({ page }) => {

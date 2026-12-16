@@ -30,7 +30,7 @@ describe('indexed arrays', () => {
     const t = makeShell();
     expect(t.run('read -a parts <<< "a b  c"; echo ${#parts[@]} ${parts[2]}').out).toBe('3 c\n');
     expect(t.run('printf "l1\\nl2\\nl3\\n" | { mapfile -t L; echo ${#L[@]} ${L[1]}; }').out).toBe('3 l2\n');
-    expect(t.run('mapfile -t lines < /etc/hostname; echo "${lines[0]}"').out).toBe('devquest\n');
+    expect(t.run('mapfile -t lines < /etc/hostname; echo "${lines[0]}"').out).toBe('opsipelago\n');
     expect(t.run('readarray -t -n 1 first < /etc/passwd; echo ${#first[@]}').out).toBe('1\n');
   });
 
@@ -125,6 +125,6 @@ describe('process substitution', () => {
     expect(t.run('echo <(true) <(true)').out).toBe('/dev/fd/63 /dev/fd/62\n');
     expect(t.run('ls /dev/fd').out).toBe('');
     expect(t.run('source <(echo "greet=hello"); echo $greet').out).toBe('hello\n');
-    expect(t.run('echo x | tee >(cat)').err).toBe("devquest: process substitution '>(...)' is not supported in this simulator\n");
+    expect(t.run('echo x | tee >(cat)').err).toBe("opsipelago: process substitution '>(...)' is not supported in this simulator\n");
   });
 });

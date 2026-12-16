@@ -25,7 +25,7 @@ function runHeadTail(ctx: CommandContext, makeSlicer: (n: string, bytes: boolean
     return 1;
   }
   if (p.flags.has('f')) {
-    ctx.err('tail: note: -f (follow) is not supported in devquest; showing current content only\n');
+    ctx.err('tail: note: -f (follow) is not supported in opsipelago; showing current content only\n');
   }
   const files = p.operands.length ? p.operands : ['-'];
   const headers = p.flags.has('v') || (files.length > 1 && !p.flags.has('q'));

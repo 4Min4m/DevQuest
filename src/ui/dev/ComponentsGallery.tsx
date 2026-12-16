@@ -90,7 +90,7 @@ function TerminalDemo() {
     setRunning(true);
     setValue('');
     setTimeout(() => {
-      setLines((l) => [...l, { kind: 'command', text: cmd }, { kind: 'output', text: `devquest: gallery demo, nothing runs here` }]);
+      setLines((l) => [...l, { kind: 'command', text: cmd }, { kind: 'output', text: `opsipelago: gallery demo, nothing runs here` }]);
       setRunning(false);
     }, 600);
   };

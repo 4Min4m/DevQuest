@@ -250,7 +250,7 @@ export const openssl: CommandDef = {
             if (opts.subject) ctx.out(`subject=${fmtName(r.subject)}\n`);
             return 0;
           }
-          if (typeof opts.subj !== 'string') throw new OsslError('devquest: pass the subject with -subj "/CN=example.com" (interactive prompts are not simulated)');
+          if (typeof opts.subj !== 'string') throw new OsslError('opsipelago: pass the subject with -subj "/CN=example.com" (interactive prompts are not simulated)');
           const subject = parseSubj(opts.subj);
           const sans = typeof opts.addext === 'string' ? SANS(opts.addext) : [];
           let keyId: string;
@@ -260,7 +260,7 @@ export const openssl: CommandDef = {
             keyId = k.keyId;
           } else {
             keyId = newKeyId(ctx.state);
-            if (!opts.nodes && !opts.noenc) throw new OsslError('devquest: key passphrases are not simulated; add -nodes (or -noenc)');
+            if (!opts.nodes && !opts.noenc) throw new OsslError('opsipelago: key passphrases are not simulated; add -nodes (or -noenc)');
             emit((opts.keyout as string) ?? 'privkey.pem', keyPem(keyId));
             if (!opts.keyout) ctx.note('Writing private key to privkey.pem\n');
           }
@@ -274,7 +274,7 @@ export const openssl: CommandDef = {
           if (opts.req) {
             const [r] = unpem<Csr>('csr', typeof opts.in === 'string' ? read(opts.in) : ctx.stdin);
             if (!r) throw new OsslError('Unable to load X509 request');
-            if (typeof opts.CA !== 'string' || typeof opts.CAkey !== 'string') throw new OsslError('devquest: sign with -CA ca.pem -CAkey ca.key');
+            if (typeof opts.CA !== 'string' || typeof opts.CAkey !== 'string') throw new OsslError('opsipelago: sign with -CA ca.pem -CAkey ca.key');
             const [ca] = unpem<Cert>('cert', read(opts.CA));
             const [cak] = unpem<Key>('key', read(opts.CAkey));
             if (!ca || !cak) throw new OsslError('Unable to load CA certificate or key');
@@ -344,7 +344,7 @@ export const openssl: CommandDef = {
           return 0;
         }
       }
-      ctx.err(`Invalid command '${sub ?? ''}'; type "help" for a list.\n(devquest simulates: version, genrsa, genpkey, rsa, pkey, req, x509, verify, s_client, md5, sha256)\n`);
+      ctx.err(`Invalid command '${sub ?? ''}'; type "help" for a list.\n(opsipelago simulates: version, genrsa, genpkey, rsa, pkey, req, x509, verify, s_client, md5, sha256)\n`);
       return 1;
     } catch (e) {
       if (e instanceof OsslError) {

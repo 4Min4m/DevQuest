@@ -78,7 +78,7 @@ describe('datasets and training', () => {
     expect(t.run('python3 train.py').err).toContain("FileNotFoundError: [Errno 2] No such file or directory: 'params.yaml'");
     expect(t.run('python3 nope.py')).toMatchObject({ code: 2, err: "python3: can't open file '/home/student/churn/nope.py': [Errno 2] No such file or directory\n" });
     t.setup("echo 'print(1)' > hello.py");
-    expect(t.run('python3 hello.py').err).toContain('devquest: python3 runs simulated scikit-learn training scripts only');
+    expect(t.run('python3 hello.py').err).toContain('opsipelago: python3 runs simulated scikit-learn training scripts only');
     expect(t.run('python3 --version').out).toBe('Python 3.12.7\n');
     expect(t.run('cd /tmp && python3 /home/student/churn/train.py').err).toContain("FileNotFoundError: [Errno 2] No such file or directory: 'params.yaml'");
   });

@@ -126,7 +126,7 @@ function healthFrom(x: AppCtx): Partial<elb.HealthCheck> {
   const port = x.one('health-check-port');
   if (port !== undefined) h.port = port;
   const proto = x.one('health-check-protocol');
-  if (proto !== undefined && proto !== 'HTTP') throw new AwsError('ValidationError', `devquest: health check protocol '${proto}' is not simulated (HTTP)`, x.op);
+  if (proto !== undefined && proto !== 'HTTP') throw new AwsError('ValidationError', `opsipelago: health check protocol '${proto}' is not simulated (HTTP)`, x.op);
   const nums: [string, keyof elb.HealthCheck, string][] = [
     ['health-check-interval-seconds', 'interval', 'HealthCheckIntervalSeconds'],
     ['health-check-timeout-seconds', 'timeout', 'HealthCheckTimeoutSeconds'],
@@ -280,7 +280,7 @@ export function elbv2Wait(x: AppCtx, waiter: string, reconcile: () => void): str
     }
     return 'Waiter TargetInService failed: Max attempts exceeded. Previously accepted state: For expression "TargetHealthDescriptions[].TargetHealth.State" all members did not match expected path: "healthy"';
   }
-  throw x.usage(`\naws: [ERROR]: argument wait: Found invalid choice '${waiter}'\n\ndevquest: elbv2 waiters: load-balancer-available, load-balancers-deleted, target-in-service\n`);
+  throw x.usage(`\naws: [ERROR]: argument wait: Found invalid choice '${waiter}'\n\nopsipelago: elbv2 waiters: load-balancer-available, load-balancers-deleted, target-in-service\n`);
 }
 
 // ------------------------------------------------------------------ autoscaling
@@ -302,7 +302,7 @@ export function autoscaling(x: AppCtx): unknown {
     case 'create-auto-scaling-group': {
       const spec = x.one('launch-template');
       if (!spec) {
-        if (x.one('launch-configuration-name')) throw new AwsError('ValidationError', 'devquest: launch configurations are not simulated (AWS retired them); use --launch-template', 'CreateAutoScalingGroup');
+        if (x.one('launch-configuration-name')) throw new AwsError('ValidationError', 'opsipelago: launch configurations are not simulated (AWS retired them); use --launch-template', 'CreateAutoScalingGroup');
         throw new AwsError('ValidationError', 'Valid requests must contain either LaunchTemplate, LaunchConfigurationName, InstanceId or MixedInstancesPolicy parameter.', 'CreateAutoScalingGroup');
       }
       asg.createAsg(c, {

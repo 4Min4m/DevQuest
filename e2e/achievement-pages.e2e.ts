@@ -5,7 +5,7 @@ import { expect, openMission, sh, test } from './fixtures';
 test('a shared achievement link explains it honestly and invites the visitor in @phone', async ({ page }) => {
   await page.goto('/achievements/path');
   await expect(page.getByRole('heading', { level: 1, name: 'Path complete' })).toBeVisible();
-  await expect(page.getByText('Practice achievement on DevQuest. Not an official certification.')).toBeVisible();
+  await expect(page.getByText('Practice achievement on Opsipelago. Not an official certification.')).toBeVisible();
   await expect(page.getByText(/You earned this/)).toHaveCount(0);
   await page.getByRole('link', { name: 'Try the first mission' }).click();
   await expect(page).toHaveURL(/\/lessons\/linux-basics\/1$/);

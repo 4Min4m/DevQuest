@@ -73,7 +73,7 @@ export function evalCond(expr: CondExpr, c: CondContext): boolean {
       if (expr.test === '-n') return value !== '';
       if (expr.test === '-v') return c.ectx.getVar(value) !== undefined;
       if ('-e-a-f-d-s-r-w-x-L-h'.includes(expr.test)) return fileTest(expr.test, value, c);
-      throw new ExpansionError(`devquest: [[ ${expr.test} ]] is not simulated`);
+      throw new ExpansionError(`opsipelago: [[ ${expr.test} ]] is not simulated`);
     }
     case 'binary': {
       const left = str(expr.left);

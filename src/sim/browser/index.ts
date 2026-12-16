@@ -9,7 +9,7 @@ import { httpRequest, parseUrl, type HttpResult, type Request } from '../net';
 import type { SimState } from '../state';
 
 /** Content type of a page model; only the browser asks for it (in its Accept header). */
-export const PAGE_TYPE = 'application/vnd.devquest.page+json';
+export const PAGE_TYPE = 'application/vnd.opsipelago.page+json';
 
 /** A page model: `app` picks the renderer, the rest is the app's own data. */
 export interface WebPage {
@@ -80,7 +80,7 @@ function send(state: SimState, req: Request, accept: string, body?: string, type
   const jar = state.browser?.cookies[origin(req)] ?? {};
   req.headers = {
     accept,
-    'user-agent': 'DevQuest-Browser/1.0',
+    'user-agent': 'Opsipelago-Browser/1.0',
     host: req.port === 80 || req.port === 443 ? req.host : `${req.host}:${req.port}`,
     ...(Object.keys(jar).length ? { cookie: Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ') } : {}),
     ...(type ? { 'content-type': type } : {}),

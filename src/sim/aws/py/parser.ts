@@ -217,7 +217,7 @@ class Parser {
           this.fail();
       }
     }
-    if (p.k === 'op' && p.v === '@') this.fail('devquest: decorators are not simulated');
+    if (p.k === 'op' && p.v === '@') this.fail('opsipelago: decorators are not simulated');
     return this.simpleLine();
   }
 
@@ -300,7 +300,7 @@ class Parser {
           this.expect('import', 'name');
           const paren = this.eat('(');
           const names: { name: string; as?: string }[] = [];
-          if (this.eat('*')) this.fail('devquest: "from ... import *" is not simulated');
+          if (this.eat('*')) this.fail('opsipelago: "from ... import *" is not simulated');
           do {
             if (paren && this.is(')')) break;
             const name = this.ident();
@@ -310,7 +310,7 @@ class Parser {
           return { k: 'from', mod, names, line };
         }
         case 'yield':
-          this.fail('devquest: generators (yield) are not simulated');
+          this.fail('opsipelago: generators (yield) are not simulated');
       }
     }
     const first = this.exprList(true);

@@ -4,7 +4,7 @@ branch: cicd-ui
 prerequisites: [ci-github-actions]
 sources:
   - 06-CI-CD/05-GitHub-Actions
-  - written for DevQuest (pull requests, checks and branch rules on GitHub's web UI, played in the Browser view)
+  - written for Opsipelago (pull requests, checks and branch rules on GitHub's web UI, played in the Browser view)
 reading:
   - title: About pull requests
     url: https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests
@@ -21,7 +21,7 @@ theory: |
   browser: a teammate opens a **pull request**, its **checks** go red or green, someone **reviews** it, and
   a **branch rule** decides whether the green button is allowed to merge it. In this lesson you work on
   GitHub's web pages: open the 🌐 **Browser** next to the terminal and choose 🔀 **GitHub**. (The pages
-  are drawn in DevQuest's own neutral style; the addresses, rules and behaviour are GitHub's.)
+  are drawn in Opsipelago's own neutral style; the addresses, rules and behaviour are GitHub's.)
 
   **Every button is an API call.** The pages call `https://api.github.com`, the same REST API that `gh`
   and `curl -H "Authorization: token …"` use. So you can always check from the terminal what you did in

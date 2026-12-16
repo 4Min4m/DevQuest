@@ -13,7 +13,7 @@ export const env: CommandDef = {
         vars[a.slice(0, eq)] = a.slice(eq + 1);
         continue;
       }
-      ctx.err(`env: running commands via env ('${a}') is not supported in devquest yet\n`);
+      ctx.err(`env: running commands via env ('${a}') is not supported in opsipelago yet\n`);
       return 125;
     }
     for (const [k, v] of Object.entries(vars).sort(([a], [b]) => (a < b ? -1 : 1))) ctx.out(`${k}=${v}\n`);

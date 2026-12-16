@@ -143,7 +143,7 @@ describe('save migration', () => {
 
     const save = { ...initialSave(), active: 'ml-engineer' as const, progress };
     const file = exportSave(save);
-    expect(JSON.parse(file)).toMatchObject({ app: 'devops-quest', version: 4, active: 'ml-engineer' });
+    expect(JSON.parse(file)).toMatchObject({ app: 'opsipelago', version: 4, active: 'ml-engineer' });
     expect(importSave(file)).toEqual(save);
   });
 
@@ -154,7 +154,7 @@ describe('save migration', () => {
     store.getState().completeMission(mlLesson.missions[0], stats, now);
     importJson(store, P.exportProgress(progress));
     expect(store.getState().progress).toEqual(progress);
-    expect(() => importJson(store, '{"app":"other"}')).toThrow('This is not a DevQuest progress file.');
+    expect(() => importJson(store, '{"app":"other"}')).toThrow('This is not an Opsipelago progress file.');
     expect(() => importJson(store, 'nope')).toThrow('This file is not valid JSON.');
     expect(() => importJson(store, '{"app":"devops-quest","version":9,"roadmaps":{}}')).toThrow('Unsupported progress version: 9.');
     expect(() => importJson(store, '{"app":"devops-quest","version":3,"shared":{}}')).toThrow('Unsupported progress version: 3.');

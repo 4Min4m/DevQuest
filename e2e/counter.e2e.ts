@@ -19,7 +19,7 @@ test('page views and events go to the counter with only their documented, anonym
   await expect.poll(() => hits.length).toBeGreaterThan(0);
   const first = hits[0];
   expect(first.p).toBe('/about');
-  expect(first.t).toBe('About & disclaimers · DevQuest');
+  expect(first.t).toBe('About & disclaimers · Opsipelago');
   expect(first.q).toBe('?utm_campaign=launch&utm_source=newsletter');
   expect(first.e).toBeUndefined();
   expect(Object.keys(first).sort()).toEqual(expect.arrayContaining(['p', 'rnd', 't']));
@@ -46,7 +46,7 @@ test('page views and events go to the counter with only their documented, anonym
 });
 
 test('the Privacy page lists every event @phone', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('devquest-no-count', '1'));
+  await page.addInitScript(() => localStorage.setItem('opsipelago-no-count', '1'));
   await page.goto('/privacy');
   for (const name of ['first-visit-notice-dismissed', 'path-selected', 'exam-finished', 'card-shared', 'progress-transferred', 'theme-changed']) {
     await expect(page.getByText(name, { exact: true })).toBeVisible();

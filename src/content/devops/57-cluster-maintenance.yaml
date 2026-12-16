@@ -269,7 +269,7 @@ missions:
       checks:
         - type: onHost
           host: lab-controlplane
-          check: {type: fileContains, path: /opt/backup/etcd.db, text: devquest-etcd-snapshot}
+          check: {type: fileContains, path: /opt/backup/etcd.db, text: opsipelago-etcd-snapshot}
     xp: 60
     par: 4
     solution:
@@ -410,7 +410,7 @@ missions:
         - {type: kubeResource, kind: Node, name: lab-node2, path: status.conditions.3.status, equals: 'True'}
         - type: onHost
           host: lab-controlplane
-          check: {type: fileContains, path: /opt/backup/after-incident.db, text: devquest-etcd-snapshot}
+          check: {type: fileContains, path: /opt/backup/after-incident.db, text: opsipelago-etcd-snapshot}
       guards:
         - {type: kubeResource, kind: Deployment, name: api, message: "keep the api Deployment — fix the cluster, not the app"}
     xp: 200

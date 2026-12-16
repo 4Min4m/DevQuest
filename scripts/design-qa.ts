@@ -53,17 +53,17 @@ for (const screen of QA_SCREENS.filter((s) => !only.length || only.includes(s.id
     await design.close();
     for (const width of QA_WIDTHS) {
       const ctx = await browser.newContext({ viewport: { width, height: width < 768 ? 760 : 900 }, reducedMotion: 'reduce', colorScheme: theme, serviceWorkers: 'block' });
-      await ctx.addInitScript(() => localStorage.setItem('devquest-no-count', '1'));
+      await ctx.addInitScript(() => localStorage.setItem('opsipelago-no-count', '1'));
       const page = await ctx.newPage();
       await shoot(page, `${screen.id}-${width}-${theme}-app.png`, async () => {
         if (screen.unlock) {
           // As the e2e helper openMission does: let the app write its profile, then mark the prerequisites done.
           await page.goto(base + '/');
-          await page.waitForFunction(() => localStorage.getItem('devops-quest-progress'));
+          await page.waitForFunction(() => localStorage.getItem('opsipelago-progress'));
           await page.evaluate((ids) => {
-            const saved = JSON.parse(localStorage.getItem('devops-quest-progress')!);
+            const saved = JSON.parse(localStorage.getItem('opsipelago-progress')!);
             for (const id of ids) saved.state.shared.missions[id] = { bestXp: 0, completions: 1, firstCompletedAt: new Date().toISOString(), noHints: true, onPar: true };
-            localStorage.setItem('devops-quest-progress', JSON.stringify(saved));
+            localStorage.setItem('opsipelago-progress', JSON.stringify(saved));
           }, missionsBefore(root, screen.unlock));
           await page.reload();
         }

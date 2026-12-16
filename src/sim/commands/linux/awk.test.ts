@@ -107,7 +107,7 @@ describe('awk', () => {
     expect(t.run("awk 'BEGIN {print 1 / 0}'")).toMatchObject({ err: 'awk: cmd. line:1: fatal: division by zero attempted\n', code: 2 });
     expect(t.run("awk '{print}' nope.txt")).toMatchObject({ err: "awk: warning: command line argument `nope.txt' cannot be opened: No such file or directory\n", code: 2 });
     expect(t.run('awk').code).toBe(2);
-    expect(t.run("awk 'function f(x) {return x}'").err).toBe('awk: devquest: user-defined functions are not simulated\n');
+    expect(t.run("awk 'function f(x) {return x}'").err).toBe('awk: opsipelago: user-defined functions are not simulated\n');
     expect(t.run("awk 'BEGIN {while (1) x++}'").err).toContain('stopped after too many loop iterations');
   });
 });

@@ -72,7 +72,7 @@ export const ps: CommandDef = {
       }
       return 0;
     }
-    ctx.err(`ps: '${mode}' is not supported in devquest (supported: ps, ps aux, ps -ef, ps -e)\n`);
+    ctx.err(`ps: '${mode}' is not supported in opsipelago (supported: ps, ps aux, ps -ef, ps -e)\n`);
     return 1;
   },
 };

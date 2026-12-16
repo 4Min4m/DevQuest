@@ -29,10 +29,10 @@ export function ErrorState({ error, where }: { error: unknown; where: string }) 
     const offline = typeof navigator !== 'undefined' && !navigator.onLine;
     return (
       <section className="dq-state dq-state--error" role="alert">
-        <h1 className="dq-state__title">{offline ? 'This page isn’t saved for offline use yet' : 'DevQuest was updated'}</h1>
+        <h1 className="dq-state__title">{offline ? 'This page isn’t saved for offline use yet' : 'Opsipelago was updated'}</h1>
         <p className="dq-state__text">
           {offline
-            ? 'You’re offline, and this part of DevQuest was never opened on this device. Reconnect once and it works offline from then on. Your progress is safe.'
+            ? 'You’re offline, and this part of Opsipelago was never opened on this device. Reconnect once and it works offline from then on. Your progress is safe.'
             : 'A newer version came out while this page was open. Reload to get it; your progress is safe.'}
         </p>
         <div className="dq-state__actions">

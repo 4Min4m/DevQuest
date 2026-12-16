@@ -1,6 +1,6 @@
 # Business continuity plan
 
-DevQuest is a static site. There is no server, no database and no accounts, and each learner's progress lives in
+Opsipelago is a static site. There is no server, no database and no accounts, and each learner's progress lives in
 their own browser. Continuity therefore means one thing: **the files are served from somewhere, and people know
 where.** Progress is never lost by an outage. It stays in the browser, and the service worker keeps the app
 working offline for anyone who has visited before.

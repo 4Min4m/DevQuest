@@ -112,7 +112,7 @@ function operator(ctx: CommandContext, c: Conn, p: Parsed): number {
     return 0;
   }
   if (sub === 'unseal') {
-    if (!key) return usageError(ctx, 'devquest: `vault operator unseal` cannot prompt for the key here; pass it as an argument: vault operator unseal <key>');
+    if (!key) return usageError(ctx, 'opsipelago: `vault operator unseal` cannot prompt for the key here; pass it as an argument: vault operator unseal <key>');
     const r = call(ctx, c, 'PUT', 'sys/unseal', { key }, 'Error unsealing');
     if (r.error) return fail(ctx, r.error);
     return status(ctx, c) === 1 ? 1 : 0;
@@ -123,7 +123,7 @@ function operator(ctx: CommandContext, c: Conn, p: Parsed): number {
     ctx.out('Success! Vault is sealed.\n');
     return 0;
   }
-  return usageError(ctx, `devquest: vault operator ${sub ?? ''} is not simulated (init, unseal, seal)`);
+  return usageError(ctx, `opsipelago: vault operator ${sub ?? ''} is not simulated (init, unseal, seal)`);
 }
 
 function login(ctx: CommandContext, c: Conn, p: Parsed): number {
@@ -131,7 +131,7 @@ function login(ctx: CommandContext, c: Conn, p: Parsed): number {
   let auth: Record<string, unknown>;
   if (method === 'token') {
     const tok = p.args[0] ?? '';
-    if (!tok) return usageError(ctx, 'devquest: `vault login` cannot prompt for the token here; pass it as an argument: vault login <token>');
+    if (!tok) return usageError(ctx, 'opsipelago: `vault login` cannot prompt for the token here; pass it as an argument: vault login <token>');
     const probe: Conn = { ...c, token: tok };
     const r = call(ctx, probe, 'GET', 'auth/token/lookup-self', undefined, 'Error authenticating');
     if (r.error) return fail(ctx, r.error.replace('Error authenticating: ', 'Error authenticating: error looking up token: '));
@@ -141,11 +141,11 @@ function login(ctx: CommandContext, c: Conn, p: Parsed): number {
     const kv = kvPairs(ctx, p.args);
     if (typeof kv === 'string') return usageError(ctx, kv);
     const mount = flag(p, 'path') ?? 'userpass';
-    if (!kv.password) return usageError(ctx, 'devquest: `vault login -method=userpass` cannot prompt for the password; pass password=...');
+    if (!kv.password) return usageError(ctx, 'opsipelago: `vault login -method=userpass` cannot prompt for the password; pass password=...');
     const r = call(ctx, c, 'PUT', `auth/${mount}/login/${kv.username ?? ''}`, { password: kv.password }, 'Error authenticating');
     if (r.error) return fail(ctx, r.error);
     auth = r.reply!.body!.auth as Record<string, unknown>;
-  } else return usageError(ctx, `devquest: vault login -method=${method} is not simulated (token, userpass; AppRole logs in with vault write auth/approle/login)`);
+  } else return usageError(ctx, `opsipelago: vault login -method=${method} is not simulated (token, userpass; AppRole logs in with vault write auth/approle/login)`);
   const home = ctx.state.users.find((u) => u.name === ctx.state.user)?.home ?? '/root';
   ctx.vfs.writeFile(`${home}/.vault-token`, String(auth.client_token));
   if (ctx.env.VAULT_TOKEN) ctx.note('WARNING! The VAULT_TOKEN environment variable is set! The value of this\nvariable will take precedence; if this is unwanted please unset VAULT_TOKEN or\nupdate its value accordingly.\n\n');
@@ -192,7 +192,7 @@ function token(ctx: CommandContext, c: Conn, p: Parsed): number {
     ctx.out(((r.reply!.body!.capabilities as string[]) ?? []).join(', ') + '\n');
     return 0;
   }
-  return usageError(ctx, `devquest: vault token ${sub ?? ''} is not simulated (create, lookup, revoke, capabilities)`);
+  return usageError(ctx, `opsipelago: vault token ${sub ?? ''} is not simulated (create, lookup, revoke, capabilities)`);
 }
 
 function engines(ctx: CommandContext, c: Conn, p: Parsed, kind: 'secrets' | 'auth'): number {
@@ -227,7 +227,7 @@ function engines(ctx: CommandContext, c: Conn, p: Parsed, kind: 'secrets' | 'aut
     ctx.out(all.map((r2) => r2.map((x, i) => (i === r2.length - 1 ? x : x.padEnd(w[i]))).join('').trimEnd() + '\n').join(''));
     return 0;
   }
-  return usageError(ctx, `devquest: vault ${kind} ${sub ?? ''} is not simulated (enable, disable, list)`);
+  return usageError(ctx, `opsipelago: vault ${kind} ${sub ?? ''} is not simulated (enable, disable, list)`);
 }
 
 function policy(ctx: CommandContext, c: Conn, p: Parsed): number {
@@ -265,7 +265,7 @@ function policy(ctx: CommandContext, c: Conn, p: Parsed): number {
     ctx.out(`Success! Uploaded policy: ${name}\n`);
     return 0;
   }
-  return usageError(ctx, `devquest: vault policy ${sub ?? ''} is not simulated (write, read, list, delete)`);
+  return usageError(ctx, `opsipelago: vault policy ${sub ?? ''} is not simulated (write, read, list, delete)`);
 }
 
 /** secret/shop/db with a kv-v2 mount → { mount: 'secret/', rel: 'shop/db', v2: true }. */
@@ -300,10 +300,10 @@ function metadataTable(m: Record<string, unknown>): string {
 function kv(ctx: CommandContext, c: Conn, p: Parsed): number {
   const [sub, raw, ...rest] = p.args;
   const subs = ['put', 'get', 'list', 'delete', 'undelete', 'destroy', 'patch', 'metadata'];
-  if (!sub || !subs.includes(sub)) return usageError(ctx, `devquest: vault kv ${sub ?? ''} is not simulated (${subs.join(', ')})`);
+  if (!sub || !subs.includes(sub)) return usageError(ctx, `opsipelago: vault kv ${sub ?? ''} is not simulated (${subs.join(', ')})`);
   if (sub === 'metadata') {
     const [op, path2] = [raw, rest[0]];
-    if (op !== 'get' && op !== 'delete') return usageError(ctx, `devquest: vault kv metadata ${op ?? ''} is not simulated (get, delete)`);
+    if (op !== 'get' && op !== 'delete') return usageError(ctx, `opsipelago: vault kv metadata ${op ?? ''} is not simulated (get, delete)`);
     const kp = kvPath(c, p, path2 ?? '');
     if (typeof kp === 'string') return fail(ctx, kp);
     const api = `${kp.mount}metadata/${kp.rel}`;
@@ -476,7 +476,7 @@ export const vault: CommandDef = {
       return 0;
     }
     if (cmd === 'server' || cmd === 'agent') {
-      ctx.err(`devquest: \`vault ${cmd}\` runs in the foreground, which this terminal cannot do; the missions provide the Vault server (see VAULT_ADDR)\n`);
+      ctx.err(`opsipelago: \`vault ${cmd}\` runs in the foreground, which this terminal cannot do; the missions provide the Vault server (see VAULT_ADDR)\n`);
       return 2;
     }
     const p = parse(rest);
@@ -504,7 +504,7 @@ export const vault: CommandDef = {
       case 'list':
         return generic(ctx, c, p, cmd);
     }
-    ctx.err(`devquest: vault ${cmd} is not simulated\n`);
+    ctx.err(`opsipelago: vault ${cmd} is not simulated\n`);
     return 1;
   },
 };

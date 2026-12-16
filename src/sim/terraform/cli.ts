@@ -336,7 +336,7 @@ function init(cli: Cli, fl: Flags): number {
     const entries: string[] = [];
     for (const c of calls) {
       if (!/^\.\.?\//.test(c.source)) {
-        throw new TfError([{ summary: 'Failed to download module', detail: `Could not download module "${c.name}" (${c.file}:${c.block.pos.line}) source code from "registry.terraform.io/${c.source}": devquest works offline, so only local modules (source = "./modules/...") can be installed.`, file: c.file, pos: c.block.pos, line: c.block.line }]);
+        throw new TfError([{ summary: 'Failed to download module', detail: `Could not download module "${c.name}" (${c.file}:${c.block.pos.line}) source code from "registry.terraform.io/${c.source}": opsipelago works offline, so only local modules (source = "./modules/...") can be installed.`, file: c.file, pos: c.block.pos, line: c.block.line }]);
       }
       const dir = normalizeDir(`${cli.dir}/${c.source}`);
       if (!cli.vfs.isDir(dir)) throw new TfError([{ summary: 'Unreadable module directory', detail: `Unable to evaluate directory symlink: lstat ${c.source}: no such file or directory`, file: c.file, pos: c.block.pos, line: c.block.line }]);
@@ -382,7 +382,7 @@ function init(cli: Cli, fl: Flags): number {
   for (const [name, r] of Object.entries(req).sort()) {
     const p = PROVIDERS[name];
     if (!p || p.source !== r.source) {
-      throw new TfError([{ summary: 'Failed to query available provider packages', detail: `Could not retrieve the list of available versions for provider ${r.source}: provider registry registry.terraform.io does not have a provider named registry.terraform.io/${r.source}\n\ndevquest simulates these providers: ${Object.values(PROVIDERS).filter((x) => x.version).map((x) => x.source).join(', ')}.` }]);
+      throw new TfError([{ summary: 'Failed to query available provider packages', detail: `Could not retrieve the list of available versions for provider ${r.source}: provider registry registry.terraform.io does not have a provider named registry.terraform.io/${r.source}\n\nopsipelago simulates these providers: ${Object.values(PROVIDERS).filter((x) => x.version).map((x) => x.source).join(', ')}.` }]);
     }
     if (r.version && !satisfies(p.version, r.version)) {
       throw new TfError([{ summary: 'Failed to query available provider packages', detail: `Could not retrieve the list of available versions for provider ${r.source}: no available releases match the given constraints ${r.version}` }]);
@@ -785,7 +785,7 @@ export const terraform: CommandDef = {
           if (fl.pos[0] === 'list') ctx.out('* default\n\n');
           else if (fl.pos[0] === 'show') ctx.out('default\n');
           else {
-            ctx.err('devquest: only the default workspace is simulated (terraform workspace list / show)\n');
+            ctx.err('opsipelago: only the default workspace is simulated (terraform workspace list / show)\n');
             return 1;
           }
           return 0;
@@ -794,7 +794,7 @@ export const terraform: CommandDef = {
         case 'providers':
         case 'login':
         case 'test':
-          ctx.err(`devquest: 'terraform ${sub}' is a real command, but it is not simulated\n`);
+          ctx.err(`opsipelago: 'terraform ${sub}' is a real command, but it is not simulated\n`);
           return 1;
       }
       ctx.err(`Terraform has no command named "${sub}".\n\nTo see all of Terraform's top-level commands, run:\n  terraform -help\n\n`);

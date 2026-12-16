@@ -94,7 +94,7 @@ export function vaultUi(s: VaultServer, req: Request, now: number): HttpResult {
     const hit = mountNamed(s, rest[0]);
     if (!hit) return notFound(`No secrets engine is enabled at ${rest[0]}/`);
     const [mount, m] = hit;
-    if (m.type !== 'kv') return page({ ...common, page: 'unsupported', title: `${rest[0]} | Vault`, what: `The ${m.type} secrets engine's pages are not simulated (devquest: KV only).` });
+    if (m.type !== 'kv') return page({ ...common, page: 'unsupported', title: `${rest[0]} | Vault`, what: `The ${m.type} secrets engine's pages are not simulated (opsipelago: KV only).` });
     // KV v2: /secrets/<mount>/kv/list/<prefix>, /kv/create, /kv/<path>/details[/edit], /kv/<path>/metadata
     // KV v1: /secrets/<mount>/list/<prefix>, /create, /show/<path>, /edit/<path>
     const sub = m.version === 2 ? rest.slice(2) : rest.slice(1);
@@ -118,7 +118,7 @@ export function vaultUi(s: VaultServer, req: Request, now: number): HttpResult {
   if (section === 'policy' && rest[0] === 'acl' && rest[1]) return page({ ...common, ...policyPage(c, rest[1], rest[2] === 'edit') });
   if (section === 'access' && !rest.length) return page({ ...common, ...accessPage(c) });
   if (section === 'access') return page({ ...common, ...accessItemsPage(c, rest[0]) });
-  if (section === 'tools') return page({ ...common, page: 'unsupported', title: 'Tools | Vault', what: 'Wrap, lookup, unwrap, rewrap, random and hash are not simulated in DevQuest.' });
+  if (section === 'tools') return page({ ...common, page: 'unsupported', title: 'Tools | Vault', what: 'Wrap, lookup, unwrap, rewrap, random and hash are not simulated in Opsipelago.' });
   return notFound(path);
 }
 

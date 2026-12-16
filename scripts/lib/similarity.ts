@@ -1,5 +1,5 @@
 /**
- * Text similarity between DevQuest's prose and official documentation (brief §1.3): normalise both sides the
+ * Text similarity between Opsipelago's prose and official documentation (brief §1.3): normalise both sides the
  * same way, cut them into word 8-gram shingles, then find (a) runs of consecutive shared words with one source
  * page and (b) the share of a lesson's shingles found in one source page. Pure functions: the CLI is
  * `scripts/similarity-check.ts`.

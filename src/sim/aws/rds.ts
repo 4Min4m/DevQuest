@@ -400,7 +400,7 @@ export function createDbInstance(c: Caller, o: CreateDbOptions): DbInstance {
   const op = 'CreateDBInstance';
   authorize(c, 'rds:CreateDBInstance', op);
   const engine = o.engine ?? 'postgres';
-  if (engine !== 'postgres') throw new AwsError('InvalidParameterValue', `devquest: the ${engine} engine is not simulated (RDS for PostgreSQL only)`, op);
+  if (engine !== 'postgres') throw new AwsError('InvalidParameterValue', `opsipelago: the ${engine} engine is not simulated (RDS for PostgreSQL only)`, op);
   validIdentifier(o.id, 'DBInstanceIdentifier', op);
   const id = o.id.toLowerCase();
   const r = rdsOf(c.aws);

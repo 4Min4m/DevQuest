@@ -4,7 +4,7 @@ branch: k8s-ui
 prerequisites: [k8s-rbac-helm]
 sources:
   - 05-Kubernetes (RBAC, debugging)
-  - written for DevQuest (Headlamp, played in the Browser view)
+  - written for Opsipelago (Headlamp, played in the Browser view)
 reading:
   - title: Headlamp — install in a cluster
     url: https://headlamp.dev/docs/latest/installation/in-cluster/
@@ -105,7 +105,7 @@ learn:
         output: |-
           Forwarding from 127.0.0.1:8080 -> 4466
           Forwarding from [::1]:8080 -> 4466
-          devquest: the forward keeps running in the background so you can use this terminal (a real one blocks until Ctrl+C). It stops when the pod goes away.
+          opsipelago: the forward keeps running in the background so you can use this terminal (a real one blocks until Ctrl+C). It stops when the pod goes away.
         note: The 🌐 Browser now has a 🔦 Headlamp bookmark (http://localhost:8080).
       - cmd: TOKEN=$(kubectl create token my-headlamp -n kube-system)
         output: ''

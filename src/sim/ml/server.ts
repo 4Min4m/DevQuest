@@ -174,7 +174,7 @@ function api(s: TrackingStore, method: string, path: string, q: URLSearchParams,
       return json(200, { registered_model: modelJson(m) });
     }
     case 'POST model-versions/transition-stage':
-      return err(400, 'INVALID_PARAMETER_VALUE', 'devquest: model stages are deprecated since MLflow 2.9 and not simulated; use aliases (registered-models/alias)');
+      return err(400, 'INVALID_PARAMETER_VALUE', 'opsipelago: model stages are deprecated since MLflow 2.9 and not simulated; use aliases (registered-models/alias)');
   }
   return { kind: 'response', res: { status: 404, body: '<!doctype html>\n<html lang=en>\n<title>404 Not Found</title>\n<h1>Not Found</h1>\n<p>The requested URL was not found on the server.</p>\n', headers: { Server: 'gunicorn', 'Content-Type': 'text/html; charset=utf-8' } } };
 }

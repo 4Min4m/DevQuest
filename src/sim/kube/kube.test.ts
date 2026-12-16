@@ -36,13 +36,13 @@ describe('helpers', () => {
 describe('cluster basics', () => {
   it('has three nodes and running system pods', () => {
     const t = makeShell();
-    expect(t.run('kubectl get nodes').out).toMatch(/^NAME +STATUS +ROLES +AGE +VERSION\ndevquest-control-plane +Ready +control-plane +10d +v1\.31\.2\n/);
+    expect(t.run('kubectl get nodes').out).toMatch(/^NAME +STATUS +ROLES +AGE +VERSION\nopsipelago-control-plane +Ready +control-plane +10d +v1\.31\.2\n/);
     const sys = t.run('kubectl get pods -n kube-system').out;
     expect(sys).toMatch(/coredns-\w+-\w+ +1\/1 +Running +0/);
-    expect(sys).toContain('etcd-devquest-control-plane');
+    expect(sys).toContain('etcd-opsipelago-control-plane');
     expect(t.run('kubectl get pods')).toMatchObject({ out: '', err: 'No resources found in default namespace.\n' });
     expect(t.run('kubectl version').out).toContain('Server Version: v1.31.2');
-    expect(t.run('kubectl config current-context').out).toBe('kind-devquest\n');
+    expect(t.run('kubectl config current-context').out).toBe('kind-opsipelago\n');
   });
 
   it('reports kubectl usage errors like kubectl', () => {
@@ -71,7 +71,7 @@ describe('deployments', () => {
     expect(t.run('kubectl rollout status deployment/web').out).toMatch(/deployment "web" successfully rolled out\n$/);
     expect(t.run('kubectl get deploy web').out).toMatch(/^NAME +READY +UP-TO-DATE +AVAILABLE +AGE\nweb +3\/3 +3 +3 +\d+s\n$/);
     const wide = t.run('kubectl get pods -o wide').out;
-    expect(new Set([...wide.matchAll(/devquest-worker2?/g)].map((m) => m[0])).size).toBe(2); // spread over both workers
+    expect(new Set([...wide.matchAll(/opsipelago-worker2?/g)].map((m) => m[0])).size).toBe(2); // spread over both workers
     expect(t.run('kubectl get rs').out).toMatch(/web-\w{10} +3 +3 +3/);
   });
 
@@ -198,7 +198,7 @@ describe('services and networking', () => {
     expect(t.run('hostname').out).toMatch(/^web-\w+-\w+\n$/);
     expect(t.run('curl -s web').out).toContain('Welcome to nginx!');
     t.setup('exit');
-    expect(t.run('hostname').out).toBe('devquest\n');
+    expect(t.run('hostname').out).toBe('opsipelago\n');
   });
 
   it('ConfigMap volumes serve files; Secrets are base64', () => {

@@ -44,7 +44,7 @@ export function parseArgs(ctx: CommandContext, spec: ArgSpec): ParsedArgs | numb
   const fail = (msg: string): number => {
     ctx.err(`${ctx.name}: ${msg}\n`);
     ctx.err(`Try '${ctx.name} --help' for more information.\n`);
-    ctx.err(`(devquest supports: ${supportedList(spec) || 'no options'})\n`);
+    ctx.err(`(opsipelago supports: ${supportedList(spec) || 'no options'})\n`);
     return usageExit;
   };
   const args = ctx.args;
@@ -57,7 +57,7 @@ export function parseArgs(ctx: CommandContext, spec: ArgSpec): ParsedArgs | numb
     if (a === '--help') {
       const def = ctx.shell.listCommands().find((c) => c.name === ctx.name);
       ctx.out(`Usage: ${ctx.name} [OPTION]... — ${def?.summary ?? ''}\n`);
-      ctx.out(`Options supported in devquest: ${supportedList(spec) || 'none'}\n`);
+      ctx.out(`Options supported in opsipelago: ${supportedList(spec) || 'none'}\n`);
       return 0;
     }
     if (a.startsWith('--')) {

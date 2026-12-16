@@ -87,7 +87,7 @@ export function rememberHost(ctx: CommandContext, host: string): void {
     ctx.vfs.mkdir(`${home}/.ssh`, { parents: true });
     const kh = `${home}/.ssh/known_hosts`;
     const cur = ctx.vfs.exists(kh) ? ctx.vfs.readFile(kh) : '';
-    if (!cur.includes(host)) ctx.vfs.writeFile(kh, `${host} ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI${host.length}devquest\n`, { append: true });
+    if (!cur.includes(host)) ctx.vfs.writeFile(kh, `${host} ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI${host.length}opsipelago\n`, { append: true });
   } catch {
     /* read-only home: ssh just warns */
   }
@@ -114,11 +114,11 @@ export const ssh: CommandDef = {
       else if (a === '-p') {
         const p = args.shift();
         if (p !== '22') {
-          ctx.err(`devquest: ssh only simulates port 22\n`);
+          ctx.err(`opsipelago: ssh only simulates port 22\n`);
           return 255;
         }
       } else if (a.startsWith('-')) {
-        ctx.err(`devquest: ssh supports -i, -J, -o, -p, -t (got ${a})\n`);
+        ctx.err(`opsipelago: ssh supports -i, -J, -o, -p, -t (got ${a})\n`);
         return 255;
       } else rest.push(a);
     }
@@ -140,7 +140,7 @@ export const ssh: CommandDef = {
     let via: SimState | undefined;
     if (jump) {
       if (jump.includes(',')) {
-        ctx.err('devquest: ssh -J simulates a single jump host\n');
+        ctx.err('opsipelago: ssh -J simulates a single jump host\n');
         return 255;
       }
       const j = sshConnect(ctx.state, jump, { identity, err: ctx.err, note: ctx.note, vfsRead });

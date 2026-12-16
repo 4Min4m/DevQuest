@@ -225,7 +225,7 @@ export const npm: CommandDef = {
       case 'i':
       case 'add':
         if (rest.filter((a) => !a.startsWith('-')).length) {
-          ctx.note('devquest: adding new packages needs the network; the project\'s dependencies are installed instead.\n');
+          ctx.note('opsipelago: adding new packages needs the network; the project\'s dependencies are installed instead.\n');
         }
         return install(ctx, pkg, false);
       case 'test':
@@ -246,7 +246,7 @@ export const npm: CommandDef = {
         return runScript(ctx, pkg, 'start');
       default:
         if (['audit', 'outdated', 'publish', 'update', 'uninstall', 'link', 'pack', 'exec', 'init', 'fund'].includes(sub)) {
-          ctx.err(`devquest: 'npm ${sub}' is real, but not simulated here\n`);
+          ctx.err(`opsipelago: 'npm ${sub}' is real, but not simulated here\n`);
           return 1;
         }
         ctx.err(`Unknown command: "${sub}"\n\nTo see a list of supported npm commands, run:\n  npm help\n`);
@@ -260,10 +260,10 @@ export const node: CommandDef = {
   summary: 'Node.js (simulated: --version only)',
   run(ctx) {
     if (ctx.args[0] === '-v' || ctx.args[0] === '--version') {
-      ctx.out(`${nodeVersion(ctx.env.DEVQUEST_NODE_VERSION)}\n`);
+      ctx.out(`${nodeVersion(ctx.env.OPSIPELAGO_NODE_VERSION)}\n`);
       return 0;
     }
-    ctx.err("devquest: running JavaScript isn't simulated; use the project's npm scripts (npm test, npm run build)\n");
+    ctx.err("opsipelago: running JavaScript isn't simulated; use the project's npm scripts (npm test, npm run build)\n");
     return 1;
   },
 };

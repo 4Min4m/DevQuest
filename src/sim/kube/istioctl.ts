@@ -43,7 +43,7 @@ interface Issue {
   message: string;
 }
 
-/** The analyzers DevQuest implements (a subset of `istioctl analyze`). */
+/** The analyzers Opsipelago implements (a subset of `istioctl analyze`). */
 export function analyze(ks: KubeState, namespaces: string[]): Issue[] {
   const issues: Issue[] = [];
   for (const ns of namespaces) {
@@ -137,7 +137,7 @@ export const istioctl: CommandDef = {
         }
         if (!args.includes('-y') && !args.includes('--skip-confirmation')) {
           ctx.out(`This will install the Istio ${ISTIO_VERSION} profile "${profile}" into the cluster. Proceed? (y/N) `);
-          ctx.note('devquest: istioctl cannot read an answer here — run it again with -y.\n');
+          ctx.note('opsipelago: istioctl cannot read an answer here — run it again with -y.\n');
           ctx.err('Cancelled.\n');
           return 1;
         }
@@ -182,7 +182,7 @@ export const istioctl: CommandDef = {
         return 0;
       }
       default:
-        ctx.err(`devquest: istioctl ${sub} is not simulated (try install, version, analyze, proxy-status)\n`);
+        ctx.err(`opsipelago: istioctl ${sub} is not simulated (try install, version, analyze, proxy-status)\n`);
         return 1;
     }
   },

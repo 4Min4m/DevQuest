@@ -218,7 +218,7 @@ export function parseAwk(src: string): Rule[] {
         return { k: 'var', name: t.v };
       }
       case 'kw':
-        if (t.v === 'getline') throw new AwkSyntaxError('devquest: getline is not simulated');
+        if (t.v === 'getline') throw new AwkSyntaxError('opsipelago: getline is not simulated');
         return fail();
       case 'op':
         if (t.v === '$') {
@@ -277,7 +277,7 @@ export function parseAwk(src: string): Rule[] {
       noGt--;
       // print (a, b) > "file": the parenthesised list was parsed as one grouping expression.
       const list = args.length === 1 && args[0].k === 'group' ? [args[0].e] : args;
-      if (isOp('|')) throw new AwkSyntaxError('devquest: print | "command" is not simulated');
+      if (isOp('|')) throw new AwkSyntaxError('opsipelago: print | "command" is not simulated');
       if (isOp('>') || isOp('>>')) {
         const append = isOp('>>');
         pos++;
@@ -398,7 +398,7 @@ export function parseAwk(src: string): Rule[] {
         }
         case 'function':
         case 'return':
-          throw new AwkSyntaxError('devquest: user-defined functions are not simulated');
+          throw new AwkSyntaxError('opsipelago: user-defined functions are not simulated');
       }
     }
     if (isOp(';')) {
@@ -414,7 +414,7 @@ export function parseAwk(src: string): Rule[] {
   const rules: Rule[] = [];
   skipTerminators();
   while (peek().t !== 'eof') {
-    if (isKw('function')) throw new AwkSyntaxError('devquest: user-defined functions are not simulated');
+    if (isKw('function')) throw new AwkSyntaxError('opsipelago: user-defined functions are not simulated');
     if (isKw('BEGIN') || isKw('END')) {
       const kind = isKw('BEGIN') ? 'begin' : 'end';
       pos++;

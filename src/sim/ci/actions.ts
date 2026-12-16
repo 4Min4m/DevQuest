@@ -179,7 +179,7 @@ const setupNode: Impl = (a) => {
     log.push(...(r.hit === 'miss' ? ['npm cache is not found'] : r.log));
     post = () => (a.jobOk() ? saveCache(a, key, ['~/.npm']) : []);
   }
-  return { code: 0, log, env: { DEVQUEST_NODE_VERSION: v }, secs: 2, post };
+  return { code: 0, log, env: { OPSIPELAGO_NODE_VERSION: v }, secs: 2, post };
 };
 
 const setupPython: Impl = (a) => {
@@ -317,7 +317,7 @@ export function resolveAction(uses: string): { impl: Impl } | { error: string } 
   const a = ACTIONS[name.toLowerCase()];
   if (!a) {
     return {
-      error: `Unable to resolve action \`${uses}\`, repository not found\n(devquest simulates these actions: ${KNOWN_ACTIONS.join(', ')})`,
+      error: `Unable to resolve action \`${uses}\`, repository not found\n(opsipelago simulates these actions: ${KNOWN_ACTIONS.join(', ')})`,
     };
   }
   const major = /^v\d+/.exec(ref ?? '')?.[0];

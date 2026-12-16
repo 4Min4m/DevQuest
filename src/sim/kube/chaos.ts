@@ -159,16 +159,16 @@ export function validateChaos(o: J): string[] {
     else if (s.action === 'container-kill' && !(s.containerNames ?? []).length) errs.push('spec.containerNames: Invalid value: "null": the name of container is required on container-kill action');
   } else if (o.kind === 'NetworkChaos') {
     if (!s.action) errs.push('spec.action: Required value');
-    else if (NET_UNSIMULATED.includes(s.action)) errs.push(`spec.action: devquest: NetworkChaos ${s.action} is not simulated (use delay, loss or partition)`);
+    else if (NET_UNSIMULATED.includes(s.action)) errs.push(`spec.action: opsipelago: NetworkChaos ${s.action} is not simulated (use delay, loss or partition)`);
     else if (!NET_ACTIONS.includes(s.action)) errs.push(`spec.action: Unsupported value: "${s.action}": supported values: "netem", "delay", "loss", "duplicate", "corrupt", "partition", "bandwidth"`);
     else if (s.action === 'delay' && goDuration(s.delay?.latency) === null) errs.push(`spec.delay.latency: Invalid value: "${s.delay?.latency ?? ''}": time: invalid duration "${s.delay?.latency ?? ''}"`);
     else if (s.action === 'loss' && !(Number(s.loss?.loss) > 0 && Number(s.loss?.loss) <= 100)) errs.push(`spec.loss.loss: Invalid value: "${s.loss?.loss ?? ''}": loss should be a percentage between 0 and 100`);
     if (s.direction !== undefined && !['to', 'from', 'both'].includes(s.direction)) errs.push(`spec.direction: Unsupported value: "${s.direction}": supported values: "to", "from", "both"`);
     if ((s.direction === 'from' || s.direction === 'both') && !s.target) errs.push(`spec.direction: Invalid value: "${s.direction}": direction ${s.direction} needs a target (spec.target)`);
-    if (s.externalTargets?.length) errs.push('spec.externalTargets: devquest: external targets are not simulated (use spec.target with a pod selector)');
+    if (s.externalTargets?.length) errs.push('spec.externalTargets: opsipelago: external targets are not simulated (use spec.target with a pod selector)');
   } else {
     const st = s.stressors ?? {};
-    if (s.stressngStressors) errs.push('spec.stressngStressors: devquest: raw stress-ng options are not simulated (use spec.stressors)');
+    if (s.stressngStressors) errs.push('spec.stressngStressors: opsipelago: raw stress-ng options are not simulated (use spec.stressors)');
     else if (!st.cpu && !st.memory) errs.push('spec.stressors: Invalid value: "null": missing stressors');
     if (st.cpu && !(Number(st.cpu.workers) > 0)) errs.push(`spec.stressors.cpu.workers: Invalid value: ${st.cpu.workers ?? 0}: workers should be greater than 0`);
     if (st.memory && !(Number(st.memory.workers) > 0)) errs.push(`spec.stressors.memory.workers: Invalid value: ${st.memory.workers ?? 0}: workers should be greater than 0`);

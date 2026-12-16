@@ -32,7 +32,7 @@ function cli(ctx: CommandContext, args: string[]): number {
     return 0;
   }
   if (group === 'admin') {
-    ctx.err(`Error: ✗ devquest: grafana cli admin ${cmd ?? ''} is not simulated (reset-admin-password is)\n`);
+    ctx.err(`Error: ✗ opsipelago: grafana cli admin ${cmd ?? ''} is not simulated (reset-admin-password is)\n`);
     return 1;
   }
   if (group === 'plugins' && (cmd === 'ls' || cmd === 'list')) {
@@ -40,7 +40,7 @@ function cli(ctx: CommandContext, args: string[]): number {
     return 0;
   }
   if (group === 'plugins') {
-    ctx.err(`Error: ✗ devquest: grafana cli plugins ${cmd ?? ''} is not simulated (it downloads from grafana.com)\n`);
+    ctx.err(`Error: ✗ opsipelago: grafana cli plugins ${cmd ?? ''} is not simulated (it downloads from grafana.com)\n`);
     return 1;
   }
   ctx.err(`Error: ✗ unknown command "${group}"\n`);
@@ -62,7 +62,7 @@ export const grafana: CommandDef = {
     }
     if (sub === 'cli') return cli(ctx, rest);
     if (sub === 'server') {
-      ctx.err('devquest: run Grafana as a service instead: sudo systemctl start grafana-server\n');
+      ctx.err('opsipelago: run Grafana as a service instead: sudo systemctl start grafana-server\n');
       return 1;
     }
     ctx.out('NAME:\n   grafana - Grafana server and command line interface\n\nUSAGE:\n   grafana [command] [options]\n\nCOMMANDS:\n   cli      run the grafana cli\n   server   run the grafana server\n');
@@ -95,7 +95,7 @@ export const grafanaServer: CommandDef = {
       ctx.out(`Version ${GRAFANA_VERSION} (commit: ${GRAFANA_COMMIT}, branch: HEAD)\n`);
       return 0;
     }
-    ctx.err("Deprecation warning: The standalone 'grafana-server' program is deprecated and will be removed in the future. Please update all uses of 'grafana-server' to 'grafana server'\ndevquest: run Grafana as a service instead: sudo systemctl start grafana-server\n");
+    ctx.err("Deprecation warning: The standalone 'grafana-server' program is deprecated and will be removed in the future. Please update all uses of 'grafana-server' to 'grafana server'\nopsipelago: run Grafana as a service instead: sudo systemctl start grafana-server\n");
     return 1;
   },
 };

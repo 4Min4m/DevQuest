@@ -73,7 +73,7 @@ export function dockerPs(ctx: CommandContext, cmd = 'ps'): number {
     else if (k === 'name') list = list.filter((c) => c.name.includes(v));
     else if (k === 'ancestor') list = list.filter((c) => c.image === v || c.image.split(':')[0] === v);
     else {
-      ctx.err(`devquest: filter '${k}' is not supported (supported: status, name, ancestor)\n`);
+      ctx.err(`opsipelago: filter '${k}' is not supported (supported: status, name, ancestor)\n`);
       return 1;
     }
   }
@@ -204,7 +204,7 @@ export function dockerLogs(ctx: CommandContext, cmd = 'logs'): number {
       lines = n === 0 ? [] : lines.slice(-n);
     }
     for (const l of lines) (l.stream === 'stdout' ? ctx.out : ctx.err)((p.opts.timestamps ? isoTime(l.time) + ' ' : '') + l.text);
-    if (p.opts.follow) ctx.err('devquest: -f (follow) is not supported; showing the logs so far\n');
+    if (p.opts.follow) ctx.err('opsipelago: -f (follow) is not supported; showing the logs so far\n');
     return 0;
   } catch (e) {
     return daemonError(ctx, e);
@@ -267,7 +267,7 @@ export function dockerExec(ctx: CommandContext, cmd = 'exec'): number {
     return usage(ctx, cmd, e);
   }
   if (p.opts.user !== undefined && p.opts.user !== 'root' && p.opts.user !== '0') {
-    ctx.err('devquest: running exec as another user (-u) is not supported yet\n');
+    ctx.err('opsipelago: running exec as another user (-u) is not supported yet\n');
     return 1;
   }
   const engine = connect(ctx);

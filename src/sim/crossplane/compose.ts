@@ -151,7 +151,7 @@ function transform(value: unknown, ts: J[]): { value?: unknown; error?: string }
       const fmt = t.string?.fmt ?? (t.string?.type === undefined || t.string?.type === 'Format' ? t.string?.fmt : undefined);
       if (t.string?.type && t.string.type !== 'Format') {
         if (t.string.type === 'Convert') v = t.string.convert === 'ToUpper' ? String(v).toUpperCase() : t.string.convert === 'ToLower' ? String(v).toLowerCase() : v;
-        else return { error: `devquest: string transform type ${t.string.type} is not simulated` };
+        else return { error: `opsipelago: string transform type ${t.string.type} is not simulated` };
       } else v = String(fmt ?? '%s').replace(/%s|%d|%v/g, String(v));
     } else if (t.type === 'map') {
       const key = String(v);
@@ -160,7 +160,7 @@ function transform(value: unknown, ts: J[]): { value?: unknown; error?: string }
     } else if (t.type === 'convert') {
       const to = t.convert?.toType;
       v = to === 'int64' ? Number(v) : to === 'string' ? String(v) : to === 'bool' ? v === true || v === 'true' : v;
-    } else return { error: `devquest: ${t.type} transforms are not simulated (string, map, convert)` };
+    } else return { error: `opsipelago: ${t.type} transforms are not simulated (string, map, convert)` };
   }
   return { value: v };
 }
@@ -188,7 +188,7 @@ function applyPatches(xr: KObj, obj: J, patches: J[], sets: Record<string, J[]>,
         if (vals.some((x: unknown) => x === undefined)) continue;
         let i = 0;
         setPath(obj, p.toFieldPath, String(p.combine?.string?.fmt ?? '').replace(/%s|%d|%v/g, () => String(vals[i++])));
-      } else if (!['FromCompositeFieldPath', 'ToCompositeFieldPath', 'CombineFromComposite'].includes(type)) return `devquest: patch type ${type} is not simulated`;
+      } else if (!['FromCompositeFieldPath', 'ToCompositeFieldPath', 'CombineFromComposite'].includes(type)) return `opsipelago: patch type ${type} is not simulated`;
     }
   }
   return null;
@@ -204,7 +204,7 @@ function templates(ks: KubeState, comp: KObj): { resources: J[]; sets: Record<st
       const fn = getObj(ks, 'Function', undefined, fnName ?? '');
       if (!fn) return `cannot compose resources: cannot run Composition pipeline step "${step.step}": cannot get Function "${fnName}": Function.pkg.crossplane.io "${fnName}" not found`;
       if (!isTrue(fn, 'Healthy')) return `cannot compose resources: cannot run Composition pipeline step "${step.step}": Function "${fnName}" is not healthy`;
-      if (PACKAGES[packageOf(fn.spec.package)!.repo]?.kind !== 'Function' || !packageOf(fn.spec.package)!.repo.endsWith('function-patch-and-transform')) return `cannot compose resources: devquest: only function-patch-and-transform is simulated`;
+      if (PACKAGES[packageOf(fn.spec.package)!.repo]?.kind !== 'Function' || !packageOf(fn.spec.package)!.repo.endsWith('function-patch-and-transform')) return `cannot compose resources: opsipelago: only function-patch-and-transform is simulated`;
       if (step.input?.kind !== 'Resources') return `cannot compose resources: pipeline step "${step.step}" returned a fatal result: cannot get Function input: input kind must be Resources`;
       resources = [...resources, ...(step.input.resources ?? [])];
       sets = { ...sets, ...Object.fromEntries((step.input.patchSets ?? []).map((s: J) => [s.name, s.patches ?? []])) };

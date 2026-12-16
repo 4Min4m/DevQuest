@@ -87,8 +87,8 @@ describe('sudoers', () => {
     expect(t.run('sudo cat /etc/sudoers').out).toContain('%sudo\tALL=(ALL:ALL) ALL');
     expect(t.run('cat /etc/sudoers').err).toBe('cat: /etc/sudoers: Permission denied\n');
     expect(t.run('sudo -l').out).toBe(
-      'Matching Defaults entries for student on devquest:\n    env_reset, mail_badpass, secure_path=/usr/local/sbin\\:/usr/local/bin\\:/usr/sbin\\:/usr/bin\\:/sbin\\:/bin\n\n' +
-        'User student may run the following commands on devquest:\n    (ALL : ALL) ALL\n',
+      'Matching Defaults entries for student on opsipelago:\n    env_reset, mail_badpass, secure_path=/usr/local/sbin\\:/usr/local/bin\\:/usr/sbin\\:/usr/bin\\:/sbin\\:/bin\n\n' +
+        'User student may run the following commands on opsipelago:\n    (ALL : ALL) ALL\n',
     );
     expect(t.run('sudo whoami').out).toBe('root\n');
   });
@@ -99,10 +99,10 @@ describe('sudoers', () => {
     expect(t.run('sudo -u deploy sudo whoami')).toMatchObject({ err: 'deploy is not in the sudoers file.\n', code: 1 });
     policy(t, 'deploy', 'deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx, /usr/bin/systemctl status nginx\n');
     expect(sudoDecision(t.state, 'deploy', 'root', ['systemctl', 'restart', 'nginx'])).toEqual({ allowed: true });
-    expect(t.run('sudo -u deploy sudo systemctl stop nginx')).toMatchObject({ err: "Sorry, user deploy is not allowed to execute '/usr/bin/systemctl stop nginx' as root on devquest.\n", code: 1 });
+    expect(t.run('sudo -u deploy sudo systemctl stop nginx')).toMatchObject({ err: "Sorry, user deploy is not allowed to execute '/usr/bin/systemctl stop nginx' as root on opsipelago.\n", code: 1 });
     expect(t.run('sudo -u deploy sudo -u student whoami').err).toContain("is not allowed to execute '/usr/bin/whoami' as student");
     expect(t.run('sudo -l -U deploy').out).toContain('    (root) NOPASSWD: /usr/bin/systemctl restart nginx, /usr/bin/systemctl status nginx\n');
-    expect(t.run('sudo -u deploy sudo -l -U student').err).toBe("Sorry, user deploy is not allowed to execute 'list' as student on devquest.\n");
+    expect(t.run('sudo -u deploy sudo -l -U student').err).toBe("Sorry, user deploy is not allowed to execute 'list' as student on opsipelago.\n");
   });
 
   it('understands groups, run-as lists, wildcards, negation and aliases', () => {

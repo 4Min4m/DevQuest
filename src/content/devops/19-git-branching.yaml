@@ -106,12 +106,12 @@ learn:
         output: ''
       - cmd: git log --oneline --graph
         output: |-
-          *   122358c (HEAD -> main) Merge feature/timeouts, keep 60s
+          *   bad1a4a (HEAD -> main) Merge feature/timeouts, keep 60s
           |\
-          | * e88d047 (feature/timeouts) Raise timeout to 30s
-          * | ff945ff Timeout 60s for slow DBs
+          | * 8b00f74 (feature/timeouts) Raise timeout to 30s
+          * | ba910ff Timeout 60s for slow DBs
           |/
-          * 596939c Add config
+          * 2ee4a5e Add config
   cheatsheet:
     - cmd: git switch -c NAME · git switch NAME
       does: create and switch · switch to a branch

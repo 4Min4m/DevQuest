@@ -11,7 +11,7 @@ export const API_HOST = 'api.github.com';
 export { GH_USER };
 
 /** The token the web UI's script sends to api.github.com (the browser is signed in as the learner). */
-export const WEB_TOKEN = 'devquest_web_session_student';
+export const WEB_TOKEN = 'opsipelago_web_session_student';
 
 export interface RepoCtx {
   state: SimState;

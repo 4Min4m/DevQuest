@@ -16,7 +16,7 @@ describe('share cards', () => {
       { value: '12', label: 'day streak' },
       { value: '7', label: 'level' },
     ]);
-    expect(s.postText).toMatch(/^I completed 50 hands-on missions in simulated labs on DevQuest\. /);
+    expect(s.postText).toMatch(/^I completed 50 hands-on missions in simulated labs on Opsipelago\. /);
     expect(s.url).toBe(`${SITE_URL}/achievements/missions`);
   });
 
@@ -24,7 +24,7 @@ describe('share cards', () => {
     const s = trackShare({ kind: 'track', roadmap: 'sre', roadmapTitle: 'Site Reliability Engineer', track: 'Observability', counts }, date);
     expect(s.card).toMatchObject({ tier: 3, island: 'sre', kicker: 'Stage complete · SRE Isle', title: 'Observability' });
     expect(s.card.stats.map((x) => `${x.value} ${x.label}`)).toEqual(['6 lessons', '30 missions', '1 boss']);
-    expect(s.postText).toContain('I finished “Observability”, a stage of the Site Reliability Engineer path on DevQuest: 6 lessons and 30 missions in simulated labs.');
+    expect(s.postText).toContain('I finished “Observability”, a stage of the Site Reliability Engineer path on Opsipelago: 6 lessons and 30 missions in simulated labs.');
     expect(s.url).toBe(`${SITE_URL}/achievements/stage`);
   });
 
@@ -38,7 +38,7 @@ describe('share cards', () => {
   it('tier 3: a project', () => {
     const s = projectShare({ id: 'kube-platform', title: 'Kubernetes platform', stages: 6, roadmap: 'devops' }, stats, date);
     expect(s.card).toMatchObject({ tier: 3, island: 'devops', kicker: 'Project complete · DevOps Isle', title: 'Kubernetes platform' });
-    expect(s.postText).toContain('I finished “Kubernetes platform”, a 6-stage project on one simulated machine, on DevQuest.');
+    expect(s.postText).toContain('I finished “Kubernetes platform”, a 6-stage project on one simulated machine, on Opsipelago.');
     expect(s.url).toBe(`${SITE_URL}/achievements/project`);
   });
 

@@ -2,7 +2,7 @@ id: ml-concepts
 title: How machine learning works
 branch: ml-concepts
 prerequisites: []
-sources: ["General ML knowledge, written for DevQuest — replace with your notes"]
+sources: ["General ML knowledge, written for Opsipelago — replace with your notes"]
 reading:
   - title: Google Machine Learning Crash Course
     url: https://developers.google.com/machine-learning/crash-course

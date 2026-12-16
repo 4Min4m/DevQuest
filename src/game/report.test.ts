@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { appVersion, REPO_URL } from '../config/site';
+import { appVersion, REPO_PUBLIC, REPO_URL, REPORT_EMAIL } from '../config/site';
 import { ROADMAPS } from './roadmaps';
 import { reportEmailBody, reportFields, reportHref, reportIssueUrl, reportMailto, reportTemplate, suggestLessonHref, TEMPLATES } from './report';
 
@@ -72,7 +72,7 @@ describe('report a mistake', () => {
     const u = reportMailto(mission, { includeCommands: true, version: '0.1.0' }, 'me@example.com');
     expect(u.startsWith('mailto:me@example.com?subject=')).toBe(true);
     const q = new URLSearchParams(u.slice(u.indexOf('?') + 1));
-    expect(q.get('subject')).toBe('[DevQuest] Mistake in lb-find-todo:');
+    expect(q.get('subject')).toBe('[Opsipelago] Mistake in lb-find-todo:');
     const body = q.get('body')!;
     expect(body).toContain('What is wrong?');
     expect(body).toContain('Lesson: linux-basics');
@@ -86,12 +86,14 @@ describe('report a mistake', () => {
     expect(reportMailto({ where: 'x', commands: Array.from({ length: 10 }, () => 'z'.repeat(199)) }, { includeCommands: true }, 'me@example.com').length).toBeLessThanOrEqual(1800);
   });
 
-  it('sends reports and lesson requests by email while the repository is private (D1)', () => {
-    expect(reportHref({ where: 'x' }).startsWith('mailto:')).toBe(true);
-    const s = suggestLessonHref('0.1.0');
-    expect(s.startsWith('mailto:')).toBe(true);
-    expect(decodeURIComponent(s)).toContain('[DevQuest] Lesson request');
-    expect(decodeURIComponent(s)).toContain('App version: 0.1.0');
+  it('opens issues in the public repository (D1), the email staying the fallback', () => {
+    expect(REPO_PUBLIC).toBe(true);
+    expect(reportHref({ where: 'x' }).startsWith(`${REPO_URL}/issues/new?`)).toBe(true);
+    const s = new URL(suggestLessonHref('0.1.0'));
+    expect(`${s.origin}${s.pathname}`).toBe(`${REPO_URL}/issues/new`);
+    expect(s.searchParams.get('template')).toBe('lesson-request.yml');
+    expect(s.searchParams.get('version')).toBe('0.1.0');
+    expect(reportMailto({ where: 'x' }).startsWith(`mailto:${REPORT_EMAIL}?subject=`)).toBe(true);
   });
 });
 

@@ -43,6 +43,7 @@ export function pageValues(): Record<string, string> {
     KEY_UNREADABLE: STORAGE.corruptPrefix,
     IDB_NAME: STORAGE.indexedDb,
     CACHE_PREFIX: STORAGE.cachePrefix,
+    KEY_NO_COUNT: STORAGE.counterOptOut,
     COUNTER_HOST: host(COUNTER_URL),
     EVENTS: Object.entries(EVENTS)
       .map(([name, e]) => `  - \`${name}\`${'param' in e ? ` (followed by \`:\` and ${e.param})` : ''}: ${e.title.charAt(0).toLowerCase()}${e.title.slice(1)}.`)

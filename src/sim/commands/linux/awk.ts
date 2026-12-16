@@ -14,7 +14,7 @@ export const awk: CommandDef = {
   summary: "pattern scanning and processing: awk -F: '{print $1}' file",
   run(ctx) {
     const usage = (): number => {
-      ctx.err("Usage: awk [-F fs] [-v var=value] 'program' [file ...]\n(devquest supports -F, -v and -f; no user-defined functions or getline)\n");
+      ctx.err("Usage: awk [-F fs] [-v var=value] 'program' [file ...]\n(opsipelago supports -F, -v and -f; no user-defined functions or getline)\n");
       return 2;
     };
     const presets: [string, string][] = [];
@@ -41,7 +41,7 @@ export const awk: CommandDef = {
           return 2;
         }
       } else if (a.startsWith('-') && a !== '-') {
-        ctx.err(`awk: option ${a} is not simulated in devquest\n`);
+        ctx.err(`awk: option ${a} is not simulated in opsipelago\n`);
         return 2;
       } else break;
     }
@@ -57,8 +57,8 @@ export const awk: CommandDef = {
     } catch (e) {
       if (!(e instanceof AwkSyntaxError)) throw e;
       const first = program.split('\n')[0];
-      ctx.err(e.message.startsWith('devquest:') ? `awk: ${e.message}\n` : `awk: cmd. line:1: ${first}\nawk: cmd. line:1: ^ ${e.message}\n`);
-      return e.message.startsWith('devquest:') ? 2 : 1;
+      ctx.err(e.message.startsWith('opsipelago:') ? `awk: ${e.message}\n` : `awk: cmd. line:1: ${first}\nawk: cmd. line:1: ^ ${e.message}\n`);
+      return e.message.startsWith('opsipelago:') ? 2 : 1;
     }
 
     const interp = new Interp(rules, {
@@ -103,7 +103,7 @@ export const awk: CommandDef = {
       return code !== 0 ? code : failed ? 2 : 0;
     } catch (e) {
       if (!(e instanceof AwkError)) throw e;
-      ctx.err(`awk: ${e.message.startsWith('devquest:') ? e.message : `cmd. line:1: ${e.message}`}\n`);
+      ctx.err(`awk: ${e.message.startsWith('opsipelago:') ? e.message : `cmd. line:1: ${e.message}`}\n`);
       return 2;
     }
   },

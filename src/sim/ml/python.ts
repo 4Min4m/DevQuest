@@ -25,7 +25,7 @@ function runScript(ctx: CommandContext, file: string, argv: string[] = []): numb
   }
   if (isDriftScript(src)) return driftScript(ctx, file, src, argv);
   if (!isTrainingScript(src)) {
-    ctx.err(`devquest: ${ctx.name} runs simulated scikit-learn training scripts only; write other Python in a notebook mission\n`);
+    ctx.err(`opsipelago: ${ctx.name} runs simulated scikit-learn training scripts only; write other Python in a notebook mission\n`);
     return 2;
   }
   const plan = planScript(src);
@@ -120,15 +120,15 @@ export const python: CommandDef = {
       return 0;
     }
     if (first === undefined) {
-      ctx.err(`devquest: the interactive ${ctx.name} prompt is not simulated; open a notebook mission for real Python\n`);
+      ctx.err(`opsipelago: the interactive ${ctx.name} prompt is not simulated; open a notebook mission for real Python\n`);
       return 2;
     }
     if (first === '-m' && rest[0] === 'pip') {
-      ctx.err(`devquest: pip is not simulated on the workstation (the training packages are already installed)\n`);
+      ctx.err(`opsipelago: pip is not simulated on the workstation (the training packages are already installed)\n`);
       return 2;
     }
     if (first.startsWith('-')) {
-      ctx.err(`devquest: ${ctx.name} ${first} is not simulated; open a notebook mission for real Python\n`);
+      ctx.err(`opsipelago: ${ctx.name} ${first} is not simulated; open a notebook mission for real Python\n`);
       return 2;
     }
     return runScript(ctx, first, rest);

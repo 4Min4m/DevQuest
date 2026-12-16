@@ -564,7 +564,7 @@ export function gitMerge(g: GitCtx): number {
     name = `${cfg.remote}/${cfg.merge.replace(/^refs\/heads\//, '')}`;
   }
   if (name === '-') name = previousBranch(repo);
-  if (p.args.length > 1) throw new GitError('devquest: octopus merges (several branches at once) are not simulated; merge one branch at a time', 1);
+  if (p.args.length > 1) throw new GitError('opsipelago: octopus merges (several branches at once) are not simulated; merge one branch at a time', 1);
   return doMerge(g, repo, name, { noFf: !!p.flags['no-ff'], ffOnly: !!p.flags['ff-only'], squash: !!p.flags.squash, message: p.flags.m as string | undefined, noCommit: !!p.flags['no-commit'] });
 }
 
@@ -651,9 +651,9 @@ export function gitRebase(g: GitCtx): number {
   const p = parseArgs(g.args, { bool: ['continue', 'abort', 'skip', 'quit', 'i', 'interactive', 'q', 'quiet', 'autostash'], value: ['onto'] }, 'usage: git rebase [-i] [options] [--exec <cmd>] [--onto <newbase> | --keep-base] [<upstream> [<branch>]]');
   const repo = repoOf(g);
   if (p.flags.i || p.flags.interactive) {
-    throw new GitError('devquest: interactive rebase (git rebase -i) is not simulated yet. To squash your last N commits use\n  git reset --soft HEAD~N && git commit -m "one message"\nor squash a whole branch with git merge --squash.', 1);
+    throw new GitError('opsipelago: interactive rebase (git rebase -i) is not simulated yet. To squash your last N commits use\n  git reset --soft HEAD~N && git commit -m "one message"\nor squash a whole branch with git merge --squash.', 1);
   }
-  if (p.flags.onto) throw new GitError('devquest: git rebase --onto is not simulated yet', 1);
+  if (p.flags.onto) throw new GitError('opsipelago: git rebase --onto is not simulated yet', 1);
   const op = repo.op;
   if (p.flags.continue || p.flags.skip || p.flags.abort || p.flags.quit) {
     if (op?.kind !== 'rebase') throw new GitError('fatal: No rebase in progress?');
@@ -795,7 +795,7 @@ export function gitStash(g: GitCtx): number {
   const sub = !sub0 || sub0.startsWith('-') ? 'push' : sub0;
   const args = !sub0 || sub0.startsWith('-') ? g.args : rest;
   if (!known.includes(sub)) {
-    if (sub === 'branch') throw new GitError('devquest: git stash branch is not simulated yet', 1);
+    if (sub === 'branch') throw new GitError('opsipelago: git stash branch is not simulated yet', 1);
     throw new GitError(`error: unknown subcommand: \`${sub}'\nusage: git stash list [<log-options>]\n   or: git stash show [-u | --include-untracked | --only-untracked] [<diff-options>] [<stash>]`, 129);
   }
   const repo = repoOf(g);

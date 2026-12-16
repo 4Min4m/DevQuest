@@ -34,7 +34,7 @@ export function lessonIndex(): Plugin {
           .map((f) => ({ roadmap, path: join(root, roadmap, f) })),
       );
   return {
-    name: 'devquest-lesson-index',
+    name: 'opsipelago-lesson-index',
     resolveId: (id) => (id === ID ? RESOLVED : undefined),
     load(id) {
       if (id !== RESOLVED) return;

@@ -514,7 +514,7 @@ export function createKeyPair(c: Caller, name: string) {
 }
 
 export function keyMaterial(id: string): string {
-  return `-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA${id.replace(/-/g, '')}devquestSimulatedKeyMaterial\n-----END RSA PRIVATE KEY-----`;
+  return `-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA${id.replace(/-/g, '')}opsipelagoSimulatedKeyMaterial\n-----END RSA PRIVATE KEY-----`;
 }
 
 export function deleteKeyPair(c: Caller, name: string) {

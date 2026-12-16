@@ -46,7 +46,7 @@ export const ln: CommandDef = {
       return 1;
     }
     if (!symbolic) {
-      ctx.err('devquest: hard links are not simulated; use a symbolic link (ln -s TARGET LINK_NAME)\n');
+      ctx.err('opsipelago: hard links are not simulated; use a symbolic link (ln -s TARGET LINK_NAME)\n');
       return 1;
     }
     const last = ops.length > 1 ? ops[ops.length - 1] : '.';
@@ -184,7 +184,7 @@ export const stat: CommandDef = {
       else if (a.startsWith('--format=') || a.startsWith('--printf=')) format = a.slice(a.indexOf('=') + 1);
       else if (a === '-L' || a === '--dereference') follow = true;
       else if (a.startsWith('-')) {
-        ctx.err(`devquest: stat option ${a} is not simulated (supported: -c FORMAT, -L)\n`);
+        ctx.err(`opsipelago: stat option ${a} is not simulated (supported: -c FORMAT, -L)\n`);
         return 1;
       } else files.push(a);
     }

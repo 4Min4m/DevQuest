@@ -24,7 +24,7 @@ test('a first visit starts the first mission; a returning visitor is offered the
   await expect(page).toHaveURL(/\/lessons\/linux-basics\/1$/);
   await expect(page.locator('.xterm').first()).toBeAttached({ timeout: 60_000 });
   await page.evaluate(() => {
-    const k = 'devops-quest-progress';
+    const k = 'opsipelago-progress';
     const saved = JSON.parse(localStorage.getItem(k)!);
     saved.state.shared.missions['find-the-todo'] = { bestXp: 20, completions: 1, firstCompletedAt: new Date().toISOString(), noHints: true, onPar: true };
     localStorage.setItem(k, JSON.stringify(saved));
@@ -45,7 +45,7 @@ test('the mini-sandbox loads the simulator only when asked, runs real commands a
   await page.waitForLoadState('networkidle');
   const sim = (list: string[]) => list.filter((s) => /\/(miniEngine|kube|docker|git|initialState|controllers)-/.test(s));
   expect(sim(scripts)).toEqual([]);
-  const progress = await page.evaluate(() => localStorage.getItem('devops-quest-progress'));
+  const progress = await page.evaluate(() => localStorage.getItem('opsipelago-progress'));
 
   await sandbox.getByRole('button', { name: 'kubectl get pods' }).click();
   const log = sandbox.getByRole('log');
@@ -68,7 +68,7 @@ test('the mini-sandbox loads the simulator only when asked, runs real commands a
 
   await sandbox.getByRole('button', { name: 'help' }).click();
   await expect(log).toContainText('Try these (all simulated):');
-  expect(await page.evaluate(() => localStorage.getItem('devops-quest-progress'))).toBe(progress);
+  expect(await page.evaluate(() => localStorage.getItem('opsipelago-progress'))).toBe(progress);
 });
 
 test('on a phone: the menu opens, the theme switches, nothing scrolls sideways @phone', async ({ page }) => {
@@ -92,7 +92,7 @@ test('the footer links the content pages, the author and a report link', async (
   for (const name of ['About & disclaimers', 'Privacy', 'Terms of use', 'Sources', 'License', 'Export my progress']) await expect(footer.getByRole('link', { name })).toBeVisible();
   await expect(footer.getByRole('link', { name: /LinkedIn/ })).toHaveAttribute('target', '_blank');
   await expect(footer.getByRole('link', { name: 'Report a mistake' })).toBeVisible();
-  await expect(footer.getByRole('link', { name: 'Suggest a lesson' })).toHaveAttribute('href', /Lesson%20request/);
+  await expect(footer.getByRole('link', { name: 'Suggest a lesson' })).toHaveAttribute('href', /template=lesson-request\.yml/);
   await footer.getByRole('link', { name: 'Privacy' }).click();
   await expect(page).toHaveURL(/\/privacy$/);
 });

@@ -1,4 +1,4 @@
-# DevQuest · Expedition — component spec v1.0
+# Opsipelago · Expedition — component spec v1.0
 
 All values reference `tokens.css`. "Dark" is default; light swaps colour tokens only.
 Every interactive element: min 44×44px hit area, visible focus = `outline: 3px solid var(--dq-focus); outline-offset: 3px`.
@@ -99,7 +99,7 @@ Layout tokens per format (padding / emblem Ø / title / stat value):
 - 1200×627 — 64 / 320 / 76 / 44
 - 1080×1080 — 80 / 360 / 92 / 52
 - 1080×1920 — 260·90 / 520 / 112 / 64
-Required content: optional name (≤32 chars) · kicker (achievement type) · title · sub · 3 stats · "DEVQUEST · {SITE_HOST}" · date · fixed line **"Practice achievement on DevQuest. Not an official certification."** (never removable, min 17px at 1200 wide).
+Required content: optional name (≤32 chars) · kicker (achievement type) · title · sub · 3 stats · "OPSIPELAGO · {SITE_HOST}" · date · fixed line **"Practice achievement on Opsipelago. Not an official certification."** (never removable, min 17px at 1200 wide).
 Tiers: **2** light paper card, rust emblem · **3** island-colour card (fill = island dark fill, accent = island stroke) · **4** dark card, sand emblem with two contour rings.
 Render via canvas/SVG → PNG at 1×. Fonts must be loaded before render (`document.fonts.ready`).
 

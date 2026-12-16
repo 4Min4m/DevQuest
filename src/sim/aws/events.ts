@@ -116,7 +116,7 @@ export function putRule(c: Caller, o: PutRule): Rule {
   const op = 'PutRule';
   authorize(c, 'events:PutRule', op);
   if (!/^[\w.-]{1,64}$/.test(o.name)) throw new AwsError('ValidationException', `1 validation error detected: Value '${o.name}' at 'name' failed to satisfy constraint: Member must satisfy regular expression pattern: [\\.\\-_A-Za-z0-9]+`, op);
-  if (o.pattern !== undefined) throw new AwsError('ValidationException', 'devquest: event patterns are not simulated; use --schedule-expression', op);
+  if (o.pattern !== undefined) throw new AwsError('ValidationException', 'opsipelago: event patterns are not simulated; use --schedule-expression', op);
   if (!o.schedule) throw new AwsError('ValidationException', 'Parameter(s) ScheduleExpression or EventPattern must be specified.', op);
   if (!parseSchedule(o.schedule)) throw new AwsError('ValidationException', 'Parameter ScheduleExpression is not valid.', op);
   if (o.state && o.state !== 'ENABLED' && o.state !== 'DISABLED') throw new AwsError('ValidationException', `1 validation error detected: Value '${o.state}' at 'state' failed to satisfy constraint: Member must satisfy enum value set: [ENABLED, DISABLED]`, op);
@@ -142,7 +142,7 @@ export function putTargets(c: Caller, name: string, targets: Target[]): { Failed
   for (const t of targets) {
     if (!t.id || !t.arn) throw new AwsError('ValidationException', 'Parameter Targets must contain Id and Arn.', op);
     if (!/^arn:aws:(lambda|sns):/.test(t.arn)) {
-      failed.push({ TargetId: t.id, ErrorCode: 'ValidationException', ErrorMessage: 'devquest: only Lambda function and SNS topic targets are simulated' });
+      failed.push({ TargetId: t.id, ErrorCode: 'ValidationException', ErrorMessage: 'opsipelago: only Lambda function and SNS topic targets are simulated' });
       continue;
     }
     if (t.input !== undefined) {

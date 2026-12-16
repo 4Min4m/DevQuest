@@ -152,7 +152,7 @@ function create(ctx: CommandContext, rest: string[]): number {
     f: 'fill',
     w: 'web',
   });
-  if (p.flags.web) throw new GhError('devquest: there is no browser here; open the pull request with `gh pr create --title ... --body ...`');
+  if (p.flags.web) throw new GhError('opsipelago: there is no browser here; open the pull request with `gh pr create --title ... --body ...`');
   const t = target(ctx, p);
   let head = typeof p.flags.head === 'string' ? p.flags.head : null;
   if (!head) {
@@ -205,8 +205,8 @@ function create(ctx: CommandContext, rest: string[]): number {
 
 function list(ctx: CommandContext, rest: string[]): number {
   const p = parse(rest, ['draft', 'web'], ['state', 'author', 'base', 'head', 'label', 'limit', 'json', 'jq', 'search', 'assignee'], { s: 'state', A: 'author', B: 'base', H: 'head', l: 'label', L: 'limit', S: 'search', q: 'jq', a: 'assignee', d: 'draft' });
-  if (p.flags.search) throw new GhError('devquest: `gh pr list --search` is real, but not simulated here (filter with --state, --author, --base, --head, --label)');
-  if (p.flags.web) throw new GhError('devquest: there is no browser here; use `gh pr list`');
+  if (p.flags.search) throw new GhError('opsipelago: `gh pr list --search` is real, but not simulated here (filter with --state, --author, --base, --head, --label)');
+  if (p.flags.web) throw new GhError('opsipelago: there is no browser here; use `gh pr list`');
   const t = target(ctx, p);
   const state = String(p.flags.state ?? 'open');
   if (!['open', 'closed', 'merged', 'all'].includes(state)) throw new GhError(`invalid argument "${state}" for "-s, --state" flag: valid values are {open|closed|merged|all}`);
@@ -284,7 +284,7 @@ function indent(text: string): string {
 
 function view(ctx: CommandContext, rest: string[]): number {
   const p = parse(rest, ['comments', 'web'], ['json', 'jq'], { c: 'comments', w: 'web', q: 'jq' });
-  if (p.flags.web) throw new GhError('devquest: there is no browser here; use `gh pr view`');
+  if (p.flags.web) throw new GhError('opsipelago: there is no browser here; use `gh pr view`');
   const t = target(ctx, p);
   const pr = selectPull(ctx, t, p);
   const now = ctx.state.clock;
@@ -331,7 +331,7 @@ const MARK: Record<string, string> = { fail: 'X', cancel: '-', pending: '*', pas
 
 function checks(ctx: CommandContext, rest: string[]): number {
   const p = parse(rest, ['watch', 'fail-fast', 'required', 'web'], ['interval', 'json', 'jq'], { i: 'interval', w: 'web', q: 'jq' });
-  if (p.flags.web) throw new GhError('devquest: there is no browser here; use `gh pr checks`');
+  if (p.flags.web) throw new GhError('opsipelago: there is no browser here; use `gh pr checks`');
   const t = target(ctx, p);
   const pr = selectPull(ctx, t, p);
   if (p.flags.watch) {
@@ -382,7 +382,7 @@ function checks(ctx: CommandContext, rest: string[]): number {
 
 function diff(ctx: CommandContext, rest: string[]): number {
   const p = parse(rest, ['name-only', 'patch', 'web'], ['color'], { w: 'web' });
-  if (p.flags.patch) throw new GhError('devquest: `gh pr diff --patch` is real, but not simulated here (try `gh pr diff` or `--name-only`)');
+  if (p.flags.patch) throw new GhError('opsipelago: `gh pr diff --patch` is real, but not simulated here (try `gh pr diff` or `--name-only`)');
   const t = target(ctx, p);
   const pr = selectPull(ctx, t, p);
   const { from, to } = prTrees(t.remote, pr);
@@ -490,7 +490,7 @@ function merge(ctx: CommandContext, rest: string[]): number {
     const why = m.status === 'BEHIND' ? 'the head branch is not up to date with the base branch' : 'the base branch policy prohibits the merge';
     const admin = protectionFor(t.repo, pr.base)?.enforceAdmins ? '' : 'To use administrator privileges to immediately merge the pull request, add the `--admin` flag.\n';
     ctx.err(`X Pull request ${ref(t, pr)} is not mergeable: ${why}.\nTo have the pull request merged after all the requirements have been met, add the \`--auto\` flag.\n${admin}`);
-    ctx.note(m.reasons.map((r) => `devquest: ${r}\n`).join(''));
+    ctx.note(m.reasons.map((r) => `opsipelago: ${r}\n`).join(''));
     return 1;
   }
   let body = typeof p.flags.body === 'string' ? p.flags.body : undefined;
@@ -644,7 +644,7 @@ export function ghPr(ctx: CommandContext, argv: string[]): number {
     case 'unlock':
     case 'revert':
     case 'update-branch':
-      throw new GhError(`devquest: 'gh pr ${sub}' is real, but not simulated here`);
+      throw new GhError(`opsipelago: 'gh pr ${sub}' is real, but not simulated here`);
   }
   throw new GhError(`unknown command "${sub}" for "gh pr"\n\nUsage:  gh pr <command> [flags]`);
 }

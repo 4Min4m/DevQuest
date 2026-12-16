@@ -172,7 +172,7 @@ export const date: CommandDef = {
       else if (a === '-R') format = '%a, %d %b %Y %T %z';
       else if (a.startsWith('+')) format = a.slice(1);
       else if (a.startsWith('-')) {
-        ctx.err(`date: invalid option -- '${a.replace(/^-+/, '')}'\nTry 'date --help' for more information.\n(devquest supports: +FORMAT, -u, -d @SECONDS|DATE|yesterday|tomorrow, -I, -R)\n`);
+        ctx.err(`date: invalid option -- '${a.replace(/^-+/, '')}'\nTry 'date --help' for more information.\n(opsipelago supports: +FORMAT, -u, -d @SECONDS|DATE|yesterday|tomorrow, -I, -R)\n`);
         return 1;
       } else {
         ctx.err(`date: invalid date ‘${a}’\n`);

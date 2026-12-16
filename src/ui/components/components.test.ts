@@ -416,7 +416,7 @@ describe('achievement card (components.md §9)', () => {
   });
 
   it('names its file and its post text says it is practice', () => {
-    expect(cardFileName(card(), 'story')).toBe('devquest-the-3-a-m-pager-1080x1920.png');
+    expect(cardFileName(card(), 'story')).toBe('opsipelago-the-3-a-m-pager-1080x1920.png');
     expect(defaultPostText(card())).toContain(ACHIEVEMENT_DISCLAIMER);
   });
 });

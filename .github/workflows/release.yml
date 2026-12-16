@@ -41,7 +41,7 @@ jobs:
       - run: npm run build
       - name: Zip the build
         run: |
-          name="devquest-$TAG"
+          name="opsipelago-$TAG"
           (cd dist && zip -qr "../$name.zip" .)
           sha256sum "$name.zip" > "$name.zip.sha256"
           ls -l "$name.zip"
@@ -49,7 +49,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          name="devquest-$TAG"
+          name="opsipelago-$TAG"
           notes="The built site at $TAG (the dist/ folder, Python runtime included). To restore it, unzip it and upload the folder to any static host: docs/ops/RUNBOOK.md."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$name.zip" "$name.zip.sha256" --clobber

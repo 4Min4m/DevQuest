@@ -28,7 +28,7 @@ export function BackupBanner({ alertsOnly = false }: { alertsOnly?: boolean }) {
         </span>
         <span className="backup-actions">
           {copy && (
-            <button className="primary" onClick={() => downloadText(`devquest-unreadable-progress.json`, actions().storedCopy(copy) ?? '')}>
+            <button className="primary" onClick={() => downloadText(`opsipelago-unreadable-progress.json`, actions().storedCopy(copy) ?? '')}>
               Download the copy
             </button>
           )}

@@ -777,7 +777,7 @@ function Launch({ p, ctx }: { p: Page; ctx: Ctx }) {
           </Container>
           <Container title="Configure storage">
             <p>1x 8 GiB gp3 Root volume (Not encrypted)</p>
-            <p className="muted">devquest: the root volume size is fixed in the simulation.</p>
+            <p className="muted">opsipelago: the root volume size is fixed in the simulation.</p>
           </Container>
           <Container title="Advanced details">
             <Field label="User data - optional" description="Commands that run as root on the first boot (cloud-init).">

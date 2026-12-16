@@ -330,7 +330,7 @@ function appCmd(ctx: CommandContext, argv: string[]): number {
     case 'delete': {
       const p = parse(rest, ['yes', 'y', 'cascade'], ['propagation-policy']);
       const app = appRef(ks, p.args[0], p);
-      if (!p.flags.yes && !p.flags.y) throw new ArgoError(`devquest: argocd asks "Are you sure you want to delete '${app.metadata.name}' and all its resources? [y/n]" — confirm with --yes`);
+      if (!p.flags.yes && !p.flags.y) throw new ArgoError(`opsipelago: argocd asks "Are you sure you want to delete '${app.metadata.name}' and all its resources? [y/n]" — confirm with --yes`);
       if (p.flags.cascade !== 'false') deleteApplication(app, true, now);
       else app.metadata.deletionTimestamp = iso(now);
       advance(ctx.state, 2000);
@@ -350,7 +350,7 @@ function appCmd(ctx: CommandContext, argv: string[]): number {
     case 'patch':
     case 'unset':
     case 'edit':
-      throw new ArgoError(`devquest: 'argocd app ${sub}' is real, but not simulated here`);
+      throw new ArgoError(`opsipelago: 'argocd app ${sub}' is real, but not simulated here`);
   }
   throw new ArgoError(`Error: unknown command "${sub ?? ''}" for "argocd app"`);
 }
@@ -375,14 +375,14 @@ function lineDiff(a: string[], b: string[]): string {
 /** `argocd account update-password`: the same check and rules as the web UI's User Info page. */
 function accountCmd(ctx: CommandContext, argv: string[]): number {
   const [sub, ...rest] = argv;
-  if (sub !== 'update-password') throw new ArgoError(sub ? `devquest: 'argocd account ${sub}' is real, but not simulated here (simulated: update-password)` : 'Error: requires a subcommand (simulated: update-password)');
+  if (sub !== 'update-password') throw new ArgoError(sub ? `opsipelago: 'argocd account ${sub}' is real, but not simulated here (simulated: update-password)` : 'Error: requires a subcommand (simulated: update-password)');
   const p = parse(rest, [], ['current-password', 'new-password', 'account']);
   const ks = cluster(ctx);
   if (p.flags.account !== undefined && p.flags.account !== 'admin') throw FATA(`rpc error: code = NotFound desc = account '${p.flags.account}' does not exist`);
   const current = p.flags['current-password'];
   const next = p.flags['new-password'];
   // The real CLI would prompt for both; the simulated shell cannot.
-  if (typeof current !== 'string' || typeof next !== 'string') throw new ArgoError('devquest: argocd cannot prompt here: pass --current-password and --new-password');
+  if (typeof current !== 'string' || typeof next !== 'string') throw new ArgoError('opsipelago: argocd cannot prompt here: pass --current-password and --new-password');
   if (!passwordOk(ks, current)) throw FATA('rpc error: code = InvalidArgument desc = current password does not match');
   if (next.length < 8 || next.length > 32) throw FATA('rpc error: code = InvalidArgument desc = password must be between 8 and 32 characters long');
   setPassword(ks, next, ctx.state.clock);
@@ -422,7 +422,7 @@ export const argocd: CommandDef = {
         case 'cluster':
         case 'proj':
         case 'appset':
-          throw new ArgoError(`devquest: 'argocd ${sub}' is real, but not simulated here (simulated: account update-password, app, login, version)`);
+          throw new ArgoError(`opsipelago: 'argocd ${sub}' is real, but not simulated here (simulated: account update-password, app, login, version)`);
       }
       throw new ArgoError(`Error: unknown command "${sub}" for "argocd"`);
     } catch (e) {

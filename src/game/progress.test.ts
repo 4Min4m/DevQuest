@@ -176,7 +176,7 @@ describe('import / export', () => {
   });
   it('rejects invalid files with readable errors', () => {
     expect(() => P.importProgress('nope')).toThrow('not valid JSON');
-    expect(() => P.importProgress('{"hello":1}')).toThrow('not a DevQuest progress file');
+    expect(() => P.importProgress('{"hello":1}')).toThrow('not an Opsipelago progress file');
     const good = JSON.parse(P.exportProgress(P.initialProgress()));
     expect(() => P.importProgress(JSON.stringify({ ...good, version: 99 }))).toThrow('Unsupported progress version');
     expect(() => P.importProgress(JSON.stringify({ ...good, xp: -5 }))).toThrow('invalid "xp"');

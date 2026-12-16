@@ -42,11 +42,11 @@ export const nc: CommandDef = {
       else rest.push(a);
     }
     if (flags.has('l')) {
-      ctx.err('devquest: nc -l (listening) is not simulated; run a real service instead (python3 -m http.server, systemctl start ...)\n');
+      ctx.err('opsipelago: nc -l (listening) is not simulated; run a real service instead (python3 -m http.server, systemctl start ...)\n');
       return 1;
     }
     if (!flags.has('z')) {
-      ctx.err('devquest: nc without -z (sending data) is not simulated; use nc -zv host port to check a port, or curl for HTTP\n');
+      ctx.err('opsipelago: nc without -z (sending data) is not simulated; use nc -zv host port to check a port, or curl for HTTP\n');
       return 1;
     }
     const [host, portsArg] = rest;

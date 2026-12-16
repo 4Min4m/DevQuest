@@ -154,7 +154,7 @@ export function buildImage(ctx: BuildContext, req: BuildRequest): BuildOutput {
   const firstReal = instructions.find((i) => i.cmd !== 'ARG');
   if (!firstReal || firstReal.cmd !== 'FROM') throw new BuildError('no build stage in current context');
   if (instructions.filter((i) => i.cmd === 'FROM').length > 1) {
-    throw new BuildError('devquest: multi-stage builds (several FROM lines) are not supported yet');
+    throw new BuildError('opsipelago: multi-stage builds (several FROM lines) are not supported yet');
   }
   const ignore = ignoreMatchers(hostVfs, req.contextDir);
   const ignored = (name: string) => ignore.some((re) => re.test(name));
@@ -292,11 +292,11 @@ export function buildImage(ctx: BuildContext, req: BuildRequest): BuildOutput {
       case 'ADD': {
         stepNo++;
         const parts = args.split(/\s+/).filter((a) => !a.startsWith('--chown') && !a.startsWith('--chmod'));
-        if (parts.some((a) => a.startsWith('--from'))) fail(instr, 'devquest: COPY --from (multi-stage) is not supported yet');
+        if (parts.some((a) => a.startsWith('--from'))) fail(instr, 'opsipelago: COPY --from (multi-stage) is not supported yet');
         if (parts.length < 2) fail(instr, `${instr.cmd} requires at least two arguments, but only one was provided. Destination could not be determined`);
         const dest = parts[parts.length - 1];
         const sources = parts.slice(0, -1);
-        if (sources.some((s) => /^https?:\/\//.test(s))) fail(instr, 'devquest: ADD from URLs is not supported (no network access)');
+        if (sources.some((s) => /^https?:\/\//.test(s))) fail(instr, 'opsipelago: ADD from URLs is not supported (no network access)');
         const destAbs = resolvePath(config.workdir || '/', dest);
         const many = sources.length > 1 || sources.some((s) => /[*?]/.test(s));
         const intoDir = dest.endsWith('/') || dest === '.' || many || vfs.isDir(destAbs);

@@ -112,12 +112,12 @@ learn:
                CGroup: /system.slice/notes.service
                        └─1200 /opt/notes/notesd
 
-          Nov 03 09:00:03 devquest systemd[1]: Started notes.service - Team notes service.
-          Nov 03 09:00:03 devquest notesd[1200]: notesd listening on :8081
+          Nov 03 09:00:03 opsipelago systemd[1]: Started notes.service - Team notes service.
+          Nov 03 09:00:03 opsipelago notesd[1200]: notesd listening on :8081
       - cmd: journalctl -u notes
         output: |-
-          Nov 03 09:00:03 devquest systemd[1]: Started notes.service - Team notes service.
-          Nov 03 09:00:03 devquest notesd[1200]: notesd listening on :8081
+          Nov 03 09:00:03 opsipelago systemd[1]: Started notes.service - Team notes service.
+          Nov 03 09:00:03 opsipelago notesd[1200]: notesd listening on :8081
       - cmd: curl localhost:8081
         output: |-
           notes ok

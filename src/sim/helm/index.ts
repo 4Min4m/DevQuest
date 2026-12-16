@@ -642,7 +642,7 @@ function run(ctx: CommandContext, sub: string, argv: string[]): number {
     }
     case 'search': {
       const [where, ...rest] = argv;
-      if (where === 'hub') throw new HelmError('devquest is offline: search the Artifact Hub in a browser, or use `helm search repo` after `helm repo add`');
+      if (where === 'hub') throw new HelmError('opsipelago is offline: search the Artifact Hub in a browser, or use `helm search repo` after `helm repo add`');
       if (where !== 'repo') throw new Usage(`Error: unknown command "${where ?? ''}" for "helm search"\nAvailable Commands: hub, repo`);
       const f = parseFlags(rest, ['l', 'versions', 'r', 'regexp'], ['version', 'o', 'output'], { l: 'versions', r: 'regexp', o: 'output' });
       const list = repos(ctx);
@@ -691,7 +691,7 @@ function run(ctx: CommandContext, sub: string, argv: string[]): number {
       if (!ref.includes('/')) throw new HelmError(`non-absolute URLs should be in form of repo_name/path_to_chart, got: ${ref}`);
       const chart = loadChart(h, ref, f.flags.version as string | undefined, 'pull');
       if (!f.flags.untar) {
-        ctx.note(`devquest: chart archives (${chart.meta.name}-${chart.meta.version}.tgz) aren't simulated; use \`helm pull ${ref} --untar\` to get the chart directory.\n`);
+        ctx.note(`opsipelago: chart archives (${chart.meta.name}-${chart.meta.version}.tgz) aren't simulated; use \`helm pull ${ref} --untar\` to get the chart directory.\n`);
         return 0;
       }
       const dir = resolvePath(ctx.state.cwd, joinPath((f.flags.destination as string) ?? '.', (f.flags.untardir as string) ?? chart.meta.name));
@@ -706,7 +706,7 @@ function run(ctx: CommandContext, sub: string, argv: string[]): number {
     }
   }
   if (NOT_SIMULATED.has(sub)) {
-    ctx.err(`devquest: 'helm ${sub}' is real, but not simulated here\n`);
+    ctx.err(`opsipelago: 'helm ${sub}' is real, but not simulated here\n`);
     return 1;
   }
   ctx.err(`Error: unknown command "${sub}" for "helm"\nRun 'helm --help' for usage.\n`);

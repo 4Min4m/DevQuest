@@ -112,13 +112,13 @@ export const parted: CommandDef = {
     }
     const [dev, ...cmds] = words;
     if (!dev) {
-      ctx.err('devquest: interactive parted is not simulated; give the device and commands: parted -s /dev/sdb print\n');
+      ctx.err('opsipelago: interactive parted is not simulated; give the device and commands: parted -s /dev/sdb print\n');
       return 1;
     }
     const d = diskFor(ctx, dev, 'parted');
     if (typeof d === 'number') return d;
     if (!cmds.length) {
-      ctx.err(`devquest: interactive parted is not simulated; give the commands after the device: parted -s ${dev} print\n`);
+      ctx.err(`opsipelago: interactive parted is not simulated; give the commands after the device: parted -s ${dev} print\n`);
       return 1;
     }
     const st = storageOf(ctx.state);
@@ -157,7 +157,7 @@ export const parted: CommandDef = {
           let fsHint: string | undefined;
           if (d.table === 'dos') {
             if (!/^(primary|logical|extended)$/.test(words2[0] ?? '')) throw new Error(`Error: Expecting a partition type.`);
-            if (words2[0] !== 'primary') throw new Error('devquest: only primary partitions are simulated on msdos tables');
+            if (words2[0] !== 'primary') throw new Error('opsipelago: only primary partitions are simulated on msdos tables');
             if (d.parts.length >= 4) throw new Error('Error: Too many primary partitions.');
             fsHint = words2[1];
           } else {
@@ -296,7 +296,7 @@ function fdiskScript(ctx: CommandContext, d: BlockDisk): number {
         const t = next();
         if (t && t !== 'p') {
           ctx.out(out);
-          ctx.err('devquest: only primary partitions are simulated in fdisk\n');
+          ctx.err('opsipelago: only primary partitions are simulated in fdisk\n');
           return 1;
         }
       }
@@ -410,7 +410,7 @@ export const fdisk: CommandDef = {
     const d = diskFor(ctx, dev, 'fdisk');
     if (typeof d === 'number') return d;
     if (!ctx.stdin.trim()) {
-      ctx.err(`devquest: fdisk's dialog is not simulated; pipe the answers in, e.g.\n  printf 'g\\nn\\n\\n\\n+2G\\nw\\n' | sudo fdisk ${dev}\nor use parted -s ${dev} ...\n`);
+      ctx.err(`opsipelago: fdisk's dialog is not simulated; pipe the answers in, e.g.\n  printf 'g\\nn\\n\\n\\n+2G\\nw\\n' | sudo fdisk ${dev}\nor use parted -s ${dev} ...\n`);
       return 1;
     }
     return fdiskScript(ctx, d);

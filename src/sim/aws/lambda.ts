@@ -136,7 +136,7 @@ function checkRole(c: Caller, roleArn: string, op: string): void {
 
 function checkRuntime(runtime: string, op: string): void {
   if (PY_RUNTIMES.includes(runtime)) return;
-  if (OTHER_RUNTIMES.includes(runtime)) throw new AwsError('InvalidParameterValueException', `devquest: the ${runtime} runtime is not simulated; use a Python runtime (${PY_RUNTIMES.join(', ')})`, op);
+  if (OTHER_RUNTIMES.includes(runtime)) throw new AwsError('InvalidParameterValueException', `opsipelago: the ${runtime} runtime is not simulated; use a Python runtime (${PY_RUNTIMES.join(', ')})`, op);
   throw new AwsError('InvalidParameterValueException', `Value ${runtime} at 'runtime' failed to satisfy constraint: Member must satisfy enum value set: [${ALL_RUNTIMES.join(', ')}] or be a valid ARN`, op);
 }
 

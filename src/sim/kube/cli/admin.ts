@@ -95,7 +95,7 @@ export function kubectlDrain(k: KCtx, argv: string[]): number {
     if (timedOut) {
       const limit = timeout ?? DRAIN_LIMIT;
       k.err(`error: unable to drain node "${name}" due to error: [error when evicting pods/"${timedOut.metadata.name}" -n "${timedOut.metadata.namespace}": global timeout reached: ${goString(limit)}], continuing command...\nThere are pending nodes to be drained:\n ${name}\nerror when evicting pods/"${timedOut.metadata.name}" -n "${timedOut.metadata.namespace}": global timeout reached: ${goString(limit)}\n`);
-      if (timeout === null) k.err(`devquest: kubectl drain without --timeout retries until interrupted; the simulation stops after ${goString(DRAIN_LIMIT)}\n`);
+      if (timeout === null) k.err(`opsipelago: kubectl drain without --timeout retries until interrupted; the simulation stops after ${goString(DRAIN_LIMIT)}\n`);
       code = 1;
       continue;
     }

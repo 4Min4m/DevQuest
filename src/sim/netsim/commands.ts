@@ -71,7 +71,7 @@ export const dig: CommandDef = {
       } else if (a.startsWith('+')) {
         if (!['+noall', '+answer', '+nocmd', '+nostats', '+trace'].includes(a)) continue;
         if (a === '+trace') {
-          ctx.err('devquest: dig +trace is not simulated; the resolution steps are: root → TLD → authoritative nameserver\n');
+          ctx.err('opsipelago: dig +trace is not simulated; the resolution steps are: root → TLD → authoritative nameserver\n');
           return 1;
         }
       } else if (!name) name = a;
@@ -79,7 +79,7 @@ export const dig: CommandDef = {
         type = a.toUpperCase() as RecordType | 'ANY';
         typeGiven = true;
       } else {
-        ctx.err(`devquest: dig supports NAME [TYPE] [@SERVER] [+short] [-x IP] (got '${a}')\n`);
+        ctx.err(`opsipelago: dig supports NAME [TYPE] [@SERVER] [+short] [-x IP] (got '${a}')\n`);
         return 1;
       }
     }
@@ -145,7 +145,7 @@ export const nslookup: CommandDef = {
   run(ctx) {
     const [name, srv] = ctx.args;
     if (!name) {
-      ctx.err('devquest: interactive nslookup is not supported; use nslookup NAME [SERVER]\n');
+      ctx.err('opsipelago: interactive nslookup is not supported; use nslookup NAME [SERVER]\n');
       return 1;
     }
     const server = srv ?? ctx.state.net?.resolver ?? '127.0.0.53';
@@ -224,7 +224,7 @@ export const host: CommandDef = {
 
 export const ping: CommandDef = {
   name: 'ping',
-  summary: 'send ICMP echo requests (defaults to 4 in devquest)',
+  summary: 'send ICMP echo requests (defaults to 4 in opsipelago)',
   run(ctx) {
     let count: number | null = null;
     let target: string | undefined;
@@ -282,7 +282,7 @@ export const ping: CommandDef = {
       const mdev = Math.sqrt(times.reduce((s, t) => s + (t - avg) ** 2, 0) / recv);
       ctx.out(`rtt min/avg/max/mdev = ${min.toFixed(3)}/${avg.toFixed(3)}/${max.toFixed(3)}/${mdev.toFixed(3)} ms\n`);
     } else ctx.out('\n');
-    if (count === null) ctx.note('devquest: a real ping runs until Ctrl+C; here it stops after 4 (use -c N)\n');
+    if (count === null) ctx.note('opsipelago: a real ping runs until Ctrl+C; here it stops after 4 (use -c N)\n');
     return recv ? 0 : 1;
   },
 };
@@ -321,7 +321,7 @@ export const traceroute: CommandDef = {
       return 0;
     }
     for (let k = 1; k <= 3; k++) ctx.out(` ${String(n + k).padStart(2)}  * * *\n`);
-    ctx.note('devquest: no reply from the destination (a real traceroute keeps probing up to 30 hops)\n');
+    ctx.note('opsipelago: no reply from the destination (a real traceroute keeps probing up to 30 hops)\n');
     return 0;
   },
 };
@@ -358,7 +358,7 @@ export const ss: CommandDef = {
     const flags = new Set(ctx.args.filter((a) => /^-[a-z]+$/.test(a)).flatMap((a) => [...a.slice(1)]));
     const unknown = ctx.args.filter((a) => !/^-[a-z]+$/.test(a));
     if (unknown.length) {
-      ctx.err(`devquest: ss filters aren't supported (got '${unknown.join(' ')}'); pipe to grep, e.g. ss -tlnp | grep :8080\n`);
+      ctx.err(`opsipelago: ss filters aren't supported (got '${unknown.join(' ')}'); pipe to grep, e.g. ss -tlnp | grep :8080\n`);
       return 1;
     }
     const all = listeners(ctx.state);
@@ -394,7 +394,7 @@ export const netstat: CommandDef = {
   run(ctx) {
     const flags = new Set(ctx.args.filter((a) => a.startsWith('-')).flatMap((a) => [...a.slice(1)]));
     if (!flags.has('l')) {
-      ctx.err('devquest: netstat supports listening sockets (-tlnp / -tulnp); use ss for more\n');
+      ctx.err('opsipelago: netstat supports listening sockets (-tlnp / -tulnp); use ss for more\n');
       return 1;
     }
     const numeric = flags.has('n');

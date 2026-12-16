@@ -46,7 +46,7 @@ export function fromWebStorage(s: Pick<Storage, 'getItem' | 'setItem' | 'removeI
 export function browserBackend(): Backend {
   try {
     const ls = globalThis.localStorage;
-    const probe = '__devquest_probe__';
+    const probe = '__opsipelago_probe__';
     ls.setItem(probe, '1');
     ls.removeItem(probe);
     return { kv: fromWebStorage(ls), persistent: true };

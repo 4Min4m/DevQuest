@@ -149,7 +149,7 @@ function runGit(ctx: CommandContext, argv: string[], cfg: Record<string, string>
   const handler = COMMANDS[sub];
   if (!handler) {
     if (NOT_SIMULATED.has(sub)) {
-      ctx.err(`devquest: 'git ${sub}' is a real git command, but it is not simulated yet\n`);
+      ctx.err(`opsipelago: 'git ${sub}' is a real git command, but it is not simulated yet\n`);
       return 1;
     }
     const near = Object.keys(COMMANDS).filter((c) => distance(c, sub) <= 2);

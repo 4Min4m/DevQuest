@@ -27,7 +27,7 @@ describe('EC2 launch templates', () => {
     expect(err(`aws ec2 create-launch-template --launch-template-name web --launch-template-data '{"ImageId":"ami-04b70fa74e45c3917"}'`)).toBe('An error occurred (InvalidLaunchTemplateName.AlreadyExistsException) when calling the CreateLaunchTemplate operation: Launch template name already in use.');
     expect(err(`aws ec2 create-launch-template --launch-template-name raw --launch-template-data '{"UserData":"#!/bin/bash"}'`)).toContain('(InvalidUserData.Malformed) when calling the CreateLaunchTemplate operation: Invalid BASE64 encoding of user data.');
     expect(err('aws ec2 describe-launch-templates --launch-template-names api')).toContain('(InvalidLaunchTemplateName.NotFoundException)');
-    expect(err(`aws ec2 create-launch-template --launch-template-name extra --launch-template-data '{"IamInstanceProfile":{"Name":"a"}}'`)).toContain("devquest: launch template field 'IamInstanceProfile' is not simulated");
+    expect(err(`aws ec2 create-launch-template --launch-template-name extra --launch-template-data '{"IamInstanceProfile":{"Name":"a"}}'`)).toContain("opsipelago: launch template field 'IamInstanceProfile' is not simulated");
   });
 });
 
@@ -112,7 +112,7 @@ describe('Auto Scaling groups', () => {
     expect(q(s.t, 'aws autoscaling describe-auto-scaling-groups --query "AutoScalingGroups[0].DesiredCapacity"')).toBe('4');
     s.t.setup('sleep 310');
     expect(q(s.t, 'aws autoscaling describe-auto-scaling-groups --query "AutoScalingGroups[0].[DesiredCapacity,length(Instances)]" --output text')).toBe('2\t2');
-    expect(s.t.run('aws autoscaling put-scaling-policy --auto-scaling-group-name web --policy-name step --policy-type StepScaling').err).toContain('devquest: policy type StepScaling is not simulated');
+    expect(s.t.run('aws autoscaling put-scaling-policy --auto-scaling-group-name web --policy-name step --policy-type StepScaling').err).toContain('opsipelago: policy type StepScaling is not simulated');
   });
 
   it('rolls an instance refresh to a new launch template version, keeping the minimum healthy', () => {

@@ -621,11 +621,36 @@ removing a deploy workflow and for every step only they can do (repository renam
   returning-visitor button is "Continue where you left off": the lesson of the mission finished most recently, at its
   first unfinished mission (`resumePoint` in `game/progress.ts`), or the map when that lesson is done. e2e
   `header.e2e.ts`: 17 places on desktop and phone, and the menu link.
-- [ ] **143 · Rename.** Name in `src/config/site.ts` and everywhere user-facing (titles, meta, manifest, wordmark,
+- [x] **143 · Rename.** Name in `src/config/site.ts` and everywhere user-facing (titles, meta, manifest, wordmark,
   OG/social images, card line, pages, honesty strip, issue templates, README, CONTRIBUTING, SECURITY,
   `package.json`, CLAUDE.md); stored-data names moved by a storage migration (tested), old caches cleaned by the
   service worker; repository URL prepared for `opsipelago` (confirmed with the owner); a search for every old
   spelling with a reason for each one left; the owner's rename order.
+  Done: `APP_NAME = 'Opsipelago'`; every user-facing text, the simulator's notes (`opsipelago: … not simulated`) and
+  its world (hostname, kind cluster `kind-opsipelago`, node and bucket names; Learn outputs regenerated), the design
+  handoff (tokens header, logo labels, the lockup's wordmark widened to 294 px), share images and the social preview
+  re-rendered, README/CONTRIBUTING/SECURITY/LICENSE-CONTENT/CLAUDE.md/TUTORIAL/ops docs, `package.json`. Stored data:
+  `opsipelago-progress`, `opsipelago-progress-unreadable-*`, IndexedDB `opsipelago`, opt-out `opsipelago-no-count`;
+  the old names (`RENAMED_STORAGE`) move on the first start (unit tests + e2e `storage.e2e.ts`); backup files with
+  `app: "devops-quest"` still import. Cache names (`dq-…`) never held the old name; the worker already deletes caches
+  of other versions. `REPO_URL` = `https://github.com/4Min4m/opsipelago` (confirmed), `REPO_PUBLIC = true` (reports
+  open issues; e2e `report.e2e.ts`). The 404 page became a lazy chunk to keep the first load within 300 kB (299.8).
+  The owner's rename order: `docs/ops/repository-settings.md` §0.
+
+  Left on purpose (search for devquest / DevQuest / DEVQUEST / dev-quest / devopsquest / devops-quest):
+  - history: `docs/HISTORY.md` (step entries and the "formerly" title), `docs/CHECKPOINT.md`, the dated reports and
+    plans in `docs/prelaunch/` (BRIEF, PLAN, 00-discovery, 01-legal, 05-quality, accuracy-review, design-qa,
+    similarity-report) and the merged pull-request names in them;
+  - `design/screens/*.html`: the designer's mock-ups as delivered (noted in `design/README.md`);
+  - `src/config/storage.ts`: `RENAMED_STORAGE` and `LEGACY_STORAGE`, the old names the migration reads;
+  - `src/config/site.ts`: `COUNTER_URL` (`devquest.goatcounter.com`), the owner's choice: not shown to visitors;
+  - `src/game/progress.ts`: `isSaveApp` accepts `devops-quest` in old backup files;
+  - the simulator's file-format markers, read back from saved machines: `archive.ts` (tar, gzip), `zip.ts`,
+    `docker/cli/images.ts`, `ml/trainer.ts` (+ `ml.test.ts`);
+  - tests that feed old names on purpose: `storage.test.ts`, `engagement.test.ts`, `roadmaps.test.ts`,
+    `backupFile.test.ts`, `e2e/storage.e2e.ts`;
+  - `.env` and `README.md` (the address `devopsquest.netlify.app`): step 144; `docs/ROADMAP.md`,
+    `docs/NEXT_SESSION_PROMPT.md`, `docs/AFTER_MERGE.md`, `docs/LAUNCH-READINESS.md`: steps 146 and 149.
 - [ ] **144 · Hosting.** Cloudflare Pages `opsipelago.pages.dev` (primary), Netlify `opsipelago.netlify.app`
   (mirror, same commit, the 301 switched on at launch and off when the primary is down) in `netlify.toml`, the
   setup docs and the runbook; GitHub Pages checked (live or not) and described as an emergency option only; a

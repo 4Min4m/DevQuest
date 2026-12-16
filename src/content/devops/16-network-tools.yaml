@@ -184,7 +184,7 @@ missions:
       files:
         /etc/hosts: |
           127.0.0.1	localhost
-          127.0.1.1	devquest
+          127.0.1.1	opsipelago
           # temporary during migration - REMOVE AFTER CUTOVER
           10.0.5.20	api.shop.internal
 

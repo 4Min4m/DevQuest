@@ -29,8 +29,8 @@ describe('licences', () => {
     expect(text).toContain('last-mit-release');
   });
 
-  it('README, the licence files and the pages never call DevQuest open source, and say what changed', () => {
-    const own = /\b(DevQuest|this (app|project|repository)|the app) is (an? )?(free and )?open[- ]source/i;
+  it('README, the licence files and the pages never call Opsipelago open source, and say what changed', () => {
+    const own = /\b(Opsipelago|this (app|project|repository)|the app) is (an? )?(free and )?open[- ]source/i;
     for (const t of [read('README.md'), read('LICENSE-CONTENT.md'), ...PAGE_IDS.map((p) => pageMarkdown(p))]) expect(t).not.toMatch(own);
     expect(read('README.md')).toContain('Versions up to `last-mit-release` were published under MIT.');
     expect(pageMarkdown('license')).toContain('FSL-1.1-MIT');

@@ -5,7 +5,7 @@
  * DevOps profile.
  */
 import { mergeProgress } from './merge';
-import { exportProgress, importProgress, initialProgress, ProgressState } from './progress';
+import { exportProgress, importProgress, initialProgress, isSaveApp, ProgressState, SAVE_APP } from './progress';
 import { DEFAULT_ROADMAP, isRoadmapId, RoadmapId } from './roadmaps';
 
 export const SAVE_VERSION = 4;
@@ -20,10 +20,10 @@ export function initialSave(): SaveState {
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const NOT_OURS = 'This is not a DevQuest progress file.';
+const NOT_OURS = 'This is not an Opsipelago progress file.';
 
 /** Validate one profile (any progress version) through the progress importer. */
-const single = (p: unknown): ProgressState => importProgress(JSON.stringify({ ...(isObj(p) ? p : {}), app: 'devops-quest' }));
+const single = (p: unknown): ProgressState => importProgress(JSON.stringify({ ...(isObj(p) ? p : {}), app: SAVE_APP }));
 
 /**
  * Read a save in any supported shape: v4 (`{ active, shared }`), v3 (`{ active, roadmaps }`: the
@@ -51,7 +51,7 @@ export function importSave(json: string): SaveState {
   } catch {
     throw new Error('This file is not valid JSON.');
   }
-  if (!isObj(data) || data.app !== 'devops-quest') throw new Error(NOT_OURS);
+  if (!isObj(data) || !isSaveApp(data.app)) throw new Error(NOT_OURS);
   if ((isObj(data.roadmaps) && data.version !== 3) || (isObj(data.shared) && data.version !== SAVE_VERSION)) {
     throw new Error(`Unsupported progress version: ${String(data.version)}.`);
   }
@@ -60,5 +60,5 @@ export function importSave(json: string): SaveState {
 
 export function exportSave(save: SaveState): string {
   const { app: _app, ...shared } = JSON.parse(exportProgress(save.progress)) as Record<string, unknown>;
-  return JSON.stringify({ app: 'devops-quest', version: SAVE_VERSION, active: save.active, shared }, null, 2);
+  return JSON.stringify({ app: SAVE_APP, version: SAVE_VERSION, active: save.active, shared }, null, 2);
 }

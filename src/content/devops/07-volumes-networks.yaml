@@ -122,7 +122,7 @@ missions:
         cost: 5
       - text: If it doesn't start, `docker logs db` tells you why.
         cost: 5
-      - text: Run `docker run -d --name db -e POSTGRES_PASSWORD=devquest -v pgdata:/var/lib/postgresql/data postgres`.
+      - text: Run `docker run -d --name db -e POSTGRES_PASSWORD=opsipelago -v pgdata:/var/lib/postgresql/data postgres`.
         cost: 10
     validator:
       checks:
@@ -147,7 +147,7 @@ missions:
       then run a new container with the same `-v`. postgres says *"Database directory appears to contain a
       database; Skipping initialization"*, so your data survived.
     solution:
-      - docker run -d --name db -e POSTGRES_PASSWORD=devquest -v pgdata:/var/lib/postgresql/data postgres
+      - docker run -d --name db -e POSTGRES_PASSWORD=opsipelago -v pgdata:/var/lib/postgresql/data postgres
 
   - id: talk-by-name
     title: Let the containers talk

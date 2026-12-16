@@ -1,7 +1,7 @@
 # Hosting: Cloudflare Pages (primary) + Netlify (mirror)
 
 Step 115. The same `main` builds on two hosts. Cloudflare Pages is the primary address. Netlify keeps serving
-a full copy, so the site stays up if one host is down. Nothing about the hosting needs a paid plan. DevQuest
+a full copy, so the site stays up if one host is down. Nothing about the hosting needs a paid plan. Opsipelago
 uses no server code, no Workers or Functions, and no Cloudflare analytics.
 
 ## What the repository already provides

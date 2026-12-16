@@ -45,7 +45,7 @@ describe('simulator packs', () => {
     withOnlyPacks([], () => {
       const r = createShell().run('kubectl get pods');
       expect(r.exitCode).toBe(127);
-      expect(r.output[0].text).toBe("devquest: 'kubectl' is not loaded yet — type it directly at the prompt (not inside a script) and it will load\n");
+      expect(r.output[0].text).toBe("opsipelago: 'kubectl' is not loaded yet — type it directly at the prompt (not inside a script) and it will load\n");
       expect(() => runCheck({ type: 'gitClean', path: '.' }, { state: createShell().state, outputs: [] })).toThrow("check 'gitClean' needs the 'git' pack, which is not loaded");
       expect(() => buildInitialState({ kubeManifests: 'kind: Pod' })).toThrow("this mission needs the 'kube' pack, which is not loaded");
     });

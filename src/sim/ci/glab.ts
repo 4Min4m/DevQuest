@@ -212,12 +212,12 @@ function glabCi(ctx: CommandContext, argv: string[]): number {
       return 0;
     }
     case 'view':
-      throw new GlabError('devquest: the interactive pipeline viewer needs a full-screen terminal; use `glab ci status` and `glab ci trace JOB` instead');
+      throw new GlabError('opsipelago: the interactive pipeline viewer needs a full-screen terminal; use `glab ci status` and `glab ci trace JOB` instead');
     case 'delete':
     case 'cancel':
     case 'artifact':
     case 'get':
-      throw new GlabError(`devquest: 'glab ci ${sub}' is real, but not simulated here`);
+      throw new GlabError(`opsipelago: 'glab ci ${sub}' is real, but not simulated here`);
   }
   throw new GlabError(`ERROR: unknown command "${sub ?? ''}" for "glab ci"\n\nAvailable commands: list, status, trace, trigger, retry, run, lint`);
 }
@@ -296,7 +296,7 @@ export const glab: CommandDef = {
         case 'repo':
         case 'release':
         case 'api':
-          throw new GlabError(`devquest: 'glab ${sub}' is real, but not simulated here (simulated: ci, variable, auth)`);
+          throw new GlabError(`opsipelago: 'glab ${sub}' is real, but not simulated here (simulated: ci, variable, auth)`);
       }
       throw new GlabError(`ERROR: unknown command "${sub}" for "glab"`);
     } catch (e) {

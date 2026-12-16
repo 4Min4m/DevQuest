@@ -39,7 +39,7 @@ theory: |
 
   **Email subscriptions must be confirmed.** `sns subscribe --protocol email` sends a confirmation mail and
   the subscription stays `PendingConfirmation` until someone follows the link (or you pass its token to
-  `confirm-subscription`). Messages published before that are lost. In DevQuest, mail to any address lands in
+  `confirm-subscription`). Messages published before that are lost. In Opsipelago, mail to any address lands in
   your mailbox, `/var/mail/student`.
 
   **A Lambda function** is a zip of code, a **handler** (`file.function`, e.g. `stop_dev.handler`), a runtime
