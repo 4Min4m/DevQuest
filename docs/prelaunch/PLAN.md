@@ -607,6 +607,35 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   items marked done); `docs/AFTER_MERGE.md` for this branch; `docs/NEXT_SESSION_PROMPT.md` for a fix-up session after
   the friend test; the stray `actionlint_py-*.tar.gz` (committed by mistake in step 117) removed.
 
+## Phase 7 — Rename to Opsipelago and public-repository cleanup (steps 142–149)
+
+The owner's request of 16 December 2026: the product is renamed **DevQuest → Opsipelago** and the repository is
+public. One commit per step; the owner is asked before merging, renaming or deleting a documentation file, before
+removing a deploy workflow and for every step only they can do (repository rename, dashboards).
+
+- [ ] **142 · Brand link goes home.** The header's brand link goes to `/` (the landing page) on every page and in the
+  menu, named "Opsipelago home"; `/` never redirects a returning visitor (a "Continue where you left off" button
+  instead); e2e from every main place.
+- [ ] **143 · Rename.** Name in `src/config/site.ts` and everywhere user-facing (titles, meta, manifest, wordmark,
+  OG/social images, card line, pages, honesty strip, issue templates, README, CONTRIBUTING, SECURITY,
+  `package.json`, CLAUDE.md); stored-data names moved by a storage migration (tested), old caches cleaned by the
+  service worker; repository URL prepared for `opsipelago` (confirmed with the owner); a search for every old
+  spelling with a reason for each one left; the owner's rename order.
+- [ ] **144 · Hosting.** Cloudflare Pages `opsipelago.pages.dev` (primary), Netlify `opsipelago.netlify.app`
+  (mirror, same commit, the 301 switched on at launch and off when the primary is down) in `netlify.toml`, the
+  setup docs and the runbook; GitHub Pages checked (live or not) and described as an emergency option only; a
+  canonical tag to `SITE_URL` on every host's copy.
+- [ ] **145 · Public-repository hygiene.** gitleaks over the full history; a search of files and history for
+  private details; "Report a mistake" and the issue templates checked end to end; community files; workflow
+  permissions, fork safety and pinned actions; the owner's checklist of GitHub settings.
+- [ ] **146 · Documentation audit.** Inventory of every documentation file (purpose, last update, how it is updated,
+  overlaps); stale current-state text fixed; the four jobs (change history, status snapshot, launch readiness, plan
+  vs reality) mapped onto existing files and filled in.
+- [ ] **147 · Plan-vs-reality report** on the owner's external launch plan (read only, never committed): every item
+  done / not done / changed / obsolete, marketing assets with paths, risks, pending owner decisions.
+- [ ] **148 · Permanent documentation rule in CLAUDE.md.**
+- [ ] **149 · Handoff.** Checkpoint 14 in `docs/CHECKPOINT.md`, `docs/NEXT_SESSION_PROMPT.md`.
+
 ## Dependencies (short)
 
 106 → everything that shows a URL or name. 120 → 118 (theme storage), 129, 130. 121 → 123–133 (routes),
