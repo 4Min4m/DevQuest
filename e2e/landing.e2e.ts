@@ -30,8 +30,10 @@ test('a first visit starts the first mission; a returning visitor is offered the
     localStorage.setItem(k, JSON.stringify(saved));
   });
   await page.goto('/');
-  await page.getByRole('link', { name: 'Continue your expedition' }).click();
-  await expect(page).toHaveURL(/\/map$/);
+  // `/` stays the landing page for a returning visitor: no redirect, a way back to the next mission instead.
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole('link', { name: 'Continue where you left off' }).click();
+  await expect(page).toHaveURL(/\/lessons\/linux-basics\/2$/);
 });
 
 test('the mini-sandbox loads the simulator only when asked, runs real commands and never touches progress @phone', async ({ page }) => {

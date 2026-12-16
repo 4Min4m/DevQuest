@@ -2,7 +2,8 @@ import { lazy, Suspense, useState } from 'react';
 import { useStore } from 'zustand';
 import { APP_NAME, AUTHOR, REPO_PUBLIC, REPO_URL } from '../../config/site';
 import { CONSOLES } from '../../config/consoles';
-import { examSimCatalog } from '../../content/catalog';
+import { examSimCatalog, lessonOfMission } from '../../content/catalog';
+import { resumePoint } from '../../game/progress';
 import '../components/components.css';
 import { Button } from '../components/Button';
 import { FlagMarker } from '../components/Flag';
@@ -50,8 +51,12 @@ export function Landing() {
   const steps = firstSteps();
   const boss = featuredBoss();
   const sim = examSimCatalog[0];
-  // A returning visitor (any mission done) is offered the way back first.
+  // A returning visitor (any mission done) is offered the way back first: `/` itself never redirects anywhere.
   const returning = useProgress((p) => Object.keys(p.missions).length > 0);
+  const resume = useProgress((p) => {
+    const at = resumePoint(p, lessonOfMission);
+    return routePath(at ? { view: 'lesson', ...at } : { view: 'tree' });
+  });
   const first = routePath({ view: 'lesson', lessonId: steps[0].lessonId, mission: 0 });
 
   return (
@@ -71,8 +76,8 @@ export function Landing() {
               </p>
               <div className="dq-landing__ctas">
                 {returning ? (
-                  <Button size="lg" href={routePath({ view: 'tree' })}>
-                    Continue your expedition
+                  <Button size="lg" href={resume}>
+                    Continue where you left off
                   </Button>
                 ) : (
                   <Button size="lg" href={first}>

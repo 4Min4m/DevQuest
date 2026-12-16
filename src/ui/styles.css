@@ -451,8 +451,9 @@ samp {
   :root:not([data-theme]) .dq-mark__hill { fill: var(--dq-text); }
   :root:not([data-theme]) .dq-mark__flag { fill: var(--dq-bg); }
 }
-.app-header .logo {
+:is(.app-header, .dq-menu) .logo {
   display: inline-flex;
+  text-decoration: none;
   align-items: center;
   gap: 8px;
   min-height: var(--dq-touch-min);
@@ -469,7 +470,7 @@ samp {
 
 /* Below 420 px the wordmark would push the stats onto two lines: the mark alone, the name kept for screen readers. */
 @media (max-width: 419.98px) {
-  .app-header .logo span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .app-header .logo:not(.dq-menu__home) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* Step 132: the phone header (design gap: the mobile menu had no design). Below 1280 px (step 136; 768 before) the row keeps the logo, the
@@ -532,6 +533,7 @@ samp {
   }
 }
 
+.dq-menu__home { margin-bottom: var(--dq-space-2); }
 .dq-menu__places {
   list-style: none;
   margin: 0 0 var(--dq-space-5);

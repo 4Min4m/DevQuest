@@ -320,6 +320,18 @@ export function nextMissionIndex(p: ProgressState, lesson: LessonMeta): number {
   return i < 0 ? 0 : i;
 }
 
+/**
+ * Where a returning learner left off: the lesson of the mission they finished most recently, at its first unfinished
+ * mission. Undefined when nothing is done yet, or when that lesson is finished (the map then shows what comes next).
+ */
+export function resumePoint(p: ProgressState, lessonOf: (missionId: string) => LessonMeta | undefined): { lessonId: string; mission: number } | undefined {
+  let last: [string, string] | undefined;
+  for (const [id, r] of Object.entries(p.missions)) if (!last || r.firstCompletedAt > last[1]) last = [id, r.firstCompletedAt];
+  const lesson = last && lessonOf(last[0]);
+  if (!lesson || lesson.missions.every((m) => isMissionDone(p, m.id))) return undefined;
+  return { lessonId: lesson.id, mission: nextMissionIndex(p, lesson) };
+}
+
 // ------------------------------------------------------------------ skill tree
 
 /** Lessons grouped the way the skill tree of `roadmap` shows them (by branch order, then course order). */

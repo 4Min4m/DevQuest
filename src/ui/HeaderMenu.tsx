@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { Modal } from './components/Modal';
-import type { Item } from './Header';
+import { HOME_LABEL, type Item } from './Header';
+import { APP_NAME } from '../config/site';
+import { LogoMark } from './LogoMark';
+import { routePath } from './router';
 import type { Route } from './router';
 import { FooterLinks } from './Footer';
 import { ThemePicker } from './ThemePicker';
@@ -25,6 +28,10 @@ export default function HeaderMenu({
   return (
     <Modal open={open} onClose={onClose} title="Menu" closeButton className="dq-menu">
       <nav aria-label="Main">
+        <a className="logo dq-menu__home" href={routePath({ view: 'home' })} aria-label={HOME_LABEL} onClick={onClose}>
+          <LogoMark size={26} />
+          <span>{APP_NAME}</span>
+        </a>
         <ul className="dq-menu__places">
           {places.map((p) => (
             <li key={p.label}>

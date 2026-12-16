@@ -613,9 +613,14 @@ The owner's request of 16 December 2026: the product is renamed **DevQuest → O
 public. One commit per step; the owner is asked before merging, renaming or deleting a documentation file, before
 removing a deploy workflow and for every step only they can do (repository rename, dashboards).
 
-- [ ] **142 · Brand link goes home.** The header's brand link goes to `/` (the landing page) on every page and in the
+- [x] **142 · Brand link goes home.** The header's brand link goes to `/` (the landing page) on every page and in the
   menu, named "Opsipelago home"; `/` never redirects a returning visitor (a "Continue where you left off" button
   instead); e2e from every main place.
+  Done: `/` already always drew the landing (no redirect); the header's logo was a button to the Map. It is now a link
+  to `/` named "<name> home" (`HOME_LABEL` in `Header.tsx`), and the phone menu starts with the same link. The landing's
+  returning-visitor button is "Continue where you left off": the lesson of the mission finished most recently, at its
+  first unfinished mission (`resumePoint` in `game/progress.ts`), or the map when that lesson is done. e2e
+  `header.e2e.ts`: 17 places on desktop and phone, and the menu link.
 - [ ] **143 · Rename.** Name in `src/config/site.ts` and everywhere user-facing (titles, meta, manifest, wordmark,
   OG/social images, card line, pages, honesty strip, issue templates, README, CONTRIBUTING, SECURITY,
   `package.json`, CLAUDE.md); stored-data names moved by a storage migration (tested), old caches cleaned by the
