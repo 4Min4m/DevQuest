@@ -13,7 +13,7 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | | |
 |---|---|
 | Name | **Opsipelago** (DevQuest until step 143, 2026-12-16) |
-| What it is | A free, fully client-side, gamified app for practising DevOps and platform work in simulated tools. No accounts, no backend, no runtime AI calls, no monetization. |
+| What it is | A free, fully client-side, gamified app for practising DevOps and platform work in simulated tools. No accounts, no backend, no runtime AI calls. Free. |
 | Code licence | FSL-1.1-MIT (source-available; versions up to the tag `last-mit-release` were MIT) |
 | Content licence | CC BY-NC-SA 4.0 (`src/content/`) |
 | Repository | Public, `github.com/4Min4m/opsipelago` (renamed from `4Min4m/DevQuest` on 2026-12-18; the old address forwards). Settings checklist done, the `main` ruleset active on the default branch ([ops/repository-settings.md](ops/repository-settings.md) §2). Report flow tested live (issue #30, closed). |

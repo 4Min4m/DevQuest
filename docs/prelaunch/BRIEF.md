@@ -43,11 +43,7 @@ Your job is to get it ready for a public launch:
 ## 2. Fixed decisions (don't revisit)
 
 - **No accounts or sign-up in this release.** Progress stays in the browser. Prepare the storage layer so an optional account could be added later; don't build it.
-- **No monetization of any kind.**
-  - No donate, sponsor or Ko-fi buttons.
-  - No `FUNDING.yml`.
-  - No ads, no sponsor slots.
-  - Remove any that exist.
+- **Free.** Nothing in the app or the repository asks for money.
 - **Licensing:**
   - Code: **FSL-1.1-MIT** (Functional Source License, which converts to MIT after two years).
   - Content: **CC BY-NC-SA 4.0**.
@@ -214,8 +210,8 @@ Link all of them from the footer.
 4. Update `package.json`, the README and the footer.
 5. Add a README note: "Versions up to `last-mit-release` were published under MIT."
 
-### 1.8 Remove monetization
-Remove any donation, sponsor or ad code, links and config.
+### 1.8 Keep it free
+Check that nothing in the app or the repository asks for money.
 
 **→ Checkpoint C2**, if anything needs my decision.
 
@@ -514,7 +510,6 @@ Write `docs/qa/FRIEND-TEST.md` in English:
 
 ## Out of scope
 - Accounts and sync
-- Monetization
 - New lessons
 - New design directions
 - Sound

@@ -49,7 +49,7 @@ The owner renamed the product **DevQuest → Opsipelago** and made the repositor
 - **Between the merge and the repository rename** the app's GitHub links 404.
 - ✅ **Documentation merges done in step 150** (approved by the owner; PLAN step 150): `AFTER_MERGE.md` into
   `LAUNCH-READINESS.md` + `HISTORY.md`; `ROADMAP.md` §2–6 into `CONTENT_ROADMAP.md`, then `ROADMAP.md` → `STATUS.md`.
-- **Launch-plan decisions** (`06-launch-plan-review.md` §8): monetization vs the brief, the 12 January date, the
+- **Launch-plan decisions** (`06-launch-plan-review.md` §8): the 12 January date, the
   simulated sign-in pages, how screenshots and GIFs are made, channel tags.
 - **Marketing assets missing:** hero GIF, README screenshots, the screenshot set, GIFs, recordings, an architecture
   diagram.
@@ -83,7 +83,7 @@ branch). What is left needs the owner: the live site, GitHub settings, decisions
 | Foundations → pre-launch plan | 1–105 | See Checkpoints 1–12 |
 | Phase 0 · config | 106 | One config module (`src/config/site.ts`): name, tagline, `SITE_URL` from the environment, repository, report email, author, hosts, counter |
 | Phase 1 · legal and content audit | 107–113 | Third-party inventory and notices, trademark scan (console labels, no logos), similarity check against official docs (0 findings), exam content made "exam-style practice", accuracy report (ShellCheck, cheatsheets, versions), legal pages, the switch to FSL-1.1-MIT (code) + CC BY-NC-SA 4.0 (content). Report `01-legal-report.md` (C2) |
-| Phase 2 · hosting and operations | 114–117 | No monetization (a test), Cloudflare Pages primary + Netlify mirror with one headers file and a strict CSP, a hand-written service worker, monitoring, release backups, runbook and BCP |
+| Phase 2 · hosting and operations | 114–117 | Free, no payment links (a test), Cloudflare Pages primary + Netlify mirror with one headers file and a strict CSP, a hand-written service worker, monitoring, release backups, runbook and BCP |
 | Phase 3 · design system | 118–122 | Tokens, self-hosted fonts, dark/light themes, contrast report, motion, icons, the storage layer (schema v5, migrations, corrupt-data rescue), path routing, the component library |
 | Phase 4 · launch features | 123–134 | Landing page with a live mini-sandbox, the archipelago map, mission screen and states, boss fights, moments, every console restyled, exam simulator and practice exams, progress safety (backup file, import, move link), Report a mistake, achievement cards and the share sheet, error/offline/loading states, header menu and Settings, lesson index and public achievement pages, prerendering + sitemap + share images, analytics events from our own GoatCounter sender |
 | Phase 5 · quality | 135–138 | Journey tests, design QA at 320–1440 px in both themes, Lighthouse and accessibility (one `<main>`, 44 px targets, the terminal no longer traps the keyboard), bundle report, the friend test script. Report `05-quality-report.md` (C4) |
@@ -137,7 +137,7 @@ the live site; the friend test and its blocking fixes; the repository public wit
 2. **After launch:** watch the counter's events (`docs/ops/analytics.md`) and the reports for a few weeks before
    adding anything; then `docs/CONTENT_ROADMAP.md`: an SRE/Platform practice exam and a Linux admin roadmap first,
    then authored interview scenarios, a DevSecOps roadmap, tracing.
-3. Accounts, sync, monetization and sound stay out (fixed decisions); the storage layer keeps its sync-ready
+3. Accounts, sync and sound stay out, and it stays free (fixed decisions); the storage layer keeps its sync-ready
    interface.
 
 ---
@@ -181,7 +181,6 @@ redesign** and turned them into a plan; nothing of the redesign is built yet.
   web-UI titles carry no "simulated" label; badge "Certified (sort of)"; "Report a problem" mails the last
   commands; no service worker, no theme setting, no first-visit notice; the repository is still private
   (`REPO_PUBLIC = false`).
-- **Checkpoint 7's "sponsorship" idea is dropped:** the brief fixes **no monetization of any kind**.
 - Content gaps are listed in `docs/CONTENT_ROADMAP.md` (ML hands-on depth, placeholder theory 50–53, traces,
   SRE/Platform exams, authored interview scenarios).
 
@@ -877,10 +876,7 @@ counts for SRE.
 | AI Engineer | ML basics + MLOps | LLM apps, RAG, evals, agents — a deterministic mock model, or optional "bring your own API key" |
 | Forward Deployed Engineer | scattered | customer-environment debugging, APIs/integrations, SQL, scripting, demos — least defined, last |
 
-**Money, realistically:** a client-side app can't enforce a paywall, and good free competitors exist.
-Value in order: (1) reputation and opportunities from a strong LinkedIn portfolio piece; (2) ~~sponsorship
-once used~~ (dropped 2026-12-14: the pre-launch brief fixes no monetization of any kind; step 114); (3) B2B custom roadmaps for onboarding or bootcamps; (4) paid certificates and sync — only
-after usage proves demand (both need a small backend).
+**Value:** Opsipelago is free. Its value is reputation and opportunities from a strong LinkedIn portfolio piece.
 
 **Recommended order:**
 1. ✅ *Done in steps 44–46.* **Launch-ready (2–3 steps):** de-personalise (Further reading), Report-a-problem link, disclaimers

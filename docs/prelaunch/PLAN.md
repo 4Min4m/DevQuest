@@ -70,13 +70,10 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   `LICENSE-CONTENT` (CC BY-NC-SA 4.0, folders: `src/content/`, `design/` artwork?, docs prose — confirm with owner);
   `package.json` `"license": "SEE LICENSE IN LICENSE"`; README + footer say "source-available"; README note
   "Versions up to `last-mit-release` were published under MIT." Grep: no "open source" claims.
-- [x] **114 · Monetization sweep** (S). None found in code (discovery §11); add a test that fails on
-  donate/sponsor/ko-fi/FUNDING.yml/ads; note in Checkpoint 12 that Checkpoint 7's "sponsorship" idea is dropped.
-  Done: `src/monetization.test.ts` scans src, public (not pyodide), index.html, README, .github, package.json,
-  netlify.toml and vite.config.ts for donate/sponsor/Ko-fi/Patreon/Buy Me a Coffee/Liberapay/Open Collective/GitHub
-  Sponsors/ad networks/affiliate links, and fails on a FUNDING.yml or a package.json `funding` field; the About
-  disclaimer ("not … sponsored by") is the one allowed use. Nothing was found. Checkpoint 12 already records the
-  drop; Checkpoint 7's line is struck through.
+- [x] **114 · Free check** (S). Nothing asked for money (discovery §11); add a test that keeps it so.
+  Done: `src/free.test.ts` scans everything that ships or shows on the repository for payment
+  buttons, payment links and ad code, and fails on a `FUNDING.yml` or a package.json `funding` field; the About
+  page's trademark disclaimer is the one allowed match. Nothing was found.
 - **C2 answered (2026-12-14): all recommendations accepted.** Bitnami chart text kept with attribution (F107-2);
   vendor-like console looks accepted until the step 127 restyle (F108-1…6); versions table goes on the Sources page
   (112); Node.js 20 → 22/24 in the CI lessons at the next content pass (parked, `docs/CONTENT_ROADMAP.md`);
@@ -685,8 +682,8 @@ removing a deploy workflow and for every step only they can do (repository renam
     they are on `main`. The labels `content` and `lesson-request` don't exist on GitHub yet (owner). e2e
     `report.e2e.ts` plays the flow up to the links; filing a real issue needs the owner's account.
   - **Community files:** README, `LICENSE` (FSL-1.1-MIT), `LICENSE-CONTENT.md` (CC BY-NC-SA 4.0), CONTRIBUTING,
-    CODE_OF_CONDUCT, SECURITY present; "source-available" (`license.test.ts`); no `FUNDING.yml` and no monetization
-    (`monetization.test.ts`).
+    CODE_OF_CONDUCT, SECURITY present; "source-available" (`license.test.ts`); nothing asks for money
+    (`free.test.ts`).
   - **Actions:** every action pinned to the commit its `v4` tag points at today (checkout 4.4.0, setup-node 4.4.0,
     cache 4.3.0, upload-artifact 4.6.2); `ci.yml` and `similarity.yml` now have `permissions: contents: read`
     (`monitor.yml` adds `issues: write`, `release.yml` `contents: write`, tag pushes only); CI uses `pull_request`,
@@ -745,7 +742,7 @@ removing a deploy workflow and for every step only they can do (repository renam
   done / not done / changed / obsolete, marketing assets with paths, risks, pending owner decisions.
   - **Done:** [06-launch-plan-review.md](06-launch-plan-review.md). Product and repository facts only; the plan's
     personal, career and tax parts are left out. Main findings: the plan's name, counts (86/244/66), "MIT" and
-    Netlify-only hosting are out of date; its funding section conflicts with "no monetization"; the hero GIF,
+    Netlify-only hosting are out of date; the hero GIF,
     screenshots, GIFs and recordings do not exist yet; five owner decisions listed.
 - [x] **148 · Permanent documentation rule in CLAUDE.md.** The section "Change history, status and documentation" at
   the end of `CLAUDE.md`, with the real files (A `docs/HISTORY.md`, B `docs/ROADMAP.md` §1, C `docs/LAUNCH-READINESS.md`)
@@ -783,6 +780,8 @@ removing a deploy workflow and for every step only they can do (repository renam
   (weekly, after each push to `main` with up to 15 minutes for the hosts to build, on demand) keeps one `drift` issue
   open while something is out of step. The social preview stays a manual check (no API reads it). Its first run
   found two topic typos (`paltform-engineering`, `cicd`) and a missing `kubernetes`.
+  Same session (owner's request): the documents now say only that Opsipelago is free; the guard test is
+  `src/free.test.ts`.
 
 ## Dependencies (short)
 

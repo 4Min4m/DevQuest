@@ -3,8 +3,8 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Step 114: the brief fixes "no monetization of any kind": no donate or sponsor links, no Ko-fi/Patreon-style
- * buttons, no FUNDING.yml, no ads. This scans everything that ships or that GitHub shows on the repository.
+ * Opsipelago is free (step 114; renamed in step 152): nothing that ships, or that GitHub shows on the repository,
+ * asks for money. This scans those files for payment buttons, payment links and ad code.
  */
 const root = join(__dirname, '..');
 
@@ -13,7 +13,7 @@ const SCAN = ['src', 'public', 'index.html', 'README.md', '.github', 'package.js
 const SKIP_DIRS = new Set(['node_modules', 'pyodide']);
 const TEXT = /\.(ts|tsx|js|mjs|json|ya?ml|md|html|css|toml|txt|svg)$/;
 /** This file names the patterns it bans. */
-const SELF = 'src/monetization.test.ts';
+const SELF = 'src/free.test.ts';
 
 const BANNED: [string, RegExp][] = [
   ['donate', /\bdonat(e|es|ed|ing|ion|ions)\b/i],
@@ -31,7 +31,7 @@ const BANNED: [string, RegExp][] = [
   ['affiliate link', /affiliate link|\?ref=|[?&]tag=[\w-]+-20\b/i],
 ];
 
-/** Allowed uses: the About disclaimer ("not … sponsored by …") and simulated tool output. */
+/** Allowed: the About page's trademark disclaimer ("not affiliated with, endorsed by or sponsored by …"). */
 const ALLOWED = [
   /not affiliated with, endorsed by or\s+sponsored by/i,
 ];
@@ -43,8 +43,8 @@ function files(path: string): string[] {
   return readdirSync(full).flatMap((name) => (SKIP_DIRS.has(name) ? [] : files(join(path, name))));
 }
 
-describe('no monetization', () => {
-  it('there is no FUNDING.yml (GitHub sponsor button)', () => {
+describe('stays free', () => {
+  it('there is no FUNDING.yml (it would add a payment button to the repository page)', () => {
     for (const f of ['.github/FUNDING.yml', '.github/FUNDING.yaml', 'FUNDING.yml', 'docs/FUNDING.yml']) {
       expect(existsSync(join(root, f)), f).toBe(false);
     }
