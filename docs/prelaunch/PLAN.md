@@ -768,6 +768,12 @@ removing a deploy workflow and for every step only they can do (repository renam
   5.8 s on the runner (Vitest's limit is 5 s): Python tests now allow 60 s. The author's website
   (`AUTHOR.website`) is in the footer, the landing page and About; `site.test.ts` ignores that one address when it
   looks for hard-coded hosting addresses. First load 299.94 of 300 kB.
+- [x] **153 · Vitest 3 → 5 (security).** Dependabot's alerts (2 critical, 3 moderate) were all in the test runner:
+  `vitest` 3.2.7, `@vitest/mocker` and `tinypool` (GHSA-82fw-gwwq-j7x9, GHSA-qxg6-89mg-rqv8, GHSA-5gmw-xhrv-c9v3,
+  GHSA-85c8-ppgw-ccpr), never shipped to visitors. Now `vitest` 5.1.2; `vite-node` 3.2.4 is a direct devDependency
+  (Vitest 4+ no longer brings it; 3.2.4 runs on the build's Vite 6, unlike vite-node 6 which needs Vite 8).
+  `npm audit`: 0 vulnerabilities. No test or config change was needed: 3051 unit tests, 202 e2e, build, prerender,
+  `check:bundle`, licences (regenerated), contrast, `readme`, `catalog` all pass.
 
 ## Dependencies (short)
 
