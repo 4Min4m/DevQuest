@@ -126,18 +126,18 @@ describe('PodDisruptionBudget', () => {
   it('kubectl drain retries evictions a budget forbids, then times out', () => {
     const t = cluster(3);
     t.setup('kubectl create pdb web --selector=app=web --max-unavailable=0');
-    const r = t.run('kubectl drain devquest-worker2 --ignore-daemonsets --timeout=20s');
+    const r = t.run('kubectl drain opsipelago-worker2 --ignore-daemonsets --timeout=20s');
     expect(r.code).toBe(1);
     expect(r.err).toMatch(/error when evicting pods\/"web-[a-z0-9-]+" -n "default" \(will retry after 5s\): Cannot evict pod as it would violate the pod's disruption budget\.\n/);
     expect(r.err).toMatch(/global timeout reached: 20s\], continuing command\.\.\./);
-    expect(t.run('kubectl drain devquest-worker2 --ignore-daemonsets --disable-eviction').out).toMatch(/node\/devquest-worker2 drained\n$/);
+    expect(t.run('kubectl drain opsipelago-worker2 --ignore-daemonsets --disable-eviction').out).toMatch(/node\/opsipelago-worker2 drained\n$/);
   });
 
   it('a drain within the budget evicts pods and they come back elsewhere', () => {
     const t = cluster(3);
     t.setup('kubectl create pdb web --selector=app=web --min-available=2');
-    expect(t.run('kubectl drain devquest-worker --ignore-daemonsets').out).toMatch(/node\/devquest-worker drained\n$/);
-    expect(t.run('kubectl get pods -l app=web -o wide').out.match(/devquest-worker2/g)).toHaveLength(3);
+    expect(t.run('kubectl drain opsipelago-worker --ignore-daemonsets').out).toMatch(/node\/opsipelago-worker drained\n$/);
+    expect(t.run('kubectl get pods -l app=web -o wide').out.match(/opsipelago-worker2/g)).toHaveLength(3);
   });
 });
 
@@ -185,7 +185,7 @@ describe('NetworkChaos (Chaos Mesh)', () => {
     const bad: [string, RegExp][] = [
       ['  action: delay\n', /spec\.delay\.latency: Invalid value: "": time: invalid duration ""/],
       ['  action: loss\n  loss:\n    loss: "150"\n', /loss should be a percentage between 0 and 100/],
-      ['  action: bandwidth\n', /devquest: NetworkChaos bandwidth is not simulated/],
+      ['  action: bandwidth\n', /opsipelago: NetworkChaos bandwidth is not simulated/],
       ['  action: partition\n  direction: from\n', /direction from needs a target/],
     ];
     for (const [spec, err] of bad) {

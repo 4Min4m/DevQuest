@@ -238,7 +238,7 @@ export function EnableAuth({ ctx }: { ctx: Ctx }) {
               <input type="radio" name="method" checked={type === t} onChange={() => setType(t)} /> {label}
             </label>
           ))}
-          <p className="vt-muted small">Cloud and infra methods (AWS, Kubernetes, OIDC, LDAP…) are not simulated in DevQuest.</p>
+          <p className="vt-muted small">Cloud and infra methods (AWS, Kubernetes, OIDC, LDAP…) are not simulated in Opsipelago.</p>
         </fieldset>
         <label className="vt-field">
           <span>Path</span>

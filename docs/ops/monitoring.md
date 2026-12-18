@@ -24,7 +24,8 @@ Two independent checks:
 - **Which addresses:**
   - the primary, from `.env` (`VITE_SITE_URL`);
   - the mirror, if the repository variable `MIRROR_URL` is set (*Settings*, *Secrets and variables*,
-    *Actions*, *Variables*, for example the Netlify address).
+    *Actions*, *Variables*): `https://opsipelago.netlify.app`. Once the mirror's 301 is on (launch), the check
+    follows it, so it tests that the redirect works and lands on a working primary.
 - **On failure:** the workflow creates the label `outage` if it is missing. It then opens one issue,
   "Outage: the site fails its smoke check", or comments on the one already open. Each comment names the failing
   address and links the run, and screenshots are kept as a run artifact for 7 days. GitHub emails you when the
@@ -35,7 +36,7 @@ Two independent checks:
 - **Locally:** run `npm run monitor` (checks the address in `.env`), or point it at another address:
 
 ```bash
-MONITOR_URL=https://example.pages.dev npm run monitor
+MONITOR_URL=https://opsipelago.pages.dev npm run monitor
 ```
 
 What it does not catch: a single lesson broken by a content change. The unit tests catch those, because they
@@ -49,7 +50,7 @@ current free-plan terms when you sign up; any similar free service will do.
 1. Sign up with the email you want alerts at.
 2. Add a monitor of type *HTTP(s)* on the primary address, with the shortest interval the free plan allows.
 3. Add a second monitor on the mirror address.
-4. Add a keyword check: *Keyword* monitor, keyword `DevQuest` (the page title, `APP_NAME`), "alert if not
+4. Add a keyword check: *Keyword* monitor, keyword `Opsipelago` (the page title, `APP_NAME`), "alert if not
    exists". A host's error page then counts as down.
 5. Create a **status page** with both monitors. Use the status page's own address, not a subdomain of the
    site, so it stays up when the site is down. Put its link in `docs/ops/BCP.md` (Contacts) and, when the

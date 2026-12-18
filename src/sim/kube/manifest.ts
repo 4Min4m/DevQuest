@@ -49,7 +49,7 @@ export const KINDS: Record<string, string> = {
   PeerAuthentication: 'security.istio.io/v1',
 };
 
-/** Real kinds DevQuest doesn't simulate. */
+/** Real kinds Opsipelago doesn't simulate. */
 const LATER: Record<string, string> = {
   VerticalPodAutoscaler: 'autoscaling.k8s.io/v1',
   CustomResourceDefinition: 'apiextensions.k8s.io/v1',
@@ -674,7 +674,7 @@ function parseManifest(doc: J, source: string): void {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new AdmissionError(`error: error validating "${source}": error validating data: invalid object to validate; if you choose to ignore these errors, turn validation off with --validate=false`);
   if (!doc.apiVersion) throw new AdmissionError(`error: error validating "${source}": error validating data: apiVersion not set; if you choose to ignore these errors, turn validation off with --validate=false`);
   if (!doc.kind) throw new AdmissionError(`error: error validating "${source}": error validating data: kind not set; if you choose to ignore these errors, turn validation off with --validate=false`);
-  if (LATER[doc.kind]) throw new AdmissionError(`devquest: ${doc.kind} objects are not simulated yet (they arrive in the next Kubernetes step)`);
+  if (LATER[doc.kind]) throw new AdmissionError(`opsipelago: ${doc.kind} objects are not simulated yet (they arrive in the next Kubernetes step)`);
   const want = KINDS[doc.kind] ?? extKind(doc.kind)?.info.apiVersion;
   if (!want) {
     throw new AdmissionError(`error: resource mapping not found for name: "${doc.metadata?.name ?? ''}" namespace: "${doc.metadata?.namespace ?? ''}" from "${source}": no matches for kind "${doc.kind}" in version "${doc.apiVersion}"\nensure CRDs are installed first`);

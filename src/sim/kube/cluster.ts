@@ -186,7 +186,7 @@ export function eventsFor(ks: KubeState, o: KObj): KEvent[] {
 
 // ------------------------------------------------------------------ bootstrap
 
-export const CLUSTER = 'devquest';
+export const CLUSTER = 'opsipelago';
 export const NODES = [
   { name: `${CLUSTER}-control-plane`, ip: '172.18.0.2', cidr: '10.244.0.0/24', controlPlane: true },
   { name: `${CLUSTER}-worker`, ip: '172.18.0.3', cidr: '10.244.1.0/24', controlPlane: false },

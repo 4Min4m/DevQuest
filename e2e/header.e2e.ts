@@ -1,4 +1,7 @@
 import { expect, STORAGE_KEY, test } from './fixtures';
+import { APP_NAME } from '../src/config/site';
+
+const HOME = `${APP_NAME} home`;
 
 /** Step 132: the header's phone menu and the Profile's settings. */
 const saved = (page: import('@playwright/test').Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.state?.settings, STORAGE_KEY);
@@ -67,4 +70,48 @@ test('the Profile settings: theme, the name on share cards and the visitor count
   await page.reload();
   await expect(page.getByRole('region', { name: 'Settings' }).getByRole('textbox', { name: 'Name on share cards' })).toHaveValue('Sam');
   await expect(page.getByRole('region', { name: 'Settings' }).getByRole('radio', { name: 'Dark' })).toBeChecked();
+});
+
+/** Step 142: the brand link goes to the landing page (`/`) from every main place, in the header and in the phone menu. */
+const PLACES = [
+  '/map',
+  '/map/devops',
+  '/paths/devops',
+  '/lessons',
+  '/lessons/linux-basics/1',
+  '/bosses/crashloop',
+  '/exams',
+  '/exams/lfcs',
+  '/exam-sims/cka-sim',
+  '/projects',
+  '/projects/build-a-server',
+  '/interview',
+  '/sandbox',
+  '/profile',
+  '/about',
+  '/achievements/first-mission',
+  '/no-such-page',
+];
+
+test('the brand link opens the landing page from every main place @phone', async ({ page }) => {
+  test.setTimeout(180_000);
+  for (const path of PLACES) {
+    await page.goto(path);
+    const home = page.locator('header.app-header').getByRole('link', { name: HOME });
+    await expect(home, path).toBeVisible();
+    await home.click();
+    await expect(page, path).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { level: 1, name: /expedition/ }), path).toBeVisible();
+  }
+});
+
+test('the phone menu has the same link home @phone', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'the menu is the phone layout');
+  await page.goto('/exams');
+  await page.locator('header.app-header').getByRole('button', { name: 'Menu' }).click();
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  await menu.getByRole('link', { name: HOME }).click();
+  await expect(menu).toBeHidden();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: /expedition/ })).toBeVisible();
 });

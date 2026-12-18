@@ -170,7 +170,7 @@ export const rndc: CommandDef = {
       ctx.out(`version: BIND 9.18.28-0ubuntu0.24.04.1-Ubuntu (Extended Support Version) <id:>\nrunning on ${ctx.state.hostname}: Linux x86_64\nnumber of zones: ${zones} (0 automatic)\nrecursive clients: 0/900/1000\nserver is up and running\n`);
       return 0;
     }
-    ctx.err(`devquest: rndc supports 'reload' and 'status' (got '${cmd ?? ''}')\n`);
+    ctx.err(`opsipelago: rndc supports 'reload' and 'status' (got '${cmd ?? ''}')\n`);
     return 1;
   },
 };

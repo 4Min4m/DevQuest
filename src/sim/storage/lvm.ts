@@ -244,7 +244,7 @@ function wantedExtents(st: StorageState, vg: string, a: Args, current: number, c
   const l = opt(a, '-l', '--extents');
   if (L === undefined && l === undefined) throw new LvmError(cmd === 'lvcreate' ? '  Please specify either size or extents\n  Run `lvcreate --help\' for more information.' : '  Please specify either size or extents\n  Run `lvextend --help\' for more information.', 3);
   const plus = (L ?? l)!.startsWith('+');
-  if ((L ?? l)!.startsWith('-')) throw new LvmError(`  devquest: shrinking logical volumes (${cmd} ${L ? '-L' : '-l'} -...) is not simulated`, 3);
+  if ((L ?? l)!.startsWith('-')) throw new LvmError(`  opsipelago: shrinking logical volumes (${cmd} ${L ? '-L' : '-l'} -...) is not simulated`, 3);
   let ext: number;
   if (L !== undefined) {
     const mib = parseSize(L);
@@ -265,9 +265,9 @@ function wantedExtents(st: StorageState, vg: string, a: Args, current: number, c
 export const lvcreate = lvm('lvcreate', 'create a logical volume (-n NAME -L SIZE | -l 100%FREE VG)', (ctx, st, a) => {
   const vg = a.ops[0];
   const name = opt(a, '-n', '--name');
-  if (opt(a, '-s', '--snapshot') !== undefined || a.flags.has('--snapshot') || a.flags.has('-s') || a.flags.has('-T') || a.opts['--type']) throw new LvmError('  devquest: snapshots, thin pools and RAID logical volumes are not simulated', 3);
+  if (opt(a, '-s', '--snapshot') !== undefined || a.flags.has('--snapshot') || a.flags.has('-s') || a.flags.has('-T') || a.opts['--type']) throw new LvmError('  opsipelago: snapshots, thin pools and RAID logical volumes are not simulated', 3);
   const g = vgOf(st, vg, 'lvcreate');
-  if (!name) throw new LvmError('  devquest: give the logical volume a name with -n NAME (automatic lvol0 names are not simulated)', 3);
+  if (!name) throw new LvmError('  opsipelago: give the logical volume a name with -n NAME (automatic lvol0 names are not simulated)', 3);
   if (g.lvs[name]) throw new LvmError(`  Logical Volume "${name}" already exists in volume group "${vg}"`);
   const want = wantedExtents(st, vg, a, 0, 'lvcreate');
   const e = vgExtents(st, vg);
@@ -287,7 +287,7 @@ function resize(ctx: CommandContext, st: StorageState, a: Args, cmd: 'lvextend' 
   const [vg, lv] = found;
   const l = st.vgs[vg].lvs[lv];
   const want = wantedExtents(st, vg, a, l.extents, cmd);
-  if (want < l.extents) throw new LvmError(`  devquest: shrinking logical volumes is not simulated (it needs the filesystem shrunk first; xfs cannot shrink at all)`, 3);
+  if (want < l.extents) throw new LvmError(`  opsipelago: shrinking logical volumes is not simulated (it needs the filesystem shrunk first; xfs cannot shrink at all)`, 3);
   if (want === l.extents) throw new LvmError(`  New size given (${want} extents) not larger than existing size (${l.extents} extents)`, 5);
   const free = vgExtents(st, vg).free;
   if (want - l.extents > free) throw new LvmError(`  Insufficient free space: ${want - l.extents} extents needed, but only ${free} available`);
@@ -311,7 +311,7 @@ function resize(ctx: CommandContext, st: StorageState, a: Args, cmd: 'lvextend' 
 export const lvextend = lvm('lvextend', 'grow a logical volume (-L +1G | -l +100%FREE; -r also grows the filesystem)', (ctx, st, a) => resize(ctx, st, a, 'lvextend'));
 export const lvresize = lvm('lvresize', 'resize a logical volume (growing is simulated; -r grows the filesystem)', (ctx, st, a) => resize(ctx, st, a, 'lvresize'));
 export const lvreduce = lvm('lvreduce', 'not simulated', () => {
-  throw new LvmError('  devquest: lvreduce is not simulated (shrinking needs the filesystem shrunk first; xfs cannot shrink at all)', 3);
+  throw new LvmError('  opsipelago: lvreduce is not simulated (shrinking needs the filesystem shrunk first; xfs cannot shrink at all)', 3);
 });
 
 export const lvs = lvm('lvs', 'list logical volumes', (ctx, st) => {
@@ -367,7 +367,7 @@ export const lvmNotSimulated = ['vgreduce', 'pvmove', 'lvconvert', 'vgrename', '
     name,
     summary: 'not simulated',
     run(ctx) {
-      ctx.err(`devquest: ${name} is not simulated\n`);
+      ctx.err(`opsipelago: ${name} is not simulated\n`);
       return 1;
     },
   }),

@@ -79,7 +79,7 @@ const COMING_LATER: Record<string, string> = {
 const USAGE = `
 Usage:  docker [OPTIONS] COMMAND
 
-A self-sufficient runtime for containers (simulated by DevQuest)
+A self-sufficient runtime for containers (simulated by Opsipelago)
 
 Common Commands:
   run         Create and run a new container from an image
@@ -118,7 +118,7 @@ function dispatch(ctx: CommandContext, table: Record<string, Handler>, prefix: s
     return 0;
   }
   if (rest.includes('--help')) {
-    ctx.out(`Usage:  docker ${prefix ? prefix + ' ' : ''}${sub} [OPTIONS]\n\n(devquest supports the most common options of this command)\n`);
+    ctx.out(`Usage:  docker ${prefix ? prefix + ' ' : ''}${sub} [OPTIONS]\n\n(opsipelago supports the most common options of this command)\n`);
     return 0;
   }
   if (!prefix && (sub === 'container' || sub === 'image')) {
@@ -131,7 +131,7 @@ function dispatch(ctx: CommandContext, table: Record<string, Handler>, prefix: s
   const h = table[sub];
   if (h) return h({ ...ctx, args: rest }, prefix ? `${prefix} ${sub}` : sub);
   if (!prefix && COMING_LATER[sub]) {
-    ctx.err(`devquest: 'docker ${sub}' is a real command, but it needs ${COMING_LATER[sub]} and is not simulated\n`);
+    ctx.err(`opsipelago: 'docker ${sub}' is a real command, but it needs ${COMING_LATER[sub]} and is not simulated\n`);
     return 1;
   }
   ctx.err(`docker: '${prefix ? prefix + ' ' : ''}${sub}' is not a docker command.\nSee 'docker --help'\n`);

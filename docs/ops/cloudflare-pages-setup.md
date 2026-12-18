@@ -1,7 +1,16 @@
 # Hosting: Cloudflare Pages (primary) + Netlify (mirror)
 
-Step 115. The same `main` builds on two hosts. Cloudflare Pages is the primary address. Netlify keeps serving
-a full copy, so the site stays up if one host is down. Nothing about the hosting needs a paid plan. DevQuest
+Step 115, names from step 144. The same commit of `main` builds on two hosts:
+
+| Role | Host | Address | Name in the dashboard |
+|------|------|---------|-----------------------|
+| Primary | Cloudflare Pages | https://opsipelago.pages.dev | project `opsipelago` |
+| Mirror | Netlify | https://opsipelago.netlify.app | site `opsipelago` (renamed from `devopsquest`, never shared) |
+
+Every copy says the primary is canonical (`SITE_URL`, from `.env`). From launch, the mirror answers every request
+with a 301 to the same path on the primary (`netlify.toml`), and keeps a full build ready: if the primary is down, the
+owner turns the 301 off and the mirror serves the app (`RUNBOOK.md`, "The primary is down"). There is no third copy:
+GitHub Pages is off (see the end of this file). Nothing about the hosting needs a paid plan. Opsipelago
 uses no server code, no Workers or Functions, and no Cloudflare analytics.
 
 ## What the repository already provides
@@ -23,15 +32,15 @@ Cloudflare limits: 25 MiB per file and 20 000 files per deploy. The largest file
 ## One-time setup on Cloudflare (owner)
 
 1. Go to the Cloudflare dashboard, then *Workers & Pages*, *Create*, *Pages*, *Connect to Git*. Pick the
-   repository and the production branch `main`.
+   repository and the production branch `main`. Name the project **`opsipelago`**: the name becomes the address
+   `opsipelago.pages.dev`.
 2. Set the build settings:
    - Framework preset: *None*.
    - Build command: `npm run fetch:python && npm run build`.
    - Build output directory: `dist`.
    - Root directory: empty.
-3. Set the environment variable `VITE_SITE_URL` to the Pages address (for example `https://<project>.pages.dev`,
-   or the custom domain once there is one). The committed `.env` holds the same address for local builds.
-   Update both when the site's name is decided (D3).
+3. Leave `VITE_SITE_URL` unset: the committed `.env` already holds `https://opsipelago.pages.dev`. Set it here (and in
+   `.env`) only when the address changes, for example to a custom domain.
 4. Turn off *Web Analytics* for the project. The Privacy page promises GoatCounter only.
 5. Decide on branch previews. *Settings*, *Builds & deployments*, *Preview branches*: "None" is the
    recommended choice, because Netlify already builds previews.
@@ -39,9 +48,17 @@ Cloudflare limits: 25 MiB per file and 20 000 files per deploy. The largest file
 
 ## Netlify (mirror)
 
-Nothing changes on Netlify's side. Its build already uses `netlify.toml`. Set its `VITE_SITE_URL` to the
-**primary** address, so canonical URLs and share links on the mirror point to Cloudflare. To retire the mirror
-later, uncomment the 301 in `netlify.toml`.
+1. Rename the site: Netlify → the site → *Site configuration* → *Site details* → *Change site name* →
+   `opsipelago`. The address becomes `https://opsipelago.netlify.app`; the old `devopsquest.netlify.app` stops
+   answering (it was never shared).
+2. Its build already uses `netlify.toml`. Under *Site configuration* → *Environment variables*, make sure
+   `VITE_SITE_URL` is **not** set (or is set to the primary address): the mirror's canonical URLs and share links
+   must point to the primary.
+3. In the repository, set the variable `MIRROR_URL` to `https://opsipelago.netlify.app` (*Settings* → *Secrets and
+   variables* → *Actions* → *Variables*), so the monitor checks the mirror too.
+4. At launch, uncomment the 301 at the top of `netlify.toml`'s redirects and push. From then on, a visit to the
+   mirror lands on the primary; the monitor's mirror check follows the redirect, so it then checks that the redirect
+   works and the primary answers.
 
 ## Checks after a deploy
 
@@ -89,6 +106,17 @@ The build writes `sw.js` (from `scripts/lib/sw.ts`), plus `sw-off.html` and `sw-
     clears its caches, unregisters and reloads open pages.
 
 `e2e/offline.e2e.ts` tests the offline reload, the update prompt, `/sw-off` and the removed `sw.js`.
+
+## GitHub Pages: off, an emergency option only
+
+The repository had a GitHub Pages workflow until step 45 (`deploy.yml`, removed then); there is none now, and the
+GitHub API reports no Pages site for the repository (checked 16 December 2026). Keep it that way: a third public copy
+would compete with the primary in search results, and GitHub Pages cannot send our headers (`_headers`: the
+Content-Security-Policy, cache rules), so it would be the weakest copy.
+
+Only if both hosts are down for long (`BCP.md` scenario 2, step 4), GitHub Pages is one of the static hosts a release
+can be restored to (`RUNBOOK.md`, "Restore from a release"). Turn it off again afterwards (*Settings* → *Pages* →
+*Unpublish site*).
 
 ## When something goes wrong
 

@@ -114,7 +114,7 @@ export function Settings({ ctx }: { ctx: Ctx }) {
       </header>
       <div className="ac-content">
         <p className="ac-note">
-          devquest: these settings pages are real, but not simulated here. The cluster is <code>https://kubernetes.default.svc</code> (in-cluster), the project is <code>default</code>, and Git repositories are reached without credentials.
+          opsipelago: these settings pages are real, but not simulated here. The cluster is <code>https://kubernetes.default.svc</code> (in-cluster), the project is <code>default</code>, and Git repositories are reached without credentials.
           {ctx.p.repos?.length ? ` Repositories on the simulated Git host: ${ctx.p.repos.join(', ')}.` : ''}
         </p>
         <div className="ac-settings">

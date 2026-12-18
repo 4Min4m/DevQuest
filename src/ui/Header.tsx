@@ -4,10 +4,13 @@ import { useStore } from 'zustand';
 import { APP_NAME } from '../config/site';
 import { activeStreak, levelInfo } from '../game/progress';
 import { isRoadmapId, RoadmapId, ROADMAPS } from '../game/roadmaps';
-import { navigate, Route } from './router';
+import { navigate, Route, routePath } from './router';
 import { progressStore, useProgress, useRoadmap } from './state';
 import { nextTheme, THEME_LABEL } from './theme';
 import { pickRoadmap, pickTheme } from './choices';
+
+/** The accessible name of every link to the landing page from the app's header and menu. */
+export const HOME_LABEL = `${APP_NAME} home`;
 
 export type Item = {
   label: string;
@@ -91,10 +94,11 @@ export function Header({ route }: { route: Route }) {
   }, []);
   return (
     <header className="app-header">
-      <button className="logo" onClick={() => navigate({ view: 'tree' })}>
+      {/* The brand goes to the landing page (`/`), which never redirects: the Map has its own place in the row. */}
+      <a className="logo" href={routePath({ view: 'home' })} aria-label={HOME_LABEL}>
         <LogoMark size={26} />
         <span>{APP_NAME}</span>
-      </button>
+      </a>
       <RoadmapSelect className="roadmap-select app-header__wide" />
       <nav className="main-nav app-header__wide" aria-label="Main">
         {places.map((p) => (

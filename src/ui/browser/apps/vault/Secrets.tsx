@@ -151,7 +151,7 @@ export function EnableEngine({ ctx }: { ctx: Ctx }) {
           <label className="vt-tile selected">
             <input type="radio" name="engine" defaultChecked /> KV
           </label>
-          <p className="vt-muted small">Other engines (PKI, Transit, Database…) are not simulated in DevQuest.</p>
+          <p className="vt-muted small">Other engines (PKI, Transit, Database…) are not simulated in Opsipelago.</p>
         </fieldset>
         <label className="vt-field">
           <span>Path</span>

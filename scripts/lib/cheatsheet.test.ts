@@ -31,7 +31,7 @@ describe('Learn cheatsheets', () => {
         if (e.kind !== 'shell') continue;
         it(`${key} is accepted by the simulator`, () => {
           const out = createShell().run(e.runnable).output.map((o) => o.text).join('');
-          const note = /^devquest: .*$/m.exec(out)?.[0];
+          const note = /^opsipelago: .*$/m.exec(out)?.[0];
           if (note && !allow.notes.includes(key)) throw new Error(`${key}\n  ${note}\n  (simulate it, change the entry, or add it to scripts/cheatsheet-allow.json after review)`);
           // Node tools (kubeadm, etcdctl) are only installed on cluster nodes, so "command not found" on the
           // workstation is fine; a line the shell cannot parse is not.

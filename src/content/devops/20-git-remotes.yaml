@@ -99,13 +99,13 @@ learn:
           remote: Total 3 (delta 0), reused 3 (delta 0), pack-reused 0
           Unpacking objects: 100% (3/3), done.
           From https://github.com/acme/docs.git
-             3b7fb76..dbcad12  main       -> origin/main
+             fe197b3..5268918  main       -> origin/main
           Successfully rebased and updated refs/heads/main.
       - cmd: git log --oneline
         output: |-
-          ccd7960 (HEAD -> main) Add usage page
-          dbcad12 (origin/HEAD, origin/main) Add install page
-          3b7fb76 Initial docs
+          28bae27 (HEAD -> main) Add usage page
+          5268918 (origin/HEAD, origin/main) Add install page
+          fe197b3 Initial docs
       - cmd: git push
         output: |-
           Enumerating objects: 3, done.
@@ -115,7 +115,7 @@ learn:
           Writing objects: 100% (3/3), 291 bytes | 291 KiB/s, done.
           Total 3 (delta 0), reused 0 (delta 0), pack-reused 0
           To https://github.com/acme/docs.git
-             dbcad12..ccd7960  main -> main
+             5268918..28bae27  main -> main
   cheatsheet:
     - cmd: git clone URL
       does: copy a repository and set up origin

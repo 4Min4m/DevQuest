@@ -50,7 +50,7 @@ export const templatesOf = (aws: AwsState): LaunchTemplate[] => (aws.launchTempl
 
 function checkData(data: LtData, op: string): void {
   for (const k of Object.keys(data)) {
-    if (!KNOWN_LT_KEYS.has(k)) throw new AwsError('InvalidParameterValue', `devquest: launch template field '${k}' is not simulated (${[...KNOWN_LT_KEYS].join(', ')})`, op);
+    if (!KNOWN_LT_KEYS.has(k)) throw new AwsError('InvalidParameterValue', `opsipelago: launch template field '${k}' is not simulated (${[...KNOWN_LT_KEYS].join(', ')})`, op);
   }
   if (data.UserData !== undefined) {
     const ok = /^[A-Za-z0-9+/]*={0,2}$/.test(data.UserData) && data.UserData.length % 4 === 0;
@@ -384,9 +384,9 @@ export function putScalingPolicy(c: Caller, group: string, name: string, cfg: { 
   const op = 'PutScalingPolicy';
   authorize(c, 'autoscaling:PutScalingPolicy', op);
   const g = asgOf(c, group, op);
-  if (type !== 'TargetTrackingScaling') throw new AwsError('ValidationError', `devquest: policy type ${type} is not simulated (TargetTrackingScaling)`, op);
+  if (type !== 'TargetTrackingScaling') throw new AwsError('ValidationError', `opsipelago: policy type ${type} is not simulated (TargetTrackingScaling)`, op);
   const metric = cfg.metric ?? '';
-  if (metric !== 'ASGAverageCPUUtilization') throw new AwsError('ValidationError', `devquest: predefined metric '${metric || 'custom'}' is not simulated (ASGAverageCPUUtilization)`, op);
+  if (metric !== 'ASGAverageCPUUtilization') throw new AwsError('ValidationError', `opsipelago: predefined metric '${metric || 'custom'}' is not simulated (ASGAverageCPUUtilization)`, op);
   if (!(cfg.target > 0)) throw new AwsError('ValidationError', 'TargetValue must be greater than 0', op);
   const existing = g.policies.find((p) => p.name === name);
   const id = existing ? existing.arn.split(':')[6] : uuid(c.aws);

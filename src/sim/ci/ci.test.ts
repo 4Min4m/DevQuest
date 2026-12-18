@@ -238,7 +238,7 @@ jobs:
     expect(w.runs()[1].jobs[0].steps.flatMap((s) => s.log).join('\n')).toContain('Kubeconfig not provided');
     w.run('gh secret set KUBECONFIG --body apiVersion:v1');
     w.push('b', '1\n');
-    expect(w.runs()[2].jobs[0].steps.flatMap((s) => s.log).join('\n')).toMatch(/devquest-control-plane +Ready/);
+    expect(w.runs()[2].jobs[0].steps.flatMap((s) => s.log).join('\n')).toMatch(/opsipelago-control-plane +Ready/);
   });
 });
 

@@ -84,8 +84,8 @@ describe('system information', () => {
     const t = makeShell();
     expect(t.run('uname').out).toBe('Linux\n');
     expect(t.run('uname -r').out).toBe('6.8.0-1015-aws\n');
-    expect(t.run('uname -snm').out).toBe('Linux devquest x86_64\n');
-    expect(t.run('uname -a').out).toMatch(/^Linux devquest 6\.8\.0-1015-aws #16-Ubuntu SMP .* x86_64 GNU\/Linux\n$/);
+    expect(t.run('uname -snm').out).toBe('Linux opsipelago x86_64\n');
+    expect(t.run('uname -a').out).toMatch(/^Linux opsipelago 6\.8\.0-1015-aws #16-Ubuntu SMP .* x86_64 GNU\/Linux\n$/);
     expect(t.run('uname -x').err).toBe("uname: invalid option -- 'x'\nTry 'uname --help' for more information.\n");
     expect(t.run('lscpu | grep "^CPU(s)"').out).toMatch(/^CPU\(s\):\s+2\n$/);
     expect(t.run('lsblk').out).toContain('└─sda1');

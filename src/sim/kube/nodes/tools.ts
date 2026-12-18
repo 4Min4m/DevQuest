@@ -191,7 +191,7 @@ function connect(ctx: CommandContext, f: EtcdFlags): { host: SimState; ks: KubeS
   }
   if (!f.cacert) return deadline('transport: authentication handshake failed: tls: failed to verify certificate: x509: certificate signed by unknown authority');
   if (!f.cert || !f.key) return deadline('transport: authentication handshake failed: remote error: tls: certificate required');
-  const pair = (p: string) => readAs(ctx, p).text?.match(/devquest \S+ (\S+)\./)?.[1];
+  const pair = (p: string) => readAs(ctx, p).text?.match(/opsipelago \S+ (\S+)\./)?.[1];
   const certName = pair(f.cert);
   const keyName = pair(f.key);
   const clientCerts = ['etcd/server', 'etcd/peer', 'etcd/healthcheck-client', 'apiserver-etcd-client'];
@@ -220,7 +220,7 @@ function installed(ctx: CommandContext, name: string): boolean {
 function etcdRun(ctx: CommandContext, tool: 'etcdctl' | 'etcdutl'): number {
   if (!installed(ctx, tool)) return 127;
   if (tool === 'etcdctl' && ctx.env.ETCDCTL_API === '2') {
-    ctx.err('devquest: the etcd v2 API is not simulated (unset ETCDCTL_API or set it to 3)\n');
+    ctx.err('opsipelago: the etcd v2 API is not simulated (unset ETCDCTL_API or set it to 3)\n');
     return 1;
   }
   const f = parseEtcdFlags(ctx, ctx.args);
@@ -309,7 +309,7 @@ function etcdRun(ctx: CommandContext, tool: 'etcdctl' | 'etcdutl'): number {
       return 0;
     }
   }
-  ctx.err(`devquest: etcdctl ${cmd} ${sub ?? ''} is not simulated (snapshot save|status|restore, get, member list, endpoint health|status, version)\n`);
+  ctx.err(`opsipelago: etcdctl ${cmd} ${sub ?? ''} is not simulated (snapshot save|status|restore, get, member list, endpoint health|status, version)\n`);
   return 1;
 }
 
@@ -392,7 +392,7 @@ export const crictl: CommandDef = {
         return 0;
       }
     }
-    ctx.err(`devquest: crictl ${sub ?? ''} is not simulated (ps [-a] [--name N], pods, logs ID, images)\n`);
+    ctx.err(`opsipelago: crictl ${sub ?? ''} is not simulated (ps [-a] [--name N], pods, logs ID, images)\n`);
     return 1;
   },
 };
@@ -416,7 +416,7 @@ export const kubeadm: CommandDef = {
     }
     const found = clusterOfMachine(ctx.state);
     if (!found) {
-      ctx.err('devquest: kubeadm only runs on the nodes of a kubeadm cluster (ssh to one first)\n');
+      ctx.err('opsipelago: kubeadm only runs on the nodes of a kubeadm cluster (ssh to one first)\n');
       return 1;
     }
     const cp = controlPlaneNode(found.ks);
@@ -458,7 +458,7 @@ export const kubeadm: CommandDef = {
       ctx.out(out);
       return 0;
     }
-    ctx.err(`devquest: kubeadm ${[sub, sub2].filter(Boolean).join(' ')} is not simulated (token create --print-join-command, token list, certs check-expiration, upgrade plan|apply|node, version)\n`);
+    ctx.err(`opsipelago: kubeadm ${[sub, sub2].filter(Boolean).join(' ')} is not simulated (token create --print-join-command, token list, certs check-expiration, upgrade plan|apply|node, version)\n`);
     return 1;
   },
 };

@@ -49,7 +49,7 @@ function parseExpr(ctx: CommandContext, args: string[]): FindPlan | number {
       continue;
     }
     if (UNSUPPORTED.has(a)) {
-      ctx.err(`find: '${a}' is not supported in devquest yet (supported: -name -iname -path -type -size -empty -user -maxdepth -mindepth -not -print -delete)\n`);
+      ctx.err(`find: '${a}' is not supported in opsipelago yet (supported: -name -iname -path -type -size -empty -user -maxdepth -mindepth -not -print -delete)\n`);
       return 1;
     }
     switch (a) {

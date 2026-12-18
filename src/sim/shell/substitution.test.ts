@@ -4,7 +4,7 @@ import { makeShell } from '../testing';
 describe('command substitution', () => {
   it('replaces $(...) and backticks with the command output', () => {
     const t = makeShell();
-    expect(t.run('echo "I am $(whoami) on $(cat /etc/hostname)"').out).toBe('I am student on devquest\n');
+    expect(t.run('echo "I am $(whoami) on $(cat /etc/hostname)"').out).toBe('I am student on opsipelago\n');
     expect(t.run('echo `whoami`').out).toBe('student\n');
     expect(t.run('echo $(echo $(echo nested))').out).toBe('nested\n');
     expect(t.run('echo "$(echo "inner quotes")"').out).toBe('inner quotes\n');
@@ -102,7 +102,7 @@ describe('here-documents', () => {
     const t = makeShell();
     const r = t.run('cat > app.conf <<EOF\nport=8080\nhost=$(cat /etc/hostname)\nEOF\ngrep -c = app.conf');
     expect(r).toEqual({ out: '2\n', err: '', code: 0 });
-    expect(t.read('/home/student/app.conf')).toBe('port=8080\nhost=devquest\n');
+    expect(t.read('/home/student/app.conf')).toBe('port=8080\nhost=opsipelago\n');
     expect(t.run('cat <<EOF | sort -r | head -1\na\nc\nb\nEOF').out).toBe('c\n');
     expect(t.run('cat <<A <<B\nfirst\nA\nsecond\nB').out).toBe('second\n');
   });
@@ -124,7 +124,7 @@ describe('here-documents', () => {
 
   it('supports here-strings', () => {
     const t = makeShell();
-    expect(t.run('grep -c dev <<< "$(cat /etc/hostname)"').out).toBe('1\n');
+    expect(t.run('grep -c ops <<< "$(cat /etc/hostname)"').out).toBe('1\n');
     expect(t.run('wc -w <<< "a b c"').out).toBe('3\n');
   });
 });

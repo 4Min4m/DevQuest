@@ -1,8 +1,8 @@
 # Security policy
 
-## What DevQuest is
+## What Opsipelago is
 
-DevQuest is a static site. Everything runs in your browser: there is no backend, no account and no database. Your
+Opsipelago is a static site. Everything runs in your browser: there is no backend, no account and no database. Your
 progress is stored only in your browser (localStorage and IndexedDB), and the only request the app makes is an
 anonymous visit counter, which you can turn off. Every "server", "cluster" and "cloud account" in the app is a
 simulation; no real system is reached.
@@ -29,7 +29,7 @@ Please report privately, not in a public issue:
 
 - on GitHub, with **Report a vulnerability** under the repository's **Security** tab (private vulnerability
   reporting), or
-- by email to m.a.amini2011@gmail.com, with "DevQuest security" in the subject.
+- by email to m.a.amini2011@gmail.com, with "Opsipelago security" in the subject.
 
 Include what you found, the steps or a link that shows it, and the browser you used. The author aims to reply within
 7 days. This is a one-person, unpaid project, so there is no bug bounty, but you'll be credited in the release notes

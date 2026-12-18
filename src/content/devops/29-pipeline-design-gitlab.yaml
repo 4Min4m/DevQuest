@@ -95,7 +95,7 @@ learn:
           (failed) • 00m 08s	test		smoke-test
 
           https://gitlab.com/acme/web/-/pipelines/1540007919
-          SHA: a7568568c66f1967684eac584d209d9158db027c
+          SHA: d4ad5f47f39bf753eb41a8f6995fe46be64f578d
           Pipeline state: failed
       - cmd: glab ci trace smoke-test | tail -n 4
         output: |-

@@ -1,6 +1,6 @@
-# DevQuest — how to use it
+# Opsipelago — how to use it
 
-DevQuest is a free practice ground for DevOps and platform engineering. Everything runs in your
+Opsipelago is a free practice ground for DevOps and platform engineering. Everything runs in your
 browser: the terminal, the Linux machines, Docker, a Kubernetes cluster, Git hosting with CI, a mock
 AWS account, Terraform, Ansible, Prometheus — all simulated. Nothing you type touches a real system,
 nothing costs money, and you can't break anything that a **Reset machine** won't fix.
@@ -189,7 +189,7 @@ Progress lives in your browser's localStorage — no account, no server. It is *
 roadmap**: XP, level and streak are shared, and a lesson finished in one roadmap counts in every roadmap
 that includes it. After your first command a note says so, once. On **Profile → Backup & restore**:
 
-- **Download backup** saves `devquest-progress-<date>.json`: your progress, notes, the format version, the date
+- **Download backup** saves `opsipelago-progress-<date>.json`: your progress, notes, the format version, the date
   and a checksum. It never leaves your device unless you move it.
 - **Import** (choose a file or drop it on the card) first shows what the file holds next to what this browser
   holds. **Keep the higher of each** (the default) adds what the backup has and keeps whatever is better here;
@@ -216,7 +216,7 @@ when the browser blocks storage) the app works in memory and warns you to export
 the header says **Offline · all labs still work**; only sharing and links to outside pages wait. A page you never
 opened on this device isn't stored yet, and says so (reconnect once). If a page itself fails, it shows **This page hit
 a snag** with **Reload the page** and **Report this** (with a short reference such as `app-1a2b3c`); the rest of the
-app keeps working. If the simulator itself fails on a command (a bug in DevQuest, not in your command), the terminal
+app keeps working. If the simulator itself fails on a command (a bug in Opsipelago, not in your command), the terminal
 says so and **Restart the lab** gives the mission a fresh machine; **Report a mistake** includes the reference.
 
 ## 8. A suggested learning path

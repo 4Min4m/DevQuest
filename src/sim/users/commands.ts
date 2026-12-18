@@ -37,7 +37,7 @@ function options(ctx: CommandContext, valued: string, flags: string, long: Recor
         break;
       }
       if (!flags.includes(f)) {
-        ctx.err(`${ctx.name}: invalid option -- '${f}'\n(devquest supports: ${[...valued].map((v) => `-${v} VALUE`).concat([...flags].map((x) => `-${x}`)).join(' ')})\n`);
+        ctx.err(`${ctx.name}: invalid option -- '${f}'\n(opsipelago supports: ${[...valued].map((v) => `-${v} VALUE`).concat([...flags].map((x) => `-${x}`)).join(' ')})\n`);
         return null;
       }
       set.add(f);
@@ -222,7 +222,7 @@ export const gpasswd: CommandDef = {
   run(ctx) {
     const [flag, user, groupName] = ctx.args;
     if ((flag !== '-a' && flag !== '-d') || !user || !groupName) {
-      ctx.err('Usage: gpasswd [option] GROUP\n(devquest supports: -a USER GROUP, -d USER GROUP)\n');
+      ctx.err('Usage: gpasswd [option] GROUP\n(opsipelago supports: -a USER GROUP, -d USER GROUP)\n');
       return 2;
     }
     if (ctx.state.user !== 'root') {
@@ -278,7 +278,7 @@ export const getent: CommandDef = {
   run(ctx) {
     const [db, ...keys] = ctx.args;
     if (db !== 'passwd' && db !== 'group') {
-      ctx.err(db ? `Unknown database: ${db}\nTry \`getent --help' or \`getent --usage' for more information.\n(devquest supports: passwd, group)\n` : 'getent: wrong number of arguments\n');
+      ctx.err(db ? `Unknown database: ${db}\nTry \`getent --help' or \`getent --usage' for more information.\n(opsipelago supports: passwd, group)\n` : 'getent: wrong number of arguments\n');
       return 1;
     }
     const lines = db === 'passwd' ? ctx.state.users.map((u) => ({ keys: [u.name, String(u.uid)], line: passwdLine(u) })) : ctx.state.groups.map((g) => ({ keys: [g.name, String(g.gid)], line: groupLine(g) }));
@@ -316,7 +316,7 @@ export const passwd: CommandDef = {
       ctx.out('passwd: password changed.\n');
       return 0;
     }
-    ctx.err('devquest: passwords are not simulated (accounts here log in with SSH keys or sudo). passwd supports -l USER and -u USER.\n');
+    ctx.err('opsipelago: passwords are not simulated (accounts here log in with SSH keys or sudo). passwd supports -l USER and -u USER.\n');
     return 1;
   },
 };
@@ -337,7 +337,7 @@ export const su: CommandDef = {
     }
     if (ctx.state.user !== 'root') {
       ctx.err('Password: \nsu: Authentication failure\n');
-      ctx.note('devquest: passwords are not simulated; use `sudo -iu USER` (or `sudo su - USER`) instead\n');
+      ctx.note('opsipelago: passwords are not simulated; use `sudo -iu USER` (or `sudo su - USER`) instead\n');
       return 1;
     }
     if (user.locked || /nologin|false$/.test(user.shell)) {

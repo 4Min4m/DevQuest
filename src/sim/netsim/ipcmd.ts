@@ -198,7 +198,7 @@ function changeLink(net: NetState & { routes: Route[] }, args: string[]): void {
   else if (opts.includes('down')) {
     link.up = false;
     pruneRoutes(net);
-  } else throw new IpError(`devquest: ip link set supports up and down`, 1);
+  } else throw new IpError(`opsipelago: ip link set supports up and down`, 1);
 }
 
 export const ip: CommandDef = {
@@ -237,7 +237,7 @@ export const ip: CommandDef = {
       if (is(obj, 'link')) {
         if (!verb || is(verb, 'show') || is(verb, 'list')) showLink(ctx, net, brief, rest[0] === 'dev' ? rest[1] : rest[0]);
         else if (verb === 'set') change((n) => changeLink(n, rest));
-        else throw new IpError(`devquest: ip link ${verb} is not simulated (show, set DEV up|down)`, 1);
+        else throw new IpError(`opsipelago: ip link ${verb} is not simulated (show, set DEV up|down)`, 1);
         return 0;
       }
       if (is(obj, 'route')) {
@@ -258,7 +258,7 @@ export const ip: CommandDef = {
         } else change((n) => changeRoute(n, verb, rest));
         return 0;
       }
-      throw new IpError(`devquest: ip ${obj} is not simulated (address, link, route)`, 1);
+      throw new IpError(`opsipelago: ip ${obj} is not simulated (address, link, route)`, 1);
     } catch (e) {
       if (!(e instanceof IpError)) throw e;
       ctx.err(e.message + '\n');

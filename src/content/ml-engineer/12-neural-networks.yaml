@@ -2,7 +2,7 @@ id: ml-neural-networks
 title: Neural networks
 branch: neural-networks
 prerequisites: []
-sources: ["General ML knowledge, written for DevQuest — replace with your notes"]
+sources: ["General ML knowledge, written for Opsipelago — replace with your notes"]
 reading:
   - title: Dive into Deep Learning (free book)
     url: https://d2l.ai/

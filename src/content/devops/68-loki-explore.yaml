@@ -4,7 +4,7 @@ branch: logs-explore
 prerequisites: [grafana-dashboards]
 sources:
   - 09-Observability/03-Logging
-  - written for DevQuest (Loki 3 + LogQL in Grafana 11 Explore, played in the Browser view)
+  - written for Opsipelago (Loki 3 + LogQL in Grafana 11 Explore, played in the Browser view)
 reading:
   - title: Logs in Explore
     url: https://grafana.com/docs/grafana/latest/explore/logs-integration/

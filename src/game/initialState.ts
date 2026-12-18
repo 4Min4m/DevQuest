@@ -150,8 +150,8 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
   }
   if (spec.pki) {
     const day = 86400000;
-    const caKeyId = blobSha('ca:' + (spec.pki.ca ?? 'DevQuest Internal CA'));
-    const ca = makeCert({ subject: { CN: spec.pki.ca ?? 'DevQuest Internal CA', O: 'DevQuest' }, days: 3650, from: state.clock - 400 * day, keyId: caKeyId, isCA: true });
+    const caKeyId = blobSha('ca:' + (spec.pki.ca ?? 'Opsipelago Internal CA'));
+    const ca = makeCert({ subject: { CN: spec.pki.ca ?? 'Opsipelago Internal CA', O: 'Opsipelago' }, days: 3650, from: state.clock - 400 * day, keyId: caKeyId, isCA: true });
     const put = (p: string, c: string, mode = 0o644) => {
       vfs.mkdir(dirname(p), { parents: true });
       vfs.writeFile(p, c);
@@ -164,7 +164,7 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
     };
     if (spec.pki.caCert) put(spec.pki.caCert, pem('cert', ca));
     if (spec.pki.caKey) put(spec.pki.caKey, keyPem(caKeyId), 0o600);
-    if (spec.pki.trusted !== false) put('/etc/ssl/certs/devquest-internal-ca.pem', pem('cert', ca));
+    if (spec.pki.trusted !== false) put('/etc/ssl/certs/opsipelago-internal-ca.pem', pem('cert', ca));
     for (const [path, c] of Object.entries(spec.pki.certs ?? {})) {
       const keyId = blobSha('leaf:' + path);
       const valid = c.validDays ?? 90;

@@ -94,7 +94,7 @@ export function kubectlGet(k: KCtx, argv: string[]): number {
     return code;
   }
   output(k, f, groups, groups.length > 1 || f.args[0] === 'all');
-  if (f.flags.watch) k.note('devquest: --watch shows one snapshot here; run the command again (or `kubectl rollout status`) to see changes\n');
+  if (f.flags.watch) k.note('opsipelago: --watch shows one snapshot here; run the command again (or `kubectl rollout status`) to see changes\n');
   return code;
 }
 

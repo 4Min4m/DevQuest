@@ -38,7 +38,7 @@ export const crossplaneCli: CommandDef = {
         ctx.out('Usage: crossplane <command>\n\nCommands (simulated):\n  beta trace <resource> [<name>]    Trace a Crossplane resource to get a detailed output of its relationships.\n  version                           Print the client and server version information for the current context.\n');
         return 0;
       }
-      ctx.err(`devquest: crossplane ${args.slice(0, 2).join(' ')} is not simulated (try crossplane beta trace)\n`);
+      ctx.err(`opsipelago: crossplane ${args.slice(0, 2).join(' ')} is not simulated (try crossplane beta trace)\n`);
       return 1;
     }
     const rest = args.slice(2);
@@ -48,7 +48,7 @@ export const crossplaneCli: CommandDef = {
       if (rest[i] === '-n' || rest[i] === '--namespace') ns = rest[++i];
       else if (rest[i].startsWith('--namespace=')) ns = rest[i].slice(12);
       else if (rest[i].startsWith('-')) {
-        ctx.err(`devquest: crossplane beta trace ${rest[i]} is not simulated\n`);
+        ctx.err(`opsipelago: crossplane beta trace ${rest[i]} is not simulated\n`);
         return 1;
       } else pos.push(rest[i]);
     }

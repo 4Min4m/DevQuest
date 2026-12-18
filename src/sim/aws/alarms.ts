@@ -132,7 +132,7 @@ export function checkAction(c: Caller, arn: string, op: string, dims: Dims): voi
     return;
   }
   if (/^arn:aws:lambda:[a-z0-9-]+:\d{12}:function:[\w-]+$/.test(arn)) return;
-  if (arn.startsWith('arn:aws:autoscaling:')) throw new AwsError('ValidationError', 'devquest: Auto Scaling simple/step scaling policies as alarm actions are not simulated (use a target tracking policy)', op);
+  if (arn.startsWith('arn:aws:autoscaling:')) throw new AwsError('ValidationError', 'opsipelago: Auto Scaling simple/step scaling policies as alarm actions are not simulated (use a target tracking policy)', op);
   throw new AwsError('ValidationError', `Invalid arn syntax: ${arn}`, op);
 }
 
@@ -140,12 +140,12 @@ export function putMetricAlarm(c: Caller, o: PutAlarm): Alarm {
   const op = 'PutMetricAlarm';
   authorize(c, 'cloudwatch:PutMetricAlarm', op);
   if (!o.name) throw new AwsError('ValidationError', '1 validation error detected: Value null at \'alarmName\' failed to satisfy constraint: Member must not be null', op);
-  if (o.extendedStatistic) throw new AwsError('ValidationError', 'devquest: percentile statistics (--extended-statistic) are not simulated', op);
-  if (!o.ns || !o.metric) throw new AwsError('ValidationError', 'devquest: metric math alarms are not simulated; give --namespace and --metric-name', op);
+  if (o.extendedStatistic) throw new AwsError('ValidationError', 'opsipelago: percentile statistics (--extended-statistic) are not simulated', op);
+  if (!o.ns || !o.metric) throw new AwsError('ValidationError', 'opsipelago: metric math alarms are not simulated; give --namespace and --metric-name', op);
   if (!o.statistic) throw new AwsError('ValidationError', 'Must specify either Statistic or ExtendedStatistic', op);
   if (!STATISTICS.includes(o.statistic as Statistic)) throw new AwsError('ValidationError', `1 validation error detected: Value '${o.statistic}' at 'statistic' failed to satisfy constraint: Member must satisfy enum value set: [Maximum, SampleCount, Sum, Minimum, Average]`, op);
   if (o.period === undefined) throw new AwsError('ValidationError', 'Period must not be null', op);
-  if (o.period === 10 || o.period === 20 || o.period === 30) throw new AwsError('ValidationError', 'devquest: high-resolution alarm periods (10, 20, 30 seconds) are not simulated', op);
+  if (o.period === 10 || o.period === 20 || o.period === 30) throw new AwsError('ValidationError', 'opsipelago: high-resolution alarm periods (10, 20, 30 seconds) are not simulated', op);
   if (o.period < 60 || o.period % 60 !== 0) throw new AwsError('ValidationError', 'The parameter Period must be a multiple of 60 for metrics that are not high resolution.', op);
   if (o.evaluationPeriods === undefined) throw new AwsError('ValidationError', '1 validation error detected: Value null at \'evaluationPeriods\' failed to satisfy constraint: Member must not be null', op);
   if (o.evaluationPeriods < 1) throw new AwsError('ValidationError', `1 validation error detected: Value '${o.evaluationPeriods}' at 'evaluationPeriods' failed to satisfy constraint: Member must have value greater than or equal to 1`, op);
@@ -155,7 +155,7 @@ export function putMetricAlarm(c: Caller, o: PutAlarm): Alarm {
   if (o.threshold === undefined) throw new AwsError('ValidationError', 'Comparisons with a static threshold must specify a Threshold value', op);
   if (!o.comparison) throw new AwsError('ValidationError', '1 validation error detected: Value null at \'comparisonOperator\' failed to satisfy constraint: Member must not be null', op);
   if (!COMPARISONS.includes(o.comparison as Comparison)) {
-    if (/Anomaly|Band/.test(o.comparison)) throw new AwsError('ValidationError', 'devquest: anomaly detection alarms are not simulated', op);
+    if (/Anomaly|Band/.test(o.comparison)) throw new AwsError('ValidationError', 'opsipelago: anomaly detection alarms are not simulated', op);
     throw new AwsError('ValidationError', `1 validation error detected: Value '${o.comparison}' at 'comparisonOperator' failed to satisfy constraint: Member must satisfy enum value set: [LessThanThreshold, LessThanOrEqualToThreshold, GreaterThanThreshold, GreaterThanOrEqualToThreshold, LessThanLowerOrGreaterThanUpperThreshold, LessThanLowerThreshold, GreaterThanUpperThreshold]`, op);
   }
   const treat = o.treatMissing ?? 'missing';

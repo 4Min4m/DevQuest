@@ -26,7 +26,7 @@ export function relative(ms: number): string {
   return `${d} day${d === 1 ? '' : 's'}${h % 24 ? ` ${h % 24}h` : ''}`;
 }
 
-/** "Nov 03 09:00:01 devquest myapp[1234]: message" */
+/** "Nov 03 09:00:01 opsipelago myapp[1234]: message" */
 export function journalLine(e: JournalEntry, host: string): string {
   const d = new Date(e.time);
   return `${MONTHS[d.getUTCMonth()]} ${p2(d.getUTCDate())} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())} ${host} ${e.ident}[${e.pid}]: ${e.message}`;
@@ -301,7 +301,7 @@ export const systemctl: CommandDef = {
         }
         return 0;
       default:
-        ctx.err(`Unknown command verb '${verb}'.\n(devquest supports: status, start, stop, restart, reload, enable, disable, is-active, is-enabled, is-failed, cat, daemon-reload, list-units, reset-failed)\n`);
+        ctx.err(`Unknown command verb '${verb}'.\n(opsipelago supports: status, start, stop, restart, reload, enable, disable, is-active, is-enabled, is-failed, cat, daemon-reload, list-units, reset-failed)\n`);
         return 1;
     }
   },
@@ -334,7 +334,7 @@ export const journalctl: CommandDef = {
         if (a.includes('e') && lines === null) lines = 1000;
       } else if (/^-[xe]*u$/.test(a)) units.push(unitName(args[++i] ?? ''));
       else {
-        ctx.err(`journalctl: devquest supports -u UNIT, -n N, -p PRIORITY, -f, -x, -e, --since/--until (got ${a})\n`);
+        ctx.err(`journalctl: opsipelago supports -u UNIT, -n N, -p PRIORITY, -f, -x, -e, --since/--until (got ${a})\n`);
         return 1;
       }
     }
@@ -345,7 +345,7 @@ export const journalctl: CommandDef = {
       return 0;
     }
     for (const e of entries) ctx.out(journalLine(e, ctx.state.hostname) + '\n');
-    if (follow) ctx.note('devquest: -f (follow) is not supported; showing the journal so far\n');
+    if (follow) ctx.note('opsipelago: -f (follow) is not supported; showing the journal so far\n');
     return 0;
   },
 };

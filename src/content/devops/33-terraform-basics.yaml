@@ -65,7 +65,7 @@ learn:
     4. `terraform destroy` — remove everything this configuration manages.
 
     The **state** (`terraform.tfstate`) maps each resource in your code to the real object's ID. It is
-    how Terraform knows that `aws_s3_bucket.hello` *is* bucket `devquest-tf-hello`. Never edit it by
+    how Terraform knows that `aws_s3_bucket.hello` *is* bucket `opsipelago-tf-hello`. Never edit it by
     hand; use `terraform state` commands.
 
     Code is parameterised with **variables** (`var.env`, set in `terraform.tfvars` or `-var`), named
@@ -175,7 +175,7 @@ missions:
           }
 
           resource "aws_s3_bucket" "hello" {
-            bucket = "devquest-tf-hello"
+            bucket = "opsipelago-tf-hello"
 
             tags = {
               ManagedBy = "terraform"
@@ -199,12 +199,12 @@ missions:
           address: aws_s3_bucket.hello
         - type: awsResource
           kind: bucket
-          where: { name: devquest-tf-hello, tags.ManagedBy: terraform }
+          where: { name: opsipelago-tf-hello, tags.ManagedBy: terraform }
         - type: commandUsed
           command: terraform
           argsInclude: [plan]
         - type: outputContains
-          text: arn:aws:s3:::devquest-tf-hello
+          text: arn:aws:s3:::opsipelago-tf-hello
     xp: 50
     par: 5
     solution:

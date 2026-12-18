@@ -167,10 +167,10 @@ missions:
     prompt: |
       Marketing wants `~/site` online today, as cheaply as possible.
 
-      **Host it as an S3 static website in the bucket `devquest-site-4821`:** create the bucket, upload
+      **Host it as an S3 static website in the bucket `opsipelago-site-4821`:** create the bucket, upload
       the files, enable website hosting (index `index.html`, error page `error.html`) and make the
       objects publicly readable with `~/policy.json`. Then open
-      `http://devquest-site-4821.s3-website-us-east-1.amazonaws.com` with curl.
+      `http://opsipelago-site-4821.s3-website-us-east-1.amazonaws.com` with curl.
     initialState:
       aws: {}
       files:
@@ -186,33 +186,33 @@ missions:
               "Effect": "Allow",
               "Principal": "*",
               "Action": "s3:GetObject",
-              "Resource": "arn:aws:s3:::devquest-site-4821/*"
+              "Resource": "arn:aws:s3:::opsipelago-site-4821/*"
             }]
           }
     hints:
-      - text: "`aws s3 mb s3://devquest-site-4821`, then `aws s3 sync ~/site s3://devquest-site-4821`."
+      - text: "`aws s3 mb s3://opsipelago-site-4821`, then `aws s3 sync ~/site s3://opsipelago-site-4821`."
         cost: 5
-      - text: "`aws s3 website s3://devquest-site-4821 --index-document index.html --error-document error.html`."
+      - text: "`aws s3 website s3://opsipelago-site-4821 --index-document index.html --error-document error.html`."
         cost: 5
-      - text: "New buckets block public policies. `aws s3api delete-public-access-block --bucket devquest-site-4821` first, then `aws s3api put-bucket-policy --bucket devquest-site-4821 --policy file://policy.json`."
+      - text: "New buckets block public policies. `aws s3api delete-public-access-block --bucket opsipelago-site-4821` first, then `aws s3api put-bucket-policy --bucket opsipelago-site-4821 --policy file://policy.json`."
         cost: 15
     validator:
       checks:
         - type: awsResource
           kind: bucket
-          where: { name: devquest-site-4821, website: true, public: true }
+          where: { name: opsipelago-site-4821, website: true, public: true }
         - type: httpResponds
-          url: http://devquest-site-4821.s3-website-us-east-1.amazonaws.com
+          url: http://opsipelago-site-4821.s3-website-us-east-1.amazonaws.com
           contains: Hello from S3
     xp: 60
     par: 7
     solution:
-      - aws s3 mb s3://devquest-site-4821
-      - aws s3 sync site s3://devquest-site-4821
-      - aws s3 website s3://devquest-site-4821 --index-document index.html --error-document error.html
-      - aws s3api delete-public-access-block --bucket devquest-site-4821
-      - aws s3api put-bucket-policy --bucket devquest-site-4821 --policy file://policy.json
-      - curl -s http://devquest-site-4821.s3-website-us-east-1.amazonaws.com
+      - aws s3 mb s3://opsipelago-site-4821
+      - aws s3 sync site s3://opsipelago-site-4821
+      - aws s3 website s3://opsipelago-site-4821 --index-document index.html --error-document error.html
+      - aws s3api delete-public-access-block --bucket opsipelago-site-4821
+      - aws s3api put-bucket-policy --bucket opsipelago-site-4821 --policy file://policy.json
+      - curl -s http://opsipelago-site-4821.s3-website-us-east-1.amazonaws.com
     explain: |
       Three separate switches had to line up: **website hosting** (index/error documents), **Block
       Public Access** turned off for this bucket, and a **bucket policy** allowing `s3:GetObject` to
@@ -235,7 +235,7 @@ missions:
           #!/bin/bash
           apt-get update
           apt-get install -y nginx
-          echo "<h1>DevQuest web</h1>" > /var/www/html/index.html
+          echo "<h1>Opsipelago web</h1>" > /var/www/html/index.html
     hints:
       - text: "`aws ec2 create-key-pair --key-name web-key --query KeyMaterial --output text > web-key.pem` and `chmod 400 web-key.pem`."
         cost: 5
@@ -249,7 +249,7 @@ missions:
       checks:
         - type: awsHttp
           name: web
-          contains: DevQuest web
+          contains: Opsipelago web
         - type: awsResource
           kind: instance
           where: { tags.Name: web, keyName: web-key }

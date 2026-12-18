@@ -67,7 +67,7 @@ function createFromArgs(ctx: CommandContext, engine: DockerEngine, cmd: 'run' | 
   }
   const o = p.opts;
   if (o.envFile !== undefined || o.mount !== undefined) {
-    ctx.err(`devquest: ${o.envFile !== undefined ? '--env-file' : '--mount'} is not supported yet — use ${o.envFile !== undefined ? '-e KEY=value' : '-v source:/target'}\n`);
+    ctx.err(`opsipelago: ${o.envFile !== undefined ? '--env-file' : '--mount'} is not supported yet — use ${o.envFile !== undefined ? '-e KEY=value' : '-v source:/target'}\n`);
     return 125;
   }
   if (o.rm && o.restart !== undefined && o.restart !== 'no') {
@@ -166,8 +166,8 @@ export function dockerRun(ctx: CommandContext): number {
   for (const line of c.logs.slice(before)) (line.stream === 'stdout' ? ctx.out : ctx.err)(line.text);
   if (c.status === 'running') {
     ctx.note(
-      `devquest: '${c.name}' keeps running in the foreground on a real system (your terminal would stay attached until Ctrl+C).\n` +
-        "devquest: here it continues in the background — next time use -d to run it detached.\n",
+      `opsipelago: '${c.name}' keeps running in the foreground on a real system (your terminal would stay attached until Ctrl+C).\n` +
+        "opsipelago: here it continues in the background — next time use -d to run it detached.\n",
     );
     return 0;
   }

@@ -83,7 +83,7 @@ export const cmctl: CommandDef = {
       ctx.out(out);
       return 0;
     }
-    ctx.err(`devquest: cmctl ${[sub, what].filter(Boolean).join(' ')} is not simulated (try: cmctl status certificate NAME, cmctl renew NAME, cmctl check api, cmctl version)\n`);
+    ctx.err(`opsipelago: cmctl ${[sub, what].filter(Boolean).join(' ')} is not simulated (try: cmctl status certificate NAME, cmctl renew NAME, cmctl check api, cmctl version)\n`);
     return 1;
   },
 };

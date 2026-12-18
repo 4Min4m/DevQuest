@@ -73,7 +73,7 @@ test('a simulator crash on a command: the lab-crashed panel, a report with its r
   const panel = page.getByRole('alert').filter({ hasText: 'The simulation hit a snag' });
   await expect(panel).toBeVisible();
   await expect(panel).toContainText(/ref: sim-[0-9a-f]{6}/);
-  await expect(page.locator('.xterm-rows')).toContainText('devquest: the simulator crashed on this command');
+  await expect(page.locator('.xterm-rows')).toContainText('opsipelago: the simulator crashed on this command');
   await panel.getByRole('link', { name: 'Report a mistake' }).click();
   const dialog = page.getByRole('dialog', { name: 'Report a mistake' });
   await expect(dialog).toContainText(/ref: sim-[0-9a-f]{6} · TypeError/);

@@ -1,13 +1,73 @@
-# DevQuest (formerly DevOps Quest) — checkpoints
+# Opsipelago (formerly DevQuest, before that DevOps Quest) — checkpoints
 
 The journey of building this app, one checkpoint per body of work: what exists, what is known to be
 missing, what must be done before going public, and where it is heading. Newest checkpoint first.
-Step-by-step history: `docs/HISTORY.md` (the README's "Status" until step 139). Current gaps: `docs/ROADMAP.md`. Owner's to-do after a
-merge: `docs/AFTER_MERGE.md`.
+Change history and step-by-step history: `docs/HISTORY.md` (the README's "Status" until step 139). Current status: `docs/STATUS.md` (`docs/ROADMAP.md` §1 until step 150). Owner's to-do list:
+`docs/LAUNCH-READINESS.md` (`docs/AFTER_MERGE.md` until step 150).
 
 **How to update:** when the owner says "update checkpoint" (or a body of work is merged), add a new
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
+
+## Checkpoint 14 — 2026-12-16, after step 149 (branch `claude/practical-ritchie-bom7vx`, rename and public repository)
+
+The owner renamed the product **DevQuest → Opsipelago** and made the repository public. Steps 142–149
+(`docs/prelaunch/PLAN.md`, "Phase 7") did the code and documentation side; the owner's steps are in
+`docs/LAUNCH-READINESS.md`. Not merged yet.
+
+### What this session did
+
+| Step | What |
+|---|---|
+| 142 | The brand link goes to the landing page ("Opsipelago home"); the landing page has "Continue where you left off" (`resumePoint` in `game/progress.ts`); e2e from 17 places and the phone menu |
+| 143 | Renamed everywhere (app, simulated world, scripts, workflows, docs, design hand-off); saved progress, corrupt copies, the opt-out and the IndexedDB database move to the new names on the first visit (`RENAMED_STORAGE`, unit + e2e tests); old backup files still import; the service worker already drops other versions' caches; repository links `4Min4m/opsipelago`, `REPO_PUBLIC = true`; what keeps the old name and why: PLAN step 143 |
+| 144 | `.env` = `https://opsipelago.pages.dev`; Netlify mirror `opsipelago.netlify.app` with the 301 above the SPA rule (commented out, tested); runbook "the primary is down"; GitHub Pages confirmed off, nothing removed |
+| 145 | Secrets scan of the full history (gitleaks: 89 hits, all lab fakes; nothing real), privacy scan (nothing private beyond what is public on purpose), actions pinned to commits, read-only workflow tokens, report flow tested end to end against GitHub issue forms, the owner's GitHub settings checklist |
+| 146 | Documentation inventory; `docs/ROADMAP.md` §1 is the status snapshot with generated numbers; stale current-state text fixed |
+| 147 | `docs/prelaunch/06-launch-plan-review.md`: the external launch plan against the repository |
+| 148 | The documentation rule and map in `CLAUDE.md` |
+| 149 | This checkpoint, `docs/NEXT_SESSION_PROMPT.md` |
+
+### 1. What exists
+
+- **Product facts:** see `docs/STATUS.md` (was `docs/ROADMAP.md` §1) (name, addresses, licences, numbers, consoles). Content unchanged:
+  94 lessons, 279 hands-on missions, 74 boss fights, 100 knowledge checks, 5 capstones, 6 practice exams, 3 exam
+  simulators, 237 commands, 7 web consoles.
+- **Engineering:** 3050 unit tests (168 files) pass; 206 Playwright tests in 35 files (desktop, Pixel 7, component
+  gallery). First load 299.8 of 300 kB (`NotFound` became a lazy chunk in step 143 to stay under).
+- **Documentation jobs:** change history `docs/HISTORY.md` "Changes (newest first)"; status `docs/STATUS.md`;
+  launch readiness `docs/LAUNCH-READINESS.md`; plan vs reality `docs/prelaunch/06-launch-plan-review.md`.
+
+### 2. Known gaps
+
+- **Owner's manual steps, in order:** merge → rename the repository to `4Min4m/opsipelago` and
+  nothing else for a web-UI-only setup (repository-settings §0) → push `last-mit-release` → rename the Netlify site to `opsipelago` (leave `VITE_SITE_URL`
+  unset) and create the Cloudflare Pages project `opsipelago` → the GitHub settings checklist
+  (`docs/ops/repository-settings.md` §2: security features, Actions permissions, `main` ruleset, labels `content` and
+  `lesson-request`, topics, social preview) → `MIRROR_URL` and the monitoring test → enable the 301 → Post Inspector,
+  Lighthouse live → friend test → `v1.0.0`.
+- **Between the merge and the repository rename** the app's GitHub links 404.
+- ✅ **Documentation merges done in step 150** (approved by the owner; PLAN step 150): `AFTER_MERGE.md` into
+  `LAUNCH-READINESS.md` + `HISTORY.md`; `ROADMAP.md` §2–6 into `CONTENT_ROADMAP.md`, then `ROADMAP.md` → `STATUS.md`.
+- **Launch-plan decisions** (`06-launch-plan-review.md` §8): monetization vs the brief, the 12 January date, the
+  simulated sign-in pages, how screenshots and GIFs are made, channel tags.
+- **Marketing assets missing:** hero GIF, README screenshots, the screenshot set, GIFs, recordings, an architecture
+  diagram.
+- **Unknown from here:** whether the hosts exist under the new names; the repository's security settings (the token
+  cannot read them); CI on the latest commits of this branch (runs for 744ad4d–03be303 were cancelled by newer
+  pushes; see the next session's first check).
+- First-load headroom is 0.2 kB; content gaps unchanged (`docs/CONTENT_ROADMAP.md`).
+
+### 3. Must-haves before going public
+
+The repository is already public. Before announcing: the manual steps above up to the friend test, and the facts in
+every post taken from `docs/STATUS.md` (not the launch plan's older numbers).
+
+### 4. Direction
+
+1. **Next: the owner's steps** (above). Then a session only for what the friend test or live checks find.
+2. **Then** the launch campaign, with the decisions in `06-launch-plan-review.md` §8 taken first.
+3. After launch: `docs/CONTENT_ROADMAP.md`, as Checkpoint 13 §4 says.
 
 ## Checkpoint 13 — 2026-12-15, after step 141 (branch `claude/practical-ritchie-bom7vx`, the pre-launch program)
 
@@ -48,12 +108,12 @@ branch). What is left needs the owner: the live site, GitHub settings, decisions
 
 ### 2. Known gaps
 
-- **Not live yet.** The branch is not merged; Cloudflare Pages, the final address (D3), the uptime monitor, the
+- **Not live yet.** ✅ Merged ([4Min4m/DevQuest#22](https://github.com/4Min4m/DevQuest/pull/22)); ✅ the final address is decided (step 144). Still open: the deploy; Cloudflare Pages, the uptime monitor, the
   deliberate monitoring failure and the first drill, the LinkedIn preview check and Lighthouse on the live site all
   need the owner (`docs/LAUNCH-READINESS.md` lines 2–5, 9).
 - **No real people or devices yet:** the friend test (5 people, iOS Safari, in-app browsers) has a script but has
   not been run. Browser coverage so far is Chromium only.
-- **The repository is still private** and `REPO_PUBLIC = false`; the `last-mit-release` tag is created but not
+- ✅ **The repository is public** and `REPO_PUBLIC = true` (step 143). Still open: the `last-mit-release` tag is created but not
   pushed (the session's git proxy allows only the branch).
 - **First-load headroom is 1 kB.** The next feature on the first load has to move something else out.
 - **Waiting for the owner's review:** `design-qa.md` and `design-gaps.md` (two behaviour changes: the compact header up

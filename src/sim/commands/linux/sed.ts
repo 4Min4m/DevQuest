@@ -360,7 +360,7 @@ export const sed: CommandDef = {
         if (a.includes('E') || a.includes('r')) extended = true;
         if (a.includes('s')) separate = true;
         if (a.includes('z')) {
-          ctx.err('devquest: sed -z (NUL-separated lines) is not simulated\n');
+          ctx.err('opsipelago: sed -z (NUL-separated lines) is not simulated\n');
           return 1;
         }
       } else if (opts && (a === '--quiet' || a === '--silent')) quiet = true;
@@ -445,7 +445,7 @@ export const tee: CommandDef = {
     for (const a of ctx.args) {
       if (a === '-a' || a === '--append') append = true;
       else if (a.startsWith('-') && a !== '-') {
-        ctx.err(`tee: unsupported option in devquest: ${a}\n`);
+        ctx.err(`tee: unsupported option in opsipelago: ${a}\n`);
         return 1;
       } else files.push(a);
     }

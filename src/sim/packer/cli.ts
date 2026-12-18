@@ -281,7 +281,7 @@ function build(ctx: CommandContext, args: string[]): number {
           const r = sh.run(`cat > ${dest}`, text);
           if (r.exitCode !== 0) error = `Upload failed: scp: ${dest}: Permission denied`;
         }
-      } else error = `devquest: the ${kind} provisioner is not simulated (shell, file)`;
+      } else error = `opsipelago: the ${kind} provisioner is not simulated (shell, file)`;
       if (error) break;
     }
     if (error) {
@@ -370,7 +370,7 @@ export const packer: CommandDef = {
         }
         const unknown = l.t.plugins.find((p) => p.source !== PLUGIN.source);
         if (unknown) {
-          ctx.err(`Failed getting the "${unknown.source}" plugin:\ndevquest: only ${PLUGIN.source} is available offline\n`);
+          ctx.err(`Failed getting the "${unknown.source}" plugin:\nopsipelago: only ${PLUGIN.source} is available offline\n`);
           return 1;
         }
         if (pluginInstalled(ctx)) return 0;
@@ -437,7 +437,7 @@ export const packer: CommandDef = {
         ctx.err('Usage: packer [--version] [--help] <command> [<args>]\n\nAvailable commands are:\n    build           build image(s) from template\n    fmt             Rewrites HCL2 config files to canonical format\n    init            Install missing plugins or upgrade plugins\n    validate        check that a template is valid\n    version         Prints the Packer version\n');
         return 127;
     }
-    ctx.err(`devquest: packer ${cmd} is not simulated (init, validate, fmt, build, version)\n`);
+    ctx.err(`opsipelago: packer ${cmd} is not simulated (init, validate, fmt, build, version)\n`);
     return 1;
   },
 };

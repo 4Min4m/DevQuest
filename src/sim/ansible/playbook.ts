@@ -511,7 +511,7 @@ export class PlaybookRunner {
     // Parse everything first: syntax errors stop the run before anything changes.
     const plays = (doc as Obj[]).map((p) => {
       if (!p || typeof p !== 'object' || !('hosts' in p)) {
-        if (p && typeof p === 'object' && ('import_playbook' in p)) throw new AnsibleError('ERROR! import_playbook is not supported by devquest', 1);
+        if (p && typeof p === 'object' && ('import_playbook' in p)) throw new AnsibleError('ERROR! import_playbook is not supported by opsipelago', 1);
         throw new AnsibleError(`ERROR! the field 'hosts' is required but was not set`, 4);
       }
       const roles = ((p.roles as unknown[]) ?? []).map((r) => (typeof r === 'string' ? { role: r } : (r as Obj)));

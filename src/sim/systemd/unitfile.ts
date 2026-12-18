@@ -1,4 +1,4 @@
-/** Parsing of systemd unit files (the subset of keys DevQuest simulates). */
+/** Parsing of systemd unit files (the subset of keys Opsipelago simulates). */
 
 export interface UnitConfig {
   description: string;

@@ -95,7 +95,7 @@ export interface DriftRun {
 }
 
 export function runDrift(plan: DriftPlan, script: string, argv: string[], read: (path: string) => string | null): DriftRun {
-  if (plan.inputs.length < 2) throw new PyError('ValueError', 'devquest: a drift script reads two CSVs (reference and current) with pd.read_csv', script);
+  if (plan.inputs.length < 2) throw new PyError('ValueError', 'opsipelago: a drift script reads two CSVs (reference and current) with pd.read_csv', script);
   const tables = plan.inputs.slice(0, 2).map((inp) => {
     const path = 'path' in inp ? inp.path : argv[inp.argv - 1];
     if (path === undefined) throw new PyError('IndexError', 'list index out of range', script);

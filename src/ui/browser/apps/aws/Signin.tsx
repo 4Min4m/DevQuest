@@ -51,7 +51,7 @@ export function SignIn({ p, ctx }: { p: Page; ctx: Ctx }) {
       </div>
       {lab && (
         <aside className="aws-lab" aria-label="Lab credentials">
-          <strong>DevQuest lab account</strong>
+          <strong>Opsipelago lab account</strong>
           <dl>
             <dt>Account ID</dt>
             <dd>

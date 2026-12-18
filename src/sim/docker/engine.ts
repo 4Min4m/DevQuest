@@ -343,7 +343,7 @@ export class DockerEngine {
     const parts = spec.split(':');
     if (parts.length > 3) throw new DockerError(`invalid volume specification: '${spec}'`, 125);
     if (parts[2] !== undefined) {
-      throw new DockerError(`mount options ('${parts[2]}') are not supported in devquest yet — use '${parts[0]}:${parts[1]}'`, 125);
+      throw new DockerError(`mount options ('${parts[2]}') are not supported in opsipelago yet — use '${parts[0]}:${parts[1]}'`, 125);
     }
     let source: string | undefined;
     let target: string;
@@ -378,7 +378,7 @@ export class DockerEngine {
       if (!hostVfs.exists(abs)) hostVfs.mkdir(abs, { parents: true });
       const hostNode = hostVfs.lookup(abs);
       if (hostNode.type !== 'dir') {
-        throw new DockerError(`devquest: bind-mounting single files isn't supported yet (${abs}); mount its directory instead`, 125);
+        throw new DockerError(`opsipelago: bind-mounting single files isn't supported yet (${abs}); mount its directory instead`, 125);
       }
       mount = { type: 'bind', source: abs, target };
       node = hostNode;
@@ -642,7 +642,7 @@ export class DockerEngine {
 
   createNetwork(name: string, driver = 'bridge'): Network {
     if (this.findNetwork(name)) throw new DockerError(`network with name ${name} already exists`);
-    if (driver !== 'bridge') throw new DockerError(`devquest: only the bridge driver is supported for new networks (got "${driver}")`);
+    if (driver !== 'bridge') throw new DockerError(`opsipelago: only the bridge driver is supported for new networks (got "${driver}")`);
     const used = new Set(this.d.networks.map((n) => n.subnet));
     let k = 18;
     while (used.has(`172.${k}.0`)) k++;

@@ -282,7 +282,7 @@ export function gitStatus(g: GitCtx): number {
 
 export function gitAdd(g: GitCtx): number {
   const p = parseArgs(g.args, { bool: ['A', 'all', 'u', 'update', 'f', 'force', 'v', 'verbose', 'n', 'dry-run', 'p', 'patch'], alias: { A: 'all', u: 'update', f: 'force', v: 'verbose', n: 'dry-run' } }, 'usage: git add [<options>] [--] <pathspec>...');
-  if (p.flags.p) throw new GitError('devquest: interactive staging (git add -p) is not simulated; stage whole files with git add <file>', 1);
+  if (p.flags.p) throw new GitError('opsipelago: interactive staging (git add -p) is not simulated; stage whole files with git add <file>', 1);
   const repo = repoOf(g);
   const cwd = g.ctx.state.cwd;
   let specs = [...p.args, ...p.paths].map((a) => repoPath(repo, cwd, a));
@@ -413,7 +413,7 @@ export function gitMv(g: GitCtx): number {
 
 // ------------------------------------------------------------------ commit
 
-const NO_EDITOR = 'devquest: the commit message editor is not simulated — use git commit -m "your message"';
+const NO_EDITOR = 'opsipelago: the commit message editor is not simulated — use git commit -m "your message"';
 
 export function gitCommit(g: GitCtx): number {
   const p = parseArgs(

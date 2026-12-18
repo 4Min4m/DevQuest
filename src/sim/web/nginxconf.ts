@@ -206,7 +206,7 @@ export function loadNginxConfig(vfs: Vfs, main = MAIN_CONF): NginxConfig {
   const walkLocation = (d: Directive, srv: Server): Location => {
     const exact = d.args[0] === '=';
     const prefixArgs = d.args[0] === '=' || d.args[0] === '^~' ? d.args.slice(1) : d.args;
-    if (d.args[0] === '~' || d.args[0] === '~*') throw new NginxConfError(`[emerg] devquest: regex locations (location ~ ...) are not simulated in ${d.file}:${d.line}`);
+    if (d.args[0] === '~' || d.args[0] === '~*') throw new NginxConfError(`[emerg] opsipelago: regex locations (location ~ ...) are not simulated in ${d.file}:${d.line}`);
     if (prefixArgs.length !== 1) throw emerg('invalid number of arguments in "location" directive', d.file, d.line);
     const loc: Location = { match: exact ? 'exact' : 'prefix', path: prefixArgs[0], headers: {} };
     for (const c of d.block ?? []) {

@@ -45,7 +45,7 @@ test('a mission ends with a level-up, a streak milestone and a badge, one at a t
   await badge.getByRole('button', { name: 'Share' }).click();
   const sheet = page.getByRole('dialog', { name: /Share/ });
   await expect(sheet).toBeVisible();
-  await expect(sheet).toContainText('I unlocked the “First steps” badge on DevQuest. Practice achievement on DevQuest. Not an official certification.');
+  await expect(sheet).toContainText('I unlocked the “First steps” badge on Opsipelago. Practice achievement on Opsipelago. Not an official certification.');
   await expect(moments(page)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();

@@ -57,7 +57,7 @@ describe('moments (design 07)', () => {
     expect(momentCard({ kind: 'streak', days: 14 }, stats, date)).toBeNull();
     expect(momentCard({ kind: 'badge', badge }, stats, date)).toMatchObject({ tier: 2, kicker: 'Badge unlocked', title: 'First steps', sub: badge.description, stats: [{ value: '1', label: 'badge' }, {}, {}] });
     expect([3, 7, 30, 100].map((days) => momentShareable({ kind: 'streak', days }))).toEqual([false, true, true, true]);
-    expect(momentPost({ kind: 'badge', badge })).toMatch(/^I unlocked the “First steps” badge on DevQuest\. Practice achievement on DevQuest\. Not an official certification\. /);
+    expect(momentPost({ kind: 'badge', badge })).toMatch(/^I unlocked the “First steps” badge on Opsipelago\. Practice achievement on Opsipelago\. Not an official certification\. /);
   });
 
   it('a streak without a card has no Share button', () => {

@@ -14,7 +14,7 @@ const stored = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getI
 /** A second browser with its own storage, under the same rules as the fixture: no counting, no other host. */
 async function otherBrowser(browser: Browser): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext();
-  await context.addInitScript(() => localStorage.setItem('devquest-no-count', '1'));
+  await context.addInitScript(() => localStorage.setItem('opsipelago-no-count', '1'));
   await context.route((url) => url.hostname !== 'localhost' && url.protocol !== 'data:' && url.protocol !== 'blob:', (route) => route.abort());
   return { context, page: await context.newPage() };
 }

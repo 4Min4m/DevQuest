@@ -59,7 +59,7 @@ export interface PackageInfo {
   dependsOn?: { name: string; package: string };
 }
 
-/** Packages DevQuest can "pull" (repository without the tag). */
+/** Packages Opsipelago can "pull" (repository without the tag). */
 export const PACKAGES: Record<string, PackageInfo> = {
   'xpkg.upbound.io/upbound/provider-aws-s3': { kind: 'Provider', crds: ['buckets.s3.aws.upbound.io', 'bucketversionings.s3.aws.upbound.io'], dependsOn: { name: 'upbound-provider-family-aws', package: 'xpkg.upbound.io/upbound/provider-family-aws:v1.16.0' } },
   'xpkg.upbound.io/upbound/provider-family-aws': { kind: 'Provider', crds: ['providerconfigs.aws.upbound.io'] },

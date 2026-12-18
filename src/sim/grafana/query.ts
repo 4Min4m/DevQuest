@@ -165,7 +165,7 @@ export function runQuery(state: SimState, q: QueryInput, from: number, to: numbe
     const rows = (data?.result as { metric: Record<string, string>; values: [number, string][] }[]) ?? [];
     return { series: rows.map((x) => ({ name: legend(q.legendFormat, x.metric, q.expr), labels: x.metric, points: x.values.map(([t, v]) => [t, Number(v)] as [number, number]) })) };
   }
-  return { series: [], error: `plugin unavailable: the ${q.ds.type} data source is not simulated in DevQuest (Prometheus and Loki are)` };
+  return { series: [], error: `plugin unavailable: the ${q.ds.type} data source is not simulated in Opsipelago (Prometheus and Loki are)` };
 }
 
 /** Run a panel's visible queries. */
@@ -247,7 +247,7 @@ function queryOptions(state: SimState, db: GrafanaState, v: Variable, vars: VarV
     return { values: res.map((x) => `${legend(undefined, x.metric, '')} ${x.value[1]} ${x.value[0] * 1000}`) };
   }
   if (!q) return { values: [] };
-  return { values: [], error: `Unsupported variable query: ${q} (DevQuest simulates label_values(), metrics() and query_result())` };
+  return { values: [], error: `Unsupported variable query: ${q} (Opsipelago simulates label_values(), metrics() and query_result())` };
 }
 
 /** Work out every variable's options and current value, in order (later ones can use earlier ones). */
@@ -307,5 +307,5 @@ export function healthCheck(state: SimState, ds: DataSource): { status: 'OK' | '
     const r = dsRequest(state, ds, 'GET', '/loki/api/v1/labels');
     return r.ok ? { status: 'OK', message: 'Data source successfully connected.' } : { status: 'ERROR', message: `Unable to connect with Loki. Please check the server logs for more details. (${r.error})` };
   }
-  return { status: 'ERROR', message: `Plugin health check failed: the ${ds.type} plugin is not simulated in DevQuest` };
+  return { status: 'ERROR', message: `Plugin health check failed: the ${ds.type} plugin is not simulated in Opsipelago` };
 }

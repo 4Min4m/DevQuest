@@ -93,7 +93,7 @@ learn:
           X       Apply discounts at checkout  CI        main    push   11600007919  27s      about 5 minutes ago
       - cmd: gh run view --log-failed | tail -n 8
         output: |-
-          devquest: no interactive picker here; using the most recent run
+          opsipelago: no interactive picker here; using the most recent run
           test	Run npm test	2026-11-03T09:00:26.6660000Z
           test	Run npm test	2026-11-03T09:00:26.7030000Z
           test	Run npm test	2026-11-03T09:00:26.7400000Z Test Suites: 1 failed, 1 total

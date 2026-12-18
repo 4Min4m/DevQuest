@@ -79,7 +79,7 @@ export function runExecutable(sh: Shell, path: string, args: string[]): number {
   if (shebang) {
     const program = (shebang[1].endsWith('/env') ? shebang[2] ?? '' : shebang[1]).split('/').pop() ?? '';
     if (!SHELL_INTERPRETERS.has(program)) {
-      err(sh, `devquest: ${path}: the interpreter '${program}' is not simulated (only shell scripts run here)\n`);
+      err(sh, `opsipelago: ${path}: the interpreter '${program}' is not simulated (only shell scripts run here)\n`);
       return 126;
     }
   }
@@ -105,10 +105,10 @@ const shellCommand: Builtin = (sh, args, name) => {
       else if (flag === 'x') opts.xtrace = args[i][0] === '-';
       else if (flag === 'n') check = true;
       else if (flag === 'c') {
-        err(sh, `devquest: ${name}: put -c on its own, before the command string\n`);
+        err(sh, `opsipelago: ${name}: put -c on its own, before the command string\n`);
         return 2;
       } else if (!'us'.includes(flag)) {
-        err(sh, `devquest: ${name}: option -${flag} is not simulated\n`);
+        err(sh, `opsipelago: ${name}: option -${flag} is not simulated\n`);
         return 2;
       }
     }
@@ -129,7 +129,7 @@ const shellCommand: Builtin = (sh, args, name) => {
   } else {
     const stdin = sh.stdinBuffer();
     if (!stdin.text) {
-      err(sh, `devquest: an interactive '${name}' inside the terminal is not simulated — run '${name} FILE' or '${name} -c "commands"'\n`);
+      err(sh, `opsipelago: an interactive '${name}' inside the terminal is not simulated — run '${name} FILE' or '${name} -c "commands"'\n`);
       return 1;
     }
     text = stdin.text;
@@ -327,7 +327,7 @@ const mapfile: Builtin = (sh, args, cmd) => {
     else if (a === '-n') count = Number(args[++i]);
     else if (a === '-s') skip = Number(args[++i]);
     else if (a.startsWith('-')) {
-      err(sh, `devquest: ${cmd}: option ${a} is not simulated\n`);
+      err(sh, `opsipelago: ${cmd}: option ${a} is not simulated\n`);
       return 2;
     } else target = a;
   }
@@ -366,7 +366,7 @@ const read: Builtin = (sh, args) => {
     else if (/^-[a-zA-Z]+$/.test(a) && !names.length) {
       if (/^-[rs]+$/.test(a)) raw ||= a.includes('r');
       else {
-        err(sh, `devquest: read: option ${a} is not simulated\n`);
+        err(sh, `opsipelago: read: option ${a} is not simulated\n`);
         return 2;
       }
     } else if (!NAME_RE.test(a)) {
@@ -376,7 +376,7 @@ const read: Builtin = (sh, args) => {
   }
   const stdin = sh.stdinBuffer();
   if (!stdin.text) {
-    if (!sh.hasStdin()) err(sh, 'devquest: read: the simulator cannot wait for typed input — give it some, e.g. read name <<< "value" or cmd | while read line\n');
+    if (!sh.hasStdin()) err(sh, 'opsipelago: read: the simulator cannot wait for typed input — give it some, e.g. read name <<< "value" or cmd | while read line\n');
     for (const n of names.length ? names : ['REPLY']) setVar(sh, n, '');
     return 1;
   }
@@ -627,7 +627,7 @@ const locate: Builtin = (sh, args, name) => {
   let names = args;
   if (name === 'command') {
     if (args[0] !== '-v' && args[0] !== '-V') {
-      err(sh, "devquest: 'command' is only simulated as 'command -v NAME'\n");
+      err(sh, "opsipelago: 'command' is only simulated as 'command -v NAME'\n");
       return 2;
     }
     names = args.slice(1);

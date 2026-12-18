@@ -402,7 +402,7 @@ export function gitReflog(g: GitCtx): number {
   const p = parseArgs(g.args, { bool: ['all'], value: ['n'] }, 'usage: git reflog [show] [<log-options>] [<ref>]');
   const repo = repoOf(g);
   const args = p.args.filter((a) => a !== 'show');
-  if (args.length && args[0] !== 'HEAD') throw new GitError('devquest: only the HEAD reflog is simulated (git reflog)', 1);
+  if (args.length && args[0] !== 'HEAD') throw new GitError('opsipelago: only the HEAD reflog is simulated (git reflog)', 1);
   let entries = [...repo.reflog].reverse();
   if (p.flags.n !== undefined) entries = entries.slice(0, Number(p.flags.n));
   g.out(entries.map((e, i) => `${shortSha(e.sha)}${deco(repo, e.sha)} HEAD@{${i}}: ${e.message}\n`).join(''));
@@ -440,7 +440,7 @@ export function gitTag(g: GitCtx): number {
   const target = mustResolve(repo, rev ?? 'HEAD');
   const annotated = p.flags.a || p.flags.m !== undefined;
   if (annotated) {
-    if (p.flags.m === undefined) throw new GitError('devquest: the tag message editor is not simulated — use git tag -a NAME -m "message"', 1);
+    if (p.flags.m === undefined) throw new GitError('opsipelago: the tag message editor is not simulated — use git tag -a NAME -m "message"', 1);
     const who = identity(g.ctx, repo);
     repo.tags[name] = writeTag(repo.objects, { object: target, tag: name, tagger: { ...who, time: nowSec(g.ctx) }, message: p.flags.m as string });
   } else repo.tags[name] = target;
@@ -451,7 +451,7 @@ export function gitTag(g: GitCtx): number {
 
 export function gitClean(g: GitCtx): number {
   const p = parseArgs(g.args, { bool: ['n', 'dry-run', 'f', 'force', 'd', 'x', 'X', 'q', 'quiet', 'i'], alias: { 'dry-run': 'n', force: 'f', quiet: 'q' } }, 'usage: git clean [-d] [-f] [-i] [-n] [-q] [-e <pattern>] [-x | -X] [--] [<pathspec>...]');
-  if (p.flags.i) throw new GitError('devquest: interactive clean is not simulated; use git clean -n to preview, then -f', 1);
+  if (p.flags.i) throw new GitError('opsipelago: interactive clean is not simulated; use git clean -n to preview, then -f', 1);
   const repo = repoOf(g);
   if (!p.flags.n && !p.flags.f) throw new GitError('fatal: clean.requireForce defaults to true and neither -i, -n, nor -f given; refusing to clean');
   const cwd = g.ctx.state.cwd;

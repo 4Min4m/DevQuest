@@ -98,7 +98,7 @@ function lineOf(src: string, re: RegExp): number {
 
 /** Fit, evaluate and score. `files` reads a path relative to the script's directory (null = missing). */
 export function train(plan: ScriptPlan, src: string, params: Record<string, unknown>, read: (path: string) => string | null, script: string): TrainResult {
-  if (!plan.data) throw new PyError('ValueError', 'devquest: this training script does not read a CSV with pd.read_csv', script);
+  if (!plan.data) throw new PyError('ValueError', 'opsipelago: this training script does not read a CSV with pd.read_csv', script);
   const text = read(plan.data);
   if (text === null) throw new PyError('FileNotFoundError', `[Errno 2] No such file or directory: '${plan.data}'`, script, lineOf(src, /read_csv/));
   const table = parseCsv(text);

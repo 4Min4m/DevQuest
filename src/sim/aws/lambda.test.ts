@@ -88,7 +88,7 @@ describe('lambda: functions', () => {
     const t = withFunction();
     expect(err(t, `aws lambda create-function --function-name orders --runtime python3.12 --role ${ROLE} --handler app.handler --zip-file fileb://fn.zip`)).toBe('An error occurred (ResourceConflictException) when calling the CreateFunction operation: Function already exist: orders');
     expect(err(t, 'aws lambda create-function --function-name o2 --runtime python3.12 --role arn:aws:iam::123456789012:role/nope --handler app.handler --zip-file fileb://fn.zip')).toBe('An error occurred (InvalidParameterValueException) when calling the CreateFunction operation: The role defined for the function cannot be assumed by Lambda.');
-    expect(err(t, `aws lambda create-function --function-name o3 --runtime nodejs20.x --role ${ROLE} --handler app.handler --zip-file fileb://fn.zip`)).toContain('devquest: the nodejs20.x runtime is not simulated');
+    expect(err(t, `aws lambda create-function --function-name o3 --runtime nodejs20.x --role ${ROLE} --handler app.handler --zip-file fileb://fn.zip`)).toContain('opsipelago: the nodejs20.x runtime is not simulated');
     expect(err(t, 'aws lambda invoke --function-name ghost o.json')).toBe('An error occurred (ResourceNotFoundException) when calling the Invoke operation: Function not found: arn:aws:lambda:us-east-1:123456789012:function:ghost');
     t.setup('aws lambda delete-function --function-name orders');
     expect(q(t, 'aws lambda list-functions --query "length(Functions)"')).toBe('0');

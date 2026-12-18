@@ -58,7 +58,7 @@ export const xargs: CommandDef = {
       else if (a === '-t' || a === '--verbose') trace = true;
       else if (a === '-r' || a === '--no-run-if-empty') continue;
       else if (a === '-P' || a === '--max-procs') i++;
-      else return fail(`invalid option -- '${a.replace(/^-+/, '')}'\n(devquest supports: -n N, -L N, -I STR, -d DELIM, -0, -r, -t, -P N)`);
+      else return fail(`invalid option -- '${a.replace(/^-+/, '')}'\n(opsipelago supports: -n N, -L N, -I STR, -d DELIM, -0, -r, -t, -P N)`);
     }
     if ((perCommand !== 0 && !(perCommand > 0)) || (lines !== 0 && !(lines > 0))) return fail('value for the option should be >= 1');
     const command = ctx.args.slice(i);

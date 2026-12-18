@@ -126,7 +126,7 @@ export function evalRule(state: SimState, db: GrafanaState, rule: AlertRule, t: 
         return threshold(get(input), c.evaluator, c.unloadEvaluator, firing);
       }
     }
-    throw new ExprError(`[sse.parseError] failed to parse expression [${q.refId}]: devquest: the ${m.type} expression is not simulated (Reduce, Math and Threshold are)`);
+    throw new ExprError(`[sse.parseError] failed to parse expression [${q.refId}]: opsipelago: the ${m.type} expression is not simulated (Reduce, Math and Threshold are)`);
   };
   const query = (q: AlertQuery): Result => {
     const ds = db.datasources.find((d) => d.uid === q.datasourceUid);

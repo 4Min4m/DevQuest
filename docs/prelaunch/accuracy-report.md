@@ -111,17 +111,17 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 503 entries are shell commands, 163 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
 
-### Answered with a `devquest:` note (9)
+### Answered with a `opsipelago:` note (9)
 
-- processes: `top` — devquest: top shows a single snapshot here (like top -bn1); press q is not needed
-- images-dockerfile: `docker history IMAGE` — devquest: 'docker history' is a real command, but it needs per-layer build records and is not simulated
-- performance: `top (keys P and M sort by CPU and memory)` — devquest: top shows a single snapshot here (like top -bn1); press q is not needed
-- git-basics: `git add -p` — devquest: interactive staging (git add -p) is not simulated; stage whole files with git add <file>
-- k8s-troubleshooting: `kubectl debug -it NAME --image=busybox` — devquest: 'kubectl debug' is real, but not simulated (see 'kubectl --help' for the simulated commands)
-- aws-fundamentals: `aws configure` — devquest: `aws configure` asks four questions; answer them with `aws configure set <name> <value>` (aws_access_key_id, aws_secret_access_key, region, output), or pipe the answers in.
-- terraform-patterns: `terraform workspace new staging` — devquest: only the default workspace is simulated (terraform workspace list / show)
-- users-sudo: `sudo passwd alice` — devquest: passwords are not simulated (accounts here log in with SSH keys or sudo). passwd supports -l USER and -u USER.
-- secrets-vault: `vault operator unseal` — devquest: `vault operator unseal` cannot prompt for the key here; pass it as an argument: vault operator unseal <key>
+- processes: `top` — opsipelago: top shows a single snapshot here (like top -bn1); press q is not needed
+- images-dockerfile: `docker history IMAGE` — opsipelago: 'docker history' is a real command, but it needs per-layer build records and is not simulated
+- performance: `top (keys P and M sort by CPU and memory)` — opsipelago: top shows a single snapshot here (like top -bn1); press q is not needed
+- git-basics: `git add -p` — opsipelago: interactive staging (git add -p) is not simulated; stage whole files with git add <file>
+- k8s-troubleshooting: `kubectl debug -it NAME --image=busybox` — opsipelago: 'kubectl debug' is real, but not simulated (see 'kubectl --help' for the simulated commands)
+- aws-fundamentals: `aws configure` — opsipelago: `aws configure` asks four questions; answer them with `aws configure set <name> <value>` (aws_access_key_id, aws_secret_access_key, region, output), or pipe the answers in.
+- terraform-patterns: `terraform workspace new staging` — opsipelago: only the default workspace is simulated (terraform workspace list / show)
+- users-sudo: `sudo passwd alice` — opsipelago: passwords are not simulated (accounts here log in with SSH keys or sudo). passwd supports -l USER and -u USER.
+- secrets-vault: `vault operator unseal` — opsipelago: `vault operator unseal` cannot prompt for the key here; pass it as an argument: vault operator unseal <key>
 
 ### Starting with a word the simulator does not know (46)
 
@@ -180,7 +180,7 @@ What the simulated tools print, on a fresh workstation:
 
 | Tool | Command | Prints |
 |---|---|---|
-| Workstation (Ubuntu-like, own name) | `grep ^NAME /etc/os-release` | NAME="DevQuest Linux" |
+| Workstation (Ubuntu-like, own name) | `grep ^NAME /etc/os-release` | NAME="Opsipelago Linux" |
 | Kubernetes and kubectl | `kubectl version` | Client Version: v1.31.2 |
 | Kustomize | `kustomize version` | v5.4.2 |
 | Helm | `helm version --short` | v3.16.2+g13654a5 |

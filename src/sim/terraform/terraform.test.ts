@@ -67,7 +67,7 @@ variable "name" {
 resource "aws_s3_bucket" "site" {
   bucket = var.name
   tags = {
-    Owner = "devquest"
+    Owner = "opsipelago"
   }
 }
 
@@ -124,10 +124,10 @@ describe('terraform workflow', () => {
   it('updates in place, forces replacement, and detects drift', () => {
     const t = lab({ 'main.tf': BUCKET });
     t.setup('terraform init', 'terraform apply -auto-approve');
-    t.setup("sed -i 's/Owner = \"devquest\"/Owner = \"platform\"/' main.tf");
+    t.setup("sed -i 's/Owner = \"opsipelago\"/Owner = \"platform\"/' main.tf");
     const up = t.run('terraform plan');
     expect(up.out).toContain('  # aws_s3_bucket.site will be updated in-place\n  ~ resource "aws_s3_bucket" "site" {');
-    expect(up.out).toContain('          ~ "Owner" = "devquest" -> "platform"');
+    expect(up.out).toContain('          ~ "Owner" = "opsipelago" -> "platform"');
     expect(up.out).toContain('Plan: 0 to add, 2 to change, 0 to destroy.'.replace('2', '1'));
     const rep = t.run('terraform plan -var name=dq-tf-other');
     expect(rep.out).toContain('  # aws_s3_bucket.site must be replaced\n-/+ resource "aws_s3_bucket" "site" {');

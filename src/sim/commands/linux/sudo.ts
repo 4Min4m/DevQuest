@@ -91,7 +91,7 @@ export const sudo: CommandDef = {
       } else if (a === '--') {
         break;
       } else {
-        ctx.err(`sudo: devquest supports -u USER, -i, -s, -l and -U USER (got ${a})\n`);
+        ctx.err(`sudo: opsipelago supports -u USER, -i, -s, -l and -U USER (got ${a})\n`);
         return 1;
       }
     }

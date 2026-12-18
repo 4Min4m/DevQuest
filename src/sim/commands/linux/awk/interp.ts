@@ -343,13 +343,13 @@ export class Interp {
       case 'systime':
         return 0;
       default:
-        throw new AwkError(`fatal: function \`${name}' not defined${['system', 'close', 'rand', 'srand', 'strftime', 'gensub'].includes(name) ? ' (not simulated in devquest)' : ''}`);
+        throw new AwkError(`fatal: function \`${name}' not defined${['system', 'close', 'rand', 'srand', 'strftime', 'gensub'].includes(name) ? ' (not simulated in opsipelago)' : ''}`);
     }
   }
 
   // ---------------------------------------------------------------- statements
   private tick(): void {
-    if (++this.steps > MAX_STEPS) throw new AwkError('devquest: stopped after too many loop iterations (an infinite loop?)');
+    if (++this.steps > MAX_STEPS) throw new AwkError('opsipelago: stopped after too many loop iterations (an infinite loop?)');
   }
 
   private loopBody(body: Stmt): boolean {

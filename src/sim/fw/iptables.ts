@@ -118,7 +118,7 @@ function parseSpec(args: string[], chain: Chain): IptRule {
       case '-m':
       case '--match': {
         const m = value();
-        if (!['tcp', 'udp', 'conntrack', 'state', 'comment'].includes(m)) throw new Usage(`devquest: match "${m}" is not simulated (supported: tcp, udp, conntrack, state, comment)`);
+        if (!['tcp', 'udp', 'conntrack', 'state', 'comment'].includes(m)) throw new Usage(`opsipelago: match "${m}" is not simulated (supported: tcp, udp, conntrack, state, comment)`);
         break;
       }
       case '--ctstate':
@@ -143,7 +143,7 @@ function parseSpec(args: string[], chain: Chain): IptRule {
         throw new Usage(`${VERSION}: unknown option "${a}"`);
     }
   }
-  if (!hasTarget) throw new Usage('devquest: give the rule a target with -j ACCEPT, DROP or REJECT');
+  if (!hasTarget) throw new Usage('opsipelago: give the rule a target with -j ACCEPT, DROP or REJECT');
   return r;
 }
 
@@ -218,7 +218,7 @@ export const iptables: CommandDef = {
         const a = args[i];
         if (a === '-t' || a === '--table') {
           const table = args[++i];
-          if (table !== 'filter') throw new Usage(`devquest: only the filter table is simulated (got '${table ?? ''}'); NAT and mangle are not`);
+          if (table !== 'filter') throw new Usage(`opsipelago: only the filter table is simulated (got '${table ?? ''}'); NAT and mangle are not`);
         } else if (a === '-n' || a === '--numeric') numeric = true;
         else if (a === '-v' || a === '--verbose') verbose = true;
         else if (a === '--line-numbers') numbers = true;
@@ -314,7 +314,7 @@ export const iptables: CommandDef = {
         }
         case '-N':
         case '-X':
-          throw new Usage('devquest: custom chains are not simulated; use the INPUT, FORWARD and OUTPUT chains');
+          throw new Usage('opsipelago: custom chains are not simulated; use the INPUT, FORWARD and OUTPUT chains');
         default:
           throw new Usage(`${VERSION}: unknown option "${cmd}"\nTry \`iptables -h' or 'iptables --help' for more information.`);
       }
@@ -361,7 +361,7 @@ export const iptablesRestore: CommandDef = {
         if (!l || l.startsWith('#')) continue;
         if (l.startsWith('*')) {
           inFilter = l === '*filter';
-          if (!inFilter) throw new Usage(`devquest: only the filter table is simulated (line ${line}: ${l})`);
+          if (!inFilter) throw new Usage(`opsipelago: only the filter table is simulated (line ${line}: ${l})`);
         } else if (l === 'COMMIT') inFilter = false;
         else if (l.startsWith(':')) {
           const m = /^:(\w+) (ACCEPT|DROP|-)/.exec(l);

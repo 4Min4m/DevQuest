@@ -77,7 +77,7 @@
     {
       "name": "Icons and images",
       "license": "-",
-      "detail": "None. The few inline SVGs (exam history chart, line plots, topology diagrams, Grafana-style gauges and sparklines) are drawn by DevQuest's own code from data; no vendor icon set, logo or image file is used."
+      "detail": "None. The few inline SVGs (exam history chart, line plots, topology diagrams, Grafana-style gauges and sparklines) are drawn by Opsipelago's own code from data; no vendor icon set, logo or image file is used."
     },
     {
       "name": "Sounds",
@@ -87,7 +87,7 @@
     {
       "name": "Design package (design/)",
       "license": "project",
-      "detail": "The Expedition design handoff (tokens, screens, original logo marks, OG template) made for DevQuest. Its HTML screens load Google Fonts, but they are reference files and are never served by the app."
+      "detail": "The Expedition design handoff (tokens, screens, original logo marks, OG template) made for Opsipelago. Its HTML screens load Google Fonts, but they are reference files and are never served by the app."
     }
   ],
   "snippets": [

@@ -16,7 +16,7 @@ export function Editor({ request, onSaved, onClose }: Props) {
   const [text, setText] = useState(request.content);
   const [saved, setSaved] = useState(request.content);
   const [status, setStatus] = useState<string | null>(
-    request.editor === 'nano' ? null : `devquest opens its simple editor for ${request.editor} — no modes, just type`,
+    request.editor === 'nano' ? null : `opsipelago opens its simple editor for ${request.editor} — no modes, just type`,
   );
   const area = useRef<HTMLTextAreaElement>(null);
   const dirty = text !== saved;
@@ -66,7 +66,7 @@ export function Editor({ request, onSaved, onClose }: Props) {
   return (
     <div className="editor" role="dialog" aria-label={`Editing ${request.display}`}>
       <div className="editor-title">
-        <span>GNU nano (devquest)</span>
+        <span>GNU nano (opsipelago)</span>
         <span className="editor-file">
           {request.display}
           {dirty ? ' (modified)' : ''}

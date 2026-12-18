@@ -212,7 +212,7 @@ describe('branch protection', () => {
     const r = w.run('gh pr merge --merge');
     expect(r.code).toBe(1);
     expect(r.err).toBe(
-      'X Pull request acme/shop#1 is not mergeable: the base branch policy prohibits the merge.\nTo have the pull request merged after all the requirements have been met, add the `--auto` flag.\nTo use administrator privileges to immediately merge the pull request, add the `--admin` flag.\ndevquest: At least 1 approving review is required by reviewers with write access.\ndevquest: Required status check "test" has failed.\n',
+      'X Pull request acme/shop#1 is not mergeable: the base branch policy prohibits the merge.\nTo have the pull request merged after all the requirements have been met, add the `--auto` flag.\nTo use administrator privileges to immediately merge the pull request, add the `--admin` flag.\nopsipelago: At least 1 approving review is required by reviewers with write access.\nopsipelago: Required status check "test" has failed.\n',
     );
     expect(w.run('gh pr review --approve').err).toBe('failed to create review: GraphQL: Review Can not approve your own pull request (addPullRequestReview)\n');
     // A teammate approves; the check still fails.
@@ -249,7 +249,7 @@ describe('branch protection', () => {
     expect(w.run('gh pr merge 1 -m').err).toContain('the base branch policy prohibits the merge');
     expect(w.run('gh pr review 1 -r').err).toBe('body cannot be blank for request-changes review\n');
     expect(w.ok('gh pr review 1 -r -b "Please add tests"').err).toBe('+ Requested changes to pull request acme/shop#1\n');
-    expect(w.run('gh pr merge 1 -m').err).toContain('devquest: Changes requested');
+    expect(w.run('gh pr merge 1 -m').err).toContain('opsipelago: Changes requested');
     expect(w.ok('gh pr review 1 -a').err).toBe('✓ Approved pull request acme/shop#1\n');
     expect(w.ok('gh pr merge 1 -m').code).toBe(0);
     expect(w.run('gh pr review 1 --approve --comment').err).toBe('need exactly one of --approve, --request-changes, or --comment\n');

@@ -113,7 +113,7 @@ export function remoteDir(p: Project, name?: string): { name: string; dir: strin
   }
   const url = all[chosen];
   if (!url) throw new DvcError(`config file error: remote '${chosen}' doesn't exist.`);
-  if (/^[a-z0-9]+:\/\//i.test(url)) throw new DvcError(`devquest: remote type '${url.split(':')[0]}' is not simulated; use a local or mounted directory (e.g. /mnt/dvc-storage)`);
+  if (/^[a-z0-9]+:\/\//i.test(url)) throw new DvcError(`opsipelago: remote type '${url.split(':')[0]}' is not simulated; use a local or mounted directory (e.g. /mnt/dvc-storage)`);
   return { name: chosen, dir: url.startsWith('/') ? url : joinPath(p.root, url) };
 }
 

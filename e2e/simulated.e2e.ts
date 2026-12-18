@@ -24,7 +24,7 @@ test('consoles are labelled as simulations @phone', async ({ page }) => {
 
 // Every practice exam and exam simulator opens with the brief's notice and the trademark line.
 test('exams open with the practice notice @phone', async ({ page }) => {
-  const notice = 'Exam-style practice written for DevQuest. These are not real exam questions, and DevQuest is not affiliated with the certification owner.';
+  const notice = 'Exam-style practice written for Opsipelago. These are not real exam questions, and Opsipelago is not affiliated with the certification owner.';
   for (const path of ['/exams/cka', '/exam-sims/cka-sim']) {
     await page.goto(path);
     const box = page.getByRole('note', { name: 'Practice notice' });

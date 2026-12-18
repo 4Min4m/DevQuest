@@ -70,14 +70,14 @@ learn:
         note: The file is gone from the working tree...
       - cmd: git log --oneline -- .env
         output: |-
-          ddc5dee (HEAD -> main) Remove config
-          1da3ccd Add config
+          d4d60c2 (HEAD -> main) Remove config
+          28fadcb Add config
         note: '... but two commits still know it.'
       - cmd: gitleaks git -v 2>&1 | grep -E 'RuleID|File|Commit:' | head -n 3
         output: |-
           RuleID:      aws-access-token
           File:        .env
-          Commit:      1da3ccd473f39951ee8ee8c6e596a1f6c6f3e91b
+          Commit:      28fadcb980709b688913f7e9cbd9c4cdb5b70b86
         note: The scanner reads the whole history. The fix is to rotate the key, not to rewrite Git.
   cheatsheet:
     - cmd: trivy image --severity HIGH,CRITICAL IMAGE
@@ -235,13 +235,13 @@ missions:
       morning.
 
       **Issue a new 90-day certificate for `shop.local` from the internal CA in
-      `/etc/ssl/devquest-ca/`, install it as `/etc/shop/tls/shop.crt` (keep the existing key), and get
+      `/etc/ssl/opsipelago-ca/`, install it as `/etc/shop/tls/shop.crt` (keep the existing key), and get
       `curl https://shop.local` working without `-k`.**
     initialState:
       pki:
-        ca: DevQuest Internal CA
-        caCert: /etc/ssl/devquest-ca/ca.pem
-        caKey: /etc/ssl/devquest-ca/ca.key
+        ca: Opsipelago Internal CA
+        caCert: /etc/ssl/opsipelago-ca/ca.pem
+        caKey: /etc/ssl/opsipelago-ca/ca.key
         certs:
           /etc/shop/tls/shop.crt: { cn: shop.local, sans: [shop.local], daysLeft: -1, key: /etc/shop/tls/shop.key }
       binaries:
@@ -268,7 +268,7 @@ missions:
         cost: 5
       - text: "A CSR from the existing key: `sudo openssl req -new -key /etc/shop/tls/shop.key -out shop.csr -subj \"/CN=shop.local\" -addext \"subjectAltName=DNS:shop.local\"`."
         cost: 10
-      - text: "Sign it: `sudo openssl x509 -req -in shop.csr -CA /etc/ssl/devquest-ca/ca.pem -CAkey /etc/ssl/devquest-ca/ca.key -copy_extensions copy -days 90 -out shop.crt` (without `-copy_extensions` the SAN is dropped)."
+      - text: "Sign it: `sudo openssl x509 -req -in shop.csr -CA /etc/ssl/opsipelago-ca/ca.pem -CAkey /etc/ssl/opsipelago-ca/ca.key -copy_extensions copy -days 90 -out shop.crt` (without `-copy_extensions` the SAN is dropped)."
         cost: 15
       - text: "`sudo cp shop.crt /etc/shop/tls/shop.crt`, then `sudo systemctl restart shop` — it only reads the file at start."
         cost: 5
@@ -287,7 +287,7 @@ missions:
       - curl -sS https://shop.local || true
       - openssl x509 -in /etc/shop/tls/shop.crt -noout -subject -enddate
       - sudo openssl req -new -key /etc/shop/tls/shop.key -out shop.csr -subj "/CN=shop.local" -addext "subjectAltName=DNS:shop.local"
-      - sudo openssl x509 -req -in shop.csr -CA /etc/ssl/devquest-ca/ca.pem -CAkey /etc/ssl/devquest-ca/ca.key -copy_extensions copy -days 90 -out shop.crt
+      - sudo openssl x509 -req -in shop.csr -CA /etc/ssl/opsipelago-ca/ca.pem -CAkey /etc/ssl/opsipelago-ca/ca.key -copy_extensions copy -days 90 -out shop.crt
       - sudo cp shop.crt /etc/shop/tls/shop.crt
       - sudo systemctl restart shop
       - curl -sS https://shop.local

@@ -2,7 +2,7 @@
 import type { AwsState } from '../types';
 
 /** The password of the lab user every fresh account gets (shown on the sign-in page, like a lab panel). */
-export const LAB_PASSWORD = 'DevQuest-Lab-2026';
+export const LAB_PASSWORD = 'Opsipelago-Lab-2026';
 /** IAM user console sessions last 12 hours. */
 export const SESSION_MS = 12 * 3600_000;
 export const COOKIE = 'aws-console-session';

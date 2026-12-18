@@ -1,6 +1,6 @@
 # Friend test
 
-A short test of DevQuest with a few friends before launch: does a newcomer get through the first mission on their
+A short test of Opsipelago with a few friends before launch: does a newcomer get through the first mission on their
 own, on their own device, and does anything break on the devices and in the conditions real visitors bring?
 
 This page is for the person who runs the test (the **host**) and the person who tries the app (the **tester**).
@@ -13,7 +13,7 @@ terminal with people who have not.
   the published site, not a local build.
 - **Consent.** Tell the tester what you will note: what they say, where they hesitate, and timings. No screen or
   face recording unless they agree, and no names in anything written to the repository. Use "Tester A", "Tester B".
-- **Fresh start.** The tester's browser must not have DevQuest data from earlier visits. Use a private window, or a
+- **Fresh start.** The tester's browser must not have Opsipelago data from earlier visits. Use a private window, or a
   browser profile that has never opened the site. (Part 3 has its own private-mode check.)
 - **The host does not help** during part 1. If the tester asks, answer "What would you try?" Note every question.
 - **What you need:** a timer, this page (or a copy of the record sheet at the end) and the feedback form (part 4).
@@ -99,7 +99,7 @@ finding.
 
 Hand it over after parts 1–3, or send it as a form. Keep the tester's answers anonymous.
 
-1. In one sentence, what is DevQuest for?
+1. In one sentence, what is Opsipelago for?
 2. How easy was the first mission? (1 very hard · 2 · 3 · 4 · 5 very easy)
 3. Where did you get stuck or hesitate, if anywhere?
 4. Was anything confusing about what is real and what is simulated? (yes / no; if yes, where?)

@@ -234,7 +234,7 @@ function execute(rc: RunCtx, event: unknown, cold: boolean): Outcome {
   } catch (e) {
     if (e instanceof TimedOut) return { ok: false, timedOut: true };
     if (e instanceof PyErr) return fail(e.exc.cls.name === 'ClientError' ? 'ClientError' : e.exc.cls.name, str(e.exc), traceLines(f, file, e.frames));
-    if (e instanceof NotSimulated) return fail('Runtime.NotSimulated', `devquest: ${e.message}`);
+    if (e instanceof NotSimulated) return fail('Runtime.NotSimulated', `opsipelago: ${e.message}`);
     throw e;
   }
 }

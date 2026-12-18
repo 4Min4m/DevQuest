@@ -4,7 +4,7 @@ branch: grafana-alerting
 prerequisites: [grafana-dashboards]
 sources:
   - 09-Observability/05-Dashboards-and-Alerting
-  - written for DevQuest (Grafana 11 Grafana-managed alerting, played in the Browser view)
+  - written for Opsipelago (Grafana 11 Grafana-managed alerting, played in the Browser view)
 reading:
   - title: Grafana Alerting
     url: https://grafana.com/docs/grafana/latest/alerting/

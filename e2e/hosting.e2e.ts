@@ -14,7 +14,7 @@ test('the production security headers are sent', async ({ page }) => {
 
 // Not the fixture: this test breaks the policy on purpose, to prove a violation is caught.
 plain('a request to another host is refused by the policy', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('devquest-no-count', '1'));
+  await page.addInitScript(() => localStorage.setItem('opsipelago-no-count', '1'));
   await page.goto('/');
   const blocked = await page.evaluate(
     () =>

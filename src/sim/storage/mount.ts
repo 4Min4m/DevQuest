@@ -70,7 +70,7 @@ export function mountCommand(ctx: CommandContext): number {
     else if (a === '-a' || a === '--all') all = true;
     else if (a === '-v' || a === '--verbose') continue;
     else if (a === '--bind' || a === '-B' || a === '--move' || a === '-M') {
-      ctx.err(`devquest: mount ${a} is not simulated\n`);
+      ctx.err(`opsipelago: mount ${a} is not simulated\n`);
       return 1;
     } else ops.push(a);
   }
@@ -134,7 +134,7 @@ export const umount: CommandDef = {
   run(ctx) {
     const ops = ctx.args.filter((a) => !a.startsWith('-'));
     if (ctx.args.includes('-a')) {
-      ctx.err('devquest: umount -a is not simulated; unmount the filesystems one by one\n');
+      ctx.err('opsipelago: umount -a is not simulated; unmount the filesystems one by one\n');
       return 1;
     }
     if (!ops.length) {

@@ -139,7 +139,7 @@ function post(state: SimState, url: string, body: unknown, method = 'POST', head
 /** Deliver one message through one integration; the error text, or undefined when it went out. */
 export function send(state: SimState, i: Integration, m: Message): string | undefined {
   const s = i.settings as Record<string, string | undefined>;
-  if (!SIMULATED.includes(i.type)) return `devquest: the ${i.type} integration is not simulated (email, webhook, Slack, Discord, Teams and Google Chat are)`;
+  if (!SIMULATED.includes(i.type)) return `opsipelago: the ${i.type} integration is not simulated (email, webhook, Slack, Discord, Teams and Google Chat are)`;
   if (i.type === 'email') {
     const smtp = state.grafana?.runtime?.smtp;
     if (!smtp?.enabled) return "SMTP not configured, check your grafana.ini config file's [smtp] section";
@@ -155,7 +155,7 @@ export function send(state: SimState, i: Integration, m: Message): string | unde
     else for (const addr of to) mailTo(state, from, addr, subject, body);
     return undefined;
   }
-  if (!s.url) return i.type === 'slack' ? 'devquest: Slack with a bot token is not simulated - use an incoming webhook URL' : 'could not find url property in settings';
+  if (!s.url) return i.type === 'slack' ? 'opsipelago: Slack with a bot token is not simulated - use an incoming webhook URL' : 'could not find url property in settings';
   if (i.type === 'webhook') {
     const headers: Record<string, string> = {};
     if (s.username) headers.authorization = `Basic ${btoa(`${s.username}:${s.password ?? ''}`)}`;

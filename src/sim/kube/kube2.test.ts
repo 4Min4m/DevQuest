@@ -211,48 +211,48 @@ describe('node maintenance and taints', () => {
   it('cordons, refuses unsafe drains, drains and uncordons', () => {
     const t = makeShell();
     t.setup('kubectl create deployment web --image=nginx:1.27 --replicas=4', 'kubectl rollout status deploy/web');
-    expect(t.run('kubectl cordon devquest-worker').out).toBe('node/devquest-worker cordoned\n');
-    expect(t.run('kubectl cordon devquest-worker').out).toBe('node/devquest-worker already cordoned\n');
-    expect(t.run('kubectl get nodes').out).toMatch(/devquest-worker +Ready,SchedulingDisabled/);
-    const refused = t.run('kubectl drain devquest-worker');
+    expect(t.run('kubectl cordon opsipelago-worker').out).toBe('node/opsipelago-worker cordoned\n');
+    expect(t.run('kubectl cordon opsipelago-worker').out).toBe('node/opsipelago-worker already cordoned\n');
+    expect(t.run('kubectl get nodes').out).toMatch(/opsipelago-worker +Ready,SchedulingDisabled/);
+    const refused = t.run('kubectl drain opsipelago-worker');
     expect(refused.code).toBe(1);
-    expect(refused.err).toMatch(/^error: unable to drain node "devquest-worker" due to error: \[cannot delete DaemonSet-managed Pods \(use --ignore-daemonsets to ignore\): kube-system\/kindnet-\w+, kube-system\/kube-proxy-\w+\], continuing command\.\.\.\nThere are pending nodes to be drained:\n devquest-worker\n/);
-    const r = t.run('kubectl drain devquest-worker --ignore-daemonsets');
+    expect(refused.err).toMatch(/^error: unable to drain node "opsipelago-worker" due to error: \[cannot delete DaemonSet-managed Pods \(use --ignore-daemonsets to ignore\): kube-system\/kindnet-\w+, kube-system\/kube-proxy-\w+\], continuing command\.\.\.\nThere are pending nodes to be drained:\n opsipelago-worker\n/);
+    const r = t.run('kubectl drain opsipelago-worker --ignore-daemonsets');
     expect(r.code).toBe(0);
     expect(r.err).toMatch(/^Warning: ignoring DaemonSet-managed Pods: kube-system\/kindnet-\w+, kube-system\/kube-proxy-\w+\n$/);
-    expect(r.out).toMatch(/^node\/devquest-worker already cordoned\n(evicting pod \S+\n)+(pod\/\S+ evicted\n)+node\/devquest-worker drained\n$/);
-    expect(t.run('kubectl get pods -o wide').out).not.toMatch(/devquest-worker +</);
+    expect(r.out).toMatch(/^node\/opsipelago-worker already cordoned\n(evicting pod \S+\n)+(pod\/\S+ evicted\n)+node\/opsipelago-worker drained\n$/);
+    expect(t.run('kubectl get pods -o wide').out).not.toMatch(/opsipelago-worker +</);
     expect(t.run('kubectl get deploy web').out).toMatch(/web +4\/4/);
-    expect(t.run('kubectl uncordon devquest-worker').out).toBe('node/devquest-worker uncordoned\n');
+    expect(t.run('kubectl uncordon opsipelago-worker').out).toBe('node/opsipelago-worker uncordoned\n');
   });
 
   it('refuses to drain bare pods without --force', () => {
     const t = makeShell();
-    write(t, 'p.yaml', 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: bare\nspec:\n  nodeName: devquest-worker\n  containers:\n  - name: c\n    image: nginx:1.27\n');
+    write(t, 'p.yaml', 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: bare\nspec:\n  nodeName: opsipelago-worker\n  containers:\n  - name: c\n    image: nginx:1.27\n');
     t.setup('kubectl apply -f p.yaml', 'sleep 5');
-    expect(t.run('kubectl drain devquest-worker --ignore-daemonsets').err).toContain('cannot delete Pods declare no controller (use --force to override): default/bare');
-    const r = t.run('kubectl drain devquest-worker --ignore-daemonsets --force');
+    expect(t.run('kubectl drain opsipelago-worker --ignore-daemonsets').err).toContain('cannot delete Pods declare no controller (use --force to override): default/bare');
+    const r = t.run('kubectl drain opsipelago-worker --ignore-daemonsets --force');
     expect(r.err).toContain('deleting Pods that declare no controller: default/bare');
     expect(r.out).toContain('pod/bare evicted');
   });
 
   it('taints repel, tolerations admit, NoExecute evicts', () => {
     const t = makeShell();
-    expect(t.run('kubectl taint nodes devquest-worker2 gpu=true:NoSchedule').out).toBe('node/devquest-worker2 tainted\n');
-    expect(t.run('kubectl taint nodes devquest-worker2 gpu=true:NoSchedule').err).toBe('error: node devquest-worker2 already has gpu taint(s) with same effect(s) and --overwrite is false\n');
-    expect(t.run('kubectl taint nodes devquest-worker2 gpu=true:Sometimes').err).toBe('error: invalid taint effect: Sometimes, unsupported taint effect\n');
-    expect(t.run('kubectl describe node devquest-worker2').out).toMatch(/Taints: +gpu=true:NoSchedule/);
+    expect(t.run('kubectl taint nodes opsipelago-worker2 gpu=true:NoSchedule').out).toBe('node/opsipelago-worker2 tainted\n');
+    expect(t.run('kubectl taint nodes opsipelago-worker2 gpu=true:NoSchedule').err).toBe('error: node opsipelago-worker2 already has gpu taint(s) with same effect(s) and --overwrite is false\n');
+    expect(t.run('kubectl taint nodes opsipelago-worker2 gpu=true:Sometimes').err).toBe('error: invalid taint effect: Sometimes, unsupported taint effect\n');
+    expect(t.run('kubectl describe node opsipelago-worker2').out).toMatch(/Taints: +gpu=true:NoSchedule/);
     t.setup('kubectl create deployment web --image=nginx:1.27 --replicas=4', 'kubectl rollout status deploy/web');
-    expect(t.run('kubectl get pods -o wide').out).not.toContain('devquest-worker2');
-    expect(t.run('kubectl taint nodes devquest-worker2 gpu-').out).toBe('node/devquest-worker2 untainted\n');
-    expect(t.run('kubectl taint nodes devquest-worker2 gpu-').err).toBe('error: taint "gpu" not found\n');
+    expect(t.run('kubectl get pods -o wide').out).not.toContain('opsipelago-worker2');
+    expect(t.run('kubectl taint nodes opsipelago-worker2 gpu-').out).toBe('node/opsipelago-worker2 untainted\n');
+    expect(t.run('kubectl taint nodes opsipelago-worker2 gpu-').err).toBe('error: taint "gpu" not found\n');
     // NoExecute: running pods without a toleration are evicted.
-    t.setup('kubectl scale deploy web --replicas=0', 'sleep 40', 'kubectl taint nodes devquest-worker dedicated=infra:NoSchedule', 'kubectl scale deploy web --replicas=2', 'kubectl rollout status deploy/web');
-    expect(t.run('kubectl get pods -o wide').out).toMatch(/devquest-worker2/);
-    t.setup('kubectl taint nodes devquest-worker dedicated- ', 'kubectl taint nodes devquest-worker2 maint=now:NoExecute', 'sleep 30');
+    t.setup('kubectl scale deploy web --replicas=0', 'sleep 40', 'kubectl taint nodes opsipelago-worker dedicated=infra:NoSchedule', 'kubectl scale deploy web --replicas=2', 'kubectl rollout status deploy/web');
+    expect(t.run('kubectl get pods -o wide').out).toMatch(/opsipelago-worker2/);
+    t.setup('kubectl taint nodes opsipelago-worker dedicated- ', 'kubectl taint nodes opsipelago-worker2 maint=now:NoExecute', 'sleep 30');
     const pods = t.run('kubectl get pods -o wide').out;
-    expect(pods).not.toMatch(/devquest-worker2/);
-    expect(pods).toMatch(/web-\S+ +1\/1 +Running .*devquest-worker /);
+    expect(pods).not.toMatch(/opsipelago-worker2/);
+    expect(pods).toMatch(/web-\S+ +1\/1 +Running .*opsipelago-worker /);
   });
 });
 

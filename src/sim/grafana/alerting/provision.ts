@@ -145,7 +145,7 @@ export function provisionAlerting(state: SimState, db: GrafanaState, dir: string
     }
   };
   for (const { doc } of docs) {
-    if (doc.templates?.length) glog(state, 'provisioning.alerting', 'warn', 'devquest: notification templates are not simulated; the default templates are used');
+    if (doc.templates?.length) glog(state, 'provisioning.alerting', 'warn', 'opsipelago: notification templates are not simulated; the default templates are used');
     const err =
       step('mute times', () => {
         for (const d of doc.deleteMuteTimes ?? []) al.muteTimings = al.muteTimings.filter((m) => m.name !== d.name);

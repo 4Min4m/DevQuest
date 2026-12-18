@@ -232,7 +232,7 @@ export const PKI_FILES = [
 
 export function pkiContent(cluster: string, file: string): string {
   const kind = file.endsWith('.key') ? 'PRIVATE KEY' : file.endsWith('.pub') ? 'PUBLIC KEY' : 'CERTIFICATE';
-  return `-----BEGIN ${kind}-----\ndevquest ${cluster} ${file}\n-----END ${kind}-----\n`;
+  return `-----BEGIN ${kind}-----\nopsipelago ${cluster} ${file}\n-----END ${kind}-----\n`;
 }
 
 /** Flags each control-plane binary accepts (beyond these, it fails with "unknown flag"). */

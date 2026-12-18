@@ -1,6 +1,6 @@
 # Business continuity plan
 
-DevQuest is a static site. There is no server, no database and no accounts, and each learner's progress lives in
+Opsipelago is a static site. There is no server, no database and no accounts, and each learner's progress lives in
 their own browser. Continuity therefore means one thing: **the files are served from somewhere, and people know
 where.** Progress is never lost by an outage. It stays in the browser, and the service worker keeps the app
 working offline for anyone who has visited before.
@@ -45,7 +45,7 @@ primary keeps serving.
   1. Confirm on Netlify, under *Usage* or *Billing*, that the cause is credits rather than an incident
      (netlifystatus.com).
   2. Do nothing urgent: the primary serves everyone. Note the date in the drill log.
-  3. To lower usage, stop deploy previews and branch deploys (`AFTER_MERGE.md`). Builds use the most credits;
+  3. To lower usage, stop deploy previews and branch deploys ([LAUNCH-READINESS.md](../LAUNCH-READINESS.md) "Also open"). Builds use the most credits;
      Netlify skips builds for docs-only changes (`netlify.toml` `ignore`).
   4. If the primary is also down, go to scenario 2.
 - **Verification:** the mirror answers again after the credit reset, and the monitor's next run is green.
@@ -60,8 +60,9 @@ primary keeps serving.
 - **Steps:**
   1. If Cloudflare reports an incident, wait up to 30 minutes, since most incidents clear in that time. Post
      the message below.
-  2. Otherwise, or after 30 minutes, check that the mirror is up and point people to it: update the status
-     page and post the message.
+  2. Otherwise, or after 30 minutes, turn off the mirror's 301 to the primary so the mirror serves the app
+     (`RUNBOOK.md`, "The primary is down"), check it, and point people to it: update the status page and post the
+     message.
   3. If the outage lasts beyond the day and there is a custom domain, point the domain at the mirror. Add the
      domain on Netlify, then change the DNS record at the registrar. With a `*.pages.dev` address nothing can be
      repointed, so the mirror address is the way.

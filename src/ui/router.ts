@@ -8,7 +8,7 @@ import { isRoadmapId, RoadmapId } from '../game/roadmaps';
  * the hash-router years (`/#/lesson/x/2`) are rewritten to their path on load.
  */
 export type Route =
-  /** The landing page (step 123): what DevQuest is, a live mini-sandbox, the ways in. */
+  /** The landing page (step 123): what Opsipelago is, a live mini-sandbox, the ways in. */
   | { view: 'home' }
   /** The archipelago (step 124): Base Camp and one island per career path; with `roadmap`, that path's full trail. */
   | { view: 'tree'; roadmap?: RoadmapId }
@@ -152,7 +152,7 @@ export function legacyHashRoute(hash: string): Route | null {
 }
 
 /** Fired after every in-app navigation (the visitor counter listens). */
-export const ROUTE_EVENT = 'devquest:route';
+export const ROUTE_EVENT = 'opsipelago:route';
 
 function current(): Route {
   return parsePath(window.location.pathname);

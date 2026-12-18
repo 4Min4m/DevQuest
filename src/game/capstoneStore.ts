@@ -3,7 +3,7 @@
  * cluster state), too big for localStorage next to the progress save, so the browser keeps them in
  * IndexedDB. Everything stays on the device; "Export progress" does not include them.
  */
-import { STORAGE } from '../config/storage';
+import { RENAMED_STORAGE, STORAGE } from '../config/storage';
 import type { CapstoneSnapshot } from './capstone';
 
 export interface CapstoneStorage {
@@ -21,14 +21,83 @@ const DB = STORAGE.indexedDb;
 /** Object stores of the database (version 2 added the exam simulator sittings). */
 const STORES = ['capstones', 'exam-sims'];
 
+let opened: Promise<IDBDatabase> | undefined;
+
 function open(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+  // Opened once per page: the first open may first move the saves of the database's old name (below).
+  opened ??= new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open(DB, 2);
-    req.onupgradeneeded = () => {
+    let created = false;
+    req.onupgradeneeded = (e) => {
+      created = e.oldVersion === 0;
       for (const s of STORES) if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s);
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      // Another tab of a newer build wants to upgrade it: let go, and open again on the next request.
+      db.onversionchange = () => {
+        db.close();
+        opened = undefined;
+      };
+      if (created) moveRenamedDatabase(db).then(() => resolve(db));
+      else resolve(db);
+    };
     req.onerror = () => reject(req.error);
+  }).catch((e: unknown) => {
+    opened = undefined;
+    throw e;
+  });
+  return opened;
+}
+
+/**
+ * The rename to Opsipelago (step 143): when the database is created, the saves of the old one (`RENAMED_STORAGE`)
+ * are copied into it, and the old one is deleted only once every save is in. Never fails: on any error the old database
+ * stays as it was.
+ */
+export function moveRenamedDatabase(db: IDBDatabase, from: string = RENAMED_STORAGE.indexedDb): Promise<void> {
+  return new Promise<void>((done) => {
+    const req = indexedDB.open(from);
+    // No database of that name: opening would create it, so stop that and there is nothing to move.
+    req.onupgradeneeded = (e) => {
+      if (e.oldVersion === 0) req.transaction?.abort();
+    };
+    req.onerror = () => done();
+    req.onblocked = () => done();
+    req.onsuccess = () => {
+      const old = req.result;
+      const stores = STORES.filter((s) => old.objectStoreNames.contains(s));
+      if (!stores.length) {
+        old.close();
+        done();
+        return;
+      }
+      const read = old.transaction(stores, 'readonly');
+      const rows: { store: string; key: IDBValidKey; value: unknown }[] = [];
+      for (const store of stores) {
+        const cursor = read.objectStore(store).openCursor();
+        cursor.onsuccess = () => {
+          const c = cursor.result;
+          if (!c) return;
+          rows.push({ store, key: c.key, value: c.value });
+          c.continue();
+        };
+      }
+      read.onerror = () => {
+        old.close();
+        done();
+      };
+      read.oncomplete = () => {
+        old.close();
+        const write = db.transaction(STORES, 'readwrite');
+        for (const r of rows) write.objectStore(r.store).put(r.value, r.key);
+        write.oncomplete = () => {
+          const del = indexedDB.deleteDatabase(from);
+          del.onsuccess = del.onerror = del.onblocked = () => done();
+        };
+        write.onerror = write.onabort = () => done();
+      };
+    };
   });
 }
 

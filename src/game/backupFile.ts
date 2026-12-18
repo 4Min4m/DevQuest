@@ -43,7 +43,7 @@ export function summarize(p: ProgressState): ProgressSummary {
   return { missions: completedMissions(p), badges: Object.keys(p.badges).length, xp: p.xp };
 }
 
-export const backupFileName = (now = new Date()) => `devquest-progress-${dayKey(now)}.json`;
+export const backupFileName = (now = new Date()) => `opsipelago-progress-${dayKey(now)}.json`;
 
 /** "12 KB" (at least 1 KB). */
 export const sizeText = (text: string) => `${Math.max(1, Math.round(new Blob([text]).size / 1024))} KB`;

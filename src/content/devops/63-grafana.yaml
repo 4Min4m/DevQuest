@@ -4,7 +4,7 @@ branch: grafana
 prerequisites: [observability]
 sources:
   - 09-Observability/05-Dashboards-and-Alerting
-  - written for DevQuest (Grafana 11 web UI, data sources, provisioning, admin recovery)
+  - written for Opsipelago (Grafana 11 web UI, data sources, provisioning, admin recovery)
 reading:
   - title: Build your first dashboard
     url: https://grafana.com/docs/grafana/latest/getting-started/build-first-dashboard/
@@ -170,7 +170,7 @@ missions:
     solution:
       - sudo apt-get install -y grafana
       - sudo systemctl enable --now grafana-server
-      - "curl -s -u admin:admin -X PUT -H 'Content-Type: application/json' -d '{\"oldPassword\":\"admin\",\"newPassword\":\"DevQuest-2026\",\"confirmNew\":\"DevQuest-2026\"}' localhost:3000/api/user/password"
+      - "curl -s -u admin:admin -X PUT -H 'Content-Type: application/json' -d '{\"oldPassword\":\"admin\",\"newPassword\":\"Opsipelago-2026\",\"confirmNew\":\"Opsipelago-2026\"}' localhost:3000/api/user/password"
     explain: |
       The Grafana package installs but doesn't start (its postinst says so); `enable --now` starts it and
       makes it survive a reboot. A fresh Grafana has one user, `admin` / `admin`, so changing that is the

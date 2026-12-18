@@ -162,7 +162,7 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, t
         const error = describeError(e);
         const ref = errorRef('sim', error);
         console.error(e);
-        term.write(`${RED}devquest: the simulator crashed on this command (ref: ${ref}). That's a bug in DevQuest, not in your command.${RESET}\r\n`);
+        term.write(`${RED}opsipelago: the simulator crashed on this command (ref: ${ref}). That's a bug in Opsipelago, not in your command.${RESET}\r\n`);
         setCrash({ ref, error, commands: [...shell.state.history].slice(-10) });
         term.write(editor.render(true));
         return;
@@ -194,7 +194,7 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, t
         .then(() => loadPacks(missing))
         .then(
           () => shell.addMissing(allCommands()),
-          () => term.write(`${RED}devquest: could not load the ${missing.join(', ')} tools (are you offline?)${RESET}\r\n`),
+          () => term.write(`${RED}opsipelago: could not load the ${missing.join(', ')} tools (are you offline?)${RESET}\r\n`),
         )
         .then(() => {
           execute(line);

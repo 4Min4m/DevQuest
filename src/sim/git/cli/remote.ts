@@ -258,7 +258,7 @@ export function gitPull(g: GitCtx): number {
     remoteName = cfg.remote;
     branch = cfg.merge.replace(/^refs\/heads\//, '');
   }
-  if (!branch) throw new GitError('devquest: specify the branch too, e.g. git pull origin main', 1);
+  if (!branch) throw new GitError('opsipelago: specify the branch too, e.g. git pull origin main', 1);
   fetchFrom(g, repo, remoteName, false);
   const upstream = `${remoteName}/${branch}`;
   const theirs = resolveRev(repo, upstream);

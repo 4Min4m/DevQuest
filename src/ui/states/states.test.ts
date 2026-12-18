@@ -53,7 +53,7 @@ describe('the error state (design 10)', () => {
   it('a part replaced by an update while online: reload', () => {
     vi.stubGlobal('navigator', { onLine: true });
     const out = html(h(ErrorState, { error: new TypeError('Failed to fetch dynamically imported module: /assets/x.js'), where: 'x' }));
-    expect(out).toContain('DevQuest was updated');
+    expect(out).toContain('Opsipelago was updated');
   });
 });
 

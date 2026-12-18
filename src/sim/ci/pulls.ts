@@ -207,7 +207,7 @@ function startChecks(host: SimState, url: string, remote: Repo, pr: PullRequest,
   try {
     githubOnPullRequest(host, url, remote, { number: pr.number, base: pr.base, head: pr.head, title: pr.title, action, baseSha: remote.heads[pr.base] ?? '' }, pr.headSha, action === 'synchronize' ? undefined : pr.author);
   } catch (e) {
-    console.error('devquest CI engine error', e);
+    console.error('opsipelago CI engine error', e);
   }
 }
 

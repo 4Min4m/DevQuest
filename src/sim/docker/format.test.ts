@@ -48,6 +48,6 @@ describe('docker formatting', () => {
     expect(goTemplate('{{index .Ports "80/tcp"}}', data)).toBe('[map[HostPort:8080]]');
     expect(goTemplate('{{.Names}}\\t{{.State.ExitCode}}', data)).toBe('web\t0');
     expect(() => goTemplate('{{.Nope}}', data)).toThrow('map has no entry for key "Nope"');
-    expect(() => goTemplate('{{range .Env}}{{.}}{{end}}', data)).toThrow('unsupported in devquest');
+    expect(() => goTemplate('{{range .Env}}{{.}}{{end}}', data)).toThrow('unsupported in opsipelago');
   });
 });

@@ -9,7 +9,7 @@
  * (`site.test.ts`) fails if any file in `src/` hard-codes a hosting address instead.
  */
 
-export const APP_NAME = 'DevQuest';
+export const APP_NAME = 'Opsipelago';
 export const APP_TAGLINE = 'Learn DevOps, SRE, platform and ML engineering by doing, in a simulated terminal.';
 
 /** Used when `VITE_SITE_URL` is not set (a local build): never a public address. */
@@ -48,12 +48,12 @@ export function siteUrl(path = '/', base = SITE_URL): string {
 }
 
 /** The repository: source and licence, and issues ("Report a mistake", "Suggest a lesson") once it is public. */
-export const REPO_URL = 'https://github.com/4Min4m/DevQuest';
+export const REPO_URL = 'https://github.com/4Min4m/opsipelago';
 /**
- * While the repository is private, the About page hides its source/licence links and reports go by email.
- * The owner's decision D1: it becomes public at launch.
+ * Whether the repository is public: then the About page links its source and licence, and reports open a pre-filled
+ * GitHub issue (email stays the fallback). While it is private, reports go by email only. Public since December 2026.
  */
-export const REPO_PUBLIC = false;
+export const REPO_PUBLIC = true;
 /** Where "Report a mistake" and "Suggest a lesson" send a pre-filled email (while the repository is private, and as the fallback). */
 export const REPORT_EMAIL = 'm.a.amini2011@gmail.com';
 
@@ -100,7 +100,7 @@ export const AUTHOR = {
 
 /** The brief's notice, word for word: shown at the start of every practice exam and exam simulator. */
 export const EXAM_NOTICE =
-  'Exam-style practice written for DevQuest. These are not real exam questions, and DevQuest is not affiliated with the certification owner.';
+  'Exam-style practice written for Opsipelago. These are not real exam questions, and Opsipelago is not affiliated with the certification owner.';
 
 /** Who owns the certification names the exams are modelled on, for the trademark line under the notice. */
 const EXAM_TRADEMARKS: { names: string[]; owner: string }[] = [
@@ -119,7 +119,7 @@ export function examTrademark(modelledOn: string): string {
 
 /** Shown wherever exams are listed. */
 export const EXAM_DISCLAIMER =
-  'Exam-style practice written for DevQuest: no real exam questions, not affiliated with or endorsed by the certification owners. LFCS, CKA, CKAD and CKS are trademarks of The Linux Foundation; Terraform of HashiCorp, Inc.; AWS of Amazon.com, Inc. or its affiliates.';
+  'Exam-style practice written for Opsipelago: no real exam questions, not affiliated with or endorsed by the certification owners. LFCS, CKA, CKAD and CKS are trademarks of The Linux Foundation; Terraform of HashiCorp, Inc.; AWS of Amazon.com, Inc. or its affiliates.';
 
 /** The fixed line on every achievement card (components.md §9): never removable. */
 export const ACHIEVEMENT_DISCLAIMER = `Practice achievement on ${APP_NAME}. Not an official certification.`;

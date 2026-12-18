@@ -21,7 +21,7 @@ onPush((state, url, remote, updates) => {
       }
     } catch (e) {
       // CI must never break the push itself; the failure shows up as a broken run instead.
-      console.error('devquest CI engine error', e);
+      console.error('opsipelago CI engine error', e);
     }
   }
   settleAutoMerges(state);

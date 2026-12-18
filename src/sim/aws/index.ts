@@ -16,7 +16,7 @@ export { createAwsState } from './api';
 export * as awsApi from './api';
 
 const xmlError = (code: string, msg: string, extra = '') =>
-  `<?xml version="1.0" encoding="UTF-8"?>\n<Error><Code>${code}</Code><Message>${msg}</Message>${extra}<RequestId>8F2A3B4C5D6E7F80</RequestId><HostId>devquest</HostId></Error>`;
+  `<?xml version="1.0" encoding="UTF-8"?>\n<Error><Code>${code}</Code><Message>${msg}</Message>${extra}<RequestId>8F2A3B4C5D6E7F80</RequestId><HostId>opsipelago</HostId></Error>`;
 
 // EC2 instances are reachable only through an internet gateway route and an open security group.
 // Inside a VPC, another instance reaches it by private IP when a security group allows the source

@@ -32,7 +32,7 @@ async function withProgress(page: Page, ids: string[]): Promise<void> {
 /** Download the backup and return its text. */
 async function download(page: Page): Promise<string> {
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download backup' }).click()]);
-  expect(file.suggestedFilename()).toMatch(/^devquest-progress-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(file.suggestedFilename()).toMatch(/^opsipelago-progress-\d{4}-\d{2}-\d{2}\.json$/);
   return readFileSync((await file.path())!, 'utf8');
 }
 
@@ -75,7 +75,7 @@ test.describe('progress safety', () => {
     await expect(stat(page, /backed up/)).toContainText('never');
     const json = await download(page);
     const data = JSON.parse(json);
-    expect(data).toMatchObject({ app: 'devops-quest', version: 4, schema: 5 });
+    expect(data).toMatchObject({ app: 'opsipelago', version: 4, schema: 5 });
     expect(Object.keys(data).pop()).toBe('checksum');
     await expect(page.locator('#backup > .bk-message')).toHaveText('Backup downloaded.');
     await expect(stat(page, /since backup/)).toContainText('0');
@@ -149,6 +149,6 @@ test.describe('progress safety', () => {
 
   test('a cut-short move link says so', async ({ page }) => {
     await page.goto('/profile#move=1d.@@');
-    await expect(page.getByRole('dialog', { name: 'Move my progress' })).toContainText('This link does not hold a DevQuest backup');
+    await expect(page.getByRole('dialog', { name: 'Move my progress' })).toContainText('This link does not hold an Opsipelago backup');
   });
 });

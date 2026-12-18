@@ -1,6 +1,6 @@
 # Analytics (visitor counter)
 
-Step 134 (brief §4.14, decision D5). DevQuest counts visits and a fixed list of events with
+Step 134 (brief §4.14, decision D5). Opsipelago counts visits and a fixed list of events with
 [GoatCounter](https://www.goatcounter.com): no cookies, no personal data, nothing a learner types. The Privacy page
 lists the same events (it reads them from `src/counterEvents.ts`).
 

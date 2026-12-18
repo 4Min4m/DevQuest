@@ -167,7 +167,7 @@ export const top: CommandDef = {
     }
     ctx.out(out);
     // Batch mode (-b, -bn1) is exactly what is simulated, so only interactive use gets the note.
-    if (!ctx.args.some((a) => /^-b/.test(a))) ctx.note('devquest: top shows a single snapshot here (like top -bn1); press q is not needed\n');
+    if (!ctx.args.some((a) => /^-b/.test(a))) ctx.note('opsipelago: top shows a single snapshot here (like top -bn1); press q is not needed\n');
     return 0;
   },
 };
@@ -340,7 +340,7 @@ export const lsof: CommandDef = {
       else if (a === '-P' || a === '-nP' || a === '-Pn') numericPorts = true;
       else if (a === '-n') continue;
       else if (a.startsWith('-')) {
-        ctx.err(`lsof: unsupported option in devquest: ${a} (try -i :PORT, -p PID, or a path)\n`);
+        ctx.err(`lsof: unsupported option in opsipelago: ${a} (try -i :PORT, -p PID, or a path)\n`);
         return 1;
       } else paths.push(ctx.resolve(a));
     }

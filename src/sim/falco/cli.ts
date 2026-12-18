@@ -55,7 +55,7 @@ export const falco: CommandDef = {
       ctx.out(out);
       return code;
     }
-    ctx.err('devquest: falco runs as a service here: sudo systemctl restart falco, then journalctl -u falco (falco --version, -L and -V FILE work on the command line)\n');
+    ctx.err('opsipelago: falco runs as a service here: sudo systemctl restart falco, then journalctl -u falco (falco --version, -L and -V FILE work on the command line)\n');
     return 1;
   },
 };

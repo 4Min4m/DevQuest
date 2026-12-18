@@ -5,13 +5,13 @@ import { parse } from 'yaml';
 
 /**
  * Every test: the visitor counter is opted out (no page views from CI), and the app may not ask for any host
- * but its own — DevQuest makes no runtime network calls, so any other request fails the test. A Content Security
+ * but its own — Opsipelago makes no runtime network calls, so any other request fails the test. A Content Security
  * Policy violation fails it too.
  */
 export const test = base.extend<{ localOnly: void }>({
   localOnly: [
     async ({ page }, use) => {
-      await page.addInitScript(() => localStorage.setItem('devquest-no-count', '1'));
+      await page.addInitScript(() => localStorage.setItem('opsipelago-no-count', '1'));
       // E2E_CPU_SLOWDOWN=4 runs the page on a CPU four times slower, closer to a CI runner: races between timers and
       // the test show up here first (2026-12-15).
       const slowdown = Number(process.env.E2E_CPU_SLOWDOWN ?? 0);
@@ -248,4 +248,4 @@ export async function openMission(page: Page, lesson: string, n: number, { intro
   await expect.poll(async () => PROMPT.test((await screen(page)).split('\n').filter((l) => l.trim()).pop() ?? ''), { timeout: 60_000 }).toBe(true);
 }
 
-export const STORAGE_KEY = 'devops-quest-progress';
+export const STORAGE_KEY = 'opsipelago-progress';

@@ -261,7 +261,7 @@ export function vaultRequest(s: VaultServer, now: number, req: VaultRequest): Va
     const known = table === s.mounts ? ['kv', 'transit', 'pki', 'database', 'cubbyhole'] : ['approle', 'userpass', 'token'];
     if (!known.includes(type)) return fail(400, `plugin not found in the catalog: ${type}`);
     if (type === 'kv') version ??= 1;
-    if (type !== 'kv' && table === s.mounts) return fail(400, `devquest: the ${type} secrets engine is not simulated (kv only)`);
+    if (type !== 'kv' && table === s.mounts) return fail(400, `opsipelago: the ${type} secrets engine is not simulated (kv only)`);
     table[at] = { type, version, description: String(body.description ?? ''), accessor: mountAccessor(s, table === s.auth ? `auth_${type}` : type) };
     return ok();
   }
@@ -352,7 +352,7 @@ export function vaultRequest(s: VaultServer, now: number, req: VaultRequest): Va
   const hit = mountOf(s.mounts, path);
   if (!hit) return fail(404, `no handler for route "${path}". route entry not found.`);
   const [mount, m] = hit;
-  if (m.type !== 'kv') return fail(405, `devquest: ${m.type} paths are not simulated`);
+  if (m.type !== 'kv') return fail(405, `opsipelago: ${m.type} paths are not simulated`);
   const store = (s.kv[mount] ??= {});
   const rel = path.slice(mount.length);
   if (m.version !== 2) {

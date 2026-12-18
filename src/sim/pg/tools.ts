@@ -138,7 +138,7 @@ export const pgDump: CommandDef = {
       sql = dumpSql({ ...db, tables: { [only.name]: only } });
     }
     const format = (vals.F ?? 'p').toLowerCase();
-    if (!['p', 'plain', 'c', 'custom'].includes(format)) return fail(ctx, 'pg_dump', `devquest: pg_dump format "${vals.F}" is not simulated (plain, custom)`);
+    if (!['p', 'plain', 'c', 'custom'].includes(format)) return fail(ctx, 'pg_dump', `opsipelago: pg_dump format "${vals.F}" is not simulated (plain, custom)`);
     const custom = format.startsWith('c');
     const out = custom ? `${CUSTOM_MAGIC}${db.name}\n${b64(sql)}\n` : sql;
     if (vals.f) {
@@ -149,7 +149,7 @@ export const pgDump: CommandDef = {
       }
       return 0;
     }
-    if (custom && ctx.stdoutIsTTY) return fail(ctx, 'pg_dump', 'devquest: refusing to write a custom-format archive to the terminal; use -f file or a redirect');
+    if (custom && ctx.stdoutIsTTY) return fail(ctx, 'pg_dump', 'opsipelago: refusing to write a custom-format archive to the terminal; use -f file or a redirect');
     ctx.out(out);
     return 0;
   },
@@ -227,7 +227,7 @@ function simpleSql(prog: string, build: (name: string, opts: Set<string>, vals: 
       const { rest, vals, bools } = splitArgs(ctx.args, ['O']);
       const name = rest.filter((a, i) => !a.startsWith('-') && !['-h', '-p', '-U'].includes(rest[i - 1] ?? '')).pop();
       if (!name) return fail(ctx, prog, `missing required argument ${prog === 'createuser' ? 'role' : 'database'} name`);
-      if (bools.has('P') || bools.has('W')) return fail(ctx, prog, `devquest: ${prog} cannot prompt for a password here; set it with psql -c "ALTER ROLE ... PASSWORD '...'"`);
+      if (bools.has('P') || bools.has('W')) return fail(ctx, prog, `opsipelago: ${prog} cannot prompt for a password here; set it with psql -c "ALTER ROLE ... PASSWORD '...'"`);
       const conn = rest.filter((a) => a !== name);
       const c = connectFor(ctx, prog, [...conn, '-d', 'postgres']);
       if (typeof c === 'number') return c;
@@ -275,7 +275,7 @@ export const pgIsready: CommandDef = {
       else if (a === '-U' || a === '-d' || a === '-t' || a === '--username' || a === '--dbname' || a === '--timeout') val();
       else if (a === '-q' || a === '--quiet') quiet = true;
       else {
-        ctx.err(`pg_isready: error: devquest: option ${a} is not simulated\n`);
+        ctx.err(`pg_isready: error: opsipelago: option ${a} is not simulated\n`);
         return 3;
       }
     }

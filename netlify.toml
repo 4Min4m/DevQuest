@@ -1,4 +1,5 @@
-# Netlify: the mirror (the primary host is Cloudflare Pages, docs/ops/cloudflare-pages-setup.md). Builds main with the
+# Netlify: the mirror, site name opsipelago (opsipelago.netlify.app). The primary host is Cloudflare Pages
+# (opsipelago.pages.dev, docs/ops/cloudflare-pages-setup.md); both build the same commit of main. Builds main with the
 # self-hosted Python runtime for the ML notebooks. Headers (cache rules, Content-Security-Policy, ...) come from
 # dist/_headers, which the build writes from scripts/lib/headers.ts for both hosts: don't add [[headers]] here.
 [build]
@@ -13,6 +14,17 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# The mirror's redirect to the primary (step 144). At launch, uncomment these five lines and push: every visitor of
+# opsipelago.netlify.app is sent to the same path on opsipelago.pages.dev, so the two copies never compete in search
+# results. If the primary is down, comment them out again and push: the mirror then serves the app itself
+# (docs/ops/RUNBOOK.md, "The primary is down"). It must stay above the rewrite below: Netlify uses the first rule
+# that matches, and the rewrite matches every path that is not a file.
+# [[redirects]]
+#   from = "/*"
+#   to = "https://opsipelago.pages.dev/:splat"
+#   status = 301
+#   force = true
+
 # Path URLs (step 121): any path that is not a file is the app (index.html), which shows its own 404 page.
 # Not forced, so real files (assets, sw.js, icons) are served as they are. Cloudflare Pages does the same by itself
 # because the build ships no top-level 404.html (its single-page-application mode).
@@ -20,11 +32,3 @@
   from = "/*"
   to = "/index.html"
   status = 200
-
-# To send every visitor of the mirror to the primary address instead of serving the app here, uncomment this
-# (use the address in .env, VITE_SITE_URL). Kept off: the mirror is there for when the primary host is down.
-# [[redirects]]
-#   from = "/*"
-#   to = "https://<primary address>/:splat"
-#   status = 301
-#   force = true

@@ -4,7 +4,7 @@ branch: gitops-ui
 prerequisites: [gitops-argocd]
 sources:
   - 06-CI-CD/04-GitOps
-  - written for DevQuest (the Argo CD web UI, played in the Browser view)
+  - written for Opsipelago (the Argo CD web UI, played in the Browser view)
 reading:
   - title: Argo CD getting started (UI)
     url: https://argo-cd.readthedocs.io/en/stable/getting_started/
@@ -114,7 +114,7 @@ learn:
         output: |-
           Forwarding from 127.0.0.1:8080 -> 8080
           Forwarding from [::1]:8080 -> 8080
-          devquest: the forward keeps running in the background so you can use this terminal (a real one blocks until Ctrl+C). It stops when the pod goes away.
+          opsipelago: the forward keeps running in the background so you can use this terminal (a real one blocks until Ctrl+C). It stops when the pod goes away.
         note: Now the 🌐 Browser has an Argo CD bookmark (https://localhost:8080).
       - cmd: kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo
         output: |-

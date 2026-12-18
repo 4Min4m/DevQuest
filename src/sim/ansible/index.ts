@@ -115,7 +115,7 @@ function parseArgs(ctx: CommandContext, adhoc: boolean): Common {
     else if (adhoc && (x === '-m' || x === '--module-name')) c.module = val(x);
     else if (adhoc && (x === '-a' || x === '--args')) c.args = val(x);
     else if (['--syntax-check', '--list-hosts', '--list-tasks', '--version', '--list', '--graph', '--host', '-h', '--help', '--yaml'].includes(x)) c.flags.add(x);
-    else if (x === '-K' || x === '--ask-become-pass' || x === '-k' || x === '--ask-pass') throw new AnsibleError(`devquest: ${x} prompts for a password; cloud images use passwordless sudo, so just drop it`, 1);
+    else if (x === '-K' || x === '--ask-become-pass' || x === '-k' || x === '--ask-pass') throw new AnsibleError(`opsipelago: ${x} prompts for a password; cloud images use passwordless sudo, so just drop it`, 1);
     else if (x.startsWith('-')) throw new AnsibleError(`usage: ${ctx.name} [-h] [--version] [-v] ...\n${ctx.name}: error: unrecognized arguments: ${x}`, 2);
     else c.rest.push(x);
   }

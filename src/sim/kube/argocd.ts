@@ -160,7 +160,7 @@ export function renderApp(host: SimState, app: KObj, now: number): Desired {
   const files: Record<string, string> = {};
   for (const [p, e] of Object.entries(tree)) if (p.startsWith(prefix)) files[p.slice(prefix.length)] = blobText(remote, e.sha);
   if (!Object.keys(files).length) return { revision: sha, docs: [], error: genErr(`${base || '.'}: app path does not exist`), sourceType: 'Directory', fetchedAt: now };
-  if (files['kustomization.yaml'] || files['kustomization.yml']) return { revision: sha, docs: [], error: genErr('devquest: Kustomize sources are not simulated; use a directory of YAML files or a Helm chart'), sourceType: 'Directory', fetchedAt: now };
+  if (files['kustomization.yaml'] || files['kustomization.yml']) return { revision: sha, docs: [], error: genErr('opsipelago: Kustomize sources are not simulated; use a directory of YAML files or a Helm chart'), sourceType: 'Directory', fetchedAt: now };
   if (files['Chart.yaml']) {
     try {
       const chart = chartFromFiles(files);

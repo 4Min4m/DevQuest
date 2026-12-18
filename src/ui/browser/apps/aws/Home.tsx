@@ -132,7 +132,7 @@ export function Unsupported({ p, ctx }: { p: Page; ctx: Ctx }) {
   return (
     <div className="aws-page narrow">
       <Header title={String(p.title).split(' | ')[0]} />
-      <Alert kind="info" title="devquest: this console is not simulated">
+      <Alert kind="info" title="opsipelago: this console is not simulated">
         The simulated console has {p.services.map((s) => s.name).join(', ')}. Use the <code>aws {p.service}</code> CLI for this service.
       </Alert>
       <button type="button" onClick={() => ctx.navigate('/console/home')}>

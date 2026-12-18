@@ -54,7 +54,7 @@ describe('rds: DB instances', () => {
   it('rejects what RDS rejects', () => {
     const { t, dbSg, vpc } = base();
     const err = (cmd: string) => t.run(cmd).err.trim();
-    expect(err(CREATE(dbSg).replace('postgres', 'mysql'))).toContain('devquest: the mysql engine is not simulated');
+    expect(err(CREATE(dbSg).replace('postgres', 'mysql'))).toContain('opsipelago: the mysql engine is not simulated');
     expect(err(CREATE(dbSg).replace('db.t3.micro', 'db.x9.huge'))).toContain('(InvalidParameterCombination) when calling the CreateDBInstance operation: RDS does not support creating a DB instance with the following combination: DBInstanceClass=db.x9.huge');
     expect(err(CREATE(dbSg).replace('S3cret-pass', 'short'))).toContain('is not a valid password because it is shorter than 8 characters');
     expect(err(CREATE(dbSg).replace('S3cret-pass', "'p@ssword1'"))).toContain("Only printable ASCII characters besides '/', '@', '\"', ' ' may be used.");
@@ -228,7 +228,7 @@ describe('rds: DB instances', () => {
 
   it('wait has its waiters, and says so for others', () => {
     const { t } = base();
-    expect(t.run('aws rds wait db-cluster-available').err).toContain('devquest: rds waiters: db-instance-available');
+    expect(t.run('aws rds wait db-cluster-available').err).toContain('opsipelago: rds waiters: db-instance-available');
     expect(t.run('aws rds wait db-instance-available --db-instance-identifier nope').err).toContain('Matched expected service error code: DBInstanceNotFound');
     expect(t.run('aws rds describe-db-clusters').code).toBe(252);
   });

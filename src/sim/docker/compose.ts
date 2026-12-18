@@ -63,7 +63,7 @@ function toList(v: unknown, what: string, file: string): string[] {
   if (v === undefined || v === null) return [];
   if (!Array.isArray(v)) throw new ComposeError(`validating ${file}: ${what} must be a array`);
   return v.map((x) => {
-    if (typeof x === 'object') throw new ComposeError(`devquest: the long syntax for ${what} is not supported yet — use the short "a:b" form`);
+    if (typeof x === 'object') throw new ComposeError(`opsipelago: the long syntax for ${what} is not supported yet — use the short "a:b" form`);
     return String(x);
   });
 }
@@ -111,7 +111,7 @@ export function loadProject(host: SimState, cwd: string, fileOpt?: string, nameO
     for (const k of Object.keys(raw)) {
       if (!SERVICE_KEYS.has(k)) throw new ComposeError(`validating ${file}: services.${svc} additional properties '${k}' not allowed`);
     }
-    if (raw.env_file !== undefined) throw new ComposeError(`devquest: env_file is not supported yet — list variables under "environment:" instead`);
+    if (raw.env_file !== undefined) throw new ComposeError(`opsipelago: env_file is not supported yet — list variables under "environment:" instead`);
     let build: ServiceSpec['build'];
     if (typeof raw.build === 'string') build = { context: resolvePath(dir, raw.build), dockerfile: 'Dockerfile' };
     else if (isObj(raw.build)) {

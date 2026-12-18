@@ -13,7 +13,7 @@ const TEMPLATE = `<!doctype html>
 <html lang="en">
   <head>
     <meta name="description" content="old" />
-    <title>DevQuest</title>
+    <title>Opsipelago</title>
   </head>
   <body>
     <div id="root"></div>
@@ -52,14 +52,14 @@ describe('prerender (step 133b)', () => {
   });
 
   it('puts the page, its path, its head and the stale check into the built index.html', () => {
-    const meta = { title: 'About & disclaimers · DevQuest', description: 'Say "what" <it> is', url: `${SITE_URL}/about` };
+    const meta = { title: 'About & disclaimers · Opsipelago', description: 'Say "what" <it> is', url: `${SITE_URL}/about` };
     const html = pageHtml(TEMPLATE, { path: '/about', meta, html: '<main>Hello</main>' });
     expect(html).toContain('<html lang="en" data-path="/about">');
-    expect(html).toContain('<title>About &amp; disclaimers · DevQuest</title>');
+    expect(html).toContain('<title>About &amp; disclaimers · Opsipelago</title>');
     expect(html).not.toContain('content="old"');
     expect(html).toContain('<meta name="description" content="Say &quot;what&quot; &lt;it&gt; is" />');
     expect(html).toContain(`<link rel="canonical" href="${SITE_URL}/about" />`);
-    expect(html).toContain('<meta property="og:title" content="About &amp; disclaimers · DevQuest" />');
+    expect(html).toContain('<meta property="og:title" content="About &amp; disclaimers · Opsipelago" />');
     expect(html).toContain('<meta name="twitter:card" content="summary" />');
     expect(html).toContain(`<script>${STALE_SCRIPT}</script>`);
     expect(html).toContain('<div id="root"><main>Hello</main></div>');

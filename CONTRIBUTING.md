@@ -1,6 +1,6 @@
-# Contributing to DevQuest
+# Contributing to Opsipelago
 
-Thank you for helping. DevQuest is a small project run by one person, so the most useful contributions are the
+Thank you for helping. Opsipelago is a small project run by one person, so the most useful contributions are the
 easiest to make.
 
 ## The quickest ways to help
@@ -14,7 +14,7 @@ Please don't open an issue for a security problem: see [SECURITY.md](SECURITY.md
 
 ## Licensing of contributions
 
-DevQuest is source-available. By contributing, you agree that your contribution is licensed under the project's
+Opsipelago is source-available. By contributing, you agree that your contribution is licensed under the project's
 licences, the same terms everyone else receives:
 
 - **code** (everything outside `src/content/`) under the Functional Source License, Version 1.1, MIT Future License
@@ -34,7 +34,7 @@ Open an issue first for anything larger than a fix, so we can agree on the appro
 2. Keep the layers apart: the simulated world in `src/sim/`, the mission engine in `src/game/`, content as YAML in
    `src/content/`, and drawing only in `src/ui/`.
 3. Match the real tools: output, error messages and exit codes as the real program prints them. A command or flag
-   you don't simulate must say so (`devquest: ... not simulated`).
+   you don't simulate must say so (`opsipelago: ... not simulated`).
 4. Add tests: every command with its error paths, and every mission with a reference solution that passes within
    `par`.
 5. Never write a realistic-looking secret into the repository. Missions use the placeholders in

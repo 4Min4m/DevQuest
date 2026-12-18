@@ -121,7 +121,7 @@ export const mke2fs: CommandDef = {
     const t = ctx.args.indexOf('-t');
     const type = t >= 0 ? ctx.args[t + 1] : 'ext4';
     if (type !== 'ext4') {
-      ctx.err(`devquest: only ext4 and xfs filesystems are simulated (mke2fs -t ${type})\n`);
+      ctx.err(`opsipelago: only ext4 and xfs filesystems are simulated (mke2fs -t ${type})\n`);
       return 1;
     }
     return mkfs(ctx, 'ext4', ctx.args);
@@ -134,7 +134,7 @@ export const mkfsCmd: CommandDef = {
     const t = ctx.args.indexOf('-t');
     const type = t >= 0 ? ctx.args[t + 1] : undefined;
     if (type !== 'ext4' && type !== 'xfs') {
-      ctx.err(`devquest: give the type: mkfs -t ext4 DEVICE or mkfs -t xfs DEVICE (only ext4 and xfs are simulated)\n`);
+      ctx.err(`opsipelago: give the type: mkfs -t ext4 DEVICE or mkfs -t xfs DEVICE (only ext4 and xfs are simulated)\n`);
       return 1;
     }
     return mkfs(ctx, type, ctx.args);
@@ -145,7 +145,7 @@ export const mkfsOther = ['mkfs.ext2', 'mkfs.ext3', 'mkfs.btrfs', 'mkfs.vfat'].m
     name,
     summary: 'not simulated (use mkfs.ext4 or mkfs.xfs)',
     run(ctx) {
-      ctx.err(`devquest: ${name} is not simulated; use mkfs.ext4 or mkfs.xfs\n`);
+      ctx.err(`opsipelago: ${name} is not simulated; use mkfs.ext4 or mkfs.xfs\n`);
       return 1;
     },
   }),
@@ -378,7 +378,7 @@ export function growFs(state: SimState, dev: string, out: (s: string) => void, e
       err('resize2fs: On-line shrinking not supported\n');
       return 1;
     }
-    err('devquest: shrinking a filesystem is not simulated\n');
+    err('opsipelago: shrinking a filesystem is not simulated\n');
     return 1;
   }
   if (!m) {
@@ -540,7 +540,7 @@ export const dd: CommandDef = {
   run(ctx) {
     const kv = Object.fromEntries(ctx.args.map((a) => a.split('=')).filter((p) => p.length === 2));
     if (!['/dev/zero', '/dev/urandom', '/dev/random'].includes(kv.if ?? '') || !kv.of) {
-      ctx.err('devquest: only dd if=/dev/zero of=FILE bs=SIZE count=N is simulated\n');
+      ctx.err('opsipelago: only dd if=/dev/zero of=FILE bs=SIZE count=N is simulated\n');
       return 1;
     }
     const bs = parseSize(kv.bs ?? '512', 'b') ?? 0;

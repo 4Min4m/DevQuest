@@ -75,10 +75,10 @@ describe('events (step 134)', () => {
   });
 
   it('sends the referring site without its path, and nothing for our own pages', () => {
-    expect(referrerOrigin('https://news.example.org/item?id=1', 'https://devquest.test')).toBe('https://news.example.org');
-    expect(referrerOrigin('https://devquest.test/lessons', 'https://devquest.test')).toBe('');
-    expect(referrerOrigin('', 'https://devquest.test')).toBe('');
-    expect(referrerOrigin('android-app://com.x/', 'https://devquest.test')).toBe('');
+    expect(referrerOrigin('https://news.example.org/item?id=1', 'https://opsipelago.test')).toBe('https://news.example.org');
+    expect(referrerOrigin('https://opsipelago.test/lessons', 'https://opsipelago.test')).toBe('');
+    expect(referrerOrigin('', 'https://opsipelago.test')).toBe('');
+    expect(referrerOrigin('android-app://com.x/', 'https://opsipelago.test')).toBe('');
   });
 
   it("builds GoatCounter's /count URL with its documented parameters", () => {

@@ -329,7 +329,7 @@ export const psql: CommandDef = {
       return runScript(ctx, s, text, { ...run, file: flags.f }, reconnect);
     }
     if (ctx.stdin) return runScript(ctx, s, ctx.stdin, run, reconnect);
-    ctx.err('devquest: interactive psql is not simulated here; run SQL with -c "...", -f file.sql or a here-document (psql <<\'EOF\' ... EOF)\n');
+    ctx.err('opsipelago: interactive psql is not simulated here; run SQL with -c "...", -f file.sql or a here-document (psql <<\'EOF\' ... EOF)\n');
     return 1;
   },
 };

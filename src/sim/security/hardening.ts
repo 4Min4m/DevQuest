@@ -281,7 +281,7 @@ export const sshd: CommandDef = {
   summary: 'OpenSSH daemon: sshd -t (test config), sshd -T (show effective config)',
   run(ctx) {
     if (!ctx.args.includes('-t') && !ctx.args.includes('-T')) {
-      ctx.err('devquest: sshd runs as the ssh service; use sshd -t to test the config, then systemctl reload ssh\n');
+      ctx.err('opsipelago: sshd runs as the ssh service; use sshd -t to test the config, then systemctl reload ssh\n');
       return 1;
     }
     if (ctx.state.user !== 'root') {

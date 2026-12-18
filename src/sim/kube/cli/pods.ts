@@ -96,7 +96,7 @@ export function kubectlLogs(k: KCtx, argv: string[]): number {
       k.out(lines.map((l) => `${prefix}${f.flags.timestamps ? new Date(l.time).toISOString().replace('Z', '000000Z') + ' ' : ''}${l.text}\n`).join(''));
     }
   }
-  if (f.flags.follow) k.note('devquest: -f (follow) prints what is there now; run it again to see new lines\n');
+  if (f.flags.follow) k.note('opsipelago: -f (follow) prints what is there now; run it again to see new lines\n');
   return code;
 }
 
@@ -214,7 +214,7 @@ export function kubectlPortForward(k: KCtx, argv: string[]): number {
     k.ks.forwards.push({ localPort: local, namespace: ns, target: pod.metadata.name, remotePort: remote });
     k.out(`Forwarding from 127.0.0.1:${local} -> ${remote}\nForwarding from [::1]:${local} -> ${remote}\n`);
   }
-  k.note('devquest: the forward keeps running in the background so you can use this terminal (a real one blocks until Ctrl+C). It stops when the pod goes away.\n');
+  k.note('opsipelago: the forward keeps running in the background so you can use this terminal (a real one blocks until Ctrl+C). It stops when the pod goes away.\n');
   return 0;
 }
 
@@ -296,7 +296,7 @@ export function kubectlConfig(k: KCtx, argv: string[]): number {
       const name = f.flags.current ? ctxName : f.args[0];
       if (!name) throw new KubectlError('error: you must specify a non-empty context name or --current');
       const target = clusterFor(state, name);
-      if (!target) throw new KubectlError(`devquest: creating new contexts is not simulated (existing: ${names.join(', ')})`);
+      if (!target) throw new KubectlError(`opsipelago: creating new contexts is not simulated (existing: ${names.join(', ')})`);
       const ns = f.flags.namespace as string | undefined;
       if (ns) target.namespace = ns;
       k.out(`Context "${name}" modified.\n`);
@@ -324,7 +324,7 @@ export function kubectlConfig(k: KCtx, argv: string[]): number {
       return 0;
     }
   }
-  throw new KubectlError(`devquest: kubectl config ${sub ?? ''} is not simulated (try current-context, get-contexts, use-context, set-context, view)`);
+  throw new KubectlError(`opsipelago: kubectl config ${sub ?? ''} is not simulated (try current-context, get-contexts, use-context, set-context, view)`);
 }
 
 export function kubectlVersion(k: KCtx, argv: string[]): number {
@@ -358,7 +358,7 @@ export function kubectlApiResources(k: KCtx): number {
     ['jobs', '', 'batch/v1', 'true', 'Job'],
   ];
   k.out(table([['NAME', 'SHORTNAMES', 'APIVERSION', 'NAMESPACED', 'KIND'], ...rows]));
-  k.note('devquest: these are the resources simulated so far\n');
+  k.note('opsipelago: these are the resources simulated so far\n');
   return 0;
 }
 

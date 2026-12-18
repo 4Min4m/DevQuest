@@ -201,7 +201,7 @@ describe('sleep / exit', () => {
   });
   it('exit in the main shell explains itself', () => {
     const t = makeShell();
-    expect(t.run('exit 3')).toMatchObject({ err: "devquest: this is your main shell — there's nothing to exit to\n", code: 3 });
+    expect(t.run('exit 3')).toMatchObject({ err: "opsipelago: this is your main shell — there's nothing to exit to\n", code: 3 });
   });
 });
 
@@ -232,7 +232,7 @@ describe('nano / vi / vim', () => {
   });
   it('errors', () => {
     const t = makeShell();
-    expect(t.run('nano')).toMatchObject({ err: 'devquest: usage: nano FILE  (the simple editor opens one file at a time)\n', code: 1 });
+    expect(t.run('nano')).toMatchObject({ err: 'opsipelago: usage: nano FILE  (the simple editor opens one file at a time)\n', code: 1 });
     expect(t.run('nano projects').err).toBe('nano: projects: Is a directory\n');
     expect(t.run('nano nodir/x').err).toBe('nano: nodir/x: No such file or directory (parent directory missing)\n');
     expect(t.run('nano /var/log/syslog').err).toBe('nano: /var/log/syslog: Permission denied\n');

@@ -311,7 +311,7 @@ tasks:
       checks:
         - type: onHost
           host: cluster1-controlplane
-          check: {type: fileContains, path: /opt/etcd-backup.db, text: devquest-etcd-snapshot}
+          check: {type: fileContains, path: /opt/etcd-backup.db, text: opsipelago-etcd-snapshot}
     solution:
       - ssh cluster1-controlplane 'sudo ETCDCTL_API=3 etcdctl snapshot save /opt/etcd-backup.db --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key'
       - ssh cluster1-controlplane 'sudo etcdutl snapshot status /opt/etcd-backup.db -w table'

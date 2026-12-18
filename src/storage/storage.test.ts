@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEGACY_STORAGE, STORAGE } from '../config/storage';
+import { LEGACY_STORAGE, RENAMED_STORAGE, STORAGE } from '../config/storage';
 import { lessons } from '../content';
 import { mergeProgress } from '../game/merge';
 import * as P from '../game/progress';
@@ -125,6 +125,62 @@ describe('storage layer: migrations to schema v5 (no data loss)', () => {
   });
 });
 
+describe('storage layer: the rename to Opsipelago (step 143) moves stored data without loss', () => {
+  it('a save under the old name is read, written under the new one, and the old key goes', () => {
+    const doc = { ...freshState(), shared: richProfile(), active: 'sre' as const };
+    const raw = JSON.stringify({ state: doc, version: STORE_VERSION });
+    const { kv, backend: b } = backend({ [RENAMED_STORAGE.progress]: raw });
+    const r = createLocalStorage(b, clock).load();
+    expect(r.state).toEqual(doc);
+    expect(r.issues).toEqual([]);
+    expect(stored(kv).state).toEqual(doc);
+    expect(kv.data.has(RENAMED_STORAGE.progress)).toBe(false);
+  });
+
+  it('an older version under the old name is migrated on the way (v1 here)', () => {
+    const profile = richProfile();
+    const { kv, backend: b } = backend({ [RENAMED_STORAGE.progress]: JSON.stringify({ state: profile, version: 1 }) });
+    const r = createLocalStorage(b, clock).load();
+    expect(r.from).toBe(1);
+    expect(r.state.shared.xp).toBe(profile.xp);
+    expect(Object.keys(r.state.shared.missions)).toEqual(Object.keys(profile.missions));
+    expect(kv.data.has(RENAMED_STORAGE.progress)).toBe(false);
+  });
+
+  it('a save under the new name wins; an old one left beside it is not read', () => {
+    const now5 = JSON.stringify({ state: { ...freshState(), active: 'cloud' }, version: STORE_VERSION });
+    const old = JSON.stringify({ state: { ...freshState(), active: 'sre' }, version: STORE_VERSION });
+    const r = createLocalStorage(backend({ [KEY]: now5, [RENAMED_STORAGE.progress]: old }).backend, clock).load();
+    expect(r.state.active).toBe('cloud');
+  });
+
+  it('an unreadable old save is copied aside under the new prefix first; copies kept under the old prefix move too', () => {
+    const earlier = `${RENAMED_STORAGE.corruptPrefix}2026-12-01T09-00-00-000Z`;
+    const { kv, backend: b } = backend({ [RENAMED_STORAGE.progress]: '{nope', [earlier]: 'kept' });
+    const r = createLocalStorage(b, clock).load();
+    expect(r.issues).toEqual([{ kind: 'corrupt', backupKey: `${STORAGE.corruptPrefix}2026-12-14T10-00-00-000Z`, error: expect.any(String) }]);
+    expect(kv.data.get(`${STORAGE.corruptPrefix}2026-12-14T10-00-00-000Z`)).toBe('{nope');
+    expect(kv.data.get(`${STORAGE.corruptPrefix}2026-12-01T09-00-00-000Z`)).toBe('kept');
+    expect([...kv.data.keys()].filter((k) => k.startsWith('devops-quest'))).toEqual([]);
+  });
+
+  it('when the new document cannot be written, the old save is left where it was', () => {
+    const raw = JSON.stringify({ state: freshState(), version: STORE_VERSION });
+    const kv = memoryKeyValue({ [RENAMED_STORAGE.progress]: raw });
+    const full = { ...kv, setItem: () => { throw new Error('QuotaExceededError'); } };
+    createLocalStorage({ kv: full, persistent: true }, clock).load();
+    expect(kv.data.get(RENAMED_STORAGE.progress)).toBe(raw);
+  });
+
+  it('the new and the old opt-out names both switch the counter off, and both are removed', () => {
+    for (const k of [STORAGE.counterOptOut, LEGACY_STORAGE.counterOptOut]) {
+      const { kv, backend: b } = backend({ [k]: '1' });
+      expect(createLocalStorage(b, clock).load().state.settings.analyticsOptOut).toBe(true);
+      expect(kv.data.has(k)).toBe(false);
+    }
+  });
+});
+
 describe('storage layer: data it cannot read is never lost', () => {
   const copyKey = `${STORAGE.corruptPrefix}2026-12-14T10-00-00-000Z`;
 
@@ -228,7 +284,7 @@ describe('storage layer: memory fallback, saving, settings, notes, export/import
     a.getState().completeMission(lessons[0].missions[0], stats, now);
     a.getState().setNote('m1', 'from A', now);
     const file = JSON.parse(a.getState().exportJson());
-    expect(file).toMatchObject({ app: 'devops-quest', version: 4, exportedAt: now.toISOString(), notes: { m1: { text: 'from A' } } });
+    expect(file).toMatchObject({ app: 'opsipelago', version: 4, exportedAt: now.toISOString(), notes: { m1: { text: 'from A' } } });
 
     const b = createProgressStore(createLocalStorage(backend().backend, clock), lessons);
     b.getState().setSetting('theme', 'dark');

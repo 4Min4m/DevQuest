@@ -4,7 +4,7 @@ branch: prometheus-ui
 prerequisites: [observability]
 sources:
   - 09-Observability/02-Metrics-and-Prometheus
-  - written for DevQuest (the Prometheus 3 web UI, played in the Browser view)
+  - written for Opsipelago (the Prometheus 3 web UI, played in the Browser view)
 reading:
   - title: Prometheus expression browser
     url: https://prometheus.io/docs/visualization/browser/

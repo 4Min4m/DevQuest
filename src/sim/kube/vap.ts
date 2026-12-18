@@ -32,7 +32,7 @@ function validatePolicy(o: J): string[] {
   if (!spec.matchConstraints) errs.push('spec.matchConstraints: Required value');
   else if (!spec.matchConstraints.resourceRules?.length) errs.push('spec.matchConstraints.resourceRules: Required value');
   if (!spec.validations?.length && !spec.auditAnnotations?.length) errs.push('spec.validations: Required value: validations or auditAnnotations must contain at least one item');
-  if (spec.paramKind) errs.push('devquest: paramKind (policy parameters) is not simulated; write the values into the expressions');
+  if (spec.paramKind) errs.push('opsipelago: paramKind (policy parameters) is not simulated; write the values into the expressions');
   const vars = (spec.variables ?? []).map((v: J) => v.name);
   (spec.variables ?? []).forEach((v: J, i: number) => errs.push(...compileErrors(`spec.variables[${i}].expression`, v.expression)));
   (spec.matchConditions ?? []).forEach((c: J, i: number) => errs.push(...compileErrors(`spec.matchConditions[${i}].expression`, c.expression)));
@@ -56,7 +56,7 @@ function validateBinding(o: J): string[] {
     if (!['Deny', 'Warn', 'Audit'].includes(a)) errs.push(`spec.validationActions[${i}]: Unsupported value: "${a}": supported values: "Audit", "Deny", "Warn"`);
   });
   if (acts.includes('Deny') && acts.includes('Warn')) errs.push('spec.validationActions: Invalid value: ["Deny","Warn"]: may not contain both "Deny" and "Warn"');
-  if (spec.paramRef) errs.push('devquest: paramRef (policy parameters) is not simulated');
+  if (spec.paramRef) errs.push('opsipelago: paramRef (policy parameters) is not simulated');
   return errs;
 }
 

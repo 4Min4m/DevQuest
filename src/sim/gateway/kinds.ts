@@ -29,7 +29,7 @@ function validateGateway(o: J): string[] {
     names.add(l.name);
     if (!l.port) errs.push(`${at}.port: Required value`);
     if (!PROTOCOLS.includes(l.protocol)) errs.push(`${at}.protocol: ${l.protocol === undefined ? 'Required value' : `Unsupported value: "${l.protocol}"`}`);
-    else if (!['HTTP', 'HTTPS'].includes(l.protocol)) errs.push(`${at}.protocol: devquest: ${l.protocol} listeners are not simulated (use HTTP or HTTPS)`);
+    else if (!['HTTP', 'HTTPS'].includes(l.protocol)) errs.push(`${at}.protocol: opsipelago: ${l.protocol} listeners are not simulated (use HTTP or HTTPS)`);
     if (l.protocol === 'HTTPS' && !(l.tls?.certificateRefs ?? []).length && l.tls?.mode !== 'Passthrough') errs.push('spec.listeners: Invalid value: "array": certificateRefs or options must be specified when mode is Terminate');
     if (l.protocol === 'HTTP' && l.tls) errs.push('spec.listeners: Invalid value: "array": tls must not be specified for protocols [\'HTTP\', \'TCP\', \'UDP\']');
   });

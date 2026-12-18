@@ -284,7 +284,7 @@ function run(ctx: CommandContext): number {
       return 0;
     case 'list': {
       if (!flags.includes('--installed')) {
-        ctx.err('devquest: apt list supports --installed only\n');
+        ctx.err('opsipelago: apt list supports --installed only\n');
         return 1;
       }
       ctx.out('Listing... Done\n');
@@ -336,7 +336,7 @@ export const aptCache: CommandDef = {
   run(ctx) {
     const [sub, ...pkgs] = ctx.args;
     if (sub !== 'madison' && sub !== 'policy') {
-      ctx.err(`devquest: apt-cache supports madison and policy\n`);
+      ctx.err(`opsipelago: apt-cache supports madison and policy\n`);
       return 100;
     }
     for (const p of pkgs) {

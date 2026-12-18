@@ -34,7 +34,7 @@ describe('site config', () => {
 
 describe('no hard-coded site addresses', () => {
   // Built from parts so this file does not match itself.
-  const banned = [['netlify', 'app'].join('.'), ['devquest', 'app'].join('.'), ['{SITE', 'HOST}'].join('_')];
+  const banned = [['netlify', 'app'].join('.'), ['opsipelago', 'app'].join('.'), ['{SITE', 'HOST}'].join('_')];
   const root = join(__dirname, '..', '..');
 
   function files(dir: string): string[] {

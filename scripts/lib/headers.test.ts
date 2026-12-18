@@ -1,3 +1,4 @@
+import { SITE_URL } from '../../src/config/site';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -48,6 +49,13 @@ describe('hosting headers (step 115)', () => {
     expect(hostingProvider('Cloudflare Pages')).toBe('Cloudflare Pages');
     expect(hostingProvider('')).toBe(PRIMARY_HOST);
     expect(hostingProvider('Somewhere')).toBe(PRIMARY_HOST);
+  });
+
+  it("netlify.toml's redirect to the primary (step 144) targets the site address and comes before the app rewrite", () => {
+    const toml = readFileSync(join(root, 'netlify.toml'), 'utf8');
+    const redirect = toml.indexOf(`#   to = "${SITE_URL}/:splat"`);
+    expect(redirect).toBeGreaterThan(0);
+    expect(redirect).toBeLessThan(toml.indexOf('  to = "/index.html"'));
   });
 
   it('netlify.toml sets no headers of its own (they come from _headers)', () => {

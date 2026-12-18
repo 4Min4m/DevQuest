@@ -99,7 +99,7 @@ function validateQuota(o: J): string[] {
     if (!STANDARD.has(k) && !/^count\/[a-z0-9-]+(\.[a-z0-9.-]+)?$/.test(k)) errs.push(`spec.hard[${k}]: Invalid value: "${k}": must be a standard resource type or fully qualified`);
     else if (!validQuantity(v)) errs.push(`spec.hard[${k}]: Invalid value: "${String(v)}": quantities must match the regular expression '^([+-]?[0-9.]+)([eEinumkKMGTP]*[-+]?[0-9]*)$'`);
   }
-  if (o.spec?.scopes || o.spec?.scopeSelector) errs.push('devquest: quota scopes (BestEffort, NotTerminating, PriorityClass) are not simulated');
+  if (o.spec?.scopes || o.spec?.scopeSelector) errs.push('opsipelago: quota scopes (BestEffort, NotTerminating, PriorityClass) are not simulated');
   return errs;
 }
 

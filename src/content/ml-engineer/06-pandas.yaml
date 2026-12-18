@@ -2,7 +2,7 @@ id: ml-pandas
 title: Tables with pandas
 branch: pandas
 prerequisites: []
-sources: ["General ML knowledge, written for DevQuest — replace with your notes"]
+sources: ["General ML knowledge, written for Opsipelago — replace with your notes"]
 reading:
   - title: 10 minutes to pandas
     url: https://pandas.pydata.org/docs/user_guide/10min.html

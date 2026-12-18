@@ -142,7 +142,7 @@ function remote(ctx: CommandContext, p: Project, args: string[]): number {
     writeConfig(p, ini);
     return 0;
   }
-  ctx.err(`devquest: dvc remote ${sub ?? ''} is not simulated (add, default, list, remove)\n`);
+  ctx.err(`opsipelago: dvc remote ${sub ?? ''} is not simulated (add, default, list, remove)\n`);
   return 2;
 }
 
@@ -352,7 +352,7 @@ function stageAdd(ctx: CommandContext, p: Project, args: string[]): number {
     else if (a === '-M' || a === '--metrics-no-cache') metricsNoCache.push(args[++i]);
     else if (a === '-f' || a === '--force') force = true;
     else if (a.startsWith('-')) {
-      ctx.err(`devquest: dvc stage add ${a} is not simulated\n`);
+      ctx.err(`opsipelago: dvc stage add ${a} is not simulated\n`);
       return 2;
     } else break;
   }
@@ -503,13 +503,13 @@ function metrics(ctx: CommandContext, p: Project, args: string[]): number {
     if (rows.length > 1) ctx.out(grid(rows));
     return 0;
   }
-  ctx.err(`devquest: dvc metrics ${sub ?? ''} is not simulated (show, diff)\n`);
+  ctx.err(`opsipelago: dvc metrics ${sub ?? ''} is not simulated (show, diff)\n`);
   return 2;
 }
 
 function params(ctx: CommandContext, p: Project, args: string[]): number {
   if (args[0] !== 'diff') {
-    ctx.err(`devquest: dvc params ${args[0] ?? ''} is not simulated (diff)\n`);
+    ctx.err(`opsipelago: dvc params ${args[0] ?? ''} is not simulated (diff)\n`);
     return 2;
   }
   let now: unknown = {};
@@ -559,7 +559,7 @@ export const dvc: CommandDef = {
     if (cmd === 'init') return init(ctx);
     const known = ['add', 'remote', 'push', 'pull', 'fetch', 'checkout', 'status', 'stage', 'repro', 'metrics', 'params', 'dag', 'config'];
     if (!known.includes(cmd)) {
-      ctx.err(`devquest: dvc ${cmd} is not simulated (${['init', ...known].join(', ')})\n`);
+      ctx.err(`opsipelago: dvc ${cmd} is not simulated (${['init', ...known].join(', ')})\n`);
       return 2;
     }
     const p = project(ctx);
@@ -606,7 +606,7 @@ export const dvc: CommandDef = {
             ctx.out(readStages(p).map((s) => `${s.name}  Outputs ${s.outs.map((o) => o.path).join(', ')}\n`).join(''));
             return 0;
           }
-          ctx.err(`devquest: dvc stage ${rest[0] ?? ''} is not simulated (add, list)\n`);
+          ctx.err(`opsipelago: dvc stage ${rest[0] ?? ''} is not simulated (add, list)\n`);
           return 2;
         case 'repro':
           return repro(ctx, p, rest);

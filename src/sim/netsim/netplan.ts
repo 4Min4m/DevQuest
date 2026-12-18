@@ -96,7 +96,7 @@ export const netplan: CommandDef = {
       return 0;
     }
     if (sub === 'try') {
-      ctx.err('devquest: netplan try is not simulated (it waits for a key press); use netplan apply\n');
+      ctx.err('opsipelago: netplan try is not simulated (it waits for a key press); use netplan apply\n');
       return 1;
     }
     if (sub !== 'apply' && sub !== 'generate') {

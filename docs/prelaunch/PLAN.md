@@ -607,6 +607,161 @@ Sizes: **S** ≤ half a session, **M** about one session, **L** more than one se
   items marked done); `docs/AFTER_MERGE.md` for this branch; `docs/NEXT_SESSION_PROMPT.md` for a fix-up session after
   the friend test; the stray `actionlint_py-*.tar.gz` (committed by mistake in step 117) removed.
 
+## Phase 7 — Rename to Opsipelago and public-repository cleanup (steps 142–149)
+
+The owner's request of 16 December 2026: the product is renamed **DevQuest → Opsipelago** and the repository is
+public. One commit per step; the owner is asked before merging, renaming or deleting a documentation file, before
+removing a deploy workflow and for every step only they can do (repository rename, dashboards).
+
+- [x] **142 · Brand link goes home.** The header's brand link goes to `/` (the landing page) on every page and in the
+  menu, named "Opsipelago home"; `/` never redirects a returning visitor (a "Continue where you left off" button
+  instead); e2e from every main place.
+  Done: `/` already always drew the landing (no redirect); the header's logo was a button to the Map. It is now a link
+  to `/` named "<name> home" (`HOME_LABEL` in `Header.tsx`), and the phone menu starts with the same link. The landing's
+  returning-visitor button is "Continue where you left off": the lesson of the mission finished most recently, at its
+  first unfinished mission (`resumePoint` in `game/progress.ts`), or the map when that lesson is done. e2e
+  `header.e2e.ts`: 17 places on desktop and phone, and the menu link.
+- [x] **143 · Rename.** Name in `src/config/site.ts` and everywhere user-facing (titles, meta, manifest, wordmark,
+  OG/social images, card line, pages, honesty strip, issue templates, README, CONTRIBUTING, SECURITY,
+  `package.json`, CLAUDE.md); stored-data names moved by a storage migration (tested), old caches cleaned by the
+  service worker; repository URL prepared for `opsipelago` (confirmed with the owner); a search for every old
+  spelling with a reason for each one left; the owner's rename order.
+  Done: `APP_NAME = 'Opsipelago'`; every user-facing text, the simulator's notes (`opsipelago: … not simulated`) and
+  its world (hostname, kind cluster `kind-opsipelago`, node and bucket names; Learn outputs regenerated), the design
+  handoff (tokens header, logo labels, the lockup's wordmark widened to 294 px), share images and the social preview
+  re-rendered, README/CONTRIBUTING/SECURITY/LICENSE-CONTENT/CLAUDE.md/TUTORIAL/ops docs, `package.json`. Stored data:
+  `opsipelago-progress`, `opsipelago-progress-unreadable-*`, IndexedDB `opsipelago`, opt-out `opsipelago-no-count`;
+  the old names (`RENAMED_STORAGE`) move on the first start (unit tests + e2e `storage.e2e.ts`); backup files with
+  `app: "devops-quest"` still import. Cache names (`dq-…`) never held the old name; the worker already deletes caches
+  of other versions. `REPO_URL` = `https://github.com/4Min4m/opsipelago` (confirmed), `REPO_PUBLIC = true` (reports
+  open issues; e2e `report.e2e.ts`). The 404 page became a lazy chunk to keep the first load within 300 kB (299.8).
+  The owner's rename order: `docs/ops/repository-settings.md` §0.
+
+  Left on purpose (search for devquest / DevQuest / DEVQUEST / dev-quest / devopsquest / devops-quest):
+  - history: `docs/HISTORY.md` (step entries and the "formerly" title), `docs/CHECKPOINT.md`, the dated reports and
+    plans in `docs/prelaunch/` (BRIEF, PLAN, 00-discovery, 01-legal, 05-quality, accuracy-review, design-qa,
+    similarity-report) and the merged pull-request names in them;
+  - `design/screens/*.html`: the designer's mock-ups as delivered (noted in `design/README.md`);
+  - `src/config/storage.ts`: `RENAMED_STORAGE` and `LEGACY_STORAGE`, the old names the migration reads;
+  - `src/config/site.ts`: `COUNTER_URL` (`devquest.goatcounter.com`), the owner's choice: not shown to visitors;
+  - `src/game/progress.ts`: `isSaveApp` accepts `devops-quest` in old backup files;
+  - the simulator's file-format markers, read back from saved machines: `archive.ts` (tar, gzip), `zip.ts`,
+    `docker/cli/images.ts`, `ml/trainer.ts` (+ `ml.test.ts`);
+  - tests that feed old names on purpose: `storage.test.ts`, `engagement.test.ts`, `roadmaps.test.ts`,
+    `backupFile.test.ts`, `e2e/storage.e2e.ts`;
+  - `.env` and `README.md` (the address `devopsquest.netlify.app`): step 144; `docs/ROADMAP.md`,
+    `docs/NEXT_SESSION_PROMPT.md`, `docs/AFTER_MERGE.md`, `docs/LAUNCH-READINESS.md`: steps 146 and 149.
+- [x] **144 · Hosting.** Cloudflare Pages `opsipelago.pages.dev` (primary), Netlify `opsipelago.netlify.app`
+  (mirror, same commit, the 301 switched on at launch and off when the primary is down) in `netlify.toml`, the
+  setup docs and the runbook; GitHub Pages checked (live or not) and described as an emergency option only; a
+  canonical tag to `SITE_URL` on every host's copy.
+  Done: `.env` = `https://opsipelago.pages.dev` (share images, the social preview and the README regenerated);
+  `netlify.toml` names the mirror and holds the 301 to `https://opsipelago.pages.dev/:splat`, commented until launch
+  and moved **above** the app rewrite (below it, Netlify would never have used it: the rewrite matches every path
+  first); `headers.test.ts` checks its target and position. `cloudflare-pages-setup.md`: the table of both hosts,
+  the project name `opsipelago`, the Netlify rename, `VITE_SITE_URL` left unset on both hosts, `MIRROR_URL`, and
+  GitHub Pages. GitHub Pages: no workflow since step 45 and the API reports no Pages site, so nothing was live and
+  nothing needed removing; written down as an emergency restore target only. `RUNBOOK.md`: "Primary and mirror"
+  with the outage flow; `BCP.md` scenario 2 and `monitoring.md` follow it. All 41 prerendered pages carry a canonical
+  link to the primary on every host (the same build), and the app sets it on every navigation.
+- [x] **145 · Public-repository hygiene.** gitleaks over the full history; a search of files and history for
+  private details; "Report a mistake" and the issue templates checked end to end; community files; workflow
+  permissions, fork safety and pinned actions; the owner's checklist of GitHub settings.
+  Done (16 December 2026):
+  - **Secrets:** gitleaks (built from source, 236 commits, every branch) reports 89 hits, all lab values: Grafana's
+    default `admin:admin` and lesson passwords in `curl -u`, fake tokens of the wrong length (`ghp_` + 32 hex, a
+    `glcbt-` job token, a `ghs_` token), the keyboard-row key `AKIAQWERTYUIOPASDFGH` in a test, simulated private-key
+    templates (`…SimulatedKeyMaterial`), base64 of `0123456789abcdef…` in a Kubernetes lesson. No `.env.local`, key or
+    credential file was ever committed; `.env` only ever held the site address. Nothing to revoke.
+  - **Private details:** no phone numbers, home address, residence, immigration, tax or company registration
+    details, no "BBAP", no chat transcripts, and the account email is in no file or commit. Public on purpose: the
+    report address (`REPORT_EMAIL`), the author's name and LinkedIn (`AUTHOR`), the About page's "based in the
+    Netherlands" and career summary (`src/content/pages/author.md`). Worth knowing: `notes/` holds four technical
+    Linux study notes from the owner's vault (uploaded 3 November 2026), published with the code; every commit by
+    the assistant carries a `Claude-Session:` link to a claude.ai session, which only the owner can open.
+  - **Reports:** `REPO_PUBLIC = true` (step 143): the dialog opens the issue form with the template, lesson, step,
+    failing checks, app version and (only when ticked) the commands; "Email instead" keeps the mail fallback. The
+    three forms parse, use only valid field types, have unique ids and the fields the app fills (`report.test.ts`);
+    they are on `main`. The labels `content` and `lesson-request` don't exist on GitHub yet (owner). e2e
+    `report.e2e.ts` plays the flow up to the links; filing a real issue needs the owner's account.
+  - **Community files:** README, `LICENSE` (FSL-1.1-MIT), `LICENSE-CONTENT.md` (CC BY-NC-SA 4.0), CONTRIBUTING,
+    CODE_OF_CONDUCT, SECURITY present; "source-available" (`license.test.ts`); no `FUNDING.yml` and no monetization
+    (`monetization.test.ts`).
+  - **Actions:** every action pinned to the commit its `v4` tag points at today (checkout 4.4.0, setup-node 4.4.0,
+    cache 4.3.0, upload-artifact 4.6.2); `ci.yml` and `similarity.yml` now have `permissions: contents: read`
+    (`monitor.yml` adds `issues: write`, `release.yml` `contents: write`, tag pushes only); CI uses `pull_request`,
+    never `pull_request_target`, and no workflow a fork can start reads a secret; actionlint passes.
+  - **Owner's checklist:** `docs/ops/repository-settings.md` §2.
+- [x] **146 · Documentation audit.** Inventory of every documentation file (purpose, last update, how it is updated,
+  overlaps); stale current-state text fixed; the four jobs (change history, status snapshot, launch readiness, plan
+  vs reality) mapped onto existing files and filled in.
+  - **Inventory** (last meaningful update = last commit that changed the file; "gen" = written by a script and checked
+    by a test, "hand" = written by hand, "rule" = a rule in `CLAUDE.md` says when):
+
+    | File | Purpose | Last update | How updated | Overlaps |
+    |---|---|---|---|---|
+    | `README.md` | front page | 2026-12-16 | hand + gen blocks (`npm run readme`) | ROADMAP §1 numbers (same generator) |
+    | `CLAUDE.md` | architecture, rules, doc map | 2026-12-16 | hand, every step | TUTORIAL §10 (content format, on purpose) |
+    | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` | community files | 2026-12-16 / 12-15 / 12-16 | hand | none |
+    | `LICENSE-CONTENT.md`, `THIRD_PARTY_NOTICES.md` | licences | 2026-12-16 | hand / gen (`npm run licenses`) | `src/content/pages/license.md` (test keeps them consistent) |
+    | `design/README.md`, `design/handoff/*.md` | the design hand-off | 2026-12-16 | hand (designer's, kept) | none |
+    | `docs/HISTORY.md` | **job A** change log + step-by-step history 1–105 | 2026-12-16 | hand, rule (step 148) | CHECKPOINT (summaries per body of work), AFTER_MERGE (per-branch narrative) |
+    | `docs/ROADMAP.md` | **job B** status snapshot §1; assessment after step 96 §2–6 | 2026-12-16 | §1 hand + gen blocks; §2–6 history | CHECKPOINT gaps, CONTENT_ROADMAP |
+    | `docs/LAUNCH-READINESS.md` | **job C** launch checklist + launch-day order | 2026-12-16 | hand, rule | AFTER_MERGE §1 (merge and deploy) |
+    | `docs/CHECKPOINT.md` | one checkpoint per body of work | 2026-12-15 (14 in step 149) | hand, "update checkpoint" | ROADMAP §3, CONTENT_ROADMAP |
+    | `docs/AFTER_MERGE.md` | owner's to-do after each merge, per-branch narrative | 2026-12-16 | hand, per branch | LAUNCH-READINESS, HISTORY |
+    | `docs/NEXT_SESSION_PROMPT.md` | prompt to start the next session | 2026-12-15 (step 149) | hand, at handover | CHECKPOINT "direction" |
+    | `docs/CONTENT_ROADMAP.md` | content plans after launch | 2026-12-14 | hand | ROADMAP §3–4 |
+    | `docs/CATALOG.md` | everything simulated | 2026-12-16 | gen (`npm run catalog`) | none |
+    | `docs/TUTORIAL.md` | user guide + lesson format | 2026-12-16 | hand | CLAUDE.md content format |
+    | `docs/ops/*.md` (6) | hosting, monitoring, runbook, BCP, analytics, repository settings | 2026-12-16 | hand | RUNBOOK ↔ BCP (on purpose: what to do vs targets) |
+    | `docs/prelaunch/BRIEF.md`, `00-discovery.md` | the pre-launch brief and discovery | 2026-12-14 | frozen (history) | none |
+    | `docs/prelaunch/PLAN.md` | pre-launch plan + steps 142–149, **job D** index | 2026-12-16 | hand, ticked per step | HISTORY (step notes) |
+    | `docs/prelaunch/01-legal-report.md`, `05-quality-report.md`, `accuracy-review.md`, `contrast-c3.md` | checkpoint reports with the owner's answers | 2026-12-14…15 | frozen | none |
+    | `docs/prelaunch/accuracy-report.md`, `bundle-report.md`, `contrast-report.md`, `lighthouse-report.md`, `similarity-report.md` | measured reports | 2026-12-14…16 | gen (`npm run accuracy` / `bundle-report` / `contrast` / `lighthouse` / `similarity`) | none |
+    | `docs/prelaunch/design-gaps.md`, `design-qa.md` | design gaps and QA findings | 2026-12-15 | hand | none |
+    | `docs/qa/FRIEND-TEST.md` | friend-test script and record sheet | 2026-12-16 | hand | none |
+
+  - **Stale current-state text fixed:** ROADMAP (title, §1 rewritten as the status snapshot, done items marked in §3–5,
+    the Supabase cloud save marked as conflicting with "no accounts"), LAUNCH-READINESS (date, address decided,
+    repository public, the rename and GitHub settings in the launch-day order), AFTER_MERGE (this branch, D3 decided),
+    NEXT_SESSION_PROMPT (name, card line), README "More" table (status and launch files).
+  - **The four jobs:**
+
+    | Job | File | Reuse / extend / new | Why |
+    |---|---|---|---|
+    | A change history | `docs/HISTORY.md` "Changes (newest first)" | extend | already the history; a dated plain-language list on top, `[post]` tags |
+    | B status snapshot | `docs/ROADMAP.md` §1 | extend | it was "where the project stands"; numbers now generated (`fillStatus`, `readme.test.ts`) |
+    | C launch readiness | `docs/LAUNCH-READINESS.md` | reuse | already the checklist with evidence |
+    | D plan vs reality | `docs/prelaunch/06-launch-plan-review.md` | new | nothing fits: a one-off report on an external document, in the numbered pre-launch report series |
+
+  - **Proposed merges (waiting for the owner's approval, nothing merged):**
+    1. `docs/AFTER_MERGE.md` into `docs/LAUNCH-READINESS.md` and `docs/HISTORY.md`: its to-do lists duplicate the
+       launch-day order, its per-branch narrative duplicates the change log. Recommended.
+    2. `docs/ROADMAP.md` §2–6 (assessment after step 96) into `docs/CONTENT_ROADMAP.md` (open gaps, larger options),
+       then rename `docs/ROADMAP.md` to `docs/STATUS.md` so its name says its job. Recommended.
+    3. Keep `docs/NEXT_SESSION_PROMPT.md` separate from `CHECKPOINT.md` (a prompt to paste, not a record).
+- [x] **147 · Plan-vs-reality report** on the owner's external launch plan (read only, never committed): every item
+  done / not done / changed / obsolete, marketing assets with paths, risks, pending owner decisions.
+  - **Done:** [06-launch-plan-review.md](06-launch-plan-review.md). Product and repository facts only; the plan's
+    personal, career and tax parts are left out. Main findings: the plan's name, counts (86/244/66), "MIT" and
+    Netlify-only hosting are out of date; its funding section conflicts with "no monetization"; the hero GIF,
+    screenshots, GIFs and recordings do not exist yet; five owner decisions listed.
+- [x] **148 · Permanent documentation rule in CLAUDE.md.** The section "Change history, status and documentation" at
+  the end of `CLAUDE.md`, with the real files (A `docs/HISTORY.md`, B `docs/ROADMAP.md` §1, C `docs/LAUNCH-READINESS.md`)
+  and the documentation map.
+- [x] **149 · Handoff.** Checkpoint 14 in `docs/CHECKPOINT.md`, `docs/NEXT_SESSION_PROMPT.md`.
+- [x] **150 · Documentation merges (approved 2026-12-16) and web-UI-only owner steps.**
+  - `docs/AFTER_MERGE.md` removed: its branch paragraphs and settled decisions are in `docs/HISTORY.md` "Branch notes",
+    its still-open items in `docs/LAUNCH-READINESS.md` "Also open" (stale paths and the email report flow corrected).
+  - `docs/ROADMAP.md` renamed `docs/STATUS.md` (the status snapshot only; `fillStatus`, `readme.test.ts`, `npm run
+    readme`); its assessment after step 96 is `docs/CONTENT_ROADMAP.md` §7. References updated in `CLAUDE.md`, the
+    README, CATALOG (`scripts/lib/catalog.ts`), CHECKPOINT, LAUNCH-READINESS, NEXT_SESSION_PROMPT, BCP and the
+    launch-plan review; older history entries keep the old names.
+  - The owner works in the GitHub web UI only (no machine, no Codespace): `git remote set-url` is not needed
+    (repository-settings §0); `last-mit-release` and `v1.0.0` are made through *Releases* (LAUNCH-READINESS steps 3
+    and 9, RUNBOOK "Release").
+
 ## Dependencies (short)
 
 106 → everything that shows a URL or name. 120 → 118 (theme storage), 129, 130. 121 → 123–133 (routes),

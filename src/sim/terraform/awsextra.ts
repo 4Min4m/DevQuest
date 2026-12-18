@@ -245,7 +245,7 @@ const budget: ResourceType = {
     const what = `creating Budget (${name})`;
     awsCall(what, 'Budgets', 'CreateBudget', () => {
       authorize(c, 'budgets:ModifyBudget', 'CreateBudget');
-      if (cfg.budget_type !== 'COST') throw new AwsError('InvalidParameterException', `devquest: budget type ${String(cfg.budget_type)} is not simulated (COST)`, 'CreateBudget');
+      if (cfg.budget_type !== 'COST') throw new AwsError('InvalidParameterException', `opsipelago: budget type ${String(cfg.budget_type)} is not simulated (COST)`, 'CreateBudget');
       if (!TIME_UNITS.includes(String(cfg.time_unit))) throw new AwsError('InvalidParameterException', `1 validation error detected: Value '${String(cfg.time_unit)}' at 'budget.timeUnit' failed to satisfy constraint: Member must satisfy enum value set: [DAILY, MONTHLY, QUARTERLY, ANNUALLY]`, 'CreateBudget');
       if ((c.aws.budgets ?? []).some((x) => x.name === name)) throw new AwsError('DuplicateRecordException', `Error creating budget: the budget ${name} already exists`, 'CreateBudget');
     });

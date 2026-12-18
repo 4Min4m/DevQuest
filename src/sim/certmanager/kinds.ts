@@ -29,15 +29,15 @@ function validateIssuer(o: J): string[] {
   if (!types.length) return ['spec: Invalid value: "": at least one issuer must be configured'];
   if (types.length > 1) return ['spec: Forbidden: may not specify more than one issuer type'];
   const errs: string[] = [];
-  if (types[0] === 'vault' || types[0] === 'venafi') errs.push(`spec.${types[0]}: devquest: ${types[0]} issuers are not simulated (use selfSigned, ca or acme)`);
+  if (types[0] === 'vault' || types[0] === 'venafi') errs.push(`spec.${types[0]}: opsipelago: ${types[0]} issuers are not simulated (use selfSigned, ca or acme)`);
   if (s.ca && !s.ca.secretName) errs.push('spec.ca.secretName: Required value');
   if (s.acme) {
     if (!s.acme.server) errs.push('spec.acme.server: Required value');
     if (!s.acme.privateKeySecretRef?.name) errs.push('spec.acme.privateKeySecretRef.name: Required value');
     (s.acme.solvers ?? []).forEach((sv: J, i: number) => {
-      if (sv.dns01) errs.push(`spec.acme.solvers[${i}].dns01: devquest: dns01 solvers are not simulated (use http01)`);
+      if (sv.dns01) errs.push(`spec.acme.solvers[${i}].dns01: opsipelago: dns01 solvers are not simulated (use http01)`);
       else if (!sv.http01) errs.push(`spec.acme.solvers[${i}]: Required value: no solver type configured`);
-      else if (sv.http01.gatewayHTTPRoute) errs.push(`spec.acme.solvers[${i}].http01.gatewayHTTPRoute: devquest: Gateway API solvers are not simulated (use http01.ingress)`);
+      else if (sv.http01.gatewayHTTPRoute) errs.push(`spec.acme.solvers[${i}].http01.gatewayHTTPRoute: opsipelago: Gateway API solvers are not simulated (use http01.ingress)`);
       else if (!sv.http01.ingress) errs.push(`spec.acme.solvers[${i}].http01: Required value: no HTTP01 solver type configured`);
     });
   }
@@ -49,7 +49,7 @@ function validateCertificate(o: J): string[] {
   const errs: string[] = [];
   if (!s.secretName) errs.push('spec.secretName: Required value: must be specified');
   if (!s.issuerRef?.name) errs.push('spec.issuerRef.name: Required value: must be specified');
-  if (s.issuerRef?.kind && !['Issuer', 'ClusterIssuer'].includes(s.issuerRef.kind)) errs.push(`spec.issuerRef.kind: Invalid value: "${s.issuerRef.kind}": devquest: only Issuer and ClusterIssuer are simulated`);
+  if (s.issuerRef?.kind && !['Issuer', 'ClusterIssuer'].includes(s.issuerRef.kind)) errs.push(`spec.issuerRef.kind: Invalid value: "${s.issuerRef.kind}": opsipelago: only Issuer and ClusterIssuer are simulated`);
   if (!s.commonName && !(s.dnsNames ?? []).length && !(s.ipAddresses ?? []).length && !(s.uris ?? []).length && !(s.emailAddresses ?? []).length) {
     errs.push('spec: Invalid value: "": at least one of commonName (from the commonName field or from a literalSubject), dnsNames, uriSANs, ipAddresses, emailSANs or otherNames must be set');
   }

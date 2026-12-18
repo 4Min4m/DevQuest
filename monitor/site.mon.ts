@@ -10,7 +10,7 @@ const FIRST_LESSON = 'linux-basics';
 
 test.beforeEach(async ({ page }) => {
   // The check is not a visitor: switch the counter off before the page loads.
-  await page.addInitScript(() => localStorage.setItem('devquest-no-count', '1'));
+  await page.addInitScript(() => localStorage.setItem('opsipelago-no-count', '1'));
 });
 
 test('the site loads, the first mission opens and a command runs', async ({ page }) => {

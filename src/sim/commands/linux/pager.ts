@@ -4,7 +4,7 @@ import type { CommandDef } from '../../shell/types';
 function pager(name: string): CommandDef {
   return {
     name,
-    summary: `view a file (devquest prints it all: there is no interactive pager)`,
+    summary: `view a file (opsipelago prints it all: there is no interactive pager)`,
     run(ctx) {
       const files = ctx.args.filter((a) => !a.startsWith('-') && !a.startsWith('+'));
       if (!files.length) {
@@ -31,7 +31,7 @@ function pager(name: string): CommandDef {
         if (files.length > 1) ctx.out(`::::::::::::::\n${f}\n::::::::::::::\n`);
         ctx.out(ctx.vfs.readFile(abs));
       }
-      if (ctx.stdoutIsTTY && code === 0) ctx.note(`(devquest: ${name} printed the whole file; scroll up, or pipe through head/tail/grep)\n`);
+      if (ctx.stdoutIsTTY && code === 0) ctx.note(`(opsipelago: ${name} printed the whole file; scroll up, or pipe through head/tail/grep)\n`);
       return code;
     },
   };
@@ -57,7 +57,7 @@ export const man: CommandDef = {
         code = 16;
         continue;
       }
-      ctx.out(`${n.toUpperCase()}(1)\n\nNAME\n       ${n} - ${def.summary}\n\nDESCRIPTION\n       devquest ships short summaries, not full manual pages. Try '${n} --help',\n       or 'tldr'-style examples in the lesson theory.\n\n`);
+      ctx.out(`${n.toUpperCase()}(1)\n\nNAME\n       ${n} - ${def.summary}\n\nDESCRIPTION\n       opsipelago ships short summaries, not full manual pages. Try '${n} --help',\n       or 'tldr'-style examples in the lesson theory.\n\n`);
     }
     return code;
   },

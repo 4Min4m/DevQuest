@@ -88,10 +88,10 @@ learn:
           /etc/sudoers.d/web: parsed OK
       - cmd: sudo -l -U deploy
         output: |-
-          Matching Defaults entries for deploy on devquest:
+          Matching Defaults entries for deploy on opsipelago:
               env_reset, mail_badpass, secure_path=/usr/local/sbin\:/usr/local/bin\:/usr/sbin\:/usr/bin\:/sbin\:/bin
 
-          User deploy may run the following commands on devquest:
+          User deploy may run the following commands on opsipelago:
               (root) NOPASSWD: /usr/bin/systemctl restart nginx
   cheatsheet:
     - cmd: sudo useradd -m -s /bin/bash -G docker alice

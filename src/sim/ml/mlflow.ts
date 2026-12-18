@@ -100,7 +100,7 @@ function experiments(ctx: CommandContext, args: string[]): number {
     ctx.out(`Experiment with ID ${id} has been deleted.\n`);
     return 0;
   }
-  ctx.err(`devquest: mlflow experiments ${sub ?? ''} is not simulated (search, create, delete)\n`);
+  ctx.err(`opsipelago: mlflow experiments ${sub ?? ''} is not simulated (search, create, delete)\n`);
   return 2;
 }
 
@@ -138,7 +138,7 @@ function runs(ctx: CommandContext, args: string[]): number {
     ctx.out(JSON.stringify(flat, null, 2) + '\n');
     return 0;
   }
-  ctx.err(`devquest: mlflow runs ${sub ?? ''} is not simulated (list, describe)\n`);
+  ctx.err(`opsipelago: mlflow runs ${sub ?? ''} is not simulated (list, describe)\n`);
   return 2;
 }
 
@@ -146,7 +146,7 @@ function artifacts(ctx: CommandContext, args: string[]): number {
   const sub = args[0];
   const id = opt(args, '--run-id', '-r');
   if (sub !== 'list' && sub !== 'download') {
-    ctx.err(`devquest: mlflow artifacts ${sub ?? ''} is not simulated (list, download)\n`);
+    ctx.err(`opsipelago: mlflow artifacts ${sub ?? ''} is not simulated (list, download)\n`);
     return 2;
   }
   if (!id) return missing(ctx, `artifacts ${sub}`, '--run-id');
@@ -183,11 +183,11 @@ function artifacts(ctx: CommandContext, args: string[]): number {
 function models(ctx: CommandContext, args: string[]): number {
   const sub = args[0];
   if (sub === 'serve') {
-    ctx.err('devquest: `mlflow models serve` runs in the foreground, which this terminal cannot do; build an image with `mlflow models build-docker` and `docker run -d` it\n');
+    ctx.err('opsipelago: `mlflow models serve` runs in the foreground, which this terminal cannot do; build an image with `mlflow models build-docker` and `docker run -d` it\n');
     return 2;
   }
   if (sub !== 'build-docker' && sub !== 'predict') {
-    ctx.err(`devquest: mlflow models ${sub ?? ''} is not simulated (build-docker, predict)\n`);
+    ctx.err(`opsipelago: mlflow models ${sub ?? ''} is not simulated (build-docker, predict)\n`);
     return 2;
   }
   const uri = opt(args, '--model-uri', '-m');
@@ -205,7 +205,7 @@ function models(ctx: CommandContext, args: string[]): number {
     if (!input) return missing(ctx, 'models predict', '--input-path');
     const type = opt(args, '--content-type', '-t') ?? 'json';
     if (type !== 'json') {
-      ctx.err(`devquest: mlflow models predict -t ${type} is not simulated (json)\n`);
+      ctx.err(`opsipelago: mlflow models predict -t ${type} is not simulated (json)\n`);
       return 2;
     }
     let text: string;
@@ -274,7 +274,7 @@ export const mlflow: CommandDef = {
       case 'server':
       case 'ui': {
         const uri = ctx.env.MLFLOW_TRACKING_URI;
-        ctx.err(`devquest: \`mlflow ${cmd}\` runs in the foreground, which this terminal cannot do${uri?.startsWith('http') ? `; the team's tracking server is ${uri}` : ''}\n`);
+        ctx.err(`opsipelago: \`mlflow ${cmd}\` runs in the foreground, which this terminal cannot do${uri?.startsWith('http') ? `; the team's tracking server is ${uri}` : ''}\n`);
         return 2;
       }
     }

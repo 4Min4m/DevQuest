@@ -320,6 +320,18 @@ export function nextMissionIndex(p: ProgressState, lesson: LessonMeta): number {
   return i < 0 ? 0 : i;
 }
 
+/**
+ * Where a returning learner left off: the lesson of the mission they finished most recently, at its first unfinished
+ * mission. Undefined when nothing is done yet, or when that lesson is finished (the map then shows what comes next).
+ */
+export function resumePoint(p: ProgressState, lessonOf: (missionId: string) => LessonMeta | undefined): { lessonId: string; mission: number } | undefined {
+  let last: [string, string] | undefined;
+  for (const [id, r] of Object.entries(p.missions)) if (!last || r.firstCompletedAt > last[1]) last = [id, r.firstCompletedAt];
+  const lesson = last && lessonOf(last[0]);
+  if (!lesson || lesson.missions.every((m) => isMissionDone(p, m.id))) return undefined;
+  return { lessonId: lesson.id, mission: nextMissionIndex(p, lesson) };
+}
+
 // ------------------------------------------------------------------ skill tree
 
 /** Lessons grouped the way the skill tree of `roadmap` shows them (by branch order, then course order). */
@@ -375,8 +387,13 @@ export function skillTree(p: ProgressState, all: LessonMeta[], roadmap: Roadmap 
 
 // ------------------------------------------------------------------ import / export
 
+/** The `app` field of a progress or backup file. */
+export const SAVE_APP = 'opsipelago';
+/** What reads as ours: files saved before the rename to Opsipelago (step 143) say `devops-quest`. */
+export const isSaveApp = (app: unknown): boolean => app === SAVE_APP || app === 'devops-quest';
+
 export function exportProgress(p: ProgressState): string {
-  return JSON.stringify({ app: 'devops-quest', ...p }, null, 2);
+  return JSON.stringify({ app: SAVE_APP, ...p }, null, 2);
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -390,7 +407,7 @@ export function importProgress(json: string): ProgressState {
   } catch {
     throw new Error('This file is not valid JSON.');
   }
-  if (!isObj(data) || data.app !== 'devops-quest') throw new Error('This is not a DevQuest progress file.');
+  if (!isObj(data) || !isSaveApp(data.app)) throw new Error('This is not an Opsipelago progress file.');
   if (data.version !== 1 && data.version !== PROGRESS_VERSION) throw new Error(`Unsupported progress version: ${String(data.version)}.`);
   if (!isNum(data.xp)) throw new Error('Progress file has an invalid "xp" value.');
   if (!isObj(data.missions) || !isObj(data.hearts) || !isObj(data.streak)) {

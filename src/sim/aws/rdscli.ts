@@ -123,7 +123,7 @@ export function rdsWait(x: AppCtx, waiter: string): string | null {
   const { c } = x;
   const POLL = 30_000;
   const name = (w: string) => w.split('-').map((p) => (p === 'db' ? 'DB' : p[0].toUpperCase() + p.slice(1))).join('');
-  if (!RDS_WAITERS.includes(waiter)) throw x.usage(`\naws: [ERROR]: argument wait: Found invalid choice '${waiter}'\n\ndevquest: rds waiters: ${RDS_WAITERS.join(', ')}\n`);
+  if (!RDS_WAITERS.includes(waiter)) throw x.usage(`\naws: [ERROR]: argument wait: Found invalid choice '${waiter}'\n\nopsipelago: rds waiters: ${RDS_WAITERS.join(', ')}\n`);
   const id = waiter.startsWith('db-instance') ? x.one('db-instance-identifier') : x.one('db-snapshot-identifier');
   for (let n = 0; n < 60; n++) {
     rds.tidyRds(c.state, c.aws);

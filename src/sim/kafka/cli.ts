@@ -187,7 +187,7 @@ export const kafkaProducer: CommandDef = {
     const minIsr = Number(t.config['min.insync.replicas'] ?? 1);
     const lines = ctx.stdin.split('\n').filter((l, i, all) => l !== '' || i < all.length - 1);
     if (!ctx.stdin) {
-      ctx.err('devquest: the producer reads records from stdin here: pipe them in (echo "msg" | kafka-console-producer.sh ...) or use a here-document\n');
+      ctx.err('opsipelago: the producer reads records from stdin here: pipe them in (echo "msg" | kafka-console-producer.sh ...) or use a here-document\n');
       return 1;
     }
     let code = 0;
@@ -398,7 +398,7 @@ export const kafkaConfigs: CommandDef = {
     const c = connect(ctx, a, 'configs');
     if (typeof c === 'number') return c;
     if (one(a, 'entity-type') !== 'topics') {
-      ctx.err(`devquest: kafka-configs.sh --entity-type ${one(a, 'entity-type') ?? '(missing)'} is not simulated (topics)\n`);
+      ctx.err(`opsipelago: kafka-configs.sh --entity-type ${one(a, 'entity-type') ?? '(missing)'} is not simulated (topics)\n`);
       return 1;
     }
     const name = one(a, 'entity-name');

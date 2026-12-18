@@ -11,7 +11,7 @@ export interface ExamDef {
   id: string;
   roadmap: RoadmapId;
   title: string;
-  /** The certification it is modelled on (DevQuest's exam is exam-style practice, not the real thing). */
+  /** The certification it is modelled on (Opsipelago's exam is exam-style practice, not the real thing). */
   modelledOn: string;
   description: string;
   /** Branches the tasks come from: the exam's domains. */

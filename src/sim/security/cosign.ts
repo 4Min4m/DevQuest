@@ -106,7 +106,7 @@ function signer(ctx: CommandContext, verb: string, f: ReturnType<typeof flagsOf>
     ctx.err(`Error: ${verb} requires at least 1 arg(s), only received 0\n`);
     return 1;
   }
-  if (!f.opts.key) return fail(ctx, `${verb}ing [${ref}]: devquest: keyless signing (Fulcio/OIDC) needs a browser; use --key cosign.key`);
+  if (!f.opts.key) return fail(ctx, `${verb}ing [${ref}]: opsipelago: keyless signing (Fulcio/OIDC) needs a browser; use --key cosign.key`);
   let keyText: string;
   try {
     keyText = ctx.vfs.readFile(ctx.resolve(f.opts.key));
@@ -155,7 +155,7 @@ function verify(ctx: CommandContext, f: ReturnType<typeof flagsOf>, kind: 'sig' 
     ctx.err('Error: verify requires at least 1 arg(s), only received 0\n');
     return 1;
   }
-  if (!f.opts.key) return fail(ctx, 'devquest: keyless verification (--certificate-identity, --certificate-oidc-issuer) is not simulated; use --key cosign.pub');
+  if (!f.opts.key) return fail(ctx, 'opsipelago: keyless verification (--certificate-identity, --certificate-oidc-issuer) is not simulated; use --key cosign.pub');
   let pubText: string;
   try {
     pubText = ctx.vfs.readFile(ctx.resolve(f.opts.key));

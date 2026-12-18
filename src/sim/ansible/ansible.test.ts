@@ -20,7 +20,7 @@ function lab() {
   hosts: web
   become: true
   vars:
-    site_title: DevQuest
+    site_title: Opsipelago
   tasks:
     - name: Install nginx
       ansible.builtin.apt:
@@ -131,13 +131,13 @@ describe('ansible-playbook', () => {
   it('check mode changes nothing; diff shows the change', () => {
     const t = lab();
     t.setup('ansible-playbook site.yml');
-    t.setup("sed -i 's/site_title: DevQuest/site_title: Quest/' site.yml");
+    t.setup("sed -i 's/site_title: Opsipelago/site_title: Quest/' site.yml");
     const r = t.run('ansible-playbook site.yml --check --diff --limit web1');
     expect(r.out).toContain('--- before: /var/www/html/index.html');
-    expect(r.out).toContain('-<h1>DevQuest</h1>');
+    expect(r.out).toContain('-<h1>Opsipelago</h1>');
     expect(r.out).toContain('+<h1>Quest</h1>');
     expect(r.out).not.toContain('[web2]');
-    expect(t.run('curl -s http://10.0.2.11').out).toContain('DevQuest');
+    expect(t.run('curl -s http://10.0.2.11').out).toContain('Opsipelago');
   });
   it('syntax and module errors', () => {
     const t = lab();

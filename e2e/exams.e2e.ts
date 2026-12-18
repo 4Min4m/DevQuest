@@ -28,7 +28,7 @@ test('a practice exam: intro, flag, finish dialog, report @phone', async ({ page
   await expect(page.getByText(/^Not passed yet/)).toBeVisible();
   await expect(page.getByRole('list', { name: 'Score by area' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Practise next' })).toBeVisible();
-  await expect(page.getByText('Practice result on DevQuest. Not an official certification.')).toBeVisible();
+  await expect(page.getByText('Practice result on Opsipelago. Not an official certification.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible();
 });
 

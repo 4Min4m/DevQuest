@@ -85,7 +85,7 @@ describe('docker compose', () => {
     t.vfs().writeFile('/home/student/stack/app/app.py', 'print("hi {GREETING}")\nHTTPServer(("", 8000), H)\n');
     const r = t.run('docker compose up -d');
     expect(r.err).toMatch(/Service app +Built/);
-    expect(t.run('docker images --format x stack-app').code).toBe(125); // images has no --format in devquest
+    expect(t.run('docker images --format x stack-app').code).toBe(125); // images has no --format in opsipelago
     expect(t.run('docker images stack-app').out).toContain('stack-app');
     expect(t.run('docker compose logs app').out).toBe('app-1  | hi hi\n');
     expect(t.run('curl -s localhost:8000').code).toBe(0);

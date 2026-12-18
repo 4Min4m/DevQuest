@@ -1,4 +1,4 @@
-/** The DevQuest mark (design/handoff/logo-mark.svg) drawn in token colours, so it follows the theme. Decorative. */
+/** The Opsipelago mark (design/handoff/logo-mark.svg) drawn in token colours, so it follows the theme. Decorative. */
 export function LogoMark({ size = 30 }: { size?: number }) {
   return (
     <svg className="dq-mark" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" focusable="false">

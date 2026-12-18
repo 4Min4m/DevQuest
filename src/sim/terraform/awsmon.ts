@@ -396,7 +396,7 @@ export const ARCHIVE_DATA: Record<string, DataType> = {
   archive_file: {
     schema: { type: { type: 'string', required: true }, source_file: { type: 'string', optional: true }, source_dir: { type: 'string', optional: true }, output_path: { type: 'string', required: true }, output_base64sha256: { type: 'string', computed: true }, output_md5: { type: 'string', computed: true }, output_size: { type: 'number', computed: true }, id: { type: 'string', computed: true } },
     read(p, cfg) {
-      if (cfg.type !== 'zip') throw new ProviderError('Invalid value for "type"', `devquest: archive type "${cfg.type}" is not simulated (zip)`);
+      if (cfg.type !== 'zip') throw new ProviderError('Invalid value for "type"', `opsipelago: archive type "${cfg.type}" is not simulated (zip)`);
       const v = new Vfs(p.state.fs, { name: 'root', groups: ['root'] }, () => p.state.clock);
       const members: ZipMember[] = [];
       const add = (abs: string, name: string) => {

@@ -196,7 +196,7 @@ export interface KubeState {
   /** Mission-defined images in the registry (beyond the Docker catalog). */
   images: Record<string, AppSpec>;
   currentContext: string;
-  /** Name and nodes of this cluster; unset = the kind cluster `devquest` (NODES). */
+  /** Name and nodes of this cluster; unset = the kind cluster `opsipelago` (NODES). */
   cluster?: ClusterSpec;
   /** kubeadm clusters: the node directory etcd keeps its data in (default /var/lib/etcd). */
   etcdDir?: string;

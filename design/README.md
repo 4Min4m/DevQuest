@@ -1,4 +1,4 @@
-# DevQuest · "Expedition" design handoff
+# Opsipelago · "Expedition" design handoff
 
 Visual direction **Expedition**: an illustrated field-guide adventure. Each career path is an island, Base Camp holds the shared lessons, locked content sits in fog. Dark theme is the default; a light theme is included.
 
@@ -28,10 +28,14 @@ Reduced motion: every screen includes `@media (prefers-reduced-motion: reduce)`,
 - `handoff/logo-mark.svg`: logo mark for dark backgrounds.
 - `handoff/logo-mark-light.svg`: logo mark for light backgrounds.
 - `handoff/logo-mark-mono.svg`: single-path mark in `currentColor`, for favicons, 16 px and one-colour use.
-- `handoff/logo-lockup.svg`: mark plus "DEVQUEST" wordmark. The wordmark is live text (Archivo 800, 125% width), so outline it before shipping.
+- `handoff/logo-lockup.svg`: mark plus "OPSIPELAGO" wordmark. The wordmark is live text (Archivo 800, 125% width), so outline it before shipping.
 - `handoff/og-template.html`: 1200×630 social preview template in dark and light, with `{PAGE_KICKER}`, `{HEADLINE}` and `{SITE_HOST}` slots.
 
 ### screens/
+
+The screens are the designer's mock-ups as delivered, kept unchanged: they still show the product's earlier name,
+DevQuest (renamed to Opsipelago in December 2026). The live app takes its name from `src/config/site.ts`.
+
 - `screens/01-landing.html`: final landing page. Hero with live sandbox, 3 CTAs, numbers row, "Your first 30 minutes", How it works, 4 feature sections, honesty strip, footer.
 - `screens/02-archipelago-map.html`: quest map. Island list on small screens, scalable archipelago from 768 px up, all four waypoint states, keyboard focus, lesson popover, side panel.
 - `screens/03-mission.html`: mission screen with lesson, terminal and console panels. Tabs below 1024 px, console drawer at 1024–1279 px, plus the hint, success, error and stuck states.

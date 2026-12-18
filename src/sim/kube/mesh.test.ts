@@ -37,7 +37,7 @@ describe('istioctl', () => {
     expect(r.out).toMatch(/✔ Istio core installed ⛵️\n✔ Istiod installed 🧠\n✔ Ingress gateways installed 🛬\n✔ Installation complete\n$/);
     expect(t.run('kubectl get deploy -n istio-system').out).toMatch(/istio-ingressgateway +1\/1/);
     expect(t.run('istioctl version').out).toBe('client version: 1.24.1\ncontrol plane version: 1.24.1\ndata plane version: 1.24.1 (1 proxies)\n');
-    expect(t.run('istioctl dashboard kiali').err).toMatch(/devquest: istioctl dashboard is not simulated/);
+    expect(t.run('istioctl dashboard kiali').err).toMatch(/opsipelago: istioctl dashboard is not simulated/);
   });
 
   it('analyze finds missing injection, missing proxies and bad references', () => {

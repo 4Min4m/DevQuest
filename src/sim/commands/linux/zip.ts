@@ -64,7 +64,7 @@ export const zip: CommandDef = {
         quiet ||= a.includes('q');
       } else if (a === '--recurse-paths') recurse = true;
       else if (a.startsWith('-') && a !== '-') {
-        ctx.err(`zip error: Invalid command arguments (devquest: option ${a} is not simulated)\n`);
+        ctx.err(`zip error: Invalid command arguments (opsipelago: option ${a} is not simulated)\n`);
         return 16;
       } else names.push(a);
     }
@@ -166,7 +166,7 @@ export const unzip: CommandDef = {
         list ||= a.includes('l');
         quiet ||= a.includes('q');
       } else if (a.startsWith('-')) {
-        ctx.err(`devquest: unzip ${a} is not simulated\n`);
+        ctx.err(`opsipelago: unzip ${a} is not simulated\n`);
         return 10;
       } else names.push(a);
     }

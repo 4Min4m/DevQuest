@@ -42,7 +42,7 @@ function body(req: Request): J {
 /** A stand-in for bcrypt: argocd-secret stores `admin.password` as a hash, never the password. */
 export function hashPassword(pw: string): string {
   let h = 0x811c9dc5;
-  for (const ch of `devquest:${pw}`) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+  for (const ch of `opsipelago:${pw}`) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
   const hex = h.toString(16).padStart(8, '0');
   return SECRET_PREFIX + btoa(hex + hex.split('').reverse().join('')).replace(/=+$/, '').padEnd(53, 'Q');
 }
@@ -90,7 +90,7 @@ function newToken(ks: KubeState, user: string, now: number): string {
   const w = (ks.argoWeb ??= { seq: 0, sessions: {} });
   w.seq += 1;
   const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
-  const token = `${enc({ alg: 'HS256', typ: 'JWT' })}.${enc({ iss: 'argocd', sub: `${user}:login`, exp: Math.floor((now + SESSION_MS) / 1000), nbf: Math.floor(now / 1000), iat: Math.floor(now / 1000), jti: `devquest-${w.seq}` })}.${hashPassword(String(w.seq)).slice(7, 50)}`;
+  const token = `${enc({ alg: 'HS256', typ: 'JWT' })}.${enc({ iss: 'argocd', sub: `${user}:login`, exp: Math.floor((now + SESSION_MS) / 1000), nbf: Math.floor(now / 1000), iat: Math.floor(now / 1000), jti: `opsipelago-${w.seq}` })}.${hashPassword(String(w.seq)).slice(7, 50)}`;
   w.sessions[token] = { user, exp: now + SESSION_MS };
   return token;
 }
@@ -224,7 +224,7 @@ function appApi(host: SimState, ks: KubeState, req: Request, rest: string[], q: 
       return { kind: 'response', res: { status: 200, body: lines.map((l) => JSON.stringify({ result: { content: l.text, timeStamp: iso(l.time), timeStampStr: iso(l.time), podName: pod.metadata.name } })).join('\n') + '\n', headers: { 'Content-Type': 'application/json' } } };
     }
   }
-  return grpcError('', `devquest: ${req.method} /api/v1/applications/${name}/${rest.slice(1).join('/')} is real, but not simulated here`);
+  return grpcError('', `opsipelago: ${req.method} /api/v1/applications/${name}/${rest.slice(1).join('/')} is real, but not simulated here`);
 }
 
 const eventJson = (e: { type: string; reason: string; message: string; count: number; first: number; last: number; source: string; involved: { kind: string; name: string } }) => ({ type: e.type, reason: e.reason, message: e.message, count: e.count, firstTimestamp: iso(e.first), lastTimestamp: iso(e.last), source: { component: e.source }, involvedObject: { kind: e.involved.kind, name: e.involved.name } });
@@ -265,7 +265,7 @@ function api(host: SimState, ks: KubeState, req: Request, path: string, q: URLSe
   }
   const m = /^\/api\/v1\/applications(?:\/(.*))?$/.exec(path);
   if (m) return appApi(host, ks, req, (m[1] ?? '').split('/').filter(Boolean), q, user, now);
-  if (/^\/api\/v1\/(repositories|clusters|projects|certificates|gpgkeys|account|applicationsets|settings)/.test(path)) return grpcError('', `devquest: ${path} is real, but not simulated here (simulated: applications, session, account password)`);
+  if (/^\/api\/v1\/(repositories|clusters|projects|certificates|gpgkeys|account|applicationsets|settings)/.test(path)) return grpcError('', `opsipelago: ${path} is real, but not simulated here (simulated: applications, session, account password)`);
   return json({ error: 'Not Found', code: 5, message: 'Not Found' }, 404);
 }
 
@@ -362,7 +362,7 @@ export function argoServer(host: SimState, ks: KubeState, req: Request, now: num
   }
 }
 
-const isBrowser = (req: Request) => (req.headers?.['user-agent'] ?? '').startsWith('DevQuest-Browser');
+const isBrowser = (req: Request) => (req.headers?.['user-agent'] ?? '').startsWith('Opsipelago-Browser');
 
 /** Wire argocd-server into the cluster network and the browser's bookmarks. */
 export function wireArgoWeb(): void {

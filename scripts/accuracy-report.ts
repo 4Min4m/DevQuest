@@ -88,7 +88,7 @@ function cheatsheets() {
           shell++;
           const r = createShell().run(e.runnable);
           const t = r.output.map((o) => o.text).join('');
-          const m = /^devquest: .*$/m.exec(t);
+          const m = /^opsipelago: .*$/m.exec(t);
           if (m) notSimulated.push(`${l.id}: \`${e.text}\` — ${m[0]}`);
         }
       }
@@ -142,7 +142,7 @@ md.push(
   '',
   `${cs.shell} entries are shell commands, ${cs.snippets} are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.`,
   '',
-  `### Answered with a \`devquest:\` note (${cs.notSimulated.length})`,
+  `### Answered with a \`opsipelago:\` note (${cs.notSimulated.length})`,
   '',
   ...cs.notSimulated.map((s) => `- ${s}`),
   '',

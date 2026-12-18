@@ -176,7 +176,7 @@ describe('import / export', () => {
   });
   it('rejects invalid files with readable errors', () => {
     expect(() => P.importProgress('nope')).toThrow('not valid JSON');
-    expect(() => P.importProgress('{"hello":1}')).toThrow('not a DevQuest progress file');
+    expect(() => P.importProgress('{"hello":1}')).toThrow('not an Opsipelago progress file');
     const good = JSON.parse(P.exportProgress(P.initialProgress()));
     expect(() => P.importProgress(JSON.stringify({ ...good, version: 99 }))).toThrow('Unsupported progress version');
     expect(() => P.importProgress(JSON.stringify({ ...good, xp: -5 }))).toThrow('invalid "xp"');
@@ -255,5 +255,26 @@ describe('lessonsInTreeOrder', () => {
     expect(ids.indexOf('performance')).toBeLessThan(ids.indexOf('docker-basics'));
     expect(ids.indexOf('text-processing')).toBeLessThan(ids.indexOf('systemd'));
     expect(ids[0]).toBe('foundations');
+  });
+});
+
+describe('resumePoint (step 142: "Continue where you left off" on the landing page)', () => {
+  const a = lesson('a', [], [mission('a1'), mission('a2'), mission('a3')]);
+  const b = lesson('b', ['a'], [mission('b1'), mission('b2')]);
+  const of = (id: string) => [a, b].find((l) => l.missions.some((m) => m.id === id));
+  const rec = (at: string) => ({ bestXp: 20, completions: 1, firstCompletedAt: at, noHints: true, onPar: true });
+  it('is undefined before anything is done', () => {
+    expect(P.resumePoint(P.initialProgress(), of)).toBeUndefined();
+  });
+  it('opens the first unfinished mission of the lesson finished most recently', () => {
+    const p = { ...P.initialProgress(), missions: { a1: rec('2026-12-01T10:00:00Z'), b1: rec('2026-12-02T10:00:00Z') } };
+    expect(P.resumePoint(p, of)).toEqual({ lessonId: 'b', mission: 1 });
+    const q = { ...p, missions: { ...p.missions, a1: rec('2026-12-03T10:00:00Z') } };
+    expect(P.resumePoint(q, of)).toEqual({ lessonId: 'a', mission: 1 });
+  });
+  it('is undefined when that lesson is finished (the map shows what comes next) or unknown', () => {
+    const done = { ...P.initialProgress(), missions: { b1: rec('2026-12-01T10:00:00Z'), b2: rec('2026-12-02T10:00:00Z') } };
+    expect(P.resumePoint(done, of)).toBeUndefined();
+    expect(P.resumePoint({ ...P.initialProgress(), missions: { gone: rec('2026-12-01T10:00:00Z') } }, of)).toBeUndefined();
   });
 });

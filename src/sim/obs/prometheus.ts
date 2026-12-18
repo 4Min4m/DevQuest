@@ -299,7 +299,7 @@ appHandlers.prometheus = (state, req) => {
     const values = name ? pool.map((s) => s.labels[name]).filter((v): v is string => v !== undefined) : pool.flatMap((s) => Object.keys(s.labels));
     return json({ status: 'success', data: [...new Set(values)].sort() });
   }
-  if (p === '/api/v1/status/buildinfo') return json({ status: 'success', data: { version: PROMETHEUS_BUILD.version, revision: PROMETHEUS_BUILD.revision, branch: 'HEAD', buildUser: 'root@devquest', buildDate: PROMETHEUS_BUILD.date, goVersion: PROMETHEUS_BUILD.go } });
+  if (p === '/api/v1/status/buildinfo') return json({ status: 'success', data: { version: PROMETHEUS_BUILD.version, revision: PROMETHEUS_BUILD.revision, branch: 'HEAD', buildUser: 'root@opsipelago', buildDate: PROMETHEUS_BUILD.date, goVersion: PROMETHEUS_BUILD.go } });
   if (p === '/api/v1/targets') {
     const { targets } = scrapeTargets(state);
     const at = (ago?: number) => (ago === undefined ? '0001-01-01T00:00:00Z' : iso(state.clock - ago * 1000));

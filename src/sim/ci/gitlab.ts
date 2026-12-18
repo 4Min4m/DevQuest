@@ -40,7 +40,7 @@ export function parseGitlab(text: string): GlConfig | { error: string } {
   }
   const y = doc.toJS() ?? {};
   if (typeof y !== 'object' || Array.isArray(y)) return { error: 'Invalid configuration format' };
-  if (y.include) return { error: 'devquest: `include:` (CI templates from other files) is not simulated; put the jobs in .gitlab-ci.yml' };
+  if (y.include) return { error: 'opsipelago: `include:` (CI templates from other files) is not simulated; put the jobs in .gitlab-ci.yml' };
   const declared = y.stages ? asList(y.stages) : ['build', 'test', 'deploy'];
   const stages = ['.pre', ...declared.filter((s) => s !== '.pre' && s !== '.post'), '.post'];
   const defaults = { ...(y.default ?? {}) };

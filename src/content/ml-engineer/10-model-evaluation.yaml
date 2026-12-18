@@ -2,7 +2,7 @@ id: ml-model-evaluation
 title: Evaluation & tuning
 branch: model-evaluation
 prerequisites: []
-sources: ["General ML knowledge, written for DevQuest — replace with your notes"]
+sources: ["General ML knowledge, written for Opsipelago — replace with your notes"]
 reading:
   - title: scikit-learn — model evaluation
     url: https://scikit-learn.org/stable/modules/model_evaluation.html

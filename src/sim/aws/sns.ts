@@ -54,7 +54,7 @@ export function createTopic(c: Caller, name: string, attrs: Record<string, strin
   const op = 'CreateTopic';
   authorize(c, 'sns:CreateTopic', op);
   if (!/^[\w-]{1,256}$/.test(name)) throw new AwsError('InvalidParameter', 'Invalid parameter: Topic Name', op);
-  if (name.endsWith('.fifo') || attrs.FifoTopic === 'true') throw new AwsError('InvalidParameter', 'devquest: FIFO topics are not simulated', op);
+  if (name.endsWith('.fifo') || attrs.FifoTopic === 'true') throw new AwsError('InvalidParameter', 'opsipelago: FIFO topics are not simulated', op);
   const s = snsOf(c.aws);
   const arn = `arn:aws:sns:${c.region}:${ACCOUNT}:${name}`;
   const existing = s.topics.find((t) => t.arn === arn);
@@ -76,7 +76,7 @@ export function subscribe(c: Caller, topicArn: string, protocol: string, endpoin
   authorize(c, 'sns:Subscribe', op, topicArn);
   const t = topicOf(c, topicArn, op);
   if (!PROTOCOLS.includes(protocol)) throw new AwsError('InvalidParameter', 'Invalid parameter: Amazon SNS does not support this protocol string: ' + protocol, op);
-  if (protocol !== 'email' && protocol !== 'email-json' && protocol !== 'lambda') throw new AwsError('InvalidParameter', `devquest: SNS ${protocol} subscriptions are not simulated (email, email-json, lambda)`, op);
+  if (protocol !== 'email' && protocol !== 'email-json' && protocol !== 'lambda') throw new AwsError('InvalidParameter', `opsipelago: SNS ${protocol} subscriptions are not simulated (email, email-json, lambda)`, op);
   if (!endpoint) throw new AwsError('InvalidParameter', 'Invalid parameter: Endpoint', op);
   if (protocol.startsWith('email') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(endpoint)) throw new AwsError('InvalidParameter', 'Invalid parameter: Email address', op);
   if (protocol === 'lambda' && !/^arn:aws:lambda:[a-z0-9-]+:\d{12}:function:[\w-]+(:[\w$-]+)?$/.test(endpoint)) throw new AwsError('InvalidParameter', 'Invalid parameter: Lambda endpoint ARN', op);

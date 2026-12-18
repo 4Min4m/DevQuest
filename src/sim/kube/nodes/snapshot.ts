@@ -1,7 +1,7 @@
 /** etcd snapshots: the cluster's objects at the time of `etcdctl snapshot save`. */
 import type { KObj } from '../types';
 
-const MAGIC = 'devquest-etcd-snapshot v1';
+const MAGIC = 'opsipelago-etcd-snapshot v1';
 
 export interface Snapshot {
   revision: number;

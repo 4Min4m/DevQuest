@@ -62,8 +62,8 @@ describe('several clusters in the kubeconfig', () => {
 
   it('the kind cluster is unchanged when there is one cluster', () => {
     const t = makeShell();
-    expect(t.run('kubectl config get-contexts').out).toBe('CURRENT   NAME            CLUSTER         AUTHINFO        NAMESPACE\n*         kind-devquest   kind-devquest   kind-devquest\n');
-    expect(t.run('kubectl get nodes -o name').out).toContain('node/devquest-control-plane');
+    expect(t.run('kubectl config get-contexts').out).toBe('CURRENT   NAME              CLUSTER           AUTHINFO          NAMESPACE\n*         kind-opsipelago   kind-opsipelago   kind-opsipelago\n');
+    expect(t.run('kubectl get nodes -o name').out).toContain('node/opsipelago-control-plane');
   });
 });
 
@@ -80,7 +80,7 @@ describe('kubectl fixes found while building the exam simulator', () => {
     t.setup('kubectl create deployment web --image=nginx:1.27', 'sleep 30');
     const out = t.run('kubectl top pod --no-headers').out;
     expect(out).toMatch(/^web-\S+\s+\d+m\s+\d+Mi\n$/);
-    expect(t.run('kubectl top node --no-headers').out.split('\n')[0]).toMatch(/^devquest-control-plane\s/);
+    expect(t.run('kubectl top node --no-headers').out.split('\n')[0]).toMatch(/^opsipelago-control-plane\s/);
   });
 
   it('a claim binds statically to a PV of the same class, without a StorageClass object', () => {

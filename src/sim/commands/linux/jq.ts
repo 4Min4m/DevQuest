@@ -804,7 +804,7 @@ builtins['test/2'] = ([a, fl]) => (v, env) => [new RegExp(String(a(v, env)[0]), 
 builtins['sub/2'] = ([a, b]) => (v, env) => [String(v).replace(new RegExp(String(a(v, env)[0])), String(b(v, env)[0]))];
 builtins['gsub/2'] = ([a, b]) => (v, env) => [String(v).replace(new RegExp(String(a(v, env)[0]), 'g'), String(b(v, env)[0]))];
 builtins['tostream/0'] = () => () => {
-  throw new JqError('devquest: tostream is not simulated');
+  throw new JqError('opsipelago: tostream is not simulated');
 };
 
 // ------------------------------------------------------------------ output

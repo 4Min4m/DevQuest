@@ -45,7 +45,7 @@ function readManifests(k: KCtx, files: string[], recursive: boolean): Doc[] {
       parse('STDIN', k.ctx.stdin);
       continue;
     }
-    if (/^https?:\/\//.test(f)) throw new KubectlError(`devquest: applying manifests from URLs is not simulated (no network) — save the YAML to a file first`);
+    if (/^https?:\/\//.test(f)) throw new KubectlError(`opsipelago: applying manifests from URLs is not simulated (no network) — save the YAML to a file first`);
     const abs = resolvePath(k.ctx.state.cwd, f);
     if (!vfs.exists(abs)) throw new KubectlError(`error: the path "${f}" does not exist`);
     if (vfs.isDir(abs)) {
@@ -86,7 +86,7 @@ function kustomizeDocs(k: KCtx, dir: string): Doc[] {
 export function kubectlKustomize(k: KCtx, argv: string[]): number {
   const f = parseFlags('kustomize', argv, { bool: ['enable-helm', 'load-restrictor'], value: ['o', 'output'], alias: { o: 'output' } });
   const dir = f.args[0] ?? '.';
-  if (/^https?:\/\/|^github\.com\//.test(dir)) throw new KubectlError('devquest: building remote kustomizations is not simulated (no network); clone them into a directory first');
+  if (/^https?:\/\/|^github\.com\//.test(dir)) throw new KubectlError('opsipelago: building remote kustomizations is not simulated (no network); clone them into a directory first');
   k.out(kustomizeYaml(kustomizeDocs(k, dir).map((d) => d.doc)));
   return 0;
 }
@@ -290,7 +290,7 @@ export function kubectlCreate(k: KCtx, argv: string[]): number {
         const b = (v: string) => btoa(unescape(encodeURIComponent(v)));
         return dumpOrCreate(k, f, { apiVersion: 'v1', data: { 'tls.crt': b(crt), 'tls.key': b(key) }, kind: 'Secret', metadata: { creationTimestamp: null, ...nsMeta(a2) }, type: 'kubernetes.io/tls' });
       }
-      if (a1 !== 'generic') throw new KubectlError(a1 === 'docker-registry' ? `devquest: kubectl create secret ${a1} is not simulated; use "generic"` : 'error: you must specify the type of secret (generic, docker-registry, tls)');
+      if (a1 !== 'generic') throw new KubectlError(a1 === 'docker-registry' ? `opsipelago: kubectl create secret ${a1} is not simulated; use "generic"` : 'error: you must specify the type of secret (generic, docker-registry, tls)');
       if (!a2) throw new KubectlError('error: exactly one NAME is required, got 0');
       const data = Object.fromEntries(Object.entries(literalPairs(k, f, false)).map(([key, v]) => [key, btoa(unescape(encodeURIComponent(v)))]));
       return dumpOrCreate(k, f, { apiVersion: 'v1', data, kind: 'Secret', metadata: { creationTimestamp: null, ...nsMeta(a2) } });
@@ -350,7 +350,7 @@ export function kubectlCreate(k: KCtx, argv: string[]): number {
     default: {
       const manifest = createExtra(f, what, a1);
       if (manifest) return dumpOrCreate(k, f, manifest);
-      throw new KubectlError(`devquest: kubectl create ${what} is not simulated (try deployment, configmap, secret generic, namespace, service, job, cronjob, ingress, serviceaccount, role, rolebinding, clusterrole, clusterrolebinding, or -f FILE)`);
+      throw new KubectlError(`opsipelago: kubectl create ${what} is not simulated (try deployment, configmap, secret generic, namespace, service, job, cronjob, ingress, serviceaccount, role, rolebinding, clusterrole, clusterrolebinding, or -f FILE)`);
     }
   }
 }
@@ -759,7 +759,7 @@ export function kubectlSet(k: KCtx, argv: string[]): number {
     return 0;
   }
   if (what === 'selector') return kubectlSetSelector(k, rest);
-  throw new KubectlError(`devquest: kubectl set ${what ?? ''} is not simulated (try image, env, resources, selector)`);
+  throw new KubectlError(`opsipelago: kubectl set ${what ?? ''} is not simulated (try image, env, resources, selector)`);
 }
 
 export function kubectlLabel(k: KCtx, argv: string[], annotate = false): number {
@@ -830,7 +830,7 @@ function stsRolloutStatus(k: KCtx, ns: string, name: string): number {
     if (done) return 0;
     advance(k.ctx.state, 1000);
   }
-  k.note('devquest: stopped waiting after 3 minutes; check `kubectl get pods` and `kubectl describe statefulset`.\n');
+  k.note('opsipelago: stopped waiting after 3 minutes; check `kubectl get pods` and `kubectl describe statefulset`.\n');
   return 1;
 }
 
@@ -864,7 +864,7 @@ export function kubectlRollout(k: KCtx, argv: string[]): number {
   const d = findOne(k, t.res, ns, t.names[0]);
   if (d.kind === 'StatefulSet' && ['history', 'undo', 'pause', 'resume'].includes(sub)) {
     if (sub === 'pause' || sub === 'resume') throw new KubectlError(`error: statefulsets.apps "${d.metadata.name}" ${sub === 'pause' ? 'pausing' : 'resuming'} is not supported`);
-    throw new KubectlError(`devquest: rollout ${sub} for StatefulSets (ControllerRevisions) is not simulated; change the template and apply it again`);
+    throw new KubectlError(`opsipelago: rollout ${sub} for StatefulSets (ControllerRevisions) is not simulated; change the template and apply it again`);
   }
   const q = qualified(d.kind, d.metadata.name);
   switch (sub) {
@@ -892,7 +892,7 @@ export function kubectlRollout(k: KCtx, argv: string[]): number {
         advance(k.ctx.state, 1000);
       }
       if (limit !== undefined) throw new KubectlError('error: timed out waiting for the condition');
-      k.note('devquest: stopped waiting after 2 minutes. A real `rollout status` keeps waiting until the progress deadline (10 minutes) — something is blocking this rollout; check `kubectl get pods` and `kubectl describe`.\n');
+      k.note('opsipelago: stopped waiting after 2 minutes. A real `rollout status` keeps waiting until the progress deadline (10 minutes) — something is blocking this rollout; check `kubectl get pods` and `kubectl describe`.\n');
       return 1;
     }
     case 'history': {

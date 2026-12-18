@@ -8,7 +8,7 @@
  *   version) is first copied to `STORAGE.corruptPrefix<time>` and reported, so it can be downloaded;
  * - when the browser keeps nothing, the app runs in memory and says so (`persistent: false`).
  */
-import { STORAGE, LEGACY_STORAGE } from '../config/storage';
+import { STORAGE, LEGACY_STORAGE, RENAMED_STORAGE } from '../config/storage';
 import { exportSave } from '../game/saves';
 import { seal } from '../game/backupFile';
 import { Backend, browserBackend, KeyValue } from './backend';
@@ -52,11 +52,12 @@ function legacyKeys(kv: KeyValue): LegacyKeys {
     const v = kv.getItem(k);
     if (v) guidePaths[k.slice(prefix.length)] = v;
   }
-  return { optOut: kv.getItem(LEGACY_STORAGE.counterOptOut), guidePaths };
+  const optOut = [STORAGE.counterOptOut, LEGACY_STORAGE.counterOptOut].map((k) => kv.getItem(k));
+  return { optOut: optOut.includes('1') ? '1' : (optOut.find((v) => v !== null) ?? null), guidePaths };
 }
 
 function removeLegacy(kv: KeyValue, legacy: LegacyKeys): void {
-  if (legacy.optOut !== null) kv.removeItem(LEGACY_STORAGE.counterOptOut);
+  if (legacy.optOut !== null) for (const k of [STORAGE.counterOptOut, LEGACY_STORAGE.counterOptOut]) kv.removeItem(k);
   for (const r of Object.keys(legacy.guidePaths)) kv.removeItem(`${LEGACY_STORAGE.guidePath}.${r}`);
 }
 
@@ -73,6 +74,25 @@ function keepCopy(kv: KeyValue, raw: string, now: Date): string | null {
   }
 }
 
+/**
+ * The rename to Opsipelago (step 143): copies kept under the old prefix (unreadable saves) move to the new one. The old
+ * progress document itself is read by `load` and removed only once the new one is written and reads back the same.
+ */
+function moveRenamedCopies(kv: KeyValue): void {
+  for (const k of kv.keys()) {
+    if (!k.startsWith(RENAMED_STORAGE.corruptPrefix)) continue;
+    const to = STORAGE.corruptPrefix + k.slice(RENAMED_STORAGE.corruptPrefix.length);
+    const v = kv.getItem(k);
+    if (v === null) continue;
+    try {
+      if (kv.getItem(to) === null) kv.setItem(to, v);
+      if (kv.getItem(to) === v) kv.removeItem(k);
+    } catch {
+      /* full: the copy stays under its old name */
+    }
+  }
+}
+
 export function createLocalStorage(backend: Backend = browserBackend(), clock: () => Date = () => new Date()): AppStorage {
   const { kv } = backend;
   const key = STORAGE.progress;
@@ -80,7 +100,11 @@ export function createLocalStorage(backend: Backend = browserBackend(), clock: (
   return {
     persistent: backend.persistent,
     load() {
-      const raw = kv.getItem(key);
+      moveRenamedCopies(kv);
+      const current = kv.getItem(key);
+      // Saved before the rename: read from the old name, written under the new one, then the old one goes.
+      const renamed = current === null ? kv.getItem(RENAMED_STORAGE.progress) : null;
+      const raw = current ?? renamed;
       const legacy = legacyKeys(kv);
       const m: Migrated = migrate(raw, legacy);
       const issues: StorageIssue[] = backend.persistent ? [] : [{ kind: 'memory' }];
@@ -91,9 +115,10 @@ export function createLocalStorage(backend: Backend = browserBackend(), clock: (
         if (backupKey === null) return { state: m.state, from: m.from, issues };
       }
       // Write the current version at once, then drop the keys it replaces.
-      if (raw === null || m.from !== STORE_VERSION || m.problem || Object.keys(legacy.guidePaths).length || legacy.optOut !== null) {
+      if (raw === null || renamed !== null || m.from !== STORE_VERSION || m.problem || Object.keys(legacy.guidePaths).length || legacy.optOut !== null) {
         this.save(m.state);
         removeLegacy(kv, legacy);
+        if (renamed !== null && kv.getItem(key) === serialize(m.state)) kv.removeItem(RENAMED_STORAGE.progress);
       }
       return { state: m.state, from: m.from, issues };
     },

@@ -2,7 +2,7 @@ id: ml-model-serving
 title: Serving models in production
 branch: model-serving
 prerequisites: []
-sources: ["General ML knowledge, written for DevQuest — replace with your notes"]
+sources: ["General ML knowledge, written for Opsipelago — replace with your notes"]
 reading:
   - title: MLflow documentation
     url: https://mlflow.org/docs/latest/

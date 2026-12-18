@@ -4,7 +4,7 @@ branch: secrets-ui
 prerequisites: [secrets-vault]
 sources:
   - 10-Security/03-Secrets-Management
-  - written for DevQuest (Vault's web UI, played in the Browser view)
+  - written for Opsipelago (Vault's web UI, played in the Browser view)
 reading:
   - title: Vault UI
     url: https://developer.hashicorp.com/vault/docs/configuration/ui

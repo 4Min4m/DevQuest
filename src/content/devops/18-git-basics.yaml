@@ -77,7 +77,7 @@ learn:
         output: ''
       - cmd: git commit -m "Add the sale page"
         output: |-
-          [main (root-commit) df35195] Add the sale page
+          [main (root-commit) 566ae06] Add the sale page
            2 files changed, 2 insertions(+)
            create mode 100644 .gitignore
            create mode 100644 index.html
@@ -94,13 +94,13 @@ learn:
           +<p>-20% on everything</p>
       - cmd: git commit -am "Announce the discount"
         output: |-
-          [main eba7eec] Announce the discount
+          [main 43c9abb] Announce the discount
            1 file changed, 1 insertion(+)
         note: '`-a` stages every modified tracked file first.'
       - cmd: git log --oneline
         output: |-
-          eba7eec (HEAD -> main) Announce the discount
-          df35195 Add the sale page
+          43c9abb (HEAD -> main) Announce the discount
+          566ae06 Add the sale page
   cheatsheet:
     - cmd: git init · git clone URL
       does: start a repository · copy an existing one

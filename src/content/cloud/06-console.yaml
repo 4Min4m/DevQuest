@@ -149,9 +149,9 @@ missions:
     initialState:
       aws:
         console:
-          student: DevQuest-Lab-2026
+          student: Opsipelago-Lab-2026
     hints:
-      - text: "Sign in as `student` / `DevQuest-Lab-2026` (account `123456789012`). EC2 → *Launch instance*."
+      - text: "Sign in as `student` / `Opsipelago-Lab-2026` (account `123456789012`). EC2 → *Launch instance*."
         cost: 5
       - text: "Key pair → *Create new key pair* → `web-key`. Network settings: tick *Allow HTTP traffic from the internet*; for SSH choose *My IP* instead of *Anywhere*."
         cost: 10
@@ -209,7 +209,7 @@ missions:
     initialState:
       aws:
         console:
-          student: DevQuest-Lab-2026
+          student: Opsipelago-Lab-2026
       setup:
         - aws ec2 create-security-group --group-name app-sg --description "app servers" >/dev/null
         - aws ec2 authorize-security-group-ingress --group-name app-sg --protocol tcp --port 80 --cidr 0.0.0.0/0
@@ -267,7 +267,7 @@ missions:
     prompt: |
       Put the page in `~/site` on the web with S3, using only the console:
 
-      1. **Create a bucket `devquest-site-student`**
+      1. **Create a bucket `opsipelago-site-student`**
       2. **Upload `index.html`** from `~/site` (*Upload* opens your workstation's files)
       3. **Properties → Static website hosting**: enable it, index document `index.html`
       4. **Permissions**: turn off *Block all public access*, and add a **bucket policy** that lets anyone read the objects
@@ -276,41 +276,41 @@ missions:
     initialState:
       aws:
         console:
-          student: DevQuest-Lab-2026
+          student: Opsipelago-Lab-2026
       files:
         /home/student/site/index.html: "<h1>Hello from S3</h1>\n"
     hints:
-      - text: "S3 → *Create bucket* → name `devquest-site-student`. Open it → *Upload* → `index.html` from `site`."
+      - text: "S3 → *Create bucket* → name `opsipelago-site-student`. Open it → *Upload* → `index.html` from `site`."
         cost: 5
-      - text: "The bucket policy (Permissions → Bucket policy → Edit):\n```json\n{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"PublicRead\",\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::devquest-site-student/*\"}]}\n```"
+      - text: "The bucket policy (Permissions → Bucket policy → Edit):\n```json\n{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"PublicRead\",\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::opsipelago-site-student/*\"}]}\n```"
         cost: 10
     validator:
       checks:
         - type: awsResource
           kind: object
-          where: { bucket: devquest-site-student, key: index.html }
+          where: { bucket: opsipelago-site-student, key: index.html }
         - type: awsResource
           kind: bucket
-          where: { name: devquest-site-student, website: true, public: true }
+          where: { name: opsipelago-site-student, website: true, public: true }
     xp: 70
     par: 7
     solution:
-      - aws s3 mb s3://devquest-site-student
-      - aws s3 cp site/index.html s3://devquest-site-student/index.html
-      - aws s3api put-bucket-website --bucket devquest-site-student --website-configuration '{"IndexDocument":{"Suffix":"index.html"}}'
-      - aws s3api delete-public-access-block --bucket devquest-site-student
+      - aws s3 mb s3://opsipelago-site-student
+      - aws s3 cp site/index.html s3://opsipelago-site-student/index.html
+      - aws s3api put-bucket-website --bucket opsipelago-site-student --website-configuration '{"IndexDocument":{"Suffix":"index.html"}}'
+      - aws s3api delete-public-access-block --bucket opsipelago-site-student
       - |
         cat > policy.json <<'EOF'
-        {"Version":"2012-10-17","Statement":[{"Sid":"PublicRead","Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":"arn:aws:s3:::devquest-site-student/*"}]}
+        {"Version":"2012-10-17","Statement":[{"Sid":"PublicRead","Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":"arn:aws:s3:::opsipelago-site-student/*"}]}
         EOF
-      - aws s3api put-bucket-policy --bucket devquest-site-student --policy file://policy.json
+      - aws s3api put-bucket-policy --bucket opsipelago-site-student --policy file://policy.json
     explain: |
       A new bucket blocks all public access, a guard against the classic data leak. A website needs the
       opposite, in two steps: switch Block Public Access **off**, then **grant** reading with a bucket policy
       (`Principal: "*"`, `s3:GetObject` on `bucket/*`). Turning the block off alone makes nothing public.
 
       Static website hosting gives the bucket an HTTP endpoint
-      (`http://devquest-site-student.s3-website-us-east-1.amazonaws.com`) that serves `index.html` for `/`. For
+      (`http://opsipelago-site-student.s3-website-us-east-1.amazonaws.com`) that serves `index.html` for `/`. For
       HTTPS and your own domain, real sites put CloudFront in front.
 
   - id: console-bill
@@ -325,7 +325,7 @@ missions:
     initialState:
       aws:
         console:
-          student: DevQuest-Lab-2026
+          student: Opsipelago-Lab-2026
         instances:
           - { name: web, type: t3.micro, daysAgo: 60, publicIp: true }
           - { name: load-test, type: m5.4xlarge, daysAgo: 5, tags: { owner: maria, purpose: benchmark } }

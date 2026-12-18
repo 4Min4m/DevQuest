@@ -17,7 +17,7 @@ test('every section renders, in both themes @phone', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expect(await bg(page)).toBe('rgb(243, 234, 216)');
   // The gallery's switch is never saved.
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('devops-quest-progress') ?? '{}'));
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('opsipelago-progress') ?? '{}'));
   expect(saved.state?.settings?.theme ?? 'system').toBe('system');
 });
 
@@ -267,7 +267,7 @@ test('share sheet: format, name, download, copy, plain links, close @phone', asy
   await name.fill('Sam');
   await expect(preview).toHaveAttribute('aria-label', /, Sam$/);
   const [download] = await Promise.all([page.waitForEvent('download'), sheet.getByRole('button', { name: 'Download image (PNG)' }).click()]);
-  expect(download.suggestedFilename()).toBe('devquest-the-3-a-m-pager-1080x1920.png');
+  expect(download.suggestedFilename()).toBe('opsipelago-the-3-a-m-pager-1080x1920.png');
   await expect(sheet.getByRole('status')).toHaveText('Image saved to your downloads.');
   await sheet.getByRole('button', { name: 'Copy text' }).click();
   await expect(sheet.getByRole('status')).toHaveText(/Post text copied\.|Copying is blocked here/);

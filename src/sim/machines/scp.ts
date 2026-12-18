@@ -45,7 +45,7 @@ export const scp: CommandDef = {
       else if (a === '-o' || a === '-P') i++;
       else if (/^-[rpqC]+$/.test(a)) recursive ||= a.includes('r');
       else if (a.startsWith('-')) {
-        ctx.err(`devquest: scp supports -r, -i, -o, -p, -q (got ${a})\n`);
+        ctx.err(`opsipelago: scp supports -r, -i, -o, -p, -q (got ${a})\n`);
         return 1;
       } else ops.push(a);
     }
@@ -142,7 +142,7 @@ export const sshKeygen: CommandDef = {
       else if (a === '-b') i++;
       else if (a === '-q') quiet = true;
       else {
-        ctx.err(`devquest: ssh-keygen supports -t, -f, -N, -C, -b, -q (got ${a})\n`);
+        ctx.err(`opsipelago: ssh-keygen supports -t, -f, -N, -C, -b, -q (got ${a})\n`);
         return 1;
       }
     }
@@ -155,11 +155,11 @@ export const sshKeygen: CommandDef = {
     if (!quiet) ctx.out(`Generating public/private ${type} key pair.\n`);
     if (pass === undefined) {
       // Real ssh-keygen would prompt; the simulated terminal cannot answer prompts.
-      ctx.err(`devquest: ssh-keygen cannot prompt for a passphrase here; pass -N '' (no passphrase) or -N 'secret'\n`);
+      ctx.err(`opsipelago: ssh-keygen cannot prompt for a passphrase here; pass -N '' (no passphrase) or -N 'secret'\n`);
       return 1;
     }
     if (ctx.vfs.exists(path)) {
-      ctx.err(`${path} already exists.\nOverwrite (y/n)? devquest: cannot answer prompts; remove the old key first\n`);
+      ctx.err(`${path} already exists.\nOverwrite (y/n)? opsipelago: cannot answer prompts; remove the old key first\n`);
       return 1;
     }
     const dir = path.slice(0, path.lastIndexOf('/')) || '/';
@@ -170,7 +170,7 @@ export const sshKeygen: CommandDef = {
       }
       const algo = type === 'rsa' ? 'ssh-rsa' : type === 'ecdsa' ? 'ecdsa-sha2-nistp256' : 'ssh-ed25519';
       const pub = `${algo} AAAA${keyBody(path + comment + type, type === 'rsa' ? 368 : 64)} ${comment}\n`;
-      const priv = `-----BEGIN OPENSSH PRIVATE KEY-----\n${keyBody(path + 'priv', 70)}\n${keyBody(path + 'priv2', 70)}\n${pass ? 'devquest-encrypted\n' : ''}-----END OPENSSH PRIVATE KEY-----\n`;
+      const priv = `-----BEGIN OPENSSH PRIVATE KEY-----\n${keyBody(path + 'priv', 70)}\n${keyBody(path + 'priv2', 70)}\n${pass ? 'opsipelago-encrypted\n' : ''}-----END OPENSSH PRIVATE KEY-----\n`;
       ctx.vfs.writeFile(path, priv);
       ctx.vfs.chmod(path, 0o600);
       ctx.vfs.writeFile(path + '.pub', pub);
