@@ -10,9 +10,9 @@ merged; step 151 on `claude/practical-ritchie-bom7vx`). Since step 141: the prod
 is public and reports open GitHub issues (step 145). The current facts are in [STATUS.md](STATUS.md).
 
 **Overall:** the code side of every line is done. **Done by the owner on 2026-12-18:** the merge, the repository
-rename, `last-mit-release`, the Netlify rename, `MIRROR_URL`, the GitHub settings and one live report. **Not
-launch-ready yet:** the Cloudflare Pages project (line 4), the ruleset switched to *Active* on the default branch,
-the monitoring test (5), Post Inspector (3), the friend test (10) and the design-QA review (8).
+rename, `last-mit-release`, the Netlify rename, `MIRROR_URL`, the GitHub settings and one live report. Later the same day: the Cloudflare Pages project, the ruleset *Active* on the default branch, and both sites pass the
+monitor; a real outage (before the Pages project existed) opened issue #31, so the alert path works. **Not
+launch-ready yet:** merge step 151, the monitoring drill (5: see an outage issue close by itself, one BCP drill), Post Inspector (3), the friend test (10) and the design-QA review (8).
 
 | # | Brief's line | Status | Evidence / what is left |
 |---|---|---|---|
@@ -41,7 +41,7 @@ the monitoring test (5), Post Inspector (3), the friend test (10) and the design
    2. *Releases → Draft a new release → Choose a tag*: type `last-mit-release`, *Create new tag on publish*; *Target*:
       `mit-release-point`; title "Last MIT release"; *Publish release*. (No workflow runs: only `v*` tags build.)
    3. *Branches*: delete `mit-release-point` (the tag and the release stay).
-4. **Hosts:** ✅ Netlify renamed (2026-12-18). Create the Cloudflare **Pages** project `opsipelago` (not a Worker:
+4. **Hosts:** ✅ Netlify renamed, ✅ Cloudflare Pages live (2026-12-18). Create the Cloudflare **Pages** project `opsipelago` (not a Worker:
    see step 0 of the setup) ([ops/cloudflare-pages-setup.md](ops/cloudflare-pages-setup.md)) and run the checks after a
    deploy. Once the primary answers, uncomment the 301 in `netlify.toml` (lines 22–25).
 5. **GitHub settings**: the checklist in [ops/repository-settings.md](ops/repository-settings.md) §2 (security

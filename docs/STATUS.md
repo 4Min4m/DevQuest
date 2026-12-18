@@ -16,15 +16,15 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | What it is | A free, fully client-side, gamified app for practising DevOps and platform work in simulated tools. No accounts, no backend, no runtime AI calls, no monetization. |
 | Code licence | FSL-1.1-MIT (source-available; versions up to the tag `last-mit-release` were MIT) |
 | Content licence | CC BY-NC-SA 4.0 (`src/content/`) |
-| Repository | Public, `github.com/4Min4m/opsipelago` (renamed from `4Min4m/DevQuest` on 2026-12-18; the old address forwards). Settings checklist done except the `main` ruleset, which is created but not active ([ops/repository-settings.md](ops/repository-settings.md) §2). Report flow tested live (issue #30, closed). |
-| Primary host | Cloudflare Pages, `opsipelago.pages.dev`: **not created yet** (Cloudflare's dashboard opened the Workers flow; the Pages flow is needed, [ops/cloudflare-pages-setup.md](ops/cloudflare-pages-setup.md)). |
+| Repository | Public, `github.com/4Min4m/opsipelago` (renamed from `4Min4m/DevQuest` on 2026-12-18; the old address forwards). Settings checklist done, the `main` ruleset active on the default branch ([ops/repository-settings.md](ops/repository-settings.md) §2). Report flow tested live (issue #30, closed). |
+| Primary host | Cloudflare Pages, `opsipelago.pages.dev`: live since 2026-12-18; the monitor passed on it and on the mirror (2026-12-18 21:11 UTC). |
 | Mirror | Netlify, `opsipelago.netlify.app`, same commit; its 301 to the primary is written in `netlify.toml`, commented out until launch. Renamed and answering (2026-12-18); `MIRROR_URL` set, the monitor green. |
 | GitHub Pages | Off (no workflow since step 45; the API reports no Pages site). Emergency option only. |
 | Counter | GoatCounter `devquest.goatcounter.com` (name kept on purpose), production only, honours Do Not Track and the opt-out. |
 | Reports | "Report a mistake" opens a pre-filled GitHub issue form in the public repository (email as the fallback). |
 | App version | `0.1.0` in `package.json`; no `v*` release yet. |
 | Tags | `last-mit-release` on GitHub (with a release); no `v*` release tags. |
-| `main` | `9cb024e` (2026-12-18, steps 142–150 merged in [4Min4m/opsipelago#25](https://github.com/4Min4m/opsipelago/pull/25)). Step 151 on `claude/practical-ritchie-bom7vx`, not merged. |
+| `main` | `c8a635a` (2026-12-18: steps 142–150 merged in [4Min4m/opsipelago#25](https://github.com/4Min4m/opsipelago/pull/25), vite 6.4.6 in [4Min4m/opsipelago#29](https://github.com/4Min4m/opsipelago/pull/29)). Step 151 on `claude/practical-ritchie-bom7vx`, not merged. Open: Vitest 3 → 4 (Dependabot security alert on a test-only dependency; its pull requests were closed). |
 | Tests | Vitest 3051 tests in 168 files; Playwright 206 tests in 35 files (desktop, Pixel 7, component gallery), run in CI. |
 | Launch | Not launched. Code side done; the owner's steps are in [LAUNCH-READINESS.md](LAUNCH-READINESS.md). |
 
