@@ -8,7 +8,7 @@ to look: the change log is
 [HISTORY.md](HISTORY.md) ("Changes (newest first)"), the launch checklist [LAUNCH-READINESS.md](LAUNCH-READINESS.md),
 the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the code is organised `CLAUDE.md`.
 
-## Status snapshot (2026-12-16, after step 150)
+## Status snapshot (2026-12-18, after step 151)
 
 | | |
 |---|---|
@@ -16,16 +16,16 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | What it is | A free, fully client-side, gamified app for practising DevOps and platform work in simulated tools. No accounts, no backend, no runtime AI calls, no monetization. |
 | Code licence | FSL-1.1-MIT (source-available; versions up to the tag `last-mit-release` were MIT) |
 | Content licence | CC BY-NC-SA 4.0 (`src/content/`) |
-| Repository | Public. Links point to `github.com/4Min4m/opsipelago`; the repository itself is still named `4Min4m/DevQuest` until the owner renames it ([ops/repository-settings.md](ops/repository-settings.md) §0). |
-| Primary host | Cloudflare Pages, `opsipelago.pages.dev`: **unknown** whether the project exists yet (owner step). |
-| Mirror | Netlify, `opsipelago.netlify.app`, same commit; its 301 to the primary is written in `netlify.toml`, commented out until launch. Whether the Netlify site is renamed yet: **unknown** (owner step). |
+| Repository | Public, `github.com/4Min4m/opsipelago` (renamed from `4Min4m/DevQuest` on 2026-12-18; the old address forwards). Settings checklist done except the `main` ruleset, which is created but not active ([ops/repository-settings.md](ops/repository-settings.md) §2). Report flow tested live (issue #30, closed). |
+| Primary host | Cloudflare Pages, `opsipelago.pages.dev`: **not created yet** (Cloudflare's dashboard opened the Workers flow; the Pages flow is needed, [ops/cloudflare-pages-setup.md](ops/cloudflare-pages-setup.md)). |
+| Mirror | Netlify, `opsipelago.netlify.app`, same commit; its 301 to the primary is written in `netlify.toml`, commented out until launch. Renamed and answering (2026-12-18); `MIRROR_URL` set, the monitor green. |
 | GitHub Pages | Off (no workflow since step 45; the API reports no Pages site). Emergency option only. |
 | Counter | GoatCounter `devquest.goatcounter.com` (name kept on purpose), production only, honours Do Not Track and the opt-out. |
 | Reports | "Report a mistake" opens a pre-filled GitHub issue form in the public repository (email as the fallback). |
 | App version | `0.1.0` in `package.json`; no `v*` release yet. |
-| Tags | `last-mit-release` exists locally, **not pushed** to GitHub; no release tags. |
-| `main` | `7f9877f` (2026-12-15). Steps 142–149 are on `claude/practical-ritchie-bom7vx`, not merged. |
-| Tests | Vitest 3050 tests in 168 files; Playwright 206 tests in 35 files (desktop, Pixel 7, component gallery), run in CI. |
+| Tags | `last-mit-release` on GitHub (with a release); no `v*` release tags. |
+| `main` | `9cb024e` (2026-12-18, steps 142–150 merged in [4Min4m/opsipelago#25](https://github.com/4Min4m/opsipelago/pull/25)). Step 151 on `claude/practical-ritchie-bom7vx`, not merged. |
+| Tests | Vitest 3051 tests in 168 files; Playwright 206 tests in 35 files (desktop, Pixel 7, component gallery), run in CI. |
 | Launch | Not launched. Code side done; the owner's steps are in [LAUNCH-READINESS.md](LAUNCH-READINESS.md). |
 
 <!-- generated:try -->

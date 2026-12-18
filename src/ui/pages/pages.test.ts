@@ -61,6 +61,13 @@ describe('content pages', () => {
     expect(md).toBe('### Hi, I am Sam\nLinkedIn: [linkedin.com/in/sam](https://www.linkedin.com/in/sam/)');
   });
 
+  it('the author section links the website, and the About page shows it', () => {
+    const md = authorMarkdown('Site: {WEBSITE}', { name: 'Sam', linkedin: '', website: 'https://sam.example.org/' });
+    expect(md).toBe('Site: [sam.example.org](https://sam.example.org/)');
+    expect(authorMarkdown('Site: {WEBSITE}', { name: 'Sam', linkedin: '' })).toBe('Site: ');
+    if (AUTHOR.website) expect(pageMarkdown('about')).toContain(`](${AUTHOR.website})`);
+  });
+
   it('pages say "source-available" or nothing, never "open source" about the app', () => {
     for (const p of PAGE_IDS) expect(pageMarkdown(p)).not.toMatch(new RegExp(`${APP_NAME} is open[- ]source`, 'i'));
   });

@@ -8,7 +8,7 @@ export function FooterLinks({ route, onNavigate }: { route: Route; onNavigate?: 
   const external = [
     REPO_PUBLIC && { label: 'GitHub', href: REPO_URL },
     AUTHOR.linkedin && { label: 'LinkedIn', href: AUTHOR.linkedin },
-    AUTHOR.website && { label: 'Website', href: AUTHOR.website },
+    AUTHOR.website && { label: "Author's website", href: AUTHOR.website },
   ].filter((l): l is { label: string; href: string } => !!l);
   return (
     <nav

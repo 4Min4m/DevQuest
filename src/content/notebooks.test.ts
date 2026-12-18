@@ -14,6 +14,10 @@ const dir = resolve('public/pyodide');
 const available = existsSync(resolve(dir, 'pyodide.asm.wasm'));
 if (!available && process.env.REQUIRE_PYODIDE) throw new Error('public/pyodide is missing: run `node scripts/fetch-pyodide.mjs` first');
 
+// The first import of a large package (scikit-learn, pandas, matplotlib) takes 4–6 s on a CI runner, over Vitest's
+// 5 s default, so every test that runs Python gets a longer limit.
+const PY_TIMEOUT = 60_000;
+
 const notebooks = lessons.flatMap((l) => l.missions.filter((m) => m.notebook).map((m) => [`${l.id} / ${m.id}`, m] as const));
 
 describe.skipIf(!available)('Python runtime', () => {
@@ -43,7 +47,7 @@ describe.skipIf(!available)('Python runtime', () => {
     expect(chained.error).toMatch(/ValueError: no a\n$/);
     // Namespaces are separate.
     expect(new PyNamespace(await python()).run('x').error).toContain("NameError: name 'x' is not defined");
-  });
+  }, PY_TIMEOUT);
 
   it('evaluates checks safely and reads files', async () => {
     const ns = new PyNamespace(await python(['pandas']));
@@ -53,7 +57,7 @@ describe.skipIf(!available)('Python runtime', () => {
     expect(ns.check('df.shape == (3, 2)')).toBe(false);
     expect(ns.check('undefined_name > 1')).toBe(false);
     expect(ns.run('df').html).toContain('<table');
-  });
+  }, PY_TIMEOUT);
 
   it('finds the self-hosted packages a cell imports', () => {
     expect(packagesImported('import numpy as np\nfrom sklearn.linear_model import X\nimport os, matplotlib.pyplot as plt\n# import pandas')).toEqual(['numpy', 'scikit-learn', 'matplotlib']);
@@ -67,14 +71,14 @@ describe.skipIf(!available)('Python runtime', () => {
     expect(r.images).toHaveLength(1);
     expect(r.images[0].startsWith('iVBORw0KGgo')).toBe(true);
     expect(ns.run('1').images).toEqual([]);
-  });
+  }, PY_TIMEOUT);
 
   describe.each(notebooks)('notebook mission %s', (_name, mission) => {
     it('starts unsolved, also after its starter cells', async () => {
       const s = await NotebookSession.create(mission);
       for (const cell of mission.notebook?.cells ?? []) expect((await s.run(cell)).result.error, cell).toBeUndefined();
       expect(s.check().passed).toBe(false);
-    });
+    }, PY_TIMEOUT);
 
     it('is solved by its reference cells within par, without errors', async () => {
       const s = await NotebookSession.create(mission);
@@ -86,7 +90,7 @@ describe.skipIf(!available)('Python runtime', () => {
       expect(s.status).toBe('passed');
       expect(s.stats.failedChecks).toBe(0);
       expect(mission.solution.length).toBeLessThanOrEqual(mission.par);
-    });
+    }, PY_TIMEOUT);
 
     it('offers its reference cells as a walkthrough to a stuck learner', async () => {
       const s = await NotebookSession.create(mission);
@@ -96,6 +100,6 @@ describe.skipIf(!available)('Python runtime', () => {
       expect(s.walkthroughAvailable).toBe(true);
       expect(s.showWalkthrough()).toEqual(mission.solution);
       expect(s.stats.walkthrough).toBe(true);
-    });
+    }, PY_TIMEOUT);
   });
 });

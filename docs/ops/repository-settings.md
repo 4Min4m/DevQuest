@@ -63,8 +63,9 @@ Tick each one on GitHub (the repository → **Settings**):
       first-time contributors** (or "for all outside collaborators"). A stranger's first pull request then waits for
       your click before CI runs. CI uses `pull_request`, never `pull_request_target`, so fork runs get no secrets
       and a read-only token in any case.
-- [ ] **Branch protection for `main`** (*Rules → Rulesets → New branch ruleset*, target `main`): **Restrict
-      deletions** and **Block force pushes**. Recommended without "Require status checks": `ci.yml` skips
+- [ ] **Branch protection for `main`** (*Rules → Rulesets → New branch ruleset*): **Enforcement status: Active** (a
+      new ruleset starts *Disabled*), target branches **Include default branch** (not *All branches*: that would also
+      stop you deleting finished branches, Dependabot's included), **Restrict deletions** and **Block force pushes**. Recommended without "Require status checks": `ci.yml` skips
       documentation-only changes, so a required check would never report on such a pull request and it could not be
       merged. CI still shows on every pull request that changes code.
 - [ ] **Topics** (the ⚙ next to "About"): `devops`, `learning`, `education`, `linux`, `docker`, `kubernetes`,

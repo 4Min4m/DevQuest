@@ -4,13 +4,15 @@ The brief's checklist (BRIEF §Phase 6, item 3), each line with its evidence. **
 repository and checked by tests or a report. **Owner** means only the owner can do it, because it needs the live
 site, a GitHub or host setting, a decision, or real people. Launch when every line is ticked.
 
-**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-16, after step 150 (branch
-`claude/practical-ritchie-bom7vx`, steps 142–149 not yet merged). Since step 141: the product is renamed Opsipelago
+**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-18, after step 151 (steps 142–150
+merged; step 151 on `claude/practical-ritchie-bom7vx`). Since step 141: the product is renamed Opsipelago
 (step 143), the address is decided (`opsipelago.pages.dev`, mirror `opsipelago.netlify.app`, step 144), the repository
 is public and reports open GitHub issues (step 145). The current facts are in [STATUS.md](STATUS.md).
 
-**Overall:** the code side of every line is done. **Not launch-ready yet:** lines 2–5 and 8–10 wait for the owner
-(merge, repository rename, both hosts, monitoring test, Post Inspector, friend test, review of the design QA).
+**Overall:** the code side of every line is done. **Done by the owner on 2026-12-18:** the merge, the repository
+rename, `last-mit-release`, the Netlify rename, `MIRROR_URL`, the GitHub settings and one live report. **Not
+launch-ready yet:** the Cloudflare Pages project (line 4), the ruleset switched to *Active* on the default branch,
+the monitoring test (5), Post Inspector (3), the friend test (10) and the design-QA review (8).
 
 | # | Brief's line | Status | Evidence / what is left |
 |---|---|---|---|
@@ -27,20 +29,20 @@ is public and reports open GitHub issues (step 145). The current facts are in [S
 
 ## Launch day, in order
 
-1. **Merge** `claude/practical-ritchie-bom7vx` into `main`: on GitHub, *Pull requests → New pull request*, base `main`,
+1. ✅ (2026-12-18) **Merge** `claude/practical-ritchie-bom7vx` into `main`: on GitHub, *Pull requests → New pull request*, base `main`,
    compare `claude/practical-ritchie-bom7vx`, *Create* and *Merge*. CI must be green.
-2. **Rename the repository** `4Min4m/DevQuest` → `4Min4m/opsipelago`, right after the merge (the links already point
+2. ✅ (2026-12-18) **Rename the repository** `4Min4m/DevQuest` → `4Min4m/opsipelago`, right after the merge (the links already point
    there; until the rename they 404). In the web UI only: *Settings → General → Repository name*; no `git` command is
    needed when you have no clone. Order and what it breaks: [ops/repository-settings.md](ops/repository-settings.md) §0.
-3. **Create the tag** `last-mit-release` on commit `2fca69b` (step 112, the last commit under MIT; step 113). It
+3. ✅ (2026-12-18) **Create the tag** `last-mit-release` on commit `2fca69b` (step 112, the last commit under MIT; step 113). It
    exists only in a session's working copy, so make it in the web UI:
    1. Open `https://github.com/4Min4m/opsipelago/tree/2fca69bf20855592f481bcd98ffb47792c3e8968`; in the branch menu
       type `mit-release-point` and choose *Create branch mit-release-point from 2fca69b*.
    2. *Releases → Draft a new release → Choose a tag*: type `last-mit-release`, *Create new tag on publish*; *Target*:
       `mit-release-point`; title "Last MIT release"; *Publish release*. (No workflow runs: only `v*` tags build.)
    3. *Branches*: delete `mit-release-point` (the tag and the release stay).
-4. **Hosts:** rename the Netlify site to `opsipelago` and leave `VITE_SITE_URL` unset there; create the Cloudflare Pages
-   project `opsipelago` ([ops/cloudflare-pages-setup.md](ops/cloudflare-pages-setup.md)) and run the checks after a
+4. **Hosts:** ✅ Netlify renamed (2026-12-18). Create the Cloudflare **Pages** project `opsipelago` (not a Worker:
+   see step 0 of the setup) ([ops/cloudflare-pages-setup.md](ops/cloudflare-pages-setup.md)) and run the checks after a
    deploy. Once the primary answers, uncomment the 301 in `netlify.toml` (lines 22–25).
 5. **GitHub settings**: the checklist in [ops/repository-settings.md](ops/repository-settings.md) §2 (security
    features, Actions permissions, a ruleset for `main`, labels, topics, social preview, one live report).

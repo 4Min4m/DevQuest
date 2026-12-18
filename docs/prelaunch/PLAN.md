@@ -761,6 +761,13 @@ removing a deploy workflow and for every step only they can do (repository renam
   - The owner works in the GitHub web UI only (no machine, no Codespace): `git remote set-url` is not needed
     (repository-settings §0); `last-mit-release` and `v1.0.0` are made through *Releases* (LAUNCH-READINESS steps 3
     and 9, RUNBOOK "Release").
+- [x] **151 · After the owner's first steps (2026-12-18).** Checked through the API: repository renamed, `last-mit-release`
+  on GitHub, topics, description, website, Wiki off, labels, the report flow (issue #30). Found: the `main` ruleset is
+  *Disabled* and targets all branches; Cloudflare's dashboard opened the Workers flow (`npx wrangler deploy`), so the
+  Pages project does not exist yet; CI on `main` failed once because a notebook test's first scikit-learn import took
+  5.8 s on the runner (Vitest's limit is 5 s): Python tests now allow 60 s. The author's website
+  (`AUTHOR.website`) is in the footer, the landing page and About; `site.test.ts` ignores that one address when it
+  looks for hard-coded hosting addresses. First load 299.94 of 300 kB.
 
 ## Dependencies (short)
 

@@ -31,6 +31,11 @@ Cloudflare limits: 25 MiB per file and 20 000 files per deploy. The largest file
 
 ## One-time setup on Cloudflare (owner)
 
+0. **Pages, not Workers.** *Workers & Pages → Create* opens the **Workers** flow first: it asks for a *Deploy command*
+   (`npx wrangler deploy`) and a *Path*, and would give a `workers.dev` address. That is the wrong product here. Cancel
+   it (if a Worker was created, delete it: the Worker → *Settings* → *Delete*), then on the *Create* page use the
+   **Pages** option (the *Pages* tab, or the link "Looking to deploy Pages? Get started" near the bottom) and choose
+   *Import an existing Git repository*. The Pages form has *Framework preset* and *Build output directory*.
 1. Go to the Cloudflare dashboard, then *Workers & Pages*, *Create*, *Pages*, *Connect to Git*. Pick the
    repository and the production branch `main`. Name the project **`opsipelago`**: the name becomes the address
    `opsipelago.pages.dev`.

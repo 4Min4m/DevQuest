@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { FALLBACK_SITE_URL, SITE_HOST, SITE_URL, SITE_URL_CONFIGURED, normalizeSiteUrl, siteUrl } from './site';
+import { AUTHOR, FALLBACK_SITE_URL, SITE_HOST, SITE_URL, SITE_URL_CONFIGURED, normalizeSiteUrl, siteUrl } from './site';
 
 describe('site config', () => {
   it('normalizes the site address', () => {
@@ -48,7 +48,8 @@ describe('no hard-coded site addresses', () => {
     const hits = [...files(join(root, 'src')), join(root, 'index.html')]
       .filter((f) => /\.(tsx?|css|html|ya?ml|md|json)$/.test(f))
       .flatMap((f) => {
-        const text = readFileSync(f, 'utf8');
+        // The author's own website may live on a host the app is also served from; it is not the app's address.
+        const text = AUTHOR.website ? readFileSync(f, 'utf8').split(AUTHOR.website).join('') : readFileSync(f, 'utf8');
         return banned.filter((b) => text.includes(b)).map((b) => `${relative(root, f)}: ${b}`);
       });
     expect(hits).toEqual([]);
