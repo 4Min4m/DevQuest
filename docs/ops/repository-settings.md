@@ -74,6 +74,8 @@ Tick each one on GitHub (the repository → **Settings**):
 - [ ] **Description** (same place): "Learn DevOps, SRE, platform and ML engineering by doing, in a simulated
       terminal. Free, no account, runs in your browser." (the tagline, `APP_TAGLINE`). **Website:**
       `https://opsipelago.pages.dev`.
+      The weekly drift check (`docs/ops/monitoring.md` §3) opens an issue when the topics, description or website
+      differ from these.
 - [ ] **Social preview:** *General → Social preview → Edit → Upload an image* → `.github/social-preview.png`
       (1280×640, made by `npm run og`; it already shows the name Opsipelago and `opsipelago.pages.dev`).
 - [ ] **Labels** for the issue forms: create `content` and `lesson-request` (`bug` exists; the monitor creates

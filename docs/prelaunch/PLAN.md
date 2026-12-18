@@ -774,6 +774,15 @@ removing a deploy workflow and for every step only they can do (repository renam
   (Vitest 4+ no longer brings it; 3.2.4 runs on the build's Vite 6, unlike vite-node 6 which needs Vite 8).
   `npm audit`: 0 vulnerabilities. No test or config change was needed: 3051 unit tests, 202 e2e, build, prerender,
   `check:bundle`, licences (regenerated), contrast, `readme`, `catalog` all pass.
+- [x] **152 · Drift check.** What lives outside the code and no test sees: the repository's About box (description
+  = `APP_TAGLINE` + "Free, no account, runs in your browser.", website = `SITE_URL`, the 20 topics of
+  `docs/ops/repository-settings.md`), the labels the issue forms use, the commit each live host serves (every build now
+  writes `/version.json` with its commit, never cached; a host is behind only when `main` changed a file the build uses,
+  by `netlify.toml`'s ignore list), `package.json` against the newest `v*` tag, and STATUS's version, tags and host
+  rows. `npm run drift` (`scripts/drift.ts`, `scripts/lib/drift.ts`, tests `drift.test.ts`), workflow `drift.yml`
+  (weekly, after each push to `main` with up to 15 minutes for the hosts to build, on demand) keeps one `drift` issue
+  open while something is out of step. The social preview stays a manual check (no API reads it). Its first run
+  found two topic typos (`paltform-engineering`, `cicd`) and a missing `kubernetes`.
 
 ## Dependencies (short)
 

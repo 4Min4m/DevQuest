@@ -52,6 +52,8 @@ export function securityHeaders(): Record<string, string> {
 export const HTML_PATHS = ['/', '/index.html', '/sw-off', '/sw-off.html'];
 /** The service worker and its kill switch script: always fetched fresh, so an update or a kill switch is seen. */
 export const WORKER_PATHS = ['/sw.js', '/sw-off.js'];
+/** The build's commit (step 152): always fresh, so the drift check sees a new deploy at once. */
+export const FRESH_PATHS = ['/version.json'];
 
 /**
  * Path rules. Each path appears once and no path gets `Cache-Control` from two rules: both hosts join a header
@@ -68,7 +70,7 @@ export function headerRules(): { path: string; headers: Record<string, string> }
     { path: '/icons/*', headers: { 'Cache-Control': 'public, max-age=86400' } },
     // Share images keep their names when redrawn (step 133c): cache for a day.
     { path: '/og/*', headers: { 'Cache-Control': 'public, max-age=86400' } },
-    ...[...HTML_PATHS, ...WORKER_PATHS].map((path) => ({ path, headers: { 'Cache-Control': 'no-cache' } })),
+    ...[...HTML_PATHS, ...WORKER_PATHS, ...FRESH_PATHS].map((path) => ({ path, headers: { 'Cache-Control': 'no-cache' } })),
   ];
 }
 

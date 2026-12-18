@@ -60,6 +60,25 @@ current free-plan terms when you sign up; any similar free service will do.
 This adds no request from the app: the monitor visits the site, the site never calls the monitor. The
 Privacy page needs no change.
 
+## 3. Drift check (`.github/workflows/drift.yml`, step 152)
+
+Some facts live outside the code, and nothing fails when they fall out of step with it. The drift check compares them
+weekly (Monday 06:17 UTC), after every push to `main` (it first gives the hosts up to 15 minutes to build) and when
+you press **Run workflow** (*Actions → Drift*). When something is out of step it opens one issue labelled `drift`
+with a task per finding, updates that issue on later runs, and closes it when everything matches again.
+
+| Finding | Fix |
+|---|---|
+| **About:** description, website or topics | The ⚙ next to "About" on the repository page; the expected values are in `repository-settings.md` §2 (and `scripts/lib/drift.ts`, kept equal by a test). After a rename or a new tagline, change both. |
+| **Labels:** an issue form uses a label that doesn't exist | *Issues → Labels → New label* with that name. |
+| **Live site:** a host serves no `/version.json`, or an older commit than `main` | Open the host's deploys (Cloudflare Pages → the project → Deployments; Netlify → Deploys) and retry the failed one. A host that skipped a documentation-only commit is not behind. |
+| **Version:** `package.json` older than the newest `v*` release | Raise `version` in `package.json` to the release's number. |
+| **STATUS.md:** "App version", "Tags" or a host row | Update that row of `docs/STATUS.md`. |
+
+Run it yourself: `npm run drift` (`MIRROR_URL=https://… npm run drift` to include the mirror). Not checked, because no
+API reads it: the social preview image (*Settings → General → Social preview*), which must be
+`.github/social-preview.png`; look at it after `npm run og` changes that file.
+
 ## Where to look first
 
 | Signal | Means | Go to |

@@ -1,0 +1,64 @@
+name: Drift
+
+# The drift check (step 152, scripts/drift.ts, docs/ops/monitoring.md "Drift check"): the facts that live outside the
+# code. The repository's About box, the labels the issue forms use, the commit each live host serves, the release
+# tags and the status snapshot's checked rows. Weekly, after every push to main (it first gives the hosts up to 15
+# minutes to build) and on demand. Something out of step opens (or updates) one issue labelled `drift`; the next
+# clean run comments and closes it.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: drift
+  cancel-in-progress: true
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check
+        id: check
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MIRROR_URL: ${{ vars.MIRROR_URL }}
+          WAIT: ${{ github.event_name == 'push' && '900' || '0' }}
+        run: npm run drift -- --wait "$WAIT" --out drift-report.md
+      - name: Open, update or close the drift issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.check.outcome }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/labels" -f name=drift -f color=fbca04 \
+            -f description='A setting or live fact is out of step with the code (drift.yml)' >/dev/null 2>&1 || true
+          issue=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=drift&state=open&per_page=1" --jq '.[0].number // empty')
+          if [ "$OUTCOME" != success ]; then
+            [ -s drift-report.md ] || echo "The drift check could not run. See the run's log." > drift-report.md
+            printf '\nRun: %s\n' "$RUN" >> drift-report.md
+            if [ -n "$issue" ]; then
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$issue" -F body=@drift-report.md >/dev/null
+            else
+              gh api "repos/$GITHUB_REPOSITORY/issues" -f title="Drift: something is out of step with the code" \
+                -F body=@drift-report.md -f 'labels[]=drift' >/dev/null
+            fi
+            exit 1
+          elif [ -n "$issue" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$issue/comments" -f body="Everything matches again. Run: $RUN." >/dev/null
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$issue" -f state=closed -f state_reason=completed >/dev/null
+          fi

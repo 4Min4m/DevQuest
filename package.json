@@ -30,7 +30,8 @@
     "og": "vite-node scripts/og.ts",
     "design:qa": "vite-node scripts/design-qa.ts",
     "lighthouse": "vite-node scripts/lighthouse.ts",
-    "readme": "vite-node scripts/readme.ts --"
+    "readme": "vite-node scripts/readme.ts --",
+    "drift": "vite-node scripts/drift.ts --"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
