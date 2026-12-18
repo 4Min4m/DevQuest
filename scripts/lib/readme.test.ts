@@ -28,9 +28,18 @@ describe('README.md', () => {
   it('says source-available and points to the history and repository files that exist', () => {
     const text = readme();
     expect(text).toContain('**source-available**');
-    for (const f of ['CONTRIBUTING.md', 'CODE_OF_CONDUCT.md', 'SECURITY.md', 'docs/HISTORY.md', '.github/social-preview.png']) {
+    for (const f of ['CONTRIBUTING.md', 'CODE_OF_CONDUCT.md', 'SECURITY.md', 'docs/HISTORY.md', 'docs/media/hero.gif']) {
       expect(text).toContain(f);
       expect(() => readFileSync(resolve(__dirname, '../..', f))).not.toThrow();
+    }
+  });
+
+  it('every image it shows exists, with a description for screen readers (step 152)', () => {
+    const images = [...readme().matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)];
+    expect(images.length).toBeGreaterThan(4);
+    for (const [, alt, src] of images) {
+      expect(alt.length, src).toBeGreaterThan(20);
+      expect(() => readFileSync(resolve(__dirname, '../..', src)), src).not.toThrow();
     }
   });
 });

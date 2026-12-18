@@ -11,9 +11,7 @@ touches a real system.
 **Try it: [opsipelago.pages.dev](https://opsipelago.pages.dev)**, free, no account. Source: [github.com/4Min4m/opsipelago](https://github.com/4Min4m/opsipelago).
 <!-- /generated:try -->
 
-<!-- Hero GIF placeholder: a 10–15 second recording of the first mission (type a command, the objective ticks, the
-success card), 1280×720, under 5 MB, saved as docs/media/hero.gif. Until it is recorded, the social preview stands in. -->
-![Opsipelago: learn DevOps by doing it](.github/social-preview.png)
+![The first mission: four commands in the simulated terminal, the objectives tick and the mission is complete](docs/media/hero.gif)
 
 ## What you can do
 
@@ -28,6 +26,17 @@ success card), 1280×720, under 5 MB, saved as docs/media/hero.gif. Until it is 
 - **Share an achievement** as a card ("Practice achievement on Opsipelago. Not an official certification.").
 - **Keep your progress** in your own browser, back it up to a file, or move it to another device with a link.
   It works offline once loaded.
+
+### What it looks like
+
+| | |
+|---|---|
+| ![A deployment appears and scales in the Cluster view as the kubectl commands run](docs/media/cluster.gif) | ![Argo CD in the built-in browser: an app is synced until it is Healthy](docs/media/argocd-sync.gif) |
+| A command changes the console | GitOps: sync until Healthy |
+| ![The simulated AWS console lists the buckets the terminal just made](docs/media/aws-console.png) | ![A boss fight: CrashLoop at 3 AM, three hearts and the objectives bar](docs/media/boss.png) |
+| The cloud console next to the terminal | A boss fight |
+
+The images are recorded from the real app by `npm run media` (`media/media.media.ts`); more in [docs/media](docs/media).
 
 ### In numbers
 

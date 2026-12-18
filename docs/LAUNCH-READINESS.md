@@ -4,22 +4,22 @@ The brief's checklist (BRIEF §Phase 6, item 3), each line with its evidence. **
 repository and checked by tests or a report. **Owner** means only the owner can do it, because it needs the live
 site, a GitHub or host setting, a decision, or real people. Launch when every line is ticked.
 
-**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-18, after step 151 (steps 142–150
-merged; step 151 on `claude/practical-ritchie-bom7vx`). Since step 141: the product is renamed Opsipelago
+**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-18, after steps 152–153 (steps 142–150
+merged; steps 151–153 on `claude/practical-ritchie-bom7vx`). Since step 141: the product is renamed Opsipelago
 (step 143), the address is decided (`opsipelago.pages.dev`, mirror `opsipelago.netlify.app`, step 144), the repository
 is public and reports open GitHub issues (step 145). The current facts are in [STATUS.md](STATUS.md).
 
 **Overall:** the code side of every line is done. **Done by the owner on 2026-12-18:** the merge, the repository
 rename, `last-mit-release`, the Netlify rename, `MIRROR_URL`, the GitHub settings and one live report. Later the same day: the Cloudflare Pages project, the ruleset *Active* on the default branch, and both sites pass the
 monitor; a real outage (before the Pages project existed) opened issue #31, so the alert path works. **Not
-launch-ready yet:** merge step 151, the monitoring drill (5: see an outage issue close by itself, one BCP drill), Post Inspector (3), the friend test (10) and the design-QA review (8).
+launch-ready yet:** merge steps 151–153 and fix the repository topics (the drift check, below), the monitoring drill (5: see an outage issue close by itself, one BCP drill), Post Inspector (3), the friend test (10) and the design-QA review (8).
 
 | # | Brief's line | Status | Evidence / what is left |
 |---|---|---|---|
 | 1 | Phase 1 audit: no open items (or each one accepted by me in writing) | **Done** | [01-legal-report.md](prelaunch/01-legal-report.md) "C2 answers": every recommendation accepted on 2026-12-14; [accuracy-review.md](prelaunch/accuracy-review.md) (C2, accepted); [similarity-report.md](prelaunch/similarity-report.md): 0 passages over the threshold. One action left from that phase: create the `last-mit-release` tag (launch day, step 3). |
 | 2 | Legal pages live and linked | **Done in the build; live = Owner** | About, Privacy, Terms, Sources, License: `src/content/pages/`, linked from the footer and the Menu, prerendered (`e2e/pages.e2e.ts`, `e2e/prerender.e2e.ts`). "Live" once the site is deployed from `main`. Read the About page once: it says "all content was reviewed by the author" in your name. |
 | 3 | Landing page, meta tags, OG images and sitemap live; link preview checked with LinkedIn Post Inspector | **Done in the build; live + Post Inspector = Owner** | Landing `src/ui/landing/` (`e2e/landing.e2e.ts`); head tags `src/ui/meta.ts`; 41 prerendered pages + `sitemap.xml` + `robots.txt` (`scripts/prerender.tsx`, `e2e/prerender.e2e.ts`); share images `public/og/` (`og.test.ts`). The address is in `.env` and the images are rendered for it (step 144). Once the site is live: paste the home page, a path page and an achievement page into linkedin.com/post-inspector. |
-| 4 | Cloudflare Pages live; Netlify mirror redirect enabled | **Owner** | Steps in [ops/cloudflare-pages-setup.md](ops/cloudflare-pages-setup.md): Cloudflare project `opsipelago`, Netlify site renamed to `opsipelago`. The mirror's 301 to `opsipelago.pages.dev` is in `netlify.toml`, above the SPA rule, commented out (brief §2.3: enable it at launch; turn it off if the primary is down, [ops/RUNBOOK.md](ops/RUNBOOK.md)). Whether either site exists under the new name: **unknown**. |
+| 4 | Cloudflare Pages live; Netlify mirror redirect enabled | **Owner** | Steps in [ops/cloudflare-pages-setup.md](ops/cloudflare-pages-setup.md): Cloudflare project `opsipelago`, Netlify site renamed to `opsipelago`. The mirror's 301 to `opsipelago.pages.dev` is in `netlify.toml`, above the SPA rule, commented out (brief §2.3: enable it at launch; turn it off if the primary is down, [ops/RUNBOOK.md](ops/RUNBOOK.md)). Both answer under the new names and pass the monitor (2026-12-18); the 301 is the launch-day step. |
 | 5 | Monitoring tested with a deliberate failure; one runbook drill done | **Owner** | Monitor workflow and the external uptime monitor: [ops/monitoring.md](ops/monitoring.md). Deliberate failure, no code change: set the repository variable `MIRROR_URL` to an address that does not exist (for example `https://opsipelago-no-such-site.pages.dev`), run *Actions → Monitor*: an `outage` issue opens. Restore the variable and run it again: the issue is commented and closed. Drill: [ops/BCP.md](ops/BCP.md) scenarios 2 + 3 (restore the latest release to a new static site); write it in the drill log at the end of BCP.md. |
 | 6 | Export, import and transfer tested | **Done** | `src/storage/roundtrip.test.ts`, `src/storage/*.test.ts`, `src/game/backupFile.test.ts` (backup files and move links); in a browser: `e2e/backup.e2e.ts`, `e2e/journeys.e2e.ts` (a backup file and a move link arrive whole in another browser context), `e2e/storage.e2e.ts`. On real devices: the friend test's Part 3 (line 10). |
 | 7 | Achievement cards tiers 2–4 working | **Done** | `e2e/achievements.e2e.ts` (tier 2 toast after the tenth hands-on mission, tier 3 stage and project cards, tier 4 path results step); cards in three sizes: `e2e/journeys.e2e.ts`; public achievement pages: `e2e/achievement-pages.e2e.ts`. |
@@ -64,6 +64,11 @@ The rest of the old after-merge list that still applies. The branch notes and th
 
 ### After the first deploy
 
+- [ ] **After merging steps 151–153 — topics and the drift check:** on the repository page, the ⚙ next to "About" →
+      Topics: add `kubernetes`, `platform-engineering` and `ci-cd`; remove `paltform-engineering` and `cicd` (typos
+      the drift check found). Then *Actions → Drift → Run workflow*: it should pass once both hosts have built the
+      merge (each now serves `/version.json`). From then on it runs weekly and after every push to `main`, and opens
+      a `drift` issue when something is out of step ([ops/monitoring.md](ops/monitoring.md) §3).
 - [ ] **Netlify:** the site's *Deploys* page shows the build of `main` used `netlify.toml` (build command
       `npm run fetch:python && npm run build`, publish `dist`); the file overrides the Netlify UI. To stop previews
       for pull requests: *Site configuration → Build & deploy → Branches and deploy contexts* → Deploy Previews

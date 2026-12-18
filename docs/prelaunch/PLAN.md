@@ -781,7 +781,10 @@ removing a deploy workflow and for every step only they can do (repository renam
   open while something is out of step. The social preview stays a manual check (no API reads it). Its first run
   found two topic typos (`paltform-engineering`, `cicd`) and a missing `kubernetes`.
   Same session (owner's request): the documents now say only that Opsipelago is free; the guard test is
-  `src/free.test.ts`.
+  `src/free.test.ts`. **Media:** `npm run media` (`playwright.media.config.ts`, `media/media.media.ts`, reusing the
+  e2e helpers) records the README's and the posts' images from the production build into `docs/media/`: 3 GIFs
+  (`hero` = the first mission 1280×720 4 MB, `cluster`, `argocd-sync`; cut from Playwright's video with ffmpeg) and
+  11 screenshots. The README's placeholder is replaced by the hero GIF and a "What it looks like" table.
 
 ## Dependencies (short)
 

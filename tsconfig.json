@@ -15,5 +15,5 @@
     "noEmit": true,
     "types": ["vitest/globals", "node", "vite/client"]
   },
-  "include": ["src", "scripts", "e2e", "monitor", "vite.config.ts", "playwright.config.ts", "playwright.monitor.config.ts"]
+  "include": ["src", "scripts", "e2e", "monitor", "vite.config.ts", "playwright.config.ts", "playwright.monitor.config.ts", "media", "playwright.media.config.ts"]
 }

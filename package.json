@@ -31,7 +31,8 @@
     "design:qa": "vite-node scripts/design-qa.ts",
     "lighthouse": "vite-node scripts/lighthouse.ts",
     "readme": "vite-node scripts/readme.ts --",
-    "drift": "vite-node scripts/drift.ts --"
+    "drift": "vite-node scripts/drift.ts --",
+    "media": "playwright test -c playwright.media.config.ts"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
