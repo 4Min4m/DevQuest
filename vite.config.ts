@@ -8,6 +8,7 @@ import { APP_NAME, APP_TAGLINE } from './src/config/site';
 import { headersFile, securityHeaders } from './scripts/lib/headers';
 import { serviceWorkerSource, swOffFiles } from './scripts/lib/sw';
 import { darkTokens, faviconSvg, webManifest } from './scripts/lib/icons';
+import { versionJson } from './scripts/lib/drift';
 import { appVersion, OFFLINE_SUPPORT } from './src/config/site';
 
 // Each host's build names itself on the Privacy page: Cloudflare Pages sets CF_PAGES, Netlify sets NETLIFY.
@@ -24,7 +25,8 @@ function commit(): string {
     return '';
   }
 }
-process.env.VITE_APP_VERSION ??= appVersion((JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version, commit());
+const PKG_VERSION = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
+process.env.VITE_APP_VERSION ??= appVersion(PKG_VERSION, commit());
 
 export default defineConfig({
   plugins: [
@@ -74,6 +76,8 @@ export default defineConfig({
       apply: 'build',
       generateBundle() {
         this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile() });
+        // The commit this copy was built from, read by the drift check (step 152, scripts/drift.ts).
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: versionJson(PKG_VERSION, commit()) });
       },
     },
     // The service worker (scripts/lib/sw.ts): the files to start offline, every hashed file, the kill switch page.

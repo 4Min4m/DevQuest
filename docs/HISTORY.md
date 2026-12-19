@@ -6,6 +6,9 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-18** · [post] The README shows the app at work: the first mission as a GIF, a command changing the
+  cluster view, an Argo CD sync, the cloud console and a boss fight.
+- **2026-12-18** · The footer, the home page and the About page now link the author's website.
 - **2026-12-16** · The logo in the header now takes you to the home page from anywhere (it used to open the map), and
   the home page offers "Continue where you left off" once you have played.
 - **2026-12-16** · "Report a mistake" and "Suggest a lesson" now open a pre-filled issue in the public GitHub

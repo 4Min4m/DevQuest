@@ -88,13 +88,14 @@ Each wheel also carries its licence files in its `.dist-info` folder, served unc
 
 ## 6. Build and test tools (not distributed)
 
-116 packages in `node_modules` are used only to build, test or author the site; none of their code reaches visitors.
+106 packages in `node_modules` are used only to build, test or author the site; none of their code reaches visitors.
 
 | Licence | Packages | Names (when few) |
 |---|---|---|
-| MIT | 99 |  |
-| Apache-2.0 | 8 |  |
-| ISC | 6 |  |
+| MIT | 86 |  |
+| Apache-2.0 | 9 |  |
+| ISC | 5 | electron-to-chromium, lru-cache, picocolors, semver, yallist |
+| MPL-2.0 | 3 | lightningcss, lightningcss-linux-x64-gnu, lightningcss-linux-x64-musl |
 | BSD-3-Clause | 1 | source-map-js |
 | CC-BY-4.0 | 1 | caniuse-lite |
 | Unlicense | 1 | fast-sha256 |

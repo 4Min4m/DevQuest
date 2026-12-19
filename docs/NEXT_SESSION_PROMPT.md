@@ -11,7 +11,7 @@ git history: this file at step 105.)
 ---
 
 Read, in this order: `CLAUDE.md`; the top of `docs/CHECKPOINT.md` (Checkpoint 14); `docs/STATUS.md` (the status snapshot);
-`docs/LAUNCH-READINESS.md`; `docs/prelaunch/06-launch-plan-review.md`;
+`docs/LAUNCH-READINESS.md`;
 `docs/prelaunch/05-quality-report.md`; `docs/qa/FRIEND-TEST.md` if I give you friend-test results. Skim
 `docs/prelaunch/PLAN.md` (how the pre-launch steps were done, with notes), `docs/prelaunch/design-gaps.md` and
 `docs/prelaunch/design-qa.md` before touching a screen, and `docs/CATALOG.md` (what the app contains).
@@ -30,7 +30,7 @@ How to work (my rules):
   widths, in both themes. Keep the first-load budget (300 kB; it is at 299.8 kB, so move something out before adding).
 - Stop and ask before: deleting or substantially rewriting lesson content, a progress-format change that could lose
   data, a dependency over 50 kB gzipped, any third-party service, or changing a design token value.
-- **Fixed decisions (never revisit):** no accounts; no monetization of any kind; code FSL-1.1-MIT, content
+- **Fixed decisions (never revisit):** no accounts; free, nothing asks for money; code FSL-1.1-MIT, content
   CC BY-NC-SA 4.0, say "source-available", never "open source"; everything simulated is labelled "Simulated"; no
   vendor or certification logos and no mascot-like emoji; exams are "exam-style practice"; an achievement card says
   "Practice achievement on Opsipelago. Not an official certification." and never uses LinkedIn's "Add

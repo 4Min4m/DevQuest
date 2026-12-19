@@ -63,8 +63,9 @@ Tick each one on GitHub (the repository → **Settings**):
       first-time contributors** (or "for all outside collaborators"). A stranger's first pull request then waits for
       your click before CI runs. CI uses `pull_request`, never `pull_request_target`, so fork runs get no secrets
       and a read-only token in any case.
-- [ ] **Branch protection for `main`** (*Rules → Rulesets → New branch ruleset*, target `main`): **Restrict
-      deletions** and **Block force pushes**. Recommended without "Require status checks": `ci.yml` skips
+- [ ] **Branch protection for `main`** (*Rules → Rulesets → New branch ruleset*): **Enforcement status: Active** (a
+      new ruleset starts *Disabled*), target branches **Include default branch** (not *All branches*: that would also
+      stop you deleting finished branches, Dependabot's included), **Restrict deletions** and **Block force pushes**. Recommended without "Require status checks": `ci.yml` skips
       documentation-only changes, so a required check would never report on such a pull request and it could not be
       merged. CI still shows on every pull request that changes code.
 - [ ] **Topics** (the ⚙ next to "About"): `devops`, `learning`, `education`, `linux`, `docker`, `kubernetes`,
@@ -73,6 +74,8 @@ Tick each one on GitHub (the repository → **Settings**):
 - [ ] **Description** (same place): "Learn DevOps, SRE, platform and ML engineering by doing, in a simulated
       terminal. Free, no account, runs in your browser." (the tagline, `APP_TAGLINE`). **Website:**
       `https://opsipelago.pages.dev`.
+      The weekly drift check (`docs/ops/monitoring.md` §3) opens an issue when the topics, description or website
+      differ from these.
 - [ ] **Social preview:** *General → Social preview → Edit → Upload an image* → `.github/social-preview.png`
       (1280×640, made by `npm run og`; it already shows the name Opsipelago and `opsipelago.pages.dev`).
 - [ ] **Labels** for the issue forms: create `content` and `lesson-request` (`bug` exists; the monitor creates

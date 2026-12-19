@@ -24,13 +24,16 @@ export const OPT_OUT_MARK = '{OPT_OUT}';
 
 const host = (url: string) => (url ? new URL(url).host : '');
 
-/** The author section: the name and a readable LinkedIn link filled in, the editing comment dropped. */
-export function authorMarkdown(text: string, a: { name: string; linkedin: string }): string {
-  const link = a.linkedin ? `[${a.linkedin.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}](${a.linkedin})` : '';
+/** A link that shows its address without the scheme, `www.` and the trailing slash; empty for no address. */
+const readableLink = (url: string) => (url ? `[${url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}](${url})` : '');
+
+/** The author section: the name and readable LinkedIn and website links filled in, the editing comment dropped. */
+export function authorMarkdown(text: string, a: { name: string; linkedin: string; website?: string }): string {
   return text
     .replace(/<!--[\s\S]*?-->\s*/g, '')
     .replace(/\{NAME\}/g, a.name)
-    .replace(/\{LINKEDIN\}/g, link);
+    .replace(/\{LINKEDIN\}/g, readableLink(a.linkedin))
+    .replace(/\{WEBSITE\}/g, readableLink(a.website ?? ''));
 }
 
 export function pageValues(): Record<string, string> {

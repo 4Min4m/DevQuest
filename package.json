@@ -30,7 +30,9 @@
     "og": "vite-node scripts/og.ts",
     "design:qa": "vite-node scripts/design-qa.ts",
     "lighthouse": "vite-node scripts/lighthouse.ts",
-    "readme": "vite-node scripts/readme.ts --"
+    "readme": "vite-node scripts/readme.ts --",
+    "drift": "vite-node scripts/drift.ts --",
+    "media": "playwright test -c playwright.media.config.ts"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
@@ -51,6 +53,7 @@
     "@vitejs/plugin-react": "^4.7.0",
     "typescript": "^5.9.3",
     "vite": "^6.4.6",
-    "vitest": "^3.2.7"
+    "vite-node": "^3.2.4",
+    "vitest": "^5.1.2"
   }
 }

@@ -133,7 +133,7 @@ The `theme-color` meta is the old GitHub-like `#0d1117`; the favicon is an inlin
 | Finding | Where | Action |
 |---|---|---|
 | Code licence is **MIT** (`LICENSE`); content CC BY-NC-SA 4.0 (`LICENSE-CONTENT.md`); `package.json` has **no `license` field** | root | Phase 1.7 switch to FSL-1.1-MIT after tagging `last-mit-release` |
-| **No monetization code** anywhere (no donate/sponsor/ads/FUNDING.yml). `docs/CHECKPOINT.md` (Checkpoint 7) lists "sponsorship" as a possible value — history, keep, but superseded by the "no monetization" decision | docs | note in Checkpoint 12 |
+| Free: nothing in the app or the repository asks for money | root | keep it so (a test, step 114) |
 | Simulated **AWS Console** uses AWS's own colours (`#232f3e` squid ink, `#ff9900`), AWS-like layout and service names | `styles.css` ~3581–3790, `src/ui/browser/apps/aws/` | Phase 1.2: restyle with tokens, original look, report for review |
 | Simulated **Grafana** uses Grafana's dark palette (`#111217`, `#181b1f`) and Grafana-like layout/nav | `styles.css` ~2702–3580, `apps/grafana/` | same |
 | **Argo CD** tiles/tree, **Prometheus** UI, **Headlamp**, **Vault** UIs follow their products' layouts and names | `apps/*` | same; Forge already has a neutral look (step 99) |

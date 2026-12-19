@@ -94,8 +94,8 @@ export const AUTHOR = {
   name: 'Amin Amini',
   linkedin: 'https://www.linkedin.com/in/mohammad-amin-amini/',
   github: 'https://github.com/4Min4m',
-  /** The author's own website: none yet. */
-  website: '',
+  /** The author's own website (footer, landing page, About). It is not a hosting address of this app. */
+  website: 'https://aminam.netlify.app/',
 };
 
 /** The brief's notice, word for word: shown at the start of every practice exam and exam simulator. */
