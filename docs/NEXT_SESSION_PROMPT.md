@@ -11,7 +11,7 @@ git history: this file at step 105.)
 ---
 
 Read, in this order: `CLAUDE.md`; the top of `docs/CHECKPOINT.md` (Checkpoint 14); `docs/STATUS.md` (the status snapshot);
-`docs/LAUNCH-READINESS.md`; `docs/prelaunch/06-launch-plan-review.md`;
+`docs/LAUNCH-READINESS.md`;
 `docs/prelaunch/05-quality-report.md`; `docs/qa/FRIEND-TEST.md` if I give you friend-test results. Skim
 `docs/prelaunch/PLAN.md` (how the pre-launch steps were done, with notes), `docs/prelaunch/design-gaps.md` and
 `docs/prelaunch/design-qa.md` before touching a screen, and `docs/CATALOG.md` (what the app contains).

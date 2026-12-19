@@ -740,7 +740,7 @@ removing a deploy workflow and for every step only they can do (repository renam
     3. Keep `docs/NEXT_SESSION_PROMPT.md` separate from `CHECKPOINT.md` (a prompt to paste, not a record).
 - [x] **147 · Plan-vs-reality report** on the owner's external launch plan (read only, never committed): every item
   done / not done / changed / obsolete, marketing assets with paths, risks, pending owner decisions.
-  - **Done:** [06-launch-plan-review.md](06-launch-plan-review.md). Product and repository facts only; the plan's
+  - **Done:** `06-launch-plan-review.md` (removed from the repository in step 154; the owner keeps it). Product and repository facts only; the plan's
     personal, career and tax parts are left out. Main findings: the plan's name, counts (86/244/66), "MIT" and
     Netlify-only hosting are out of date; the hero GIF,
     screenshots, GIFs and recordings do not exist yet; five owner decisions listed.
@@ -785,6 +785,11 @@ removing a deploy workflow and for every step only they can do (repository renam
   e2e helpers) records the README's and the posts' images from the production build into `docs/media/`: 3 GIFs
   (`hero` = the first mission 1280×720 4 MB, `cluster`, `argocd-sync`; cut from Playwright's video with ffmpeg) and
   11 screenshots. The README's placeholder is replaced by the hero GIF and a "What it looks like" table.
+- [x] **154 · Launch material out of the repository (2026-12-19, owner's request).** `06-launch-plan-review.md` is
+  removed (the owner downloaded it; the campaign is run from a separate chat with its own copy); links to it in
+  `CLAUDE.md`, the checkpoint and the next-session prompt now say so. The repository topics could not be
+  changed from the session (the GitHub proxy refuses that write): the owner fixes them in the web UI
+  (`LAUNCH-READINESS.md`, "After the first deploy").
 
 ## Dependencies (short)
 

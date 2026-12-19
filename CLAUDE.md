@@ -231,7 +231,7 @@ Launch-ready since steps 44–46 (Further reading, Report a problem, About page,
 - Never commit or edit the external launch plan. Report facts only.
 
 Documentation map (step 146; full inventory in `docs/prelaunch/PLAN.md` step 146): change history = `docs/HISTORY.md`;
-status snapshot = `docs/STATUS.md`; launch readiness and the owner's to-do list = `docs/LAUNCH-READINESS.md`; plan vs reality =
-`docs/prelaunch/06-launch-plan-review.md`; one checkpoint per body of work = `docs/CHECKPOINT.md`; next session = `docs/NEXT_SESSION_PROMPT.md`; content plans and open gaps after launch =
+status snapshot = `docs/STATUS.md`; launch readiness and the owner's to-do list = `docs/LAUNCH-READINESS.md`; the launch campaign (plan vs reality,
+`06-launch-plan-review.md` until step 154) is kept by the owner outside the repository; one checkpoint per body of work = `docs/CHECKPOINT.md`; next session = `docs/NEXT_SESSION_PROMPT.md`; content plans and open gaps after launch =
 `docs/CONTENT_ROADMAP.md`; generated, never edited by hand: `docs/CATALOG.md`, the README's and STATUS's
 `generated:` blocks, `THIRD_PARTY_NOTICES.md`, the measured reports in `docs/prelaunch/`.

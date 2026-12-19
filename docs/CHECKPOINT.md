@@ -36,7 +36,7 @@ The owner renamed the product **DevQuest → Opsipelago** and made the repositor
 - **Engineering:** 3050 unit tests (168 files) pass; 206 Playwright tests in 35 files (desktop, Pixel 7, component
   gallery). First load 299.8 of 300 kB (`NotFound` became a lazy chunk in step 143 to stay under).
 - **Documentation jobs:** change history `docs/HISTORY.md` "Changes (newest first)"; status `docs/STATUS.md`;
-  launch readiness `docs/LAUNCH-READINESS.md`; plan vs reality `docs/prelaunch/06-launch-plan-review.md`.
+  launch readiness `docs/LAUNCH-READINESS.md`; plan vs reality `docs/prelaunch/06-launch-plan-review.md` (removed in step 154: the owner keeps it, with the campaign, outside the repository).
 
 ### 2. Known gaps
 
@@ -49,7 +49,7 @@ The owner renamed the product **DevQuest → Opsipelago** and made the repositor
 - **Between the merge and the repository rename** the app's GitHub links 404.
 - ✅ **Documentation merges done in step 150** (approved by the owner; PLAN step 150): `AFTER_MERGE.md` into
   `LAUNCH-READINESS.md` + `HISTORY.md`; `ROADMAP.md` §2–6 into `CONTENT_ROADMAP.md`, then `ROADMAP.md` → `STATUS.md`.
-- **Launch-plan decisions** (`06-launch-plan-review.md` §8): the 12 January date, the
+- **Launch-plan decisions** (`06-launch-plan-review.md` §8, now kept by the owner): the 12 January date, the
   simulated sign-in pages, how screenshots and GIFs are made, channel tags.
 - **Marketing assets missing:** hero GIF, README screenshots, the screenshot set, GIFs, recordings, an architecture
   diagram.
@@ -66,7 +66,7 @@ every post taken from `docs/STATUS.md` (not the launch plan's older numbers).
 ### 4. Direction
 
 1. **Next: the owner's steps** (above). Then a session only for what the friend test or live checks find.
-2. **Then** the launch campaign, with the decisions in `06-launch-plan-review.md` §8 taken first.
+2. **Then** the launch campaign, with the decisions in `06-launch-plan-review.md` §8 (kept by the owner since step 154) taken first.
 3. After launch: `docs/CONTENT_ROADMAP.md`, as Checkpoint 13 §4 says.
 
 ## Checkpoint 13 — 2026-12-15, after step 141 (branch `claude/practical-ritchie-bom7vx`, the pre-launch program)
